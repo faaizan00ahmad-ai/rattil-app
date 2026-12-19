@@ -1,1 +1,97 @@
-# rattil-app
+# Rattil
+
+Live 1-on-1 Quran classes for families in the UK, Ireland, the USA and Canada. Every class has a learner, a Quran Teacher and a QC (quality control) person.
+
+"Rattil" is a placeholder name.
+
+## What is in this repo
+
+| Folder | What it is |
+| --- | --- |
+| `app/` | Flutter mobile app (Android APK and iOS), with logins for Parent, Staff (Teacher, QC, Coordinator) and Admin |
+| `supabase/` | Server database: tables, access rules (row level security), starter data and an access test |
+| `.github/workflows/ci.yml` | Builds and tests everything on each push, and produces a downloadable APK |
+| `docs/` | Product spec, business rules, marketing plan, critique and financial model |
+| `prototype/index.html` | Clickable HTML prototype of every screen. Open it in a browser |
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Mobile app | Flutter 3.50 (Dart), Riverpod, go_router |
+| Database on the phone | SQLite (drift): offline copy of classes, reports and chat |
+| Server database | PostgreSQL on Supabase, with row level security |
+| Login | Supabase Auth |
+| Server logic, webhooks, scheduled jobs | Supabase Edge Functions, pg_cron |
+| Video classes | LiveKit (planned) |
+| Payments | Stripe Billing (planned) |
+| Push and email | Firebase Cloud Messaging, Resend (planned) |
+| Web app and Admin panel | Next.js (Phase 2) |
+
+**Why two databases.** The server's Postgres is the single source of truth that parents, teachers and QCs share. SQLite on each phone only keeps a copy so the app opens fast and works offline. The app never stores business data only on the phone.
+
+## Getting the APK
+
+### From GitHub (no setup needed)
+
+1. Push to any branch. GitHub Actions builds the app.
+2. Open the repo's **Actions** tab, pick the latest **CI** run and download **rattil-apk** under Artifacts.
+3. Unzip it, copy `app-release.apk` to an Android phone and open it. Android asks once to allow installs from that source.
+
+Without the Supabase secrets (below) the APK runs in **demo mode**: every role can be tried with sample data, and nothing is saved.
+
+### On your own computer
+
+1. Install [Flutter](https://docs.flutter.dev/get-started/install) and Android Studio.
+2. Run:
+   ```bash
+   cd app
+   flutter pub get
+   flutter run                       # on a connected phone or emulator
+   flutter build apk --release       # → build/app/outputs/flutter-apk/app-release.apk
+   ```
+3. For the Google Play Store, build an app bundle instead: `flutter build appbundle`. Create your own signing key first (see `app/README.md`).
+
+## Connecting the real server (Supabase)
+
+1. Create a project at [supabase.com](https://supabase.com). Pick an EU region (for example London or Ireland) for UK and Irish data rules.
+2. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), then from this folder:
+   ```bash
+   supabase init        # only adds supabase/config.toml; keep the existing files
+   supabase link --project-ref <your-project-ref>
+   supabase db push     # creates every table and access rule
+   ```
+   Then load the starter data (placeholder prices, settings, one shift) by running `supabase/seed.sql` in the dashboard's SQL editor.
+3. Run the app against it:
+   ```bash
+   cd app
+   flutter run --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
+               --dart-define=SUPABASE_ANON_KEY=<publishable key>
+   ```
+4. For CI-built APKs, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` as repository secrets (Settings → Secrets and variables → Actions).
+5. New sign-ups are always parents. To make someone staff, an Admin calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`. Set the very first Admin in the Supabase SQL editor:
+   ```sql
+   update profiles set role = 'admin' where id = '<user id>';
+   ```
+
+## Who can see what
+
+The database itself enforces the spec's rules, whichever app is used:
+
+- Parents see only their own family, learners, classes and reports. They see a daily report only after the QC sends it.
+- Teachers and QCs see only learners allotted to their team. They never see a parent's phone number, and see billing status but not payments.
+- Recordings are visible to the QC, office staff and the family, not the Teacher.
+- Coordinators and Admins see everything. Only Admins change roles, prices and settings.
+- A team cannot be double-booked, and a learner can change class time twice a month before a Coordinator is needed.
+- Changes to schedules, subscriptions and roles are written to an audit log.
+
+`supabase/tests/rls_check.sql` checks these rules. CI runs it on every push.
+
+## Next steps
+
+1. Parent onboarding: add learners, pick plan and preferred slot, see the price.
+2. Stripe Checkout and webhooks (Edge Function) to activate subscriptions.
+3. Coordinator allotment screen, and a monthly job that creates class sessions from schedule patterns.
+4. LiveKit video rooms, with attendance from join and leave events.
+5. Teacher lesson log, QC daily report, parent reports screen.
+6. In-app chat (Supabase Realtime) and push reminders.

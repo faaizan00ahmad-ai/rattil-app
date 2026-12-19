@@ -1,0 +1,77 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/session.dart';
+
+class ShellTab {
+  const ShellTab({required this.label, required this.icon, required this.body});
+  final String label;
+  final IconData icon;
+  final Widget body;
+}
+
+/// Common frame for every role's app: title bar, sign-out, bottom tabs.
+class RoleShell extends ConsumerStatefulWidget {
+  const RoleShell({super.key, required this.title, required this.tabs});
+  final String title;
+  final List<ShellTab> tabs;
+
+  @override
+  ConsumerState<RoleShell> createState() => _RoleShellState();
+}
+
+class _RoleShellState extends ConsumerState<RoleShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (user?.demo ?? false)
+            Container(
+              width: double.infinity,
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: const Text('Demo mode: sample data, nothing is saved'),
+            ),
+          Expanded(child: widget.tabs[_index].body),
+        ],
+      ),
+      bottomNavigationBar: widget.tabs.length < 2
+          ? null
+          : NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: (i) => setState(() => _index = i),
+              destinations: [
+                for (final t in widget.tabs) NavigationDestination(icon: Icon(t.icon), label: t.label),
+              ],
+            ),
+    );
+  }
+}
+
+/// Placeholder body for a screen that is planned but not built yet.
+class ComingSoon extends StatelessWidget {
+  const ComingSoon(this.what, {super.key});
+  final String what;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('$what\n\nComing soon', textAlign: TextAlign.center),
+        ),
+      );
+}

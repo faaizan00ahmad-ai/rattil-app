@@ -1,0 +1,31 @@
+Input,Value
+Price per learner / month (USD),100
+Learners per team,10
+Teacher salary,250
+QC salary,250
+Seats filled,0.9
+Extra cover staff,0.1
+Learners per Coordinator,300
+Coordinator salary,250
+Management / office,1000
+Video per learner,3
+Hosting fixed,150
+Hosting per learner,0.15
+DevOps under 1000 learners,500
+DevOps from 1000 learners,1200
+App developer,800
+Software subscriptions,150
+Staff internet per team,15
+Payment fees,0.045
+Refunds and unpaid,0.02
+Monthly churn,0.05
+Cost to win one learner,60
+One-time build cost,20000
+
+Learners,Revenue,Teams,Salaries,Coordinators,Management,Video,Hosting,DevOps+Dev,Software+Internet,Payment fees,Refunds,Marketing,Total costs,Profit,Margin,Months to repay build
+100,10000,12,6600,250,1000,300,165,1300,330,450,200,300,10895,-895,-0.09,Never
+300,30000,34,18700,250,1000,900,195,1300,660,1350,600,900,25855,4145,0.14,4.8
+500,50000,56,30800,500,1000,1500,225,1300,990,2250,1000,1500,41065,8935,0.18,2.2
+1000,100000,112,61600,1000,1000,3000,300,2000,1830,4500,2000,3000,80230,19770,0.20,1.0
+2000,200000,223,122650,1750,1000,6000,450,2000,3495,9000,4000,6000,156345,43655,0.22,0.5
+5000,500000,556,305800,4250,1000,15000,900,2000,8490,22500,10000,15000,384940,115060,0.23,0.2

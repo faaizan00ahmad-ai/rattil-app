@@ -1,0 +1,65 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/roles.dart';
+import '../../core/theme.dart';
+
+class RolePickerScreen extends StatelessWidget {
+  const RolePickerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: RattilColors.emerald,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              const Text('رتّل',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 64, color: RattilColors.gold, fontWeight: FontWeight.bold)),
+              const Text('Rattil',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 28, color: Colors.white, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              const Text('Live 1-on-1 Quran classes',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+              const Spacer(),
+              _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent, primary: true),
+              const SizedBox(height: 12),
+              _EntryButton(label: 'Staff', entry: LoginEntry.staff),
+              const SizedBox(height: 12),
+              _EntryButton(label: 'Admin', entry: LoginEntry.admin),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EntryButton extends StatelessWidget {
+  const _EntryButton({required this.label, required this.entry, this.primary = false});
+  final String label;
+  final LoginEntry entry;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    void go() => context.push('/login/${entry.name}');
+    const pad = EdgeInsets.symmetric(vertical: 16);
+    return primary
+        ? FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: RattilColors.gold, foregroundColor: RattilColors.emeraldDark, padding: pad),
+            onPressed: go,
+            child: Text(label))
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54), padding: pad),
+            onPressed: go,
+            child: Text(label));
+  }
+}

@@ -1,0 +1,47 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/admin/admin_home_screen.dart';
+import '../features/auth/login_screen.dart';
+import '../features/auth/role_picker_screen.dart';
+import '../features/coordinator/coordinator_home_screen.dart';
+import '../features/parent/parent_home_screen.dart';
+import '../features/qc/qc_home_screen.dart';
+import '../features/teacher/teacher_home_screen.dart';
+import 'roles.dart';
+import 'session.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(sessionProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final user = ref.read(sessionProvider);
+      final atAuth = state.matchedLocation == '/' || state.matchedLocation.startsWith('/login');
+      if (user == null) return atAuth ? null : '/';
+      // Signed in: keep each role inside its own area.
+      final home = user.role.homePath;
+      if (atAuth || !state.matchedLocation.startsWith(home)) return home;
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const RolePickerScreen()),
+      GoRoute(
+        path: '/login/:entry',
+        builder: (_, state) => LoginScreen(
+          entry: LoginEntry.values.byName(state.pathParameters['entry']!),
+        ),
+      ),
+      GoRoute(path: AppRole.parent.homePath, builder: (_, _) => const ParentHomeScreen()),
+      GoRoute(path: AppRole.teacher.homePath, builder: (_, _) => const TeacherHomeScreen()),
+      GoRoute(path: AppRole.qc.homePath, builder: (_, _) => const QcHomeScreen()),
+      GoRoute(path: AppRole.coordinator.homePath, builder: (_, _) => const CoordinatorHomeScreen()),
+      GoRoute(path: AppRole.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
+    ],
+  );
+});

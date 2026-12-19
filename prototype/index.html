@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rattil App Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product: calm, trustworthy family app
+   IDEA a mushaf cover: emerald binding with a gold eight-point star pattern
+   PICTURE the working app itself, every role connected through one shared data store
+   COLOUR emerald #0E5A47 dominant, gold #D4A62A accent, white / near-black surfaces
+   TYPE Figtree for the interface, Amiri for the Arabic mark
+   LAYOUT desktop: emerald control panel left, device right; phone: the app fills the screen */
+:root{color-scheme:light dark;--em:#0E5A47;--em2:#093F32;--gold:#D4A62A;--bg:light-dark(#ffffff,#0b1210);--surf:light-dark(#ffffff,#111b18);--card:light-dark(#f2f6f4,#172420);--line:light-dark(#dfe7e3,#26352f);--ink:light-dark(#13201c,#e6eee9);--sub:light-dark(#5a6a64,#98aba3);--red:light-dark(#b8322a,#ef7a70);--amber:light-dark(#9a5c00,#f0b44c);--ok:light-dark(#11795c,#5fd3a8);--hl:light-dark(var(--em),var(--gold))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--em2);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.stage{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px;align-items:center;padding:24px max(4vw,16px);max-width:1340px;margin:0 auto}
+.stage.web{grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:stretch}
+.side{color:#eaf3ef;align-self:center}
+.side h1{font-size:clamp(28px,3vw,40px);line-height:1.05;letter-spacing:-.02em;margin:10px 0;text-wrap:balance}
+.web .side h1{font-size:26px}
+.side p{max-width:52ch;color:#c4d8d0;margin:0 0 14px;font-size:15px}
+.mark{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px}
+.mark .ar{font-family:Amiri,serif;font-size:30px;color:var(--gold);line-height:1}
+.panel{background:#ffffff10;border:1px solid #ffffff1f;border-radius:16px;padding:12px;margin-bottom:12px;max-width:460px}
+.panel h3{margin:0 0 8px;font-size:13px;color:#b9d0c7;font-weight:700}
+.clock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clock b{font-size:22px;font-variant-numeric:tabular-nums;color:#fff}
+.clock span{color:#b9d0c7;font-size:13px}
+.pbtn{background:#ffffff1c;border:0;color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;min-height:36px}
+.pbtn:hover{background:#ffffff30}
+.pbtn.gold{background:var(--gold);color:var(--em2)}
+.demo{display:grid;gap:6px}
+.demo button{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;text-align:left;background:#ffffff0d;border:1px solid #ffffff20;border-radius:12px;padding:8px 10px;color:#fff;min-height:44px}
+.demo button:hover{background:#ffffff22}
+.demo button[aria-current=true]{border-color:var(--gold);background:#ffffff26}
+.demo small{display:block;color:#b9d0c7;font-size:12.5px}
+.dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--em2);font-weight:800;font-size:12px}
+.view{display:inline-grid;grid-auto-flow:column;background:#ffffff14;border-radius:12px;padding:4px;gap:4px}
+.view button{border:0;background:none;color:#cfe3da;border-radius:9px;padding:6px 14px;font-weight:700;min-height:36px}
+.view button[aria-pressed=true]{background:var(--gold);color:var(--em2)}
+.sync{font-size:12.5px;color:#cfe3da;display:flex;align-items:center;gap:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:#e6b73a}
+.sync.on i{background:#5fd3a8}
+.device{width:390px;height:min(840px,calc(100vh - 48px));min-height:640px;border-radius:44px;background:#05100c;padding:12px;box-shadow:0 30px 60px #0006}
+.web .device{width:auto;height:calc(100vh - 48px);min-height:640px;border-radius:16px;padding:0}
+.web .device::before{content:"app.rattil.com";display:block;height:34px;line-height:34px;padding-left:76px;font-size:13px;color:#9fb5ac;background:radial-gradient(circle at 18px 17px,#e0574b 5px,transparent 6px),radial-gradient(circle at 36px 17px,#e6b73a 5px,transparent 6px),radial-gradient(circle at 54px 17px,#46b35b 5px,transparent 6px)}
+.screen{height:100%;border-radius:34px;overflow:hidden;background:var(--bg);position:relative;display:flex;flex-direction:column}
+.web .screen{height:calc(100% - 34px);border-radius:0 0 16px 16px;display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+@media(max-width:900px){.stage,.stage.web{display:block;padding:0;height:100%}.side{display:none}.device,.web .device{width:100%;height:100%;min-height:0;border-radius:0;padding:0;box-shadow:none}.web .device::before{display:none}.screen,.web .screen{border-radius:0;display:flex;height:100%}}
+.status{display:flex;justify-content:space-between;font-size:13px;font-weight:600;padding:6px 4px 10px;color:#fff}
+.web .status{display:none}
+.hdr{position:relative;background:var(--em);color:#fff;padding:6px 20px 16px;overflow:hidden;flex:none}
+.web .hdr{grid-column:2;padding:18px 32px 18px}
+.geo{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
+.hdr>*:not(.geo),.lhero>*:not(.geo){position:relative}
+.hdr h2{margin:2px 0;font-size:23px;line-height:1.15;letter-spacing:-.01em}
+.web .hdr h2{font-size:27px}
+.hdr .sub{color:#cfe3da;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hbtns{display:flex;gap:6px;flex:none}
+.out{white-space:nowrap;background:#ffffff1f;border:0;color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;min-height:36px;position:relative}
+.out .badge{position:absolute;top:-4px;right:-4px;background:var(--gold);color:#1d1600;border-radius:999px;font-size:11px;font-weight:800;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
+.hchips{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.body{flex:1;overflow-y:auto;padding:16px 16px 24px;background:var(--bg)}
+.web .body{grid-column:2;padding:22px 32px 40px}
+.web .body>.wrap{max-width:1000px}
+.cols{display:grid;gap:0 20px}
+.web .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nav{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);background:var(--surf);padding:6px 4px 14px}
+.nav button{background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:11.5px;font-weight:600;color:var(--sub);padding:6px 0;min-height:48px;position:relative}
+.nav svg{width:22px;height:22px}
+.nav button[aria-current=true]{color:var(--hl)}
+.nav .nb{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;font-size:10.5px;min-width:16px;height:16px;display:grid;place-items:center;padding:0 4px}
+.nav .brand{display:none}
+.web .nav{grid-column:1;grid-row:1/3;grid-auto-flow:row;grid-auto-rows:min-content;grid-auto-columns:auto;border-top:0;border-right:1px solid var(--line);padding:16px 12px;align-content:start;gap:4px}
+.web .nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;padding:4px 10px 18px}
+.web .nav .brand span{font-family:Amiri,serif;color:var(--gold);font-size:26px;line-height:1}
+.web .nav button{grid-auto-flow:column;justify-content:start;gap:12px;font-size:15px;padding:10px 12px;border-radius:10px;min-height:44px}
+.web .nav .nb{position:static;margin-left:6px}
+.web .nav button[aria-current=true]{background:var(--card)}
+.sec{margin:20px 0 8px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec:first-child{margin-top:0}
+.link{color:var(--hl);font-size:14px;font-weight:600;background:none;border:0;padding:0;min-height:32px;text-align:left}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
+.card.now{background:color-mix(in srgb,var(--gold) 16%,var(--card));outline:2px solid color-mix(in srgb,var(--gold) 55%,transparent)}
+.card.bad{background:color-mix(in srgb,var(--red) 12%,var(--card))}
+.card.dim{opacity:.65}
+.row{display:flex;align-items:center;gap:12px}
+.row .grow{flex:1}
+.wrapr{flex-wrap:wrap}
+.t{font-weight:700}
+.m{color:var(--sub);font-size:14px}
+.small{font-size:13px;color:var(--sub)}
+.time{font-weight:800;font-size:19px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:56px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;font-size:15px}
+.btn{background:var(--em);color:#fff;border:0;border-radius:12px;padding:10px 16px;font-weight:700;min-height:44px;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.gold{background:var(--gold);color:#1d1600}
+.btn.red{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+.btn[disabled],.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed;pointer-events:none}
+.btn.full{width:100%}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.pill.g{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.pill.a{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.pill.r{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.pill.n{background:var(--card);color:var(--sub)}
+.pill.w{background:#ffffff22;color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.web .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi{background:var(--card);border-radius:16px;padding:12px 14px}
+.kpi b{display:block;font-size:23px;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--sub)}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--em)}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:600;margin-bottom:12px}
+label.ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin-bottom:10px}
+label.ck input{width:20px;height:20px;min-height:0;margin-top:2px;flex:none}
+input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--surf);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:72px;resize:vertical}
+.err{color:var(--red);font-size:13px;margin:-6px 0 10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{border:0;background:none;border-radius:9px;padding:8px 4px;font-weight:600;font-size:14px;min-height:40px;color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--surf);color:var(--ink);box-shadow:0 1px 3px #0002}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--surf);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
+.chips button[aria-pressed=true]{background:var(--em);color:#fff;border-color:var(--em)}
+.list{display:grid;background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:10px}
+.list>div{padding:12px 14px;border-bottom:1px solid var(--line)}
+.list>div:last-child{border-bottom:0}
+.money{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.scroll{overflow-x:auto;margin-bottom:10px}
+table.tb{border-collapse:collapse;width:100%;font-size:14px}
+.tb th,.tb td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tb th{font-size:13px;color:var(--sub);font-weight:700}
+.tb td.n,.tb th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tb tr.tot td{font-weight:800;border-bottom:0}
+.tb input{min-height:36px;padding:4px 8px;width:80px;text-align:right}
+.slotg{border-collapse:separate;border-spacing:4px;font-size:12.5px}
+.slotg th{font-weight:700;color:var(--sub);padding:2px 4px;white-space:nowrap}
+.slotg td{background:var(--card);border-radius:8px;padding:8px 6px;text-align:center;white-space:nowrap;min-width:64px}
+.slotg td.tk{background:color-mix(in srgb,var(--em) 18%,var(--card));font-weight:700}
+.slotg td.fr{background:none;border:1px dashed var(--line);color:var(--sub)}
+.slotg td.nm{background:none;text-align:left;font-weight:700;min-width:130px}
+.meet{display:flex;gap:8px;margin-top:10px}
+.meet input{min-height:40px;font-size:14px}
+.mlink{font-size:13px;color:var(--sub);word-break:break-all;margin-top:6px}
+.chat{display:grid;gap:8px}
+.msg{max-width:80%;padding:8px 12px;border-radius:14px;font-size:15px}
+.msg.me{justify-self:end;background:var(--em);color:#fff;border-bottom-right-radius:4px}
+.msg.them{background:var(--card);border-bottom-left-radius:4px}
+.msg small{display:block;font-size:12px;opacity:.75}
+.send{display:flex;gap:8px;margin-top:12px}
+.stars button{background:none;border:0;font-size:26px;line-height:1;color:var(--line);padding:2px;min-height:40px}
+.stars button.on{color:var(--gold)}
+.modal{position:absolute;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.web .modal{align-items:center}
+.sheet{background:var(--surf);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 16px 28px;max-height:92%;overflow-y:auto}
+.web .sheet{border-radius:20px}
+.sheet h3{margin:0 0 4px;font-size:20px}
+.steps{display:flex;gap:6px;margin:4px 0 16px}
+.steps i{flex:1;height:5px;border-radius:5px;background:var(--line)}
+.steps i.on{background:var(--gold)}
+.toast{position:absolute;left:16px;right:16px;bottom:84px;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:14px;font-size:14px;z-index:9}
+.login{flex:1;overflow-y:auto;padding:0 20px 24px}
+.web .login{grid-column:1/3;grid-row:1/3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;padding:0 48px 0 0;align-items:center}
+.lhero{background:var(--em);color:#fff;margin:0 -20px 20px;padding:8px 24px 26px;position:relative;overflow:hidden}
+.web .lhero{margin:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:48px}
+.lhero .ar{font-family:Amiri,serif;color:var(--gold);font-size:44px;line-height:1.2;margin-top:12px}
+.web .lhero .ar{font-size:72px}
+.lhero h2{font-size:30px;margin:0;line-height:1.1}
+.web .lhero h2{font-size:44px}
+.lhero p{margin:6px 0 0;color:#cfe3da;font-size:15px;max-width:42ch}
+.dchips{display:flex;flex-wrap:wrap;gap:8px}
+.dchips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:600;min-height:36px}
+.banner{border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+.banner.r{background:color-mix(in srgb,var(--red) 14%,var(--card))}
+.banner.a{background:color-mix(in srgb,var(--amber) 16%,var(--card))}
+.banner.g{background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="geo" width="44" height="44" patternUnits="userSpaceOnUse"><g fill="none" stroke="#D4A62A" stroke-width="1" opacity=".55"><rect x="11" y="11" width="22" height="22"/><rect x="11" y="11" width="22" height="22" transform="rotate(45 22 22)"/><circle cx="22" cy="22" r="4"/><path d="M0 0l6 6M44 0l-6 6M0 44l6-6M44 44l-6-6"/></g></pattern></defs></svg>
+<div class="stage" id="stage">
+  <aside class="side">
+    <div class="mark"><span class="ar">رتّل</span> Rattil</div>
+    <h1>Every role, one shared academy</h1>
+    <p>Sign in as any role. What one role does shows up for the others: book, allot, add a Meet link, join, log, report, pay.</p>
+    <div class="panel"><h3>Demo clock · Pakistan time</h3><div class="clock"><b id="clk"></b><span id="clkl"></span></div><div class="clock" style="margin-top:8px"><button class="pbtn" data-act="clk|-45">−45 min</button><button class="pbtn" data-act="clk|45">+45 min</button><button class="pbtn gold" data-act="nextday">Next day</button></div></div>
+    <div class="panel"><h3>Sign in as</h3><div class="demo" id="demoSide"></div></div>
+    <div class="panel"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><div class="view" role="group" aria-label="Device"><button data-view="phone" aria-pressed="true">Phone</button><button data-view="web" aria-pressed="false">Web</button></div><div class="sync" id="sync"><i></i><span>Saved on this device</span></div></div></div>
+    <p style="font-size:12.5px;color:#a9c3b8">Sample data. Meet links in the demo are placeholders. "Rattil" is a placeholder name.</p>
+  </aside>
+  <div class="device"><div class="screen" id="app"></div></div>
+</div>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const geo='<svg class="geo" aria-hidden="true"><rect width="100%" height="100%" fill="url(#geo)"/></svg>';
+const I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M14 3v5h5"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 15c2 .6 3.4 2.2 4 5"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',inbox:'<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>'};
+const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+const colors=['#0E5A47','#7B4B9E','#B5651D','#1F6FB2','#A33A3A','#3F7D20','#6B5B2E'];
+const avc=n=>colors[[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%colors.length];
+const ini=n=>String(n).replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+const av=(n,sz)=>`<div class="av" style="background:${avc(n)}${sz?`;width:${sz}px;height:${sz}px`:''}">${esc(ini(n))}</div>`;
+const uid=p=>p+Math.random().toString(36).slice(2,8);
+
+/* ---------- time ---------- */
+const tm=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const fmt=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const sk=m=>m<720?m+1440:m; /* shift order: night hours after midnight sort last */
+const OFF={London:-5,Manchester:-5,Birmingham:-5,Leeds:-5,Bradford:-5,Dublin:-5,Cork:-5,Toronto:-10,'New York':-10,'New Jersey':-10,Chicago:-11};
+const CITIES=Object.keys(OFF);
+const loc=(t,city)=>fmt(tm(t)+(OFF[city]??-5)*60);
+const fromLoc=(t,city)=>fmt(tm(t)-(OFF[city]??-5)*60);
+const SL30=['21:00','21:45','22:30','23:15','00:00','00:45','01:30','02:15','03:00','03:45'];
+const SL45=['21:00','22:00','23:00','00:00','01:00','02:00','03:00','04:00'];
+const slotsOf=team=>team.len===45?SL45:SL30;
+const CUR={GBP:'£',USD:'$',EUR:'€',CAD:'C$'};
+const CC={UK:'GBP',Ireland:'EUR',USA:'USD',Canada:'CAD'};
+const COUNTRY_CITIES={UK:['London','Manchester','Birmingham','Leeds','Bradford'],Ireland:['Dublin','Cork'],USA:['New York','New Jersey','Chicago'],Canada:['Toronto']};
+const TOUSD={GBP:1.27,USD:1,EUR:1.08,CAD:.73};
+const money=(c,n)=>(CUR[c]||'')+(Math.round(n*100)/100).toFixed(2).replace(/\.00$/,'');
+
+/* ---------- seed ---------- */
+function seed(){
+ const teams=[
+  {id:'t1',teacher:'Qari Abdul Rehman',qc:'Hamza Saeed',g:'Male',len:30},
+  {id:'t2',teacher:'Ustadha Hafsa Noor',qc:'Sana Malik',g:'Female',len:30},
+  {id:'t3',teacher:'Qari Usman',qc:'Hamza Bashir',g:'Male',len:30},
+  {id:'t4',teacher:'Ustadha Khadija',qc:'Amna Riaz',g:'Female',len:45}];
+ const fam=(id,name,email,country,city,status='Active',extra={})=>({id,name,email,country,city,cur:CC[country],status,overdueDays:0,card:'Visa •••• 4242',cancelling:false,consent:true,joined:'Oct 2026',...extra});
+ const families=[fam('f1','Aisha Khan','parent@demo.rattil.app','UK','London'),fam('f2','Ciara Byrne','byrne@example.com','Ireland','Dublin'),fam('f3','Nadia Siddiqui','siddiqui@example.com','UK','Manchester'),fam('f4','Sadia Hussain','hussain@example.com','UK','Birmingham'),fam('f5','Rukhsana Rahman','rahman@example.com','UK','Leeds','Overdue',{overdueDays:2}),fam('f6','Imran Patel','patel@example.com','Canada','Toronto'),fam('f7','Mona Ali','ali@example.com','USA','New Jersey'),fam('f8','Farhan Chowdhury','chowdhury@example.com','USA','New York'),fam('f9','Mary Walsh','walsh@example.com','Ireland','Cork'),fam('f10','Hina Ali','hina@example.com','UK','Leeds'),fam('f11','Sobia Iqbal','iqbal@example.com','UK','London'),fam('f12','Kamran Hassan','hassan@example.com','Canada','Toronto'),fam('f13','Asif Raza','raza@example.com','UK','Bradford'),fam('f14','Junaid Shah','shah@example.com','UK','London'),fam('f15','Laila Noor','noor@example.com','UK','Birmingham')];
+ const L=(id,famId,name,age,cat,course,len,tg,teamId,slot,status='Active',extra={})=>({id,famId,name,age,cat,course,len,tg,qg:tg,teamId,slot,status,changes:2,makeups:0,rec:false,meet:'',prog:{text:'Started',pct:10},...extra});
+ const learners=[
+  L('l1','f1','Yusuf',9,'Child','Nazra',30,'Male','t1','21:00','Active',{rec:true,meet:'https://meet.google.com/ryt-yusf-khn',prog:{text:'Surah Al-Mulk, ayah 1–12',pct:38}}),
+  L('l2','f1','Maryam',6,'Child','Noorani Qaida',30,'Female','t2','21:45','Active',{changes:1,prog:{text:'Lesson 7: harakat',pct:41}}),
+  L('l3','f1','Aisha',34,'Adult','Tajweed',45,'Female','t4','00:00','Active',{prog:{text:'Noon sakinah rules',pct:55}}),
+  L('l4','f2','Ibrahim',12,'Child','Hifz',30,'Male','t1','21:45','Active',{meet:'https://meet.google.com/ibr-byrn-dub',prog:{text:'Juz 29, page 4',pct:22}}),
+  L('l5','f3','Omar',10,'Child','Tajweed',30,'Male','t1','22:30','Active',{prog:{text:'Qalqalah',pct:30}}),
+  L('l6','f4','Adam',7,'Child','Noorani Qaida',30,'Male','t1','23:15','Active',{prog:{text:'Lesson 12',pct:70}}),
+  L('l7','f5','Musa',11,'Child','Nazra',30,'Male','t1','00:00'),
+  L('l8','f6','Zayd',35,'Adult','Tajweed',30,'Male','t1','01:30'),
+  L('l9','f7','Hamza',13,'Child','Hifz',30,'Male','t1','02:15'),
+  L('l10','f8','Yahya',9,'Child','Nazra',30,'Male','t1','03:00'),
+  L('l11','f9','Fatima',8,'Child','Nazra',30,'Female','t2','21:00','Active',{meet:'https://meet.google.com/fat-wlsh-crk'}),
+  L('l12','f10','Zahra',10,'Child','Noorani Qaida',30,'Female','t2','22:30'),
+  L('l13','f11','Sara',12,'Child','Tajweed',30,'Female','t2','23:15'),
+  L('l14','f12','Noor',9,'Child','Nazra',30,'Female','t2','01:30'),
+  L('l15','f13','Ali',8,'Child','Noorani Qaida',30,'Male','t3','21:00'),
+  L('l16','f14','Bilal',10,'Child','Nazra',30,'Male','t3','23:15'),
+  L('l17','f15','Iman',30,'Adult','Tajweed',45,'Female','t4','21:00'),
+  L('l18','f13','Hassan',8,'Child','Nazra',30,'Male',null,'22:30','Allotting'),
+  L('l19','f2','Khadija',11,'Child','Hifz',30,'Female',null,'00:45','Allotting')];
+ return {v:3,rev:0,day:1,clock:tm('21:42'),teams,families,learners,
+  staff:[{n:'Bilal Ahmed',role:'Coordinator'}],
+  set:{grace:5,notice:12,changes:2,makeups:2,gap:15,video:'meet',sib:10,
+   prices:{GBP:{p30:79,p45:95,fem:8,rec:30},USD:{p30:100,p45:120,fem:10,rec:38},EUR:{p30:92,p45:110,fem:9,rec:35},CAD:{p30:137,p45:165,fem:14,rec:52}}},
+  sess:{l1:{st:'done',att:'Present',min:30,joined:'21:01'},l11:{st:'done',att:'Present',min:30,joined:'21:00'}},
+  logs:[{id:'g1',lid:'l1',by:'Qari Abdul Rehman',what:'Surah Al-Mulk',from:'13',to:'18',mist:'Madd in ayah 15',hw:'Revise ayah 13–18 twice',note:'Achi tilawat. Confident.',st:'pending',day:1}],
+  reports:[
+   {id:'r1',lid:'l1',day:0,date:'Thu 17 Dec',att:'Present',min:30,what:'Surah Al-Mulk, ayah 9–12',note:'Fluent reading. Practise the madd in ayah 11.',hw:'Revise ayah 1–12 twice',by:'Hamza Saeed'},
+   {id:'r2',lid:'l2',day:0,date:'Thu 17 Dec',att:'Present',min:30,what:'Qaida lesson 7, page 18',note:'Maryam recognises all three harakat now.',hw:'Page 18, three times',by:'Sana Malik'},
+   {id:'r3',lid:'l3',day:0,date:'Thu 17 Dec',att:'Late (8 min)',min:37,what:'Ikhfa: 15 letters',note:'Good progress on the nasal sound.',hw:'Recite Al-Kahf 1–5',by:'Amna Riaz'}],
+  chats:{'f1|Qari Abdul Rehman':[{from:'Qari Abdul Rehman',t:'Assalamu alaikum. Yusuf read very well today, maa shaa Allah.',at:'21:32'}],'f1|Sana Malik':[{from:'Sana Malik',t:'Maryam’s class starts at 16:45 London time. See you soon!',at:'21:30'}]},
+  notes:{f1:[{t:'Yusuf’s class ended. Report arrives after QC review.',at:'21:31',u:1},{t:'December invoice paid',at:'1 Dec',u:0}]},
+  requests:[{id:'q1',type:'Makeup',famId:'f2',lid:'l4',detail:'Cancelled Wed with 20 hours notice: book a makeup',st:'Open'}],
+  complaints:[{id:'c1',famId:'f9',teamId:'t2',text:'Class started 6 minutes late on Tuesday',st:'Open'}],
+  ratings:{},absences:{},taughtBase:{'Qari Abdul Rehman':168,'Hamza Saeed':170,'Ustadha Hafsa Noor':160,'Sana Malik':158,'Qari Usman':96,'Hamza Bashir':96,'Ustadha Khadija':60,'Amna Riaz':60},
+  payroll:null,events:[]};
+}
+
+/* ---------- store: localStorage + shared db ---------- */
+const LS='rattil-proto-v3';
+let D=(()=>{try{const j=localStorage.getItem(LS);if(j){const v=JSON.parse(j);if(v&&v.v===3)return v}}catch(e){}return seed()})();
+let docRef=null,online=false;
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}}
+function syncLabel(){const s=document.getElementById('sync');if(!s)return;s.classList.toggle('on',online);s.querySelector('span').textContent=online?'Saved online · shared across devices':'Saved on this device'}
+async function connect(){try{if(!window.claude?.use)return;const db=await window.claude.use('db');if(!db)return;docRef=db.doc('proto/state');docRef.onSnapshot(snap=>{online=true;syncLabel();if(snap.exists){const v=snap.data();if(v&&v.json&&(v.rev||0)>(D.rev||0)){try{const n=JSON.parse(v.json);if(n&&n.v===3){D=n;saveLocal();render()}}catch(e){}}}},()=>{online=false;syncLabel()})}catch(e){online=false;syncLabel()}}
+let pushT;
+function commit(msg){D.rev=(D.rev||0)+1;saveLocal();clearTimeout(pushT);pushT=setTimeout(()=>{if(docRef){docRef.set({json:JSON.stringify(D),rev:D.rev}).catch(()=>{online=false;syncLabel()})}},300);if(msg)toast(msg);else render()}
+
+/* ---------- lookups ---------- */
+const fam=id=>D.families.find(f=>f.id===id);
+const lrn=id=>D.learners.find(l=>l.id===id);
+const team=id=>D.teams.find(t=>t.id===id);
+const teamOfStaff=n=>D.teams.find(t=>t.teacher===n||t.qc===n);
+const famLearners=fid=>D.learners.filter(l=>l.famId===fid);
+const teamLearners=tid=>D.learners.filter(l=>l.teamId===tid).sort((a,b)=>sk(tm(a.slot))-sk(tm(b.slot)));
+const occupied=(tid,slot,except)=>D.learners.some(l=>l.teamId===tid&&l.slot===slot&&l.id!==except&&l.status!=='Cancelled');
+const freeSlots=(t,except)=>slotsOf(t).filter(s=>!occupied(t.id,s,except));
+const famBlocked=f=>f.status==='Suspended';
+function sess(l){return D.sess[l.id]||{st:'scheduled'}}
+function clsState(l){const s=sess(l);if(s.st==='done'||s.st==='cancelled'||s.st==='live')return s.st;const st=sk(tm(l.slot)),now=sk(D.clock);if(now<st-10)return 'upcoming';if(now<st)return 'soon';if(now<st+l.len)return 'due';return 'missed'}
+function price(l){const f=fam(l.famId);const P=D.set.prices[f.cur];const sibs=famLearners(f.id).filter(x=>x.status!=='Cancelled');const idx=sibs.indexOf(l);let p=(l.len===45?P.p45:P.p30)+(l.tg==='Female'?P.fem:0);if(idx>0)p*=1-D.set.sib/100;return p}
+function bill(f){const P=D.set.prices[f.cur];const lines=[];famLearners(f.id).filter(l=>l.status!=='Cancelled').forEach((l,i)=>lines.push({n:l.name,d:`${l.cat}, ${l.len} min, ${l.tg.toLowerCase()} teacher${i>0?`, sibling −${D.set.sib}%`:''}`,p:price(l)}));famLearners(f.id).filter(l=>l.rec&&l.status!=='Cancelled').forEach(l=>lines.push({n:'Recording add-on',d:l.name,p:P.rec}));const sub=lines.reduce((a,b)=>a+b.p,0);const vat=f.cur==='GBP'?sub*0.2:0;return{lines,sub,vat,total:sub+vat}}
+function note(fid,t){(D.notes[fid]=D.notes[fid]||[]).unshift({t,at:fmt(D.clock),u:1})}
+function event(t){D.events.unshift({t,at:`Day ${D.day} ${fmt(D.clock)}`});D.events=D.events.slice(0,40)}
+const dayName=()=>['Fri 18 Dec','Mon 21 Dec','Tue 22 Dec','Wed 23 Dec','Thu 24 Dec','Fri 25 Dec','Mon 28 Dec','Tue 29 Dec'][(D.day-1)%8];
+const MEETRE=/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(\?.*)?$/;
+const fakeMeet=()=>{const r=n=>Array.from({length:n},()=>'abcdefghijkmnopqrstuvwxyz'[Math.floor(Math.random()*25)]).join('');return `https://meet.google.com/${r(3)}-${r(4)}-${r(3)}`};
+
+/* ---------- session (UI only, not shared) ---------- */
+const U={u:null,tab:null,modal:null,toast:null,view:'phone',seg:'Parent',chatWith:null,rpFilter:'all',rpOpen:null,form:null,su:null,err:null};
+const NAV={parent:[['home','Home','home'],['tt','Timetable','cal'],['rp','Reports','doc'],['chat','Chat','chat'],['acc','Account','user']],
+ teacher:[['today','Shift','home'],['st','Students','users'],['log','Log lesson','doc'],['chat','Chat','chat'],['pay','Salary','money']],
+ qc:[['today','Shift','video'],['rep','Reports','doc'],['rev','Reviews','star'],['cmp','Complaints','flag'],['chat','Chat','chat']],
+ coord:[['q','Allot','inbox'],['board','Slots','grid'],['req','Requests','cal'],['due','Payments','money']],
+ admin:[['dash','Dashboard','chart'],['fin','Finance','money'],['staff','Teams','users'],['plans','Pricing','doc'],['set','Settings','gear']]};
+const app=document.getElementById('app');
+function toast(t){U.toast=t;render();clearTimeout(toast.h);toast.h=setTimeout(()=>{U.toast=null;render()},3200)}
+function login(u){U.u=u;U.tab=NAV[u.r][0][0];U.chatWith=null;U.modal=null;U.rpOpen=null;U.su=null;render()}
+function accounts(){const a=[{r:'parent',fid:'f1',name:'Aisha Khan',desc:'Parent · London'}];D.families.filter(f=>f.created).forEach(f=>a.push({r:'parent',fid:f.id,name:f.name,desc:'Parent you created'}));a.push({r:'teacher',name:'Qari Abdul Rehman',desc:'Teacher · team 1'},{r:'qc',name:'Hamza Saeed',desc:'QC · team 1'},{r:'teacher',name:'Ustadha Hafsa Noor',desc:'Teacher · team 2'},{r:'qc',name:'Sana Malik',desc:'QC · team 2'},{r:'coord',name:'Bilal Ahmed',desc:'Coordinator'},{r:'admin',name:'Admin',desc:'Admin'});return a}
+function side(){const ac=accounts();document.getElementById('demoSide').innerHTML=ac.map((a,i)=>`<button data-acc="${i}" aria-current="${!!U.u&&U.u.name===a.name&&U.u.r===a.r}"><span class="dot">${esc(ini(a.name)||'A')}</span><span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span></button>`).join('');
+ document.getElementById('clk').textContent=`${fmt(D.clock)} · ${dayName()}`;document.getElementById('clkl').textContent=`London ${loc(fmt(D.clock),'London')} · New York ${loc(fmt(D.clock),'New York')}`;
+ document.getElementById('stage').classList.toggle('web',U.view==='web');document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===U.view));syncLabel()}
+
+function header(title,sub,extra=''){let bell='';if(U.u.r==='parent'){const n=(D.notes[U.u.fid]||[]).filter(x=>x.u).length;bell=`<button class="out" data-act="notes" aria-label="Notifications">Alerts${n?`<span class="badge">${n}</span>`:''}</button>`}const f=U.u.r==='parent'?fam(U.u.fid):null;const tz=f?f.city:'Lahore';return `<div class="hdr">${geo}<div class="status"><span>${f?loc(fmt(D.clock),f.city):fmt(D.clock)}</span><span>5G ▮▮▮</span></div><div class="top"><div><div class="sub">${esc(sub)}</div><h2>${esc(title)}</h2></div><div class="hbtns">${bell}<button class="out" data-act="logout">Sign out</button></div></div>${extra}</div>`}
+function badges(){const b={};if(U.u.r==='qc'){const t=teamOfStaff(U.u.name);if(t){b.rep=D.logs.filter(g=>g.st==='pending'&&lrn(g.lid)?.teamId===t.id).length;b.cmp=D.complaints.filter(c=>c.teamId===t.id&&c.st==='Open').length}}if(U.u.r==='coord'){b.q=D.learners.filter(l=>l.status==='Allotting').length;b.req=D.requests.filter(r=>r.st==='Open').length;b.due=D.families.filter(f=>f.status!=='Active').length}if(U.u.r==='teacher'){const t=teamOfStaff(U.u.name);if(t)b.log=teamLearners(t.id).filter(l=>sess(l).st==='done'&&!D.logs.some(g=>g.lid===l.id&&g.day===D.day)).length}return b}
+function navbar(){const b=badges();return `<nav class="nav"><div class="brand"><span>رتّل</span>Rattil</div>${NAV[U.u.r].map(([k,l,i])=>`<button data-tab="${k}" aria-current="${U.tab===k}">${ic(i)}${l}${b[k]?`<span class="nb">${b[k]}</span>`:''}</button>`).join('')}</nav>`}
+const body=h=>`<div class="body"><div class="wrap">${h}</div></div>`;
+
+/* ---------- LOGIN ---------- */
+function vLogin(){const ac=accounts();const list=ac.map((a,i)=>[a,i]).filter(([a])=>U.seg==='Parent'?a.r==='parent':U.seg==='Admin'?a.r==='admin':['teacher','qc','coord'].includes(a.r));
+ return `<div class="login"><div class="lhero">${geo}<div class="status" style="padding:6px 0"><span>${loc(fmt(D.clock),'London')}</span><span>5G ▮▮▮</span></div><div class="ar">رتّل</div><h2>Rattil</h2><p>Live 1-on-1 Quran classes for children and adults, with a Teacher and an English-speaking QC in every lesson.</p></div>
+<div style="padding:0 0 12px"><div class="seg" role="group" aria-label="Sign in as">${['Parent','Staff','Admin'].map(x=>`<button data-seg="${x}" aria-pressed="${U.seg===x}">${x}</button>`).join('')}</div>
+<form id="lf"><label class="f">Email<input id="em" type="email" autocomplete="username" placeholder="name@example.com" value="${esc(U.pre||'')}"></label>
+<label class="f">Password<input id="pw" type="password" autocomplete="current-password" placeholder="Password" value="${U.pre?'demo123':''}"></label>${U.err?`<div class="err">${esc(U.err)}</div>`:''}
+<button class="btn full" type="submit">Sign in</button></form>
+${U.seg==='Parent'?'<button class="btn full ghost" style="margin-top:8px" data-act="signup">New parent? Create account</button>':''}
+<hr><div class="t" style="margin-bottom:8px">Demo accounts <span class="small">(password demo123)</span></div>
+<div class="dchips">${list.map(([a,i])=>`<button data-acc="${i}">${esc(a.name)} · ${esc(a.desc)}</button>`).join('')}</div></div></div>`}
+function emailOf(a){if(a.r==='parent')return fam(a.fid).email;return a.name.toLowerCase().replace(/[^a-z]+/g,'.').replace(/^\.|\.$/g,'')+'@staff.rattil.app'}
+
+/* ---------- SIGN UP (creates a real family in shared data) ---------- */
+function vSignup(){const f=U.su,st=f.step;const P=D.set.prices[CC[f.country]];const steps=`<div class="steps">${[1,2,3,4].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`;let h='';
+ if(st===1)h=`<h3>Create your account</h3><p class="m">Step 1 of 4</p>${steps}<label class="f">Your name<input id="su-name" value="${esc(f.name)}"></label><label class="f">Email<input id="su-email" type="email" value="${esc(f.email)}"></label><label class="f">Country<select id="su-country">${Object.keys(CC).map(c=>`<option ${f.country===c?'selected':''}>${c}</option>`).join('')}</select></label><label class="f">City<select id="su-city">${COUNTRY_CITIES[f.country].map(c=>`<option ${f.city===c?'selected':''}>${c}</option>`).join('')}</select></label><p class="small">Prices in ${CC[f.country]}. Password for the demo: demo123.</p>`;
+ if(st===2)h=`<h3>Who is learning?</h3><p class="m">Step 2 of 4 · children or adults, no age limit</p>${steps}${f.ls.map((l,i)=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(l.name)} <span class="pill n">${l.cat}</span></div><div class="m">${esc(l.course)} · ${l.len} min · ${l.tg.toLowerCase()} teacher</div></div><button class="link" data-act="surm|${i}">Remove</button></div></div>`).join('')}
+  <div class="card"><div class="seg">${['Child','Adult'].map(x=>`<button data-suf="cat|${x}" aria-pressed="${f.d.cat===x}">${x}</button>`).join('')}</div><label class="f">Name<input id="sud-name" value="${esc(f.d.name)}"></label><label class="f">Age<input id="sud-age" type="number" min="3" max="99" value="${esc(f.d.age)}"></label><label class="f">Course<select id="sud-course">${['Noorani Qaida','Nazra','Tajweed','Hifz','Islamic Studies'].map(c=>`<option ${f.d.course===c?'selected':''}>${c}</option>`).join('')}</select></label>
+  <div class="t" style="font-size:14px">Class length</div><div class="seg">${[30,45].map(x=>`<button data-suf="len|${x}" aria-pressed="${f.d.len==x}">${x} min · ${money(CC[f.country],x===45?P.p45:P.p30)}</button>`).join('')}</div>
+  <div class="t" style="font-size:14px">Teacher and QC</div><div class="seg">${['Male','Female'].map(x=>`<button data-suf="tg|${x}" aria-pressed="${f.d.tg===x}">${x}${x==='Female'?` +${money(CC[f.country],P.fem)}`:''}</button>`).join('')}</div><button class="btn sm ghost" data-act="suadd">+ Add this learner</button></div>`;
+ if(st===3)h=`<h3>Pick a class time</h3><p class="m">Step 3 of 4 · Mon–Fri, ${esc(f.city)} time. You can change it twice a month.</p>${steps}${f.ls.map((l,i)=>{const opts=prefSlots(l,f.city);return `<label class="f">${esc(l.name)} (${l.len} min, ${l.tg.toLowerCase()} team)<select data-suslot="${i}">${opts.map(o=>`<option value="${o.s}" ${l.slot===o.s?'selected':''} ${o.free?'':'disabled'}>${loc(o.s,f.city)}${o.free?o.free<=1?' · last seat':'':' · full'}</option>`).join('')}</select></label>`}).join('')}`;
+ if(st===4){const cur=CC[f.country];let sub=0;const rows=f.ls.map((l,i)=>{let p=(l.len===45?P.p45:P.p30)+(l.tg==='Female'?P.fem:0);if(i>0)p*=1-D.set.sib/100;sub+=p;return `<div class="row"><span class="grow">${esc(l.name)}<div class="small">${l.len} min, ${loc(l.slot,f.city)} Mon–Fri${i>0?`, sibling −${D.set.sib}%`:''}</div></span><span class="money">${money(cur,p)}</span></div>`}).join('');const vat=cur==='GBP'?sub*0.2:0;
+  h=`<h3>Review and pay</h3><p class="m">Step 4 of 4 · prepaid monthly, cancel online any time</p>${steps}<div class="list">${rows}${vat?`<div class="row"><span class="grow">VAT 20%</span><span class="money">${money(cur,vat)}</span></div>`:''}<div class="row"><b class="grow">Monthly total</b><b class="money">${money(cur,sub+vat)}</b></div><div class="row"><span class="grow">Charged today (pro rata, 10 days left)</span><span class="money">${money(cur,(sub+vat)*10/31)}</span></div></div>
+  <label class="f">Card<input value="4242 4242 4242 4242" inputmode="numeric"></label>
+  <label class="ck"><input type="checkbox" id="ck1" ${f.ck1?'checked':''}><span>I am the parent or guardian and agree to the privacy notice for my children’s data. <span class="small">(required)</span></span></label>
+  <label class="ck"><input type="checkbox" id="ck2" ${f.ck2?'checked':''}><span>Start classes now. If I cancel in the first 14 days, I pay only for classes already taken. <span class="small">(required to start before 14 days)</span></span></label>
+  <p class="small">Renews on the 1st of each month; we remind you 7 days before. No free trial: the first class is an assessment.</p>${U.err?`<div class="err">${esc(U.err)}</div>`:''}`}
+ return `<div class="modal"><div class="sheet">${h}<div class="row" style="margin-top:12px;gap:8px"><button class="btn ghost" data-act="${st===1?'suclose':'suback'}">${st===1?'Cancel':'Back'}</button><button class="btn" style="flex:1" data-act="sunext" ${st===3&&!f.ls.length?'disabled':''}>${st===4?'Pay and finish':'Continue'}</button></div></div></div>`}
+function prefSlots(l,city){const ts=D.teams.filter(t=>t.g===l.tg&&t.len===l.len);const all=[...new Set(ts.flatMap(slotsOf))];const ukLike=(OFF[city]??-5)===-5;return all.filter(s=>ukLike?sk(tm(s))<sk(tm('01:00')):sk(tm(s))>=sk(tm('01:00'))).sort((a,b)=>sk(tm(a))-sk(tm(b))).map(s=>({s,free:ts.filter(t=>slotsOf(t).includes(s)&&!occupied(t.id,s)).length}))}
+function readSu(){const g=id=>document.getElementById(id),f=U.su;if(!f)return;if(g('su-name'))f.name=g('su-name').value;if(g('su-email'))f.email=g('su-email').value.trim();if(g('su-country')){const c=g('su-country').value;if(c!==f.country){f.country=c;f.city=COUNTRY_CITIES[c][0]}else if(g('su-city'))f.city=g('su-city').value}if(g('sud-name'))f.d.name=g('sud-name').value;if(g('sud-age'))f.d.age=g('sud-age').value;if(g('sud-course'))f.d.course=g('sud-course').value;document.querySelectorAll('[data-suslot]').forEach(s=>f.ls[+s.dataset.suslot].slot=s.value);if(g('ck1'))f.ck1=g('ck1').checked;if(g('ck2'))f.ck2=g('ck2').checked}
+
+/* ---------- PARENT ---------- */
+function joinBtn(l,big){const f=fam(l.famId),s=clsState(l);if(l.status==='Allotting')return `<span class="pill a">Waiting for team</span>`;if(famBlocked(f))return `<span class="pill r">Paused · payment</span>`;if(s==='done')return `<span class="pill g">Done</span>`;if(s==='cancelled')return `<span class="pill n">Cancelled</span>`;
+ const open=(s==='soon'||s==='due'||s==='live');if(!l.meet)return open?`<span class="pill a">Waiting for QC link</span>`:`<span class="pill n">Later</span>`;
+ return open?`<a class="btn ${big?'':'sm'} gold" href="${esc(l.meet)}" target="_blank" rel="noopener" data-join="${l.id}">Join now</a>`:`<span class="pill n">Later</span>`}
+function pHome(){const f=fam(U.u.fid),b=bill(f),ls=famLearners(f.id).filter(l=>l.status!=='Cancelled');const nx=ls.filter(l=>l.teamId&&['soon','due','live'].includes(clsState(l))&&!famBlocked(f))[0];
+ return header(`Assalamu alaikum, ${f.name.split(' ')[0]}`,`${dayName()} · ${f.city}`,`<div class="hchips"><span class="pill w">${f.status==='Active'?'Paid until 31 Dec':esc(f.status)}</span><span class="pill w">Next charge ${money(f.cur,b.total)} on 1 Jan</span></div>`)+body(`${banner(f)}
+${nx?`<div class="card now"><div class="row wrapr"><div class="grow"><div class="small">${clsState(nx)==='soon'?'Starting soon':'Class is on now'} · Google Meet</div><div class="t" style="font-size:18px">${esc(nx.name)} · ${esc(nx.course)}</div><div class="m">${esc(team(nx.teamId).teacher)} + ${esc(team(nx.teamId).qc)} (QC)</div></div>${joinBtn(nx,true)}</div><div class="small" style="margin-top:8px">Join with the learner’s name. The QC lets you in.</div></div>`:''}
+<div class="cols"><div><div class="sec">Today <span class="m">${esc(f.city)} time</span></div>
+${ls.map(l=>`<div class="card"><div class="row"><div class="time">${l.teamId?loc(l.slot,f.city):'—'}</div><div class="grow"><div class="t">${esc(l.name)} · ${esc(l.course)}</div><div class="m">${l.teamId?esc(team(l.teamId).teacher)+' · '+l.len+' min':'Coordinator is choosing a team'}${l.status==='Assessment'?' · assessment class':''}</div></div>${joinBtn(l)}</div></div>`).join('')||'<div class="card m">No learners yet.</div>'}</div>
+<div><div class="sec">Progress</div>${ls.map(l=>`<div class="card"><div class="row" style="margin-bottom:8px">${av(l.name,32)}<div class="grow"><div class="t">${esc(l.name)}</div><div class="m">${esc(l.prog.text)}</div></div><b class="money">${l.prog.pct}%</b></div><div class="bar"><i style="width:${l.prog.pct}%"></i></div></div>`).join('')}</div></div>
+<div class="sec">Latest report <button class="link" data-tab="rp">All reports</button></div>${(()=>{const r=D.reports.filter(r=>famLearners(f.id).some(l=>l.id===r.lid)).sort((a,b)=>b.day-a.day)[0];return r?repCard(r):'<div class="card m">Reports appear here after each class.</div>'})()}`)}
+function banner(f){if(f.status==='Overdue')return `<div class="banner a"><b>Payment failed.</b> Day ${f.overdueDays} of ${D.set.grace}. Classes pause after ${D.set.grace} days. <button class="btn sm" style="margin-left:6px" data-act="paynow">Update card and pay</button></div>`;if(f.status==='Suspended')return `<div class="banner r"><b>Classes paused</b> because the payment is overdue. <button class="btn sm" style="margin-left:6px" data-act="paynow">Pay now to resume</button></div>`;if(f.cancelling)return `<div class="banner a">Subscription ends on 31 Dec. <button class="link" data-act="undocancel">Keep subscription</button></div>`;return ''}
+function repCard(r,full){const l=lrn(r.lid);if(!l)return '';const i=D.reports.indexOf(r);return `<div class="card" ${full?'':`data-rp="${i}" style="cursor:pointer"`}><div class="row" style="margin-bottom:6px">${av(l.name,34)}<div class="grow"><div class="t">${esc(l.name)} · ${esc(r.date)}</div><div class="m">${esc(l.course)} · ${r.min} min · QC ${esc(r.by)}</div></div><span class="pill ${String(r.att).startsWith('Present')?'g':'a'}">${esc(r.att)}</span></div><div><b>Covered:</b> ${esc(r.what)}</div><div class="m" style="margin-top:4px">${esc(r.note)}</div><div style="margin-top:6px;font-size:14px"><b>Homework:</b> ${esc(r.hw)}</div></div>`}
+function pTT(){const f=fam(U.u.fid);return header('Timetable',`Mon–Fri · ${f.city} time`)+body(`<div class="cols">${famLearners(f.id).filter(l=>l.status!=='Cancelled').map(l=>`<div class="card"><div class="row">${av(l.name)}<div class="grow"><div class="t">${esc(l.name)}</div><div class="m">${esc(l.course)} · ${l.len} min${l.teamId?' · '+esc(team(l.teamId).teacher):''}</div></div><div class="time">${l.teamId?loc(l.slot,f.city):'—'}</div></div>
+<div class="row" style="margin-top:10px"><span class="m grow">${l.teamId?`Time changes left this month: <b>${l.changes} of ${D.set.changes}</b> · makeup credits: ${l.makeups}`:'Waiting for the Coordinator'}</span><button class="btn sm ghost" data-act="chg|${l.id}" ${l.teamId?'':'disabled'}>Change time</button></div></div>`).join('')}</div>
+<div class="card"><div class="t">Need to miss a class?</div><div class="m">Cancel ${D.set.notice}+ hours before to get a makeup credit (max ${D.set.makeups} a month). Later cancellations count as taken.</div><button class="btn sm ghost" style="margin-top:10px" data-act="cancelcls">Cancel a class</button></div>`)}
+function pRP(){const f=fam(U.u.fid);const ls=famLearners(f.id);if(U.rpOpen!==null&&D.reports[U.rpOpen]){return header('Daily report','Sent by the QC after class')+body(`<button class="link" data-act="rpback">‹ All reports</button>${repCard(D.reports[U.rpOpen],true)}`)}
+ const fl=U.rpFilter;const list=D.reports.filter(r=>ls.some(l=>l.id===r.lid)&&(fl==='all'||r.lid===fl)).sort((a,b)=>b.day-a.day);
+ return header('Reports','Daily after each class · monthly on the 31st')+body(`<div class="chips">${[['all','All'],...ls.map(l=>[l.id,l.name])].map(([k,n])=>`<button data-rpf="${k}" aria-pressed="${fl===k}">${esc(n)}</button>`).join('')}</div>
+<div class="card" style="background:color-mix(in srgb,var(--gold) 14%,var(--card))"><div class="t">December monthly report</div><div class="m">Sent automatically on 31 Dec: attendance, lessons, Teacher and QC remarks, January goals.</div></div><div class="cols">${list.map(r=>repCard(r)).join('')||'<div class="card m">No reports yet.</div>'}</div>`)}
+function threadsFor(){if(U.u.r==='parent'){const ts=[...new Set(famLearners(U.u.fid).filter(l=>l.teamId).flatMap(l=>[team(l.teamId).teacher,team(l.teamId).qc]))];return ts.map(s=>({key:`${U.u.fid}|${s}`,title:s}))}const t=teamOfStaff(U.u.name);if(!t)return[];const fams=[...new Set(teamLearners(t.id).map(l=>l.famId))];return fams.map(fid=>({key:`${fid}|${U.u.name}`,title:`${fam(fid).name} (${famLearners(fid).filter(l=>l.teamId===t.id).map(l=>l.name).join(', ')})`}))}
+function vChat(){const th=threadsFor();if(U.chatWith){const t=th.find(x=>x.key===U.chatWith)||{key:U.chatWith,title:''};const c=D.chats[t.key]||[];const me=U.u.r==='parent'?'p':U.u.name;return header('Chat',t.title)+body(`<button class="link" data-act="chatback">‹ All chats</button><div class="chat" style="margin-top:12px">${c.map(m=>`<div class="msg ${m.from===me?'me':'them'}">${esc(m.t)}<small>${m.from==='p'?'Parent':esc(m.from)} · ${esc(m.at)}</small></div>`).join('')||'<div class="m">No messages yet. Say salaam.</div>'}</div><form class="send" id="sf"><input id="mi" placeholder="Write a message" aria-label="Message" autocomplete="off"><button class="btn" type="submit">Send</button></form><p class="small">Messages stay in the app; no phone numbers are shared. Admin can review chats.</p>`)}
+ return header('Chat',U.u.r==='parent'?'Your learners’ Teachers and QCs':'Parents of your learners')+body(`<div class="list">${th.map(t=>{const c=D.chats[t.key]||[];const last=c[c.length-1];return `<div class="row" data-chat="${esc(t.key)}" style="cursor:pointer">${av(t.title)}<div class="grow"><div class="t">${esc(t.title)}</div><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last?esc(last.t):'No messages yet'}</div></div><span class="small">${last?esc(last.at):''}</span></div>`}).join('')||'<div class="m">No chats yet.</div>'}</div>`)}
+function pAcc(){const f=fam(U.u.fid),b=bill(f);return header('Account',`${f.name} · ${f.city} · ${f.cur}`)+body(`${banner(f)}<div class="cols"><div>
+<div class="sec">Learners <button class="link" data-act="add">+ Add learner</button></div>
+<div class="list">${famLearners(f.id).filter(l=>l.status!=='Cancelled').map(l=>`<div class="row">${av(l.name)}<div class="grow"><div class="t">${esc(l.name)} <span class="pill n">${l.cat}</span></div><div class="m">${esc(l.course)} · ${l.len} min · ${l.tg.toLowerCase()} team · ${esc(l.status)}</div></div></div>`).join('')}</div>
+<div class="sec">Recording add-on <span class="m">${money(f.cur,D.set.prices[f.cur].rec)} / learner / month</span></div>
+<div class="list">${famLearners(f.id).filter(l=>l.status!=='Cancelled').map(l=>`<div class="row"><span class="grow">${esc(l.name)}<div class="small">Kept 30 days · bought on the website, not in the iPhone app</div></span><button class="btn sm ${l.rec?'':'ghost'}" data-act="rec|${l.id}">${l.rec?'On':'Add'}</button></div>`).join('')}</div>
+<div class="sec">Help</div><div class="list"><div class="row" data-act="complain" style="cursor:pointer"><span class="grow">Raise a complaint</span><span class="m">›</span></div><div class="row"><span class="grow">Policies</span><span class="small">${D.set.notice}h notice · ${D.set.makeups} makeups · ${D.set.grace}-day grace</span></div></div></div>
+<div><div class="sec">Billing <span class="pill ${f.status==='Active'?'g':'r'}">${esc(f.status)}</span></div>
+<div class="list">${b.lines.map(x=>`<div class="row"><div class="grow"><div class="t" style="font-weight:600">${esc(x.n)}</div><div class="small">${esc(x.d)}</div></div><div class="money">${money(f.cur,x.p)}</div></div>`).join('')}${b.vat?`<div class="row"><span class="grow">VAT 20%</span><span class="money">${money(f.cur,b.vat)}</span></div>`:''}<div class="row"><b class="grow">Monthly total, prepaid</b><b class="money">${money(f.cur,b.total)}</b></div></div>
+<div class="list"><div class="row"><span class="grow">Card</span><span class="m">${esc(f.card)} · Stripe</span></div><div class="row"><span class="grow">Invoice Dec 2026</span><span class="pill ${f.status==='Active'?'g':'r'}">${f.status==='Active'?'Paid 1 Dec':'Unpaid'}</span></div></div>
+${f.cancelling?'<button class="btn full ghost" data-act="undocancel">Keep my subscription</button>':'<button class="btn full ghost" data-act="cancelsub">Cancel subscription</button>'}<p class="small">Cancelling takes two taps and ends at the end of the paid month.</p></div></div>`)}
+
+/* ---------- TEACHER + QC shift ---------- */
+function shiftCards(t,role){const ls=teamLearners(t.id).filter(l=>l.status!=='Allotting'&&l.status!=='Cancelled');const sl=slotsOf(t);let out='',brk=false;
+ sl.forEach(s=>{if(!brk&&sk(tm(s))>=sk(tm('01:30'))){brk=true;out+=`<div class="small" style="margin:-2px 0 10px">Prayer and rest break · then North America</div>`}const l=ls.find(x=>x.slot===s);
+  if(!l){out+=`<div class="card" style="background:none;border:1px dashed var(--line)"><div class="row"><div class="time">${s}</div><div class="grow m">Free seat</div></div></div>`;return}
+  const f=fam(l.famId),cs=clsState(l),se=sess(l),blocked=famBlocked(f);const cls=cs==='live'||cs==='soon'||cs==='due'?'now':(blocked||cs==='cancelled'?'dim':'');
+  let act='';
+  if(blocked)act=`<span class="pill r">Paused · payment</span>`;else if(cs==='done')act=`<span class="pill g">Done · ${esc(se.att||'')}</span>`;else if(cs==='cancelled')act=`<span class="pill n">Cancelled</span>`;
+  else if(role==='qc'){act=cs==='live'?`<button class="btn sm red" data-act="end|${l.id}">End class</button>`:`<button class="btn sm gold" data-act="start|${l.id}" ${l.meet?'':'disabled'}>Start class</button>`}
+  else act=l.meet&&(cs==='live'||cs==='soon'||cs==='due')?`<a class="btn sm gold" href="${esc(l.meet)}" target="_blank" rel="noopener">Join Meet</a>`:cs==='live'?'<span class="pill a">Live</span>':'<span class="pill n">'+(cs==='missed'?'Not started':'Upcoming')+'</span>';
+  out+=`<div class="card ${cls}"><div class="row"><div><div class="time">${s}</div><div class="small">${loc(s,f.city)} ${esc(f.city)}</div></div><div class="grow"><div class="t">${esc(l.name)} ${l.status==='Assessment'?'<span class="pill a">Assessment</span>':''}</div><div class="m">${esc(l.course)} · ${l.len} min · ${esc(l.prog.text)}</div></div>${act}</div>`;
+  if(role==='qc'&&!blocked&&cs!=='done'&&cs!=='cancelled'){out+=l.meet?`<div class="mlink">Meet link: <a href="${esc(l.meet)}" target="_blank" rel="noopener">${esc(l.meet)}</a> · <button class="link" data-act="clearmeet|${l.id}">Change</button></div>${cs==='live'?`<div class="small" style="margin-top:6px">Admit only <b>${esc(l.name)}</b> when they knock. Joined via app: ${esc(se.joined||'not yet')}</div><div class="row wrapr" style="margin-top:8px;gap:6px">${['Present','Late','Absent'].map(a=>`<button class="btn sm ${se.att===a?'':'ghost'}" data-act="att|${l.id}|${a}">${a}</button>`).join('')}</div>`:''}`
+   :`<div class="meet"><a class="btn sm ghost" href="https://meet.google.com/new" target="_blank" rel="noopener">Open Google Meet</a><button class="btn sm ghost" data-act="autolink|${l.id}">Create automatically</button></div><form class="meet" data-meetform="${l.id}"><input placeholder="Paste meet.google.com link" aria-label="Meet link for ${esc(l.name)}" id="ml-${l.id}"><button class="btn sm" type="submit">Save</button></form>${U.err&&U.errFor===l.id?`<div class="err" style="margin-top:6px">${esc(U.err)}</div>`:''}`}
+  out+='</div>'});return out}
+function staffShift(role){const t=teamOfStaff(U.u.name);if(!t)return header('Shift','')+body('<div class="card m">No team yet.</div>');const ls=teamLearners(t.id).filter(l=>l.status!=='Allotting');const done=ls.filter(l=>sess(l).st==='done').length;
+ return header('Tonight’s shift',`${dayName()} · ${slotsOf(t)[0]}–${fmt(tm(slotsOf(t).at(-1))+t.len)} Pakistan time`,`<div class="hchips"><span class="pill w">${ls.length} of ${slotsOf(t).length} seats</span><span class="pill w">${role==='qc'?'Teacher: '+esc(t.teacher):'QC: '+esc(t.qc)}</span><span class="pill w">${done} done</span></div>`)+body(`${role==='qc'?'<div class="banner g"><b>Google Meet flow:</b> open Google Meet, create the meeting, paste the link here once per learner (it repeats every day), then Start class. The parent gets a Join now button.</div>':''}${shiftCards(t,role)}`)}
+function tSt(){const t=teamOfStaff(U.u.name);return header('My students',`${t?teamLearners(t.id).length:0} learners · QC ${t?esc(t.qc):''}`)+body(`<div class="list">${t?teamLearners(t.id).map(l=>`<div class="row">${av(l.name)}<div class="grow"><div class="t">${esc(l.name)}${l.cat==='Adult'?' (adult)':''}</div><div class="m">${esc(l.course)} · ${l.slot} PKT (${loc(l.slot,fam(l.famId).city)} ${esc(fam(l.famId).city)})</div><div class="small">${esc(l.prog.text)} · ${l.prog.pct}%</div></div></div>`).join(''):''}</div><p class="small">Teachers see names and progress only. Parent contact details and billing stay hidden.</p>`)}
+function tLog(){const t=teamOfStaff(U.u.name);const ls=t?teamLearners(t.id).filter(l=>l.status!=='Allotting'):[];const todo=ls.filter(l=>sess(l).st==='done'&&!D.logs.some(g=>g.lid===l.id&&g.day===D.day));const sel=U.logFor||todo[0]?.id||ls[0]?.id;const mine=D.logs.filter(g=>g.by===U.u.name&&g.day===D.day);
+ return header('Log lesson','Goes to the QC, who sends the daily report')+body(`${todo.length?`<div class="banner a">${todo.length} finished class${todo.length>1?'es':''} to log: ${todo.map(l=>esc(l.name)).join(', ')}</div>`:''}<div class="cols"><form id="lgf">
+<label class="f">Learner<select id="lg-s">${ls.map(l=>`<option value="${l.id}" ${l.id===sel?'selected':''}>${esc(l.name)} · ${l.slot}</option>`).join('')}</select></label>
+<label class="f">Surah or lesson<input id="lg-w" value="Surah Al-Mulk" required></label>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f">From ayah / page<input id="lg-f" inputmode="numeric" value="19"></label><label class="f">To ayah / page<input id="lg-t" inputmode="numeric" value="24"></label></div>
+<label class="f">Mistakes to revise<input id="lg-m" value="Ghunnah in ayah 21"></label>
+<label class="f">Homework<input id="lg-h" value="Revise twice before next class"></label>
+<label class="f">Progress after this lesson (%)<input id="lg-p" type="number" min="0" max="100" value="${lrn(sel)?.prog.pct??0}"></label>
+<label class="f">Notes (Urdu or English, QC translates)<textarea id="lg-n">Achi tilawat.</textarea></label>
+<button class="btn full" type="submit">Save and send to QC</button></form>
+<div><div class="sec">Logged tonight</div>${mine.length?`<div class="list">${mine.map(g=>`<div><div class="row"><b class="grow">${esc(lrn(g.lid)?.name)}</b><span class="pill ${g.st==='sent'?'g':'a'}">${g.st==='sent'?'Report sent':'With QC'}</span></div><div class="m">${esc(g.what)} ${esc(g.from)}–${esc(g.to)}</div></div>`).join('')}</div>`:'<div class="card m">Nothing logged yet tonight.</div>'}</div></div>`)}
+function tPay(){const p=payFor(U.u.name);return header('Salary · December','$250 a month (about Rs 69,900)')+body(`<div class="kpis"><div class="kpi"><b>Rs ${p.base.toLocaleString('en')}</b><span>Monthly salary</span></div><div class="kpi"><b>${p.taught}</b><span>Classes taught this month</span></div><div class="kpi"><b>${p.abs}</b><span>Absences without makeup</span></div><div class="kpi"><b>Rs ${p.pay.toLocaleString('en')}</b><span>Expected pay</span></div></div><p class="small" style="margin-top:10px">Each absence without a makeup deducts Rs ${p.per.toLocaleString('en')} (salary ÷ 220 classes). Learner no-shows are still paid. ${D.payroll===`m${D.day}`||D.payroll?'Admin has approved this month.':'Admin approves on the 31st.'}</p>`)}
+function payFor(n){const base=69900,per=Math.round(base/220);const t=teamOfStaff(n);const today=t?teamLearners(t.id).filter(l=>sess(l).st==='done').length:0;const abs=D.absences[n]||0;return{base,per,taught:(D.taughtBase[n]||0)+today,abs,pay:base-abs*per}}
+
+/* ---------- QC other tabs ---------- */
+function qRep(){const t=teamOfStaff(U.u.name);const p=t?D.logs.filter(g=>g.st==='pending'&&lrn(g.lid)?.teamId===t.id):[];return header('Daily reports','Check the Teacher’s log, write the English note, send')+body(p.length?p.map(g=>{const l=lrn(g.lid);const se=D.sess[l.id]||{};return `<div class="card"><div class="row">${av(l.name,34)}<div class="grow"><div class="t">${esc(l.name)} · ${esc(fam(l.famId).name)}</div><div class="m">${esc(g.what)} ${esc(g.from)}–${esc(g.to)} · ${se.min||l.len} min · ${esc(se.att||'Present')}</div></div></div><div class="small" style="margin:8px 0 4px">Teacher wrote: ${esc(g.note)} · Mistakes: ${esc(g.mist)} · Homework: ${esc(g.hw)}</div><label class="f" style="margin:0 0 8px">Note to parent (English)<textarea id="qn-${g.id}">${esc(defaultNote(g,l))}</textarea></label><button class="btn sm" data-act="sendrep|${g.id}">Send to parent</button></div>`}).join(''):'<div class="card m">No reports waiting. Logs from your Teacher appear here.</div>')}
+function defaultNote(g,l){return `${l.name} read ${g.what} ${g.from}–${g.to} today. Focus for next time: ${g.mist}.`}
+function qRev(){const t=teamOfStaff(U.u.name);const done=t?teamLearners(t.id).filter(l=>sess(l).st==='done'):[];return header('Class reviews',`Rate tonight’s classes for ${t?esc(t.teacher):''}`)+body(done.length?done.map(l=>{const k=`${D.day}|${l.id}`;return `<div class="card"><div class="t">${esc(l.name)} · ${l.slot}</div><div class="stars" role="group" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button aria-label="${n} stars" class="${(D.ratings[k]||0)>=n?'on':''}" data-act="star|${k}|${n}">★</button>`).join('')}</div></div>`}).join(''):'<div class="card m">Finished classes appear here to rate.</div>')}
+function qCmp(){const t=teamOfStaff(U.u.name);const cs=t?D.complaints.filter(c=>c.teamId===t.id):[];return header('Complaints','Resolve, or escalate to Admin')+body(cs.map(c=>`<div class="card"><div class="row"><div class="grow"><div class="t">${esc(fam(c.famId)?.name)}</div><div class="m">${esc(c.text)}</div></div><span class="pill ${c.st==='Open'?'a':c.st==='Escalated'?'r':'g'}">${c.st}</span></div>${c.st==='Open'?`<div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" data-act="cmp|${c.id}|Resolved">Mark resolved</button><button class="btn sm ghost" data-act="cmp|${c.id}|Escalated">Escalate</button></div>`:''}</div>`).join('')||'<div class="card m">No complaints. </div>')}
+
+/* ---------- COORDINATOR ---------- */
+function suggestTeams(l){return D.teams.filter(t=>t.g===l.tg&&t.len===l.len).map(t=>{const free=freeSlots(t,l.id);const slot=free.includes(l.slot)?l.slot:free.sort((a,b)=>Math.abs(sk(tm(a))-sk(tm(l.slot)))-Math.abs(sk(tm(b))-sk(tm(l.slot))))[0];return{t,slot,load:teamLearners(t.id).length,exact:free.includes(l.slot)}}).filter(x=>x.slot).sort((a,b)=>(b.exact-a.exact)||(a.load-b.load))}
+function cQ(){const q=D.learners.filter(l=>l.status==='Allotting');return header('Allotment queue','New learners waiting for a team')+body(q.length?q.map(l=>{const f=fam(l.famId);const sg=suggestTeams(l);return `<div class="card"><div class="row">${av(l.name)}<div class="grow"><div class="t">${esc(l.name)}, ${esc(l.age)} · ${esc(f.name)}</div><div class="m">${esc(l.course)} · ${l.len} min · ${l.tg.toLowerCase()} team · prefers ${loc(l.slot,f.city)} ${esc(f.city)} (${l.slot} PKT)</div></div><span class="pill ${f.status==='Active'?'g':'r'}">${f.status==='Active'?'Paid':esc(f.status)}</span></div>
+${sg.length?`<div class="list" style="margin-top:10px">${sg.map(s=>`<div class="row"><div class="grow"><div class="t" style="font-weight:600">${esc(s.t.teacher)} + ${esc(s.t.qc)}</div><div class="small">${s.exact?'Preferred time free':'Nearest free: '+loc(s.slot,f.city)+' '+esc(f.city)} · ${s.load} learners</div></div><button class="btn sm" data-act="allot|${l.id}|${s.t.id}|${s.slot}">Confirm</button></div>`).join('')}</div>`:`<div class="banner r" style="margin-top:10px">No ${l.tg.toLowerCase()} ${l.len}-min team has a free seat. Open a new team in Admin → Teams.</div>`}</div>`}).join(''):'<div class="card m">Queue is empty.</div>')}
+function cBoard(){const ts=D.teams;const cols=SL30;return header('Slot board','Teams × tonight’s slots · Pakistan time')+body(`<div class="scroll"><table class="slotg"><thead><tr><th style="text-align:left">Team</th>${cols.map(s=>`<th>${s}</th>`).join('')}</tr></thead><tbody>${ts.map(t=>`<tr><td class="nm">${esc(t.teacher.split(' ').slice(-2).join(' '))} + ${esc(t.qc.split(' ')[0])}${t.len===45?' (45)':''}</td>${cols.map(s=>{if(!slotsOf(t).includes(s))return '<td class="fr">·</td>';const l=D.learners.find(x=>x.teamId===t.id&&x.slot===s&&x.status!=='Cancelled');return l?`<td class="tk">${esc(l.name)}</td>`:'<td class="fr">Free</td>'}).join('')}</tr>`).join('')}</tbody></table></div>
+${(()=>{const seats=ts.reduce((a,t)=>a+slotsOf(t).length,0);const used=D.learners.filter(l=>l.teamId&&l.status!=='Cancelled').length;return `<div class="kpis"><div class="kpi"><b>${seats-used}</b><span>Free seats</span></div><div class="kpi"><b>${Math.round(used/seats*100)}%</b><span>Seats filled</span></div><div class="kpi"><b>${D.learners.filter(l=>l.status==='Allotting').length}</b><span>Waiting for a team</span></div><div class="kpi"><b>${ts.length}</b><span>Teams</span></div></div>`})()}
+<p class="small">45-min teams use hourly slots (· = no slot at that time). Open a new team when seats are over 90% full.</p><div class="sec">Recent activity</div><div class="list">${D.events.slice(0,8).map(e=>`<div class="row"><span class="grow">${esc(e.t)}</span><span class="small">${esc(e.at)}</span></div>`).join('')||'<div class="m">No activity yet.</div>'}</div>`)}
+function cReq(){const rs=D.requests.filter(r=>r.st==='Open');const canc=D.families.filter(f=>f.cancelling);return header('Requests','Time changes over the limit, makeups, cancellations')+body(rs.map(r=>{const l=lrn(r.lid);return `<div class="card"><span class="pill n">${esc(r.type)}</span><div class="t" style="margin-top:6px">${esc(fam(r.famId)?.name)} · ${esc(l?.name)}</div><div class="m">${esc(r.detail)}</div><div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" data-act="req|${r.id}|ok">Approve</button><button class="btn sm ghost" data-act="req|${r.id}|no">Decline</button></div></div>`}).join('')+(canc.length?`<div class="sec">Cancelling at end of month</div><div class="list">${canc.map(f=>`<div class="row"><span class="grow">${esc(f.name)}</span><span class="small">Win-back call suggested</span></div>`).join('')}</div>`:'')||'<div class="card m">No open requests.</div>')}
+function cDue(){const due=D.families.filter(f=>f.status!=='Active');const act=D.families.filter(f=>f.status==='Active');return header('Payments',`Classes pause after ${D.set.grace} days overdue`)+body(`${due.map(f=>`<div class="card ${f.status==='Suspended'?'bad':''}"><div class="row"><div class="grow"><div class="t">${esc(f.name)}</div><div class="m">${esc(f.city)} · ${money(f.cur,bill(f).total)} due</div></div><span class="pill ${f.status==='Suspended'?'r':'a'}">${f.status==='Suspended'?'Classes paused':`Day ${f.overdueDays} of ${D.set.grace}`}</span></div><div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" data-act="remind|${f.id}">Send reminder</button><button class="btn sm ghost" data-act="markpaid|${f.id}">Mark paid</button></div></div>`).join('')||'<div class="card m">No overdue families.</div>'}
+<div class="sec">Test the flow</div><div class="card"><label class="f">Simulate a failed renewal for<select id="failfam">${act.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></label><button class="btn sm ghost" data-act="failpay">Fail payment</button><p class="small">Use Next day in the demo clock to count grace days.</p></div>`)}
+
+/* ---------- ADMIN ---------- */
+function stats(){const act=D.learners.filter(l=>l.teamId&&l.status!=='Cancelled'&&l.status!=='Allotting');let rev=0;D.families.forEach(f=>{if(f.status!=='Cancelled'){const b=bill(f);rev+=b.sub*TOUSD[f.cur]}});const seats=D.teams.reduce((a,t)=>a+slotsOf(t).length,0);const done=act.filter(l=>sess(l).st==='done');const pres=done.filter(l=>String(sess(l).att).startsWith('Present')||sess(l).att==='Late').length;return{act,rev,seats,fill:Math.round(D.learners.filter(l=>l.teamId).length/seats*100),done:done.length,att:done.length?Math.round(pres/done.length*100):0,over:D.families.filter(f=>f.status!=='Active').length,esc:D.complaints.filter(c=>c.st==='Escalated')}}
+function aDash(){const s=stats();return header('Dashboard','Live data from this demo academy')+body(`<div class="kpis"><div class="kpi"><b>${s.act.length}</b><span>Learners in classes</span></div><div class="kpi"><b>$${Math.round(s.rev).toLocaleString('en')}</b><span>Monthly revenue (USD, before VAT)</span></div><div class="kpi"><b>${s.fill}%</b><span>Seats filled</span></div><div class="kpi"><b>${s.done}</b><span>Classes done today</span></div><div class="kpi"><b>${s.att}%</b><span>Attendance today</span></div><div class="kpi"><b>${s.over}</b><span>Families overdue</span></div></div>
+${s.esc.length?`<div class="sec">Escalated complaints</div>${s.esc.map(c=>`<div class="card bad"><div class="t">${esc(fam(c.famId)?.name)}</div><div class="m">${esc(c.text)}</div><button class="btn sm" style="margin-top:8px" data-act="cmp|${c.id}|Resolved">Close</button></div>`).join('')}`:''}
+<div class="sec">Activity across roles</div><div class="list">${D.events.slice(0,10).map(e=>`<div class="row"><span class="grow">${esc(e.t)}</span><span class="small">${esc(e.at)}</span></div>`).join('')||'<div class="m">Do something in another role and it shows here.</div>'}</div>`)}
+function aFin(){const s=stats();const teams=D.teams.length;const sal=teams*500*1.1,meet=teams*7,fixed=1000+250+150+150+500+800;const fees=s.rev*0.065;const cost=sal+meet+fixed+fees;const rows=[['Revenue (before VAT)',s.rev],['Teacher + QC salaries ('+teams+' teams × $500, +10% cover)',-sal],['Google Workspace for QCs ('+teams+' × $7)',-meet],['Fixed: management, coordinator, hosting, software, DevOps, developer',-fixed],['Payment fees and refunds (6.5%)',-fees]];
+ return header('Finance','This demo academy, per month')+body(`<div class="kpis"><div class="kpi"><b>$${Math.round(s.rev).toLocaleString('en')}</b><span>Revenue</span></div><div class="kpi"><b>$${Math.round(cost).toLocaleString('en')}</b><span>Costs</span></div><div class="kpi"><b>${s.rev-cost<0?'−':''}$${Math.abs(Math.round(s.rev-cost)).toLocaleString('en')}</b><span>Profit</span></div></div>
+<div class="scroll" style="margin-top:12px"><table class="tb"><thead><tr><th>Line</th><th class="n">USD</th></tr></thead><tbody>${rows.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${v<0?'−':''}$${Math.abs(Math.round(v)).toLocaleString('en')}</td></tr>`).join('')}<tr class="tot"><td>Profit</td><td class="n">${s.rev-cost<0?'−':''}$${Math.abs(Math.round(s.rev-cost)).toLocaleString('en')}</td></tr></tbody></table></div>
+<p class="small">A ${D.learners.length}-learner demo loses money: fixed costs need about 150+ learners. The financial model shows the 1,000-learner view. UK revenue excludes the 20% VAT you collect.</p>
+<div class="sec">Payroll · December</div><div class="scroll"><table class="tb"><thead><tr><th>Staff</th><th class="n">Taught</th><th class="n">Absences</th><th class="n">Pay (Rs)</th></tr></thead><tbody>${D.teams.flatMap(t=>[t.teacher,t.qc]).map(n=>{const p=payFor(n);return `<tr><td>${esc(n)}</td><td class="n">${p.taught}</td><td class="n">${p.abs}</td><td class="n">${p.pay.toLocaleString('en')}</td></tr>`}).join('')}</tbody></table></div><button class="btn full" data-act="payroll" ${D.payroll?'disabled':''}>${D.payroll?'Approved · bank file ready':'Approve payroll'}</button>`)}
+function aStaff(){return header('Teams','Fixed Teacher + QC pairs')+body(`<button class="btn" style="margin-bottom:12px" data-act="addteam">+ Add a team</button><div class="scroll"><table class="tb"><thead><tr><th>Teacher</th><th>QC</th><th>Type</th><th class="n">Seats</th><th class="n">Avg rating</th></tr></thead><tbody>${D.teams.map(t=>{const rs=Object.entries(D.ratings).filter(([k])=>lrn(k.split('|')[1])?.teamId===t.id).map(([,v])=>v);return `<tr><td>${esc(t.teacher)}</td><td>${esc(t.qc)}</td><td>${t.g} · ${t.len} min</td><td class="n">${teamLearners(t.id).length} / ${slotsOf(t).length}</td><td class="n">${rs.length?(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1):'—'}</td></tr>`}).join('')}</tbody></table></div><p class="small">Hiring checks: ID, references, teaching test, Pakistani police character certificate, safeguarding training.</p>`)}
+function aPlans(){const P=D.set.prices;return header('Pricing','5 days a week · prepaid monthly')+body(`<div class="scroll"><table class="tb"><thead><tr><th>Currency</th><th class="n">30 min</th><th class="n">45 min</th><th class="n">Female +</th><th class="n">Recording</th></tr></thead><tbody>${Object.keys(P).map(c=>`<tr><td>${c}${c==='GBP'?' + VAT':''}</td>${['p30','p45','fem','rec'].map(k=>`<td class="n"><input type="number" id="pr-${c}-${k}" value="${P[c][k]}" aria-label="${c} ${k}"></td>`).join('')}</tr>`).join('')}</tbody></table></div><label class="f">Sibling discount (% from the 2nd learner)<input id="s-sib" type="number" value="${D.set.sib}"></label><button class="btn full" data-act="saveprice">Save prices</button><p class="small">Parents see new prices on their next invoice, with 30 days’ notice.</p>`)}
+function aSet(){const s=D.set;const f=(k,l)=>`<label class="f">${l}<input id="s-${k}" type="number" value="${s[k]}"></label>`;return header('Settings','Rules for every family and team')+body(`<div class="sec">Classes</div><div class="cols"><label class="f">Video<select id="s-video"><option value="meet" ${s.video==='meet'?'selected':''}>Google Meet, link added by the QC</option><option value="builtin" disabled>Built-in video (Phase 2)</option></select></label>${f('gap','Gap between classes (minutes)')}</div><div class="sec">Families</div><div class="cols">${f('grace','Payment grace period (days)')}${f('notice','Cancellation notice for makeup (hours)')}${f('changes','Time changes per month')}${f('makeups','Makeup credits per month')}</div><button class="btn full" data-act="saveset">Save settings</button><div class="sec">Demo data</div><div class="card"><div class="m">Everything you do is saved. Reset puts the demo academy back to its starting state for everyone.</div><button class="btn sm red" style="margin-top:10px" data-act="reset">Reset demo data</button></div>`)}
+
+/* ---------- MODALS ---------- */
+function mChange(){const l=lrn(U.modal.id),f=fam(l.famId),t=team(l.teamId);const free=freeSlots(t,l.id).filter(s=>s!==l.slot&&((OFF[f.city]??-5)===-5?sk(tm(s))<sk(tm('01:00')):sk(tm(s))>=sk(tm('01:00'))));return sheet(`<h3>Change ${esc(l.name)}’s time</h3><p class="m" style="margin-top:0">${l.changes>0?`${l.changes} of ${D.set.changes} changes left this month. Applies to all remaining classes.`:'You have used your changes this month. Pick a time and the Coordinator will decide.'}</p><div class="list">${free.map(s=>`<div class="row"><div class="time">${loc(s,f.city)}</div><span class="grow m">${esc(t.teacher)} · free seat</span><button class="btn sm" data-act="pick|${l.id}|${s}">${l.changes>0?'Choose':'Request'}</button></div>`).join('')||'<div class="m">No free seats with this team in your evening. Ask the Coordinator.</div>'}</div>`)}
+function sheet(h){return `<div class="modal" data-act="close"><div class="sheet" data-stop="1">${h}<button class="btn full ghost" style="margin-top:12px" data-act="close">Close</button></div></div>`}
+function mAdd(){const f=fam(U.u.fid),F=U.form,P=D.set.prices[f.cur];const p=(F.len===45?P.p45:P.p30)+(F.tg==='Female'?P.fem:0);const disc=famLearners(f.id).length?p*D.set.sib/100:0;const opts=prefSlots(F,f.city);return sheet(`<h3>Add learner</h3><p class="m" style="margin-top:0">Paid today pro rata; the Coordinator then picks a team.</p><div class="seg">${['Child','Adult'].map(x=>`<button data-fv="cat|${x}" aria-pressed="${F.cat===x}">${x}</button>`).join('')}</div><label class="f">Name<input id="f-name" value="${esc(F.name)}"></label><label class="f">Age<input id="f-age" type="number" value="${esc(F.age)}"></label><label class="f">Course<select id="f-course">${['Noorani Qaida','Nazra','Tajweed','Hifz','Islamic Studies'].map(c=>`<option ${F.course===c?'selected':''}>${c}</option>`).join('')}</select></label><div class="t" style="font-size:14px;margin-bottom:4px">Class length</div><div class="seg">${[30,45].map(x=>`<button data-fv="len|${x}" aria-pressed="${F.len==x}">${x} min · ${money(f.cur,x===45?P.p45:P.p30)}</button>`).join('')}</div><div class="t" style="font-size:14px;margin-bottom:4px">Teacher and QC</div><div class="seg">${['Male','Female'].map(x=>`<button data-fv="tg|${x}" aria-pressed="${F.tg===x}">${x}${x==='Female'?` +${money(f.cur,P.fem)}`:''}</button>`).join('')}</div><label class="f">Preferred time (${esc(f.city)}, Mon–Fri)<select id="f-slot">${opts.map(o=>`<option value="${o.s}" ${F.slot===o.s?'selected':''} ${o.free?'':'disabled'}>${loc(o.s,f.city)}${o.free?'':' · full'}</option>`).join('')}</select></label><div class="card"><div class="row"><span class="grow">Monthly price</span><span class="money">${money(f.cur,p)}</span></div>${disc?`<div class="row"><span class="grow">Sibling discount</span><span class="money">−${money(f.cur,disc)}</span></div>`:''}</div>${U.err?`<div class="err">${esc(U.err)}</div>`:''}<button class="btn full" data-act="addsave">Pay and add learner</button>`)}
+function mCancel(){const f=fam(U.u.fid);const ls=famLearners(f.id).filter(l=>l.teamId);return sheet(`<h3>Cancel a class</h3><p class="m" style="margin-top:0">${D.set.notice}+ hours’ notice gives a makeup credit.</p><label class="f">Learner<select id="cc-l">${ls.map(l=>`<option value="${l.id}">${esc(l.name)} · ${loc(l.slot,f.city)}</option>`).join('')}</select></label><label class="f">Which class<select id="cc-d"><option value="today">Today</option><option value="tomorrow">Next class day</option></select></label><label class="f">Reason (optional)<input id="cc-r" placeholder="e.g. family event"></label><button class="btn full" data-act="cancelgo">Cancel class</button>`)}
+function mNotes(){const n=D.notes[U.u.fid]||[];return sheet(`<h3>Notifications</h3><div class="list" style="margin-top:12px">${n.map(x=>`<div class="row"><span class="grow">${x.u?'<b>':''}${esc(x.t)}${x.u?'</b>':''}</span><span class="small">${esc(x.at)}</span></div>`).join('')||'<div class="m">Nothing yet.</div>'}</div>`)}
+function mText(title,label,act){return sheet(`<h3>${title}</h3><label class="f" style="margin-top:12px">${label}<textarea id="mt"></textarea></label>${U.err?`<div class="err">${esc(U.err)}</div>`:''}<button class="btn full" data-act="${act}">Send</button>`)}
+function mTeam(){return sheet(`<h3>Add a team</h3><p class="m" style="margin-top:0">One Teacher and one QC, paired for every class.</p><label class="f">Teacher name<input id="nt-t" value="Qari Faisal Karim"></label><label class="f">QC name<input id="nt-q" value="Usama Tariq"></label><label class="f">Gender<select id="nt-g"><option>Male</option><option>Female</option></select></label><label class="f">Class length<select id="nt-l"><option value="30">30 min (10 seats)</option><option value="45">45 min (8 seats)</option></select></label><button class="btn full" data-act="teamsave">Create team and logins</button>`)}
+function mCancelSub(){const f=fam(U.u.fid);return sheet(`<h3>Cancel subscription?</h3><p class="m">Classes continue until 31 Dec, then stop. You won’t be charged on 1 Jan. You can keep the subscription any time before then.</p><button class="btn full red" data-act="cancelsubgo">Yes, cancel at end of month</button>`)}
+
+const VIEWS={parent:{home:pHome,tt:pTT,rp:pRP,chat:vChat,acc:pAcc},teacher:{today:()=>staffShift('t'),st:tSt,log:tLog,chat:vChat,pay:tPay},qc:{today:()=>staffShift('qc'),rep:qRep,rev:qRev,cmp:qCmp,chat:vChat},coord:{q:cQ,board:cBoard,req:cReq,due:cDue},admin:{dash:aDash,fin:aFin,staff:aStaff,plans:aPlans,set:aSet}};
+
+function render(){let h;const b=app.querySelector('.body'),sc=b?b.scrollTop:0,sh=app.querySelector('.sheet'),ssc=sh?sh.scrollTop:0;const keepKey=U.tab+'|'+(U.u?.name||'');
+ if(!U.u){h=vLogin();if(U.su)h+=vSignup()}else{h=VIEWS[U.u.r][U.tab]()+navbar();const m=U.modal?.k;if(m==='chg')h+=mChange();if(m==='add')h+=mAdd();if(m==='cancel')h+=mCancel();if(m==='notes')h+=mNotes();if(m==='complain')h+=mText('Raise a complaint','What happened? Your QC replies within 24 hours.','cmpsend');if(m==='team')h+=mTeam();if(m==='cancelsub')h+=mCancelSub()}
+ if(U.toast)h+=`<div class="toast" role="status">${esc(U.toast)}</div>`;const fe=document.activeElement;const fid=fe&&fe.id&&app.contains(fe)?fe.id:null;const fv=fid?fe.value:null;app.innerHTML=h;
+ if(render.last===keepKey){const nb=app.querySelector('.body');if(nb)nb.scrollTop=sc;const ns=app.querySelector('.sheet');if(ns)ns.scrollTop=ssc}render.last=keepKey;if(fid){const n=document.getElementById(fid);if(n){if(fv!=null&&n.value!==fv&&n.tagName!=='SELECT')n.value=fv;n.focus()}}side()}
+
+function readForm(){const g=id=>document.getElementById(id),F=U.form;if(!F)return;if(g('f-name'))F.name=g('f-name').value;if(g('f-age'))F.age=g('f-age').value;if(g('f-course'))F.course=g('f-course').value;if(g('f-slot'))F.slot=g('f-slot').value}
+
+/* ---------- actions ---------- */
+function act(a,t,e){const[k,x,y,z]=a.split('|');const me=U.u;
+ switch(k){
+ case 'close':if(t.tagName==='BUTTON'||e.target===t){U.modal=null;U.err=null;render()}return;
+ case 'clk':D.clock=((D.clock+Number(x))%1440+1440)%1440;commit();return;
+ case 'nextday':{D.day++;D.clock=tm('21:00');D.sess={};D.families.forEach(f=>{if(f.status==='Overdue'||f.status==='Suspended'){f.overdueDays++;if(f.overdueDays>D.set.grace&&f.status!=='Suspended'){f.status='Suspended';note(f.id,'Classes paused: payment overdue');event(`${f.name}: classes paused after ${D.set.grace} days overdue`)}}});D.learners.forEach(l=>{if(l.status==='Assessment'&&D.reports.some(r=>r.lid===l.id))l.status='Active'});event('New day started');commit('New day: shift starts at 21:00. Overdue counters moved on by a day.');return}
+ case 'logout':U.u=null;U.modal=null;render();return;
+ case 'signup':U.su={step:1,name:'Fatima Ali',email:'fatima'+Math.floor(Math.random()*900+100)+'@example.com',country:'UK',city:'London',ls:[],d:{cat:'Child',name:'Zainab',age:'7',course:'Noorani Qaida',len:30,tg:'Female'},ck1:false,ck2:false};U.err=null;render();return;
+ case 'suclose':U.su=null;U.err=null;render();return;
+ case 'suback':readSu();U.su.step--;U.err=null;render();return;
+ case 'surm':readSu();U.su.ls.splice(+x,1);render();return;
+ case 'suadd':{readSu();const f=U.su;if(!f.d.name.trim()){U.err='Enter a name';render();return}const o=prefSlots(f.d,f.city).find(s=>s.free);f.ls.push({...f.d,name:f.d.name.trim(),slot:o?o.s:'21:00'});f.d={...f.d,name:''};render();return}
+ case 'sunext':{readSu();const f=U.su;U.err=null;if(f.step===1){if(!f.name.trim()||!/^\S+@\S+\.\S+$/.test(f.email)){U.err='Enter your name and a valid email';render();return}if(D.families.some(x=>x.email.toLowerCase()===f.email.toLowerCase())){U.err='That email already has an account';render();return}}
+  if(f.step===2&&f.d.name.trim()&&!f.ls.length){const o=prefSlots(f.d,f.city).find(s=>s.free);f.ls.push({...f.d,name:f.d.name.trim(),slot:o?o.s:'21:00'})}if(f.step===2&&!f.ls.length){U.err='Add at least one learner';render();return}
+  if(f.step<4){f.step++;render();return}if(!f.ck1){U.err='Please confirm the privacy and consent box';render();return}if(!f.ck2){U.err='Tick the box to start before the 14-day cooling-off period ends';render();return}
+  const fid=uid('f');D.families.push({id:fid,name:f.name.trim(),email:f.email,country:f.country,city:f.city,cur:CC[f.country],status:'Active',overdueDays:0,card:'Visa •••• 4242',cancelling:false,consent:true,created:true,joined:'Dec 2026'});
+  f.ls.forEach(l=>D.learners.push({id:uid('l'),famId:fid,name:l.name,age:l.age,cat:l.cat,course:l.course,len:l.len,tg:l.tg,qg:l.tg,teamId:null,slot:l.slot,status:'Allotting',changes:D.set.changes,makeups:0,rec:false,meet:'',prog:{text:'Assessment class first',pct:0}}));
+  note(fid,'Welcome! Payment received. The Coordinator will confirm a team for each learner.');event(`New family ${f.name} paid for ${f.ls.length} learner(s): waiting for allotment`);U.su=null;U.u={r:'parent',fid,name:f.name};U.tab='home';commit('Account created and paid. The Coordinator now sees your learners in the allotment queue.');return}
+ case 'notes':U.modal={k:'notes'};(D.notes[me.fid]||[]).forEach(n=>n.u=0);commit();return;
+ case 'paynow':{const f=fam(me.fid);f.status='Active';f.overdueDays=0;note(f.id,'Payment received. Classes are active.');event(`${f.name} paid: classes active again`);commit('Payment received. Classes are active again.');return}
+ case 'undocancel':{const f=fam(me.fid);f.cancelling=false;event(`${f.name} kept their subscription`);commit('Your subscription continues.');return}
+ case 'cancelsub':U.modal={k:'cancelsub'};render();return;
+ case 'cancelsubgo':{const f=fam(me.fid);f.cancelling=true;U.modal=null;note(f.id,'Subscription ends on 31 Dec. Confirmation sent by email.');event(`${f.name} cancelled: ends 31 Dec`);commit('Cancelled. Classes continue until 31 Dec; no charge on 1 Jan.');return}
+ case 'rec':{const l=lrn(x);l.rec=!l.rec;event(`${fam(l.famId).name}: recording ${l.rec?'added':'removed'} for ${l.name}`);commit(l.rec?`Recording added for ${l.name}. Classes show a Recording sign to everyone.`:`Recording removed for ${l.name} from next month.`);return}
+ case 'complain':U.modal={k:'complain'};U.err=null;render();return;
+ case 'cmpsend':{const v=document.getElementById('mt').value.trim();if(!v){U.err='Please describe what happened';render();return}const tl=famLearners(me.fid).find(l=>l.teamId);D.complaints.unshift({id:uid('c'),famId:me.fid,teamId:tl?tl.teamId:'t1',text:v,st:'Open'});U.modal=null;U.err=null;event(`Complaint from ${fam(me.fid).name}`);commit('Complaint sent to your QC. They reply within 24 hours.');return}
+ case 'chg':U.modal={k:'chg',id:x};render();return;
+ case 'pick':{const l=lrn(x),f=fam(l.famId);if(occupied(l.teamId,y,l.id)){toast('That seat was just taken. Pick another time.');return}U.modal=null;if(l.changes>0){const old=loc(l.slot,f.city);l.slot=y;l.changes--;note(f.id,`${l.name} moves from ${old} to ${loc(y,f.city)}`);event(`${f.name}: ${l.name} moved to ${y} PKT`);commit(`${l.name} moves from ${old} to ${loc(y,f.city)} for the rest of the month. Teacher and QC see it now.`)}else{D.requests.unshift({id:uid('q'),type:'Time change',famId:f.id,lid:l.id,to:y,detail:`Extra change: ${loc(l.slot,f.city)} → ${loc(y,f.city)} ${f.city}`,st:'Open'});event(`${f.name}: extra time change requested for ${l.name}`);commit('Request sent to the Coordinator.')}return}
+ case 'cancelcls':U.modal={k:'cancel'};render();return;
+ case 'cancelgo':{const l=lrn(document.getElementById('cc-l').value),d=document.getElementById('cc-d').value,f=fam(l.famId);const hrs=(d==='today'?(sk(tm(l.slot))-sk(D.clock)):(sk(tm(l.slot))-sk(D.clock)+1440))/60;U.modal=null;let msg;
+  if(d==='today'&&hrs<=0){toast('That class has already started.');return}
+  if(hrs>=D.set.notice&&l.makeups<D.set.makeups){l.makeups++;D.requests.unshift({id:uid('q'),type:'Makeup',famId:f.id,lid:l.id,detail:`Cancelled with ${Math.floor(hrs)} hours notice: book a makeup`,st:'Open'});msg=`Cancelled with ${Math.floor(hrs)} hours’ notice. Makeup credit added; the Coordinator will book it.`}else{msg=hrs<D.set.notice?`Cancelled with ${Math.max(0,Math.floor(hrs))} hours’ notice (under ${D.set.notice}): the class counts as taken.`:'Cancelled. No makeup credits left this month.'}
+  if(d==='today')D.sess[l.id]={st:'cancelled'};event(`${f.name}: ${l.name}’s class cancelled (${d})`);commit(msg);return}
+ case 'add':{const f=fam(me.fid);U.form={cat:'Child',name:'',age:'8',course:'Noorani Qaida',len:30,tg:'Male',slot:''};const o=prefSlots(U.form,f.city).find(s=>s.free);U.form.slot=o?o.s:'21:00';U.modal={k:'add'};U.err=null;render();return}
+ case 'addsave':{readForm();const F=U.form;if(!F.name.trim()){U.err='Please enter a name';render();return}D.learners.push({id:uid('l'),famId:me.fid,name:F.name.trim(),age:F.age,cat:F.cat,course:F.course,len:F.len,tg:F.tg,qg:F.tg,teamId:null,slot:F.slot,status:'Allotting',changes:D.set.changes,makeups:0,rec:false,meet:'',prog:{text:'Assessment class first',pct:0}});U.modal=null;U.err=null;event(`${fam(me.fid).name} added ${F.name.trim()}: waiting for allotment`);commit(`${F.name.trim()} added and paid pro rata. The Coordinator now sees them in the queue.`);return}
+ case 'rpback':U.rpOpen=null;render();return;
+ case 'chatback':U.chatWith=null;render();return;
+ /* QC + teacher */
+ case 'autolink':{const l=lrn(x);l.meet=fakeMeet();U.err=null;event(`${me.name} created a Meet link for ${l.name}`);commit('Meet link created (in the real app the Meet API does this). The parent will see Join now.');return}
+ case 'clearmeet':{const l=lrn(x);l.meet='';commit();return}
+ case 'start':{const l=lrn(x);if(!l.meet){toast('Add the Meet link first.');return}D.sess[l.id]={...sess(l),st:'live',started:fmt(D.clock)};note(l.famId,`${l.name}’s class has started. Tap Join now.`);event(`${me.name} started ${l.name}’s class`);commit(`Class started. ${fam(l.famId).name} sees Join now.`);return}
+ case 'att':{const l=lrn(x);D.sess[l.id]={...sess(l),att:y};commit();return}
+ case 'end':{const l=lrn(x),t=team(l.teamId),s=sess(l);const att=s.att||(s.joined?'Present':'Absent');D.sess[l.id]={...s,st:'done',att,min:att==='Absent'?0:l.len};note(l.famId,`${l.name}’s class ended (${att}). The report arrives after QC review.`);event(`${l.name}’s class done (${att}): waiting for ${t.teacher}’s lesson log`);commit(`Class ended: ${l.name} marked ${att}. ${t.teacher} is asked to log the lesson.`);return}
+ case 'sendrep':{const g=D.logs.find(q=>q.id===x),l=lrn(g.lid),s=D.sess[l.id]||{};const txt=document.getElementById('qn-'+g.id)?.value.trim()||defaultNote(g,l);g.st='sent';D.reports.push({id:uid('r'),lid:l.id,day:D.day,date:dayName(),att:s.att||'Present',min:s.min||l.len,what:`${g.what}, ${g.from}–${g.to}`,note:txt,hw:g.hw,by:me.name});if(l.status==='Assessment')l.status='Active';note(l.famId,`Daily report for ${l.name} is ready`);event(`${me.name} sent ${l.name}’s daily report`);commit(`Report sent. ${fam(l.famId).name} sees it now.`);return}
+ case 'star':{D.ratings[x+'|'+y]=Number(z);commit();return}
+ case 'cmp':{const c=D.complaints.find(q=>q.id===x);c.st=y;note(c.famId,y==='Resolved'?'Your complaint was resolved':'Your complaint was passed to the Admin team');event(`Complaint from ${fam(c.famId)?.name}: ${y.toLowerCase()}`);commit(y==='Resolved'?'Resolved. The family is notified.':'Escalated to Admin.');return}
+ /* coordinator */
+ case 'allot':{const l=lrn(x),t=team(y),f=fam(l.famId);if(occupied(y,z,l.id)){toast('That seat was just taken. Refresh the suggestions.');return}l.teamId=y;l.slot=z;l.status='Assessment';note(f.id,`${l.name} joins ${t.teacher} at ${loc(z,f.city)} ${f.city}. The first class is an assessment.`);event(`${l.name} allotted to ${t.teacher} + ${t.qc} at ${z} PKT`);commit(`${l.name} allotted. The family, Teacher and QC see it now.`);return}
+ case 'req':{const r=D.requests.find(q=>q.id===x),l=lrn(r.lid),f=fam(r.famId);r.st=y==='ok'?'Approved':'Declined';if(y==='ok'&&r.type==='Time change'&&r.to){if(occupied(l.teamId,r.to,l.id)){r.st='Open';toast('That seat is now taken. Decline or ask the family for another time.');return}l.slot=r.to}note(f.id,`${r.type} request ${r.st.toLowerCase()}${r.type==='Makeup'&&y==='ok'?': makeup booked for Saturday 11:00':''}`);event(`${r.type} for ${f.name} ${r.st.toLowerCase()}`);commit(`${r.type} ${r.st.toLowerCase()}. The family is notified.`);return}
+ case 'remind':{const f=fam(x);note(f.id,'Reminder: please update your card to keep classes running');event(`Payment reminder sent to ${f.name}`);commit(`Reminder sent to ${f.name} by push and email.`);return}
+ case 'markpaid':{const f=fam(x);f.status='Active';f.overdueDays=0;note(f.id,'Payment received. Classes are active.');event(`${f.name} marked paid`);commit(`${f.name} is active again.`);return}
+ case 'failpay':{const f=fam(document.getElementById('failfam').value);if(!f)return;f.status='Overdue';f.overdueDays=1;note(f.id,'Your payment failed. Please update your card within 5 days.');event(`Renewal failed for ${f.name}: day 1 of ${D.set.grace}`);commit(`${f.name} is now overdue. Sign in as that parent to see the banner.`);return}
+ /* admin */
+ case 'payroll':D.payroll=true;event('December payroll approved');commit('Payroll approved. Bank file ready.');return;
+ case 'addteam':U.modal={k:'team'};render();return;
+ case 'teamsave':{const g=id=>document.getElementById(id).value.trim();if(!g('nt-t')||!g('nt-q')){toast('Enter both names');return}D.teams.push({id:uid('t'),teacher:g('nt-t'),qc:g('nt-q'),g:document.getElementById('nt-g').value,len:Number(document.getElementById('nt-l').value)});U.modal=null;event(`New team: ${g('nt-t')} + ${g('nt-q')}`);commit('Team created. The Coordinator can allot learners to it now.');return}
+ case 'saveprice':{Object.keys(D.set.prices).forEach(c=>['p30','p45','fem','rec'].forEach(k=>{const v=Number(document.getElementById(`pr-${c}-${k}`).value);if(v>=0)D.set.prices[c][k]=v}));D.set.sib=Math.max(0,Math.min(50,Number(document.getElementById('s-sib').value)||0));event('Prices updated');commit('Prices saved. Bills everywhere use them now.');return}
+ case 'saveset':{['grace','notice','changes','makeups','gap'].forEach(k=>{const v=Number(document.getElementById('s-'+k).value);if(v>=0)D.set[k]=v});event('Settings updated');commit('Settings saved for every family and team.');return}
+ case 'reset':{const keep=U.view;D=seed();D.rev=Date.now();U.u={r:'admin',name:'Admin'};U.tab='set';U.view=keep;commit('Demo data reset.');return}
+ }
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act],[data-view],[data-acc],[data-seg],[data-tab],[data-chat],[data-rp],[data-rpf],[data-join],[data-suf],[data-fv]');if(!t)return;const d=t.dataset;
+ if(d.join){const l=lrn(d.join);D.sess[l.id]={...sess(l),joined:fmt(D.clock)};if(clsState(l)!=='live'&&clsState(l)!=='done')D.sess[l.id].early=true;const late=sk(D.clock)-sk(tm(l.slot))>=10;D.sess[l.id].att=late?'Late':'Present';event(`${l.name} joined Meet from the app at ${fmt(D.clock)}`);saveLocal();commit();return}
+ if(d.view){U.view=d.view;render();return}
+ if(d.acc){const a=accounts()[+d.acc];if(!a)return;U.pre=null;U.err=null;login(a);return}
+ if(d.seg){U.seg=d.seg;U.err=null;render();return}
+ if(d.tab){U.tab=d.tab;U.chatWith=null;U.modal=null;U.rpOpen=null;render();return}
+ if(d.chat){U.chatWith=d.chat;render();return}
+ if(d.rp){U.rpOpen=+d.rp;render();return}
+ if(d.rpf){U.rpFilter=d.rpf;render();return}
+ if(d.suf){readSu();const[k,v]=d.suf.split('|');U.su.d[k]=k==='len'?+v:v;render();return}
+ if(d.fv){readForm();const[k,v]=d.fv.split('|');U.form[k]=k==='len'?+v:v;const o=prefSlots(U.form,fam(U.u.fid).city).find(s=>s.free);if(o&&!prefSlots(U.form,fam(U.u.fid).city).some(s=>s.s===U.form.slot&&s.free))U.form.slot=o.s;render();return}
+ if(d.act){if(d.act==='close'&&t.dataset.stop)return;if(t.closest('[data-stop]')&&d.act==='close'&&t.tagName!=='BUTTON')return;act(d.act,t,e)}
+});
+document.addEventListener('change',e=>{if(e.target.id==='su-country'){readSu();render()}if(e.target.id==='lg-s'){U.logFor=e.target.value;render()}if(e.target.id==='f-slot'||e.target.id==='f-course')readForm()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+ if(f.id==='lf'){const em=document.getElementById('em').value.trim().toLowerCase(),pw=document.getElementById('pw').value;const a=accounts().find(x=>emailOf(x).toLowerCase()===em);if(!a||pw!=='demo123'){U.err='Email or password not recognised. Use a demo account below (password demo123).';render();return}U.err=null;login(a);return}
+ if(f.id==='sf'){const v=document.getElementById('mi').value.trim();if(!v)return;(D.chats[U.chatWith]=D.chats[U.chatWith]||[]).push({from:U.u.r==='parent'?'p':U.u.name,t:v,at:fmt(D.clock)});const fid=U.chatWith.split('|')[0];if(U.u.r!=='parent')note(fid,`New message from ${U.u.name}`);document.getElementById('mi').value='';commit();return}
+ if(f.id==='lgf'){const g=k=>document.getElementById('lg-'+k).value.trim();const l=lrn(g('s'));if(!g('w')){toast('Enter the surah or lesson');return}D.logs.unshift({id:uid('g'),lid:l.id,by:U.u.name,what:g('w'),from:g('f'),to:g('t'),mist:g('m')||'none',hw:g('h')||'Revise today’s lesson',note:g('n'),st:'pending',day:D.day});const p=Math.max(0,Math.min(100,Number(g('p'))||l.prog.pct));l.prog={text:`${g('w')} ${g('f')}–${g('t')}`,pct:p};U.logFor=null;event(`${U.u.name} logged ${l.name}’s lesson: with QC ${team(l.teamId).qc}`);commit(`Saved. ${team(l.teamId).qc} sees it under Reports.`);return}
+ if(f.dataset.meetform){const id=f.dataset.meetform,v=document.getElementById('ml-'+id).value.trim();if(!MEETRE.test(v)){U.err='Paste a Google Meet link like https://meet.google.com/abc-defg-hij';U.errFor=id;render();return}U.err=null;const l=lrn(id);l.meet=v;event(`${U.u.name} added the Meet link for ${l.name}`);commit(`Meet link saved for ${l.name}. It repeats every day; the parent sees Join now at class time.`);return}
+});
+window.addEventListener('storage',e=>{if(e.key===LS&&e.newValue){try{const n=JSON.parse(e.newValue);if(n.v===3&&(n.rev||0)>(D.rev||0)){D=n;render()}}catch(x){}}});
+render();connect();
+}
+</script>
+</body>
+</html>

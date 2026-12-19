@@ -1,0 +1,53 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/class_item.dart';
+import '../data/classes_repository.dart';
+
+/// Today's classes in the user's local time, with one action per card
+/// (Join for parents, Start for teachers, Report for QC).
+class TodayClassesList extends ConsumerWidget {
+  const TodayClassesList({super.key, required this.actionLabel, this.onAction});
+  final String actionLabel;
+  final void Function(BuildContext context, ClassItem item)? onAction;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final classes = ref.watch(todayClassesProvider);
+    final time = DateFormat.jm();
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(todayClassesProvider.future),
+      child: classes.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
+        data: (items) => items.isEmpty
+            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No classes today'))])
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, i) {
+                  final c = items[i];
+                  return Card(
+                    child: ListTile(
+                      title: Text(c.studentName),
+                      subtitle: Text('${c.course} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}'),
+                      trailing: FilledButton(
+                        onPressed: onAction == null ? null : () => onAction!(context, c),
+                        child: Text(actionLabel),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    );
+  }
+}
+
+void showVideoComingSoon(BuildContext context, ClassItem item) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Video class for ${item.studentName} arrives with LiveKit')),
+  );
+}

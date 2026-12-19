@@ -1,0 +1,187 @@
+-- Access-rule check. Runs inside one transaction and rolls everything back.
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_check.sql
+-- Any failed rule stops the script with an error.
+begin;
+
+-- ---------------------------------------------------------------- fixtures (as owner)
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'parent.a@test', '{"full_name":"Parent A"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'parent.b@test', '{"full_name":"Parent B"}'),
+  ('00000000-0000-0000-0000-000000000011', 't1@test', '{"full_name":"Teacher 1"}'),
+  ('00000000-0000-0000-0000-000000000012', 'q1@test', '{"full_name":"QC 1"}'),
+  ('00000000-0000-0000-0000-000000000021', 't2@test', '{"full_name":"Teacher 2"}'),
+  ('00000000-0000-0000-0000-000000000022', 'q2@test', '{"full_name":"QC 2"}'),
+  ('00000000-0000-0000-0000-0000000000c0', 'coord@test', '{"full_name":"Coord"}');
+
+do $$ begin
+  assert (select count(*) from public.profiles where role = 'parent') = 7, 'sign-up trigger makes every new user a parent';
+end $$;
+
+update public.profiles set role = 'teacher' where id in ('00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000021');
+update public.profiles set role = 'qc' where id in ('00000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000022');
+update public.profiles set role = 'coordinator' where id = '00000000-0000-0000-0000-0000000000c0';
+
+insert into public.private_contacts (user_id, phone) values
+  ('00000000-0000-0000-0000-00000000000a', '+44 7000 000001');
+
+insert into public.staff_profiles (user_id, gender) values
+  ('00000000-0000-0000-0000-000000000011', 'male'), ('00000000-0000-0000-0000-000000000012', 'male'),
+  ('00000000-0000-0000-0000-000000000021', 'female'), ('00000000-0000-0000-0000-000000000022', 'female');
+
+insert into public.teams (id, name, teacher_id, qc_id) values
+  ('00000000-0000-0000-0000-0000000000f1', 'Team 1', '00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000012'),
+  ('00000000-0000-0000-0000-0000000000f2', 'Team 2', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
+
+insert into public.families (id, parent_id, country, currency) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a', 'GB', 'GBP'),
+  ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b', 'US', 'USD');
+
+insert into public.students (id, family_id, full_name, category, course) values
+  ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a1', 'Aisha', 'child', 'nazra'),
+  ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b1', 'Bilal', 'child', 'tajweed');
+
+insert into public.subscriptions (id, family_id, status) values
+  ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a1', 'active');
+insert into public.payments (subscription_id, amount_cents, currency, status) values
+  ('00000000-0000-0000-0000-0000000000a3', 8000, 'GBP', 'paid');
+
+insert into public.enrollments (id, student_id, plan_id, team_id, teacher_gender, qc_gender, start_date, status)
+select '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000a2', id,
+       '00000000-0000-0000-0000-0000000000f1', 'male', 'male', '2027-01-01', 'active'
+from public.plans limit 1;
+insert into public.enrollments (id, student_id, plan_id, team_id, teacher_gender, qc_gender, start_date, status)
+select '00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-0000000000b2', id,
+       '00000000-0000-0000-0000-0000000000f2', 'female', 'female', '2027-01-01', 'active'
+from public.plans limit 1;
+
+insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at) values
+  ('00000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000f1', '2027-01-04 16:00Z', '2027-01-04 16:30Z'),
+  ('00000000-0000-0000-0000-0000000000b5', '00000000-0000-0000-0000-0000000000b4', '00000000-0000-0000-0000-0000000000f2', '2027-01-04 16:00Z', '2027-01-04 16:30Z');
+
+insert into public.daily_reports (session_id, qc_notes) values
+  ('00000000-0000-0000-0000-0000000000a5', 'draft, not sent');
+insert into public.recordings (session_id, storage_key, expires_at) values
+  ('00000000-0000-0000-0000-0000000000a5', 'rec/a5.mp4', '2027-02-04');
+
+-- No double booking: a second class for Team 1 at the same time must fail.
+do $$ begin
+  begin
+    insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at) values
+      ('00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000f1', '2027-01-04 16:15Z', '2027-01-04 16:45Z');
+    raise exception 'FAIL: overlapping class for one team was allowed';
+  exception when exclusion_violation then null;
+  end;
+end $$;
+
+-- ---------------------------------------------------------------- as Parent A
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+
+do $$ begin
+  assert (select count(*) from public.students) = 1, 'parent sees only own learner';
+  assert (select full_name from public.students) = 'Aisha', 'parent sees own learner';
+  assert (select count(*) from public.families) = 1, 'parent sees only own family';
+  assert (select count(*) from public.class_sessions) = 1, 'parent sees only own classes';
+  assert (select count(*) from public.payments) = 1, 'parent sees own payments';
+  assert (select count(*) from public.daily_reports) = 0, 'parent cannot see unsent report';
+  assert (select count(*) from public.recordings) = 1, 'parent sees own recording';
+  assert (select count(*) from public.profiles where full_name = 'Teacher 1') = 1, 'parent sees own teacher name';
+  assert (select count(*) from public.profiles where full_name = 'Teacher 2') = 0, 'parent cannot see other teams';
+  assert (select count(*) from public.profiles where full_name = 'Parent B') = 0, 'parent cannot see other parents';
+end $$;
+
+do $$ begin
+  begin
+    update public.profiles set role = 'admin' where id = auth.uid();
+    raise exception 'FAIL: parent changed own role';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_set_role(auth.uid(), 'admin');
+    raise exception 'FAIL: parent called admin_set_role';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.students (family_id, full_name, category, course)
+    values ('00000000-0000-0000-0000-0000000000b1', 'Intruder', 'child', 'nazra');
+    raise exception 'FAIL: parent added a learner to another family';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Time changes: 2 a month allowed, the 3rd is refused.
+insert into public.time_changes (enrollment_id, to_slot_id, month)
+select '00000000-0000-0000-0000-0000000000a4', id, '2027-01-01' from public.slots limit 2;
+do $$ begin
+  begin
+    insert into public.time_changes (enrollment_id, to_slot_id, month)
+    select '00000000-0000-0000-0000-0000000000a4', id, '2027-01-01' from public.slots limit 1;
+    raise exception 'FAIL: third time change in a month was allowed';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+end $$;
+
+-- ---------------------------------------------------------------- as Teacher 1
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
+
+do $$ begin
+  assert (select count(*) from public.students) = 1, 'teacher sees only team learners';
+  assert (select full_name from public.students) = 'Aisha', 'teacher sees allotted learner';
+  assert (select count(*) from public.class_sessions) = 1, 'teacher sees only team classes';
+  assert (select count(*) from public.private_contacts) = 0, 'teacher never sees parent phone';
+  assert (select count(*) from public.profiles where full_name = 'Parent A') = 1, 'teacher sees parent name for chat';
+  assert (select count(*) from public.profiles where full_name = 'Parent B') = 0, 'teacher cannot see other families';
+  assert (select status from public.subscriptions) = 'active', 'teacher sees billing status';
+  assert (select count(*) from public.payments) = 0, 'teacher cannot see payments';
+  assert (select count(*) from public.recordings) = 0, 'teacher cannot see recordings';
+  assert (select count(*) from public.daily_reports) = 1, 'team sees draft report';
+end $$;
+
+insert into public.lesson_logs (session_id, course, lesson, homework)
+values ('00000000-0000-0000-0000-0000000000a5', 'nazra', 'Surah Al-Mulk 1-5', 'Revise ayah 3');
+
+do $$ begin
+  begin
+    insert into public.lesson_logs (session_id, course, lesson)
+    values ('00000000-0000-0000-0000-0000000000b5', 'tajweed', 'not my class');
+    raise exception 'FAIL: teacher logged a lesson for another team';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- ---------------------------------------------------------------- as QC 1
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
+
+do $$ begin
+  assert (select count(*) from public.recordings) = 1, 'QC sees team recordings';
+end $$;
+update public.daily_reports set sent_at = now(), minutes_taught = 30
+where session_id = '00000000-0000-0000-0000-0000000000a5';
+
+-- ---------------------------------------------------------------- Parent A again: report now visible
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+select public.mark_report_read('00000000-0000-0000-0000-0000000000a5');
+do $$ begin
+  assert (select count(*) from public.daily_reports where read_at is not null) = 1, 'parent sees sent report and marks it read';
+  assert (select count(*) from public.lesson_logs) = 1, 'parent sees lesson log';
+end $$;
+
+-- ---------------------------------------------------------------- as Coordinator
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);
+do $$ begin
+  assert (select count(*) from public.students) = 2, 'coordinator sees all learners';
+  assert (select count(*) from public.private_contacts) = 1, 'coordinator sees contacts';
+end $$;
+
+reset role;
+select 'ALL ACCESS CHECKS PASSED' as result;
+rollback;
