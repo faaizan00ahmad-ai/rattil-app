@@ -390,6 +390,104 @@ do $$ begin
           where s.full_name = 'Aisha' and m.month = '2027-01-01') = 100, 'late counts as attended';
 end $$;
 
+-- ---------------------------------------------------------------- requests (Parent D, Zara on Team 2)
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+do $$
+declare
+  v_zara uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara');
+  v_17 uuid := (select sl.id from public.slots sl join public.shifts sh on sh.id = sl.shift_id where sh.region = 'uk_ie' and sl.start_time = '17:00');
+  v_19 uuid := (select sl.id from public.slots sl join public.shifts sh on sh.id = sl.shift_id where sh.region = 'uk_ie' and sl.start_time = '19:00');
+  v_16 uuid := (select sl.id from public.slots sl join public.shifts sh on sh.id = sl.shift_id where sh.region = 'uk_ie' and sl.start_time = '16:00');
+  v_last uuid;
+begin
+  assert (select count(*) from public.available_slots(v_zara) where same_team) = 3, 'three other times free with the same team';
+  assert public.time_changes_left(v_zara) = 2, 'two changes a month';
+
+  perform public.change_class_time(v_zara, v_17);
+  assert (select bool_and((starts_at at time zone 'Europe/London')::time = '17:00')
+          from public.class_sessions where enrollment_id = v_zara and status = 'scheduled'), 'future classes moved to 17:00';
+  assert (select count(*) from public.class_sessions where enrollment_id = v_zara and status = 'rescheduled') > 0, 'old classes marked rescheduled';
+  assert public.time_changes_left(v_zara) = 1, 'one change left';
+
+  perform public.change_class_time(v_zara, v_19);
+  begin
+    perform public.change_class_time(v_zara, v_16);
+    raise exception 'FAIL: third time change allowed';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  assert public.time_changes_left(v_zara) = 0, 'no changes left';
+
+  -- Cancel the last two classes with notice: makeup credits. The third counts as taken.
+  for i in 1..3 loop
+    select id into v_last from public.class_sessions
+     where enrollment_id = v_zara and status = 'scheduled' order by starts_at desc limit 1;
+    assert public.cancel_class(v_last, 'travel') = case when i < 3 then 'makeup_credit' else 'counts_as_taken' end,
+      format('cancellation %s', i);
+  end loop;
+  assert (select count(*) from public.makeup_credits) = 2, 'two credits';
+
+  perform public.raise_complaint((select id from public.students where full_name = 'Zara'), 'The video kept freezing.');
+end $$;
+
+-- Parent A cannot touch Parent D's learner.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+do $$ begin
+  begin
+    perform public.cancel_class((select id from public.class_sessions cs where cs.team_id = '00000000-0000-0000-0000-0000000000f2'
+                                  and cs.status = 'scheduled' limit 1));
+    raise exception 'FAIL: parent cancelled another family''s class';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.raise_complaint((select id from public.students limit 1), 'x');  -- own learner: allowed
+  end;
+end $$;
+
+-- QC 2 handles the complaint; Teacher 2 cannot.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);
+do $$
+declare v_req uuid := (select id from public.request_inbox where type = 'complaint' and student_name = 'Zara');
+begin
+  assert (select count(*) from public.notifications where kind = 'complaint') = 1, 'QC notified of complaint';
+  perform public.handle_request(v_req, 'resolved', 'We moved the class to a better connection time.');
+  assert (select status from public.request_inbox where id = v_req) = 'resolved', 'complaint resolved';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000021', true);
+do $$ begin
+  begin
+    perform public.handle_request((select id from public.request_inbox limit 1), 'resolved', 'x');
+    raise exception 'FAIL: teacher handled a request';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Coordinator books a makeup.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);
+do $$
+declare v_credit uuid := (select id from public.open_makeup_credits order by created_at limit 1);
+begin
+  assert (select count(*) from public.open_makeup_credits) = 2, 'coordinator sees open credits';
+  perform public.book_makeup(v_credit, date_trunc('week', now()) + interval '12 days 10 hours');
+  assert (select count(*) from public.open_makeup_credits) = 1, 'credit used';
+  begin
+    perform public.book_makeup(v_credit, now() + interval '20 days');
+    raise exception 'FAIL: credit used twice';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+
 reset role;
 select 'ALL ACCESS CHECKS PASSED' as result;
 rollback;

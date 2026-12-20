@@ -1,0 +1,234 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/session.dart';
+import 'catalog.dart';
+
+/// A parent's learner with class time and changes left (`my_learners`).
+class MyLearner {
+  const MyLearner({
+    required this.studentId,
+    required this.enrollmentId,
+    required this.fullName,
+    required this.course,
+    required this.status,
+    this.nextSlotStart,
+    required this.timeChangesLeft,
+  });
+
+  final String studentId;
+  final String enrollmentId;
+  final String fullName;
+  final String course;
+  final String status; // awaiting_team | active | paused
+  final DateTime? nextSlotStart;
+  final int timeChangesLeft;
+
+  bool get isActive => status == 'active';
+
+  factory MyLearner.fromJson(Map<String, dynamic> j) => MyLearner(
+        studentId: j['student_id'] as String,
+        enrollmentId: j['enrollment_id'] as String,
+        fullName: j['full_name'] as String,
+        course: j['course'] as String,
+        status: j['enrollment_status'] as String,
+        nextSlotStart: j['next_slot_start'] == null ? null : DateTime.parse(j['next_slot_start'] as String),
+        timeChangesLeft: (j['time_changes_left'] as num?)?.toInt() ?? 0,
+      );
+
+  MyLearner copyWith({DateTime? nextSlotStart, int? timeChangesLeft}) => MyLearner(
+        studentId: studentId,
+        enrollmentId: enrollmentId,
+        fullName: fullName,
+        course: course,
+        status: status,
+        nextSlotStart: nextSlotStart ?? this.nextSlotStart,
+        timeChangesLeft: timeChangesLeft ?? this.timeChangesLeft,
+      );
+}
+
+class SlotChoice {
+  const SlotChoice({required this.slotId, required this.nextStart, required this.sameTeam});
+  final String slotId;
+  final DateTime nextStart;
+  final bool sameTeam;
+}
+
+class RequestItem {
+  const RequestItem({
+    required this.id,
+    required this.type,
+    required this.status,
+    required this.createdAt,
+    this.details,
+    this.resolution,
+    this.studentName,
+  });
+
+  final String id;
+  final String type;
+  final String status;
+  final DateTime createdAt;
+  final String? details;
+  final String? resolution;
+  final String? studentName;
+
+  factory RequestItem.fromJson(Map<String, dynamic> j) => RequestItem(
+        id: j['id'] as String,
+        type: j['type'] as String,
+        status: j['status'] as String,
+        createdAt: DateTime.parse(j['created_at'] as String),
+        details: j['details'] as String?,
+        resolution: j['resolution'] as String?,
+        studentName: j['student_name'] as String?,
+      );
+}
+
+class MakeupCredit {
+  const MakeupCredit({required this.id, required this.studentName, required this.expiresAt});
+  final String id;
+  final String studentName;
+  final DateTime expiresAt;
+}
+
+abstract class AccountRepository {
+  Future<List<MyLearner>> learners();
+  Future<List<SlotChoice>> availableSlots(String enrollmentId);
+  Future<void> changeTime(String enrollmentId, String slotId);
+
+  /// Returns 'makeup_credit' or 'counts_as_taken'.
+  Future<String> cancelClass(String sessionId, String reason);
+  Future<void> raiseComplaint(String studentId, String details);
+  Future<List<RequestItem>> requests({String? type});
+  Future<void> handleRequest(String id, String status, String resolution);
+  Future<List<MakeupCredit>> openCredits();
+  Future<void> bookMakeup(String creditId, DateTime startsAt);
+}
+
+class SupabaseAccountRepository implements AccountRepository {
+  SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  Future<List<MyLearner>> learners() async =>
+      (await _db.from('my_learners').select().order('full_name')).map(MyLearner.fromJson).toList();
+
+  @override
+  Future<List<SlotChoice>> availableSlots(String enrollmentId) async {
+    final rows = await _db.rpc('available_slots', params: {'p_enrollment_id': enrollmentId}) as List;
+    return rows
+        .cast<Map<String, dynamic>>()
+        .map((r) => SlotChoice(
+              slotId: r['slot_id'] as String,
+              nextStart: DateTime.parse(r['next_start_at'] as String),
+              sameTeam: r['same_team'] as bool? ?? false,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<void> changeTime(String enrollmentId, String slotId) =>
+      _db.rpc('change_class_time', params: {'p_enrollment_id': enrollmentId, 'p_slot_id': slotId});
+
+  @override
+  Future<String> cancelClass(String sessionId, String reason) async =>
+      await _db.rpc('cancel_class', params: {'p_session_id': sessionId, 'p_reason': reason}) as String;
+
+  @override
+  Future<void> raiseComplaint(String studentId, String details) =>
+      _db.rpc('raise_complaint', params: {'p_student_id': studentId, 'p_details': details});
+
+  @override
+  Future<List<RequestItem>> requests({String? type}) async {
+    var q = _db.from('request_inbox').select();
+    if (type != null) q = q.eq('type', type);
+    return (await q.order('created_at', ascending: false).limit(100)).map(RequestItem.fromJson).toList();
+  }
+
+  @override
+  Future<void> handleRequest(String id, String status, String resolution) =>
+      _db.rpc('handle_request', params: {'p_request_id': id, 'p_status': status, 'p_resolution': resolution});
+
+  @override
+  Future<List<MakeupCredit>> openCredits() async => (await _db.from('open_makeup_credits').select().order('expires_at'))
+      .map((r) => MakeupCredit(
+            id: r['id'] as String,
+            studentName: r['full_name'] as String,
+            expiresAt: DateTime.parse(r['expires_at'] as String),
+          ))
+      .toList();
+
+  @override
+  Future<void> bookMakeup(String creditId, DateTime startsAt) =>
+      _db.rpc('book_makeup', params: {'p_credit_id': creditId, 'p_starts_at': startsAt.toUtc().toIso8601String()});
+}
+
+/// In-memory version for demo mode. Mirrors the server's rules.
+class DemoAccountRepository implements AccountRepository {
+  final _learners = <MyLearner>[
+    MyLearner(studentId: 'demo-Aisha', enrollmentId: 'demo-en-a', fullName: 'Aisha', course: 'noorani_qaida',
+        status: 'active', nextSlotStart: nextWeekdayUtc(16, 0), timeChangesLeft: 2),
+    MyLearner(studentId: 'demo-Yusuf', enrollmentId: 'demo-en-y', fullName: 'Yusuf', course: 'nazra',
+        status: 'awaiting_team', nextSlotStart: nextWeekdayUtc(17, 0), timeChangesLeft: 2),
+  ];
+  final _requests = <RequestItem>[
+    RequestItem(id: 'demo-r1', type: 'complaint', status: 'open', studentName: 'Maryam',
+        details: 'The class started 10 minutes late twice this week.', createdAt: DateTime.now().subtract(const Duration(hours: 3))),
+  ];
+  final _credits = <MakeupCredit>[
+    MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: DateTime.now().add(const Duration(days: 9))),
+  ];
+  var _cancels = 0;
+
+  @override
+  Future<List<MyLearner>> learners() async => List.of(_learners);
+
+  @override
+  Future<List<SlotChoice>> availableSlots(String enrollmentId) async => [
+        for (final h in const [17, 18, 19]) SlotChoice(slotId: 'slot-uk-$h', nextStart: nextWeekdayUtc(h, 0), sameTeam: h != 19),
+      ];
+
+  @override
+  Future<void> changeTime(String enrollmentId, String slotId) async {
+    final i = _learners.indexWhere((l) => l.enrollmentId == enrollmentId);
+    final l = _learners[i];
+    if (l.timeChangesLeft == 0) throw StateError('No time changes left this month. Ask the coordinator.');
+    final hour = int.parse(slotId.split('-').last);
+    _learners[i] = l.copyWith(nextSlotStart: nextWeekdayUtc(hour, 0), timeChangesLeft: l.timeChangesLeft - 1);
+  }
+
+  @override
+  Future<String> cancelClass(String sessionId, String reason) async => ++_cancels <= 2 ? 'makeup_credit' : 'counts_as_taken';
+
+  @override
+  Future<void> raiseComplaint(String studentId, String details) async {
+    _requests.insert(0, RequestItem(id: 'demo-r${_requests.length + 1}', type: 'complaint', status: 'open',
+        studentName: studentId.replaceFirst('demo-', ''), details: details, createdAt: DateTime.now()));
+  }
+
+  @override
+  Future<List<RequestItem>> requests({String? type}) async => _requests.where((r) => type == null || r.type == type).toList();
+
+  @override
+  Future<void> handleRequest(String id, String status, String resolution) async {
+    final i = _requests.indexWhere((r) => r.id == id);
+    final r = _requests[i];
+    _requests[i] = RequestItem(id: r.id, type: r.type, status: status, studentName: r.studentName,
+        details: r.details, resolution: resolution, createdAt: r.createdAt);
+  }
+
+  @override
+  Future<List<MakeupCredit>> openCredits() async => List.of(_credits);
+
+  @override
+  Future<void> bookMakeup(String creditId, DateTime startsAt) async => _credits.removeWhere((c) => c.id == creditId);
+}
+
+final accountRepositoryProvider = Provider<AccountRepository>((ref) {
+  final user = ref.watch(sessionProvider);
+  return (user?.demo ?? true) ? DemoAccountRepository() : SupabaseAccountRepository();
+});
+
+final myLearnersProvider = FutureProvider<List<MyLearner>>((ref) => ref.watch(accountRepositoryProvider).learners());
+final requestsProvider = FutureProvider.family<List<RequestItem>, String?>(
+    (ref, type) => ref.watch(accountRepositoryProvider).requests(type: type));
+final makeupCreditsProvider = FutureProvider<List<MakeupCredit>>((ref) => ref.watch(accountRepositoryProvider).openCredits());

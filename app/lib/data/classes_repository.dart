@@ -57,6 +57,7 @@ class ClassesRepository {
     return cached
         .map((s) => ClassItem(
               id: s.id,
+              studentId: s.studentId,
               studentName: s.studentName,
               course: s.course,
               startsAt: s.startsAt,

@@ -20,7 +20,8 @@ class SampleData {
           if (!start.isBefore(from.toUtc()) && start.isBefore(to.toUtc())) {
             items.add(ClassItem(
               id: '$name-${start.toIso8601String()}',
-              studentName: name,
+              studentId: 'demo-$name',
+          studentName: name,
               course: course,
               startsAt: start,
               endsAt: start.add(Duration(minutes: minutes)),
@@ -43,6 +44,7 @@ class SampleData {
       for (final (name, course, h, m, minutes) in _learners)
         ClassItem(
           id: 'today-$name',
+          studentId: 'demo-$name',
           studentName: name,
           course: course,
           startsAt: day.add(Duration(hours: h, minutes: m)),

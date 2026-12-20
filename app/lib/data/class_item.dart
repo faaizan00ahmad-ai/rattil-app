@@ -2,6 +2,7 @@
 class ClassItem {
   const ClassItem({
     required this.id,
+    this.studentId = '',
     required this.studentName,
     required this.course,
     required this.startsAt,
@@ -10,6 +11,7 @@ class ClassItem {
   });
 
   final String id;
+  final String studentId;
   final String studentName;
   final String course;
   final DateTime startsAt; // UTC

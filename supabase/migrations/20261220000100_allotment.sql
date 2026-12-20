@@ -69,7 +69,7 @@ language sql stable security invoker set search_path = '' as $$
   ), candidates as (
     select t.id, t.name, tp.full_name as teacher_name, qp.full_name as qc_name,
            (select count(*)::int from public.enrollments x
-             where x.team_id = t.id and x.status in ('active', 'paused')) as learners,
+             where x.team_id = t.id and x.status in ('active', 'paused') and x.id <> e.id) as learners,
            exists (select 1 from public.enrollments x join public.students s2 on s2.id = x.student_id
                     where x.team_id = t.id and s2.family_id = e.family_id
                       and x.status in ('active', 'paused')) as has_sibling

@@ -1,0 +1,75 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rattil/app.dart';
+import 'package:rattil/data/local/app_database.dart';
+import 'package:rattil/data/local/database_provider.dart';
+
+void main() {
+  Future<void> signIn(WidgetTester tester, String entry, String role) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      child: const RattilApp(),
+    ));
+    await tester.tap(find.text(entry));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as $role'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('parent changes class time, cancels a class and complains', (tester) async {
+    await signIn(tester, 'I am a Parent', 'Parent');
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Change time (2 left)'), findsOneWidget);
+    expect(find.textContaining('Waiting for a coordinator'), findsOneWidget); // Yusuf
+
+    await tester.tap(find.text('Change time (2 left)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Same teacher and QC').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Change time (1 left)'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel a class'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ListTile).at(0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('makeup class'), findsOneWidget);
+
+    await tester.tap(find.text('Raise a complaint').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Teacher joined late.');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Complaint sent'), findsOneWidget);
+  });
+
+  testWidgets('QC resolves a complaint', (tester) async {
+    await signIn(tester, 'Staff', 'QC');
+    await tester.tap(find.text('Complaints'));
+    await tester.pumpAndSettle();
+    expect(find.text('Maryam · Open'), findsOneWidget);
+
+    await tester.tap(find.text('Maryam · Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'We have spoken to the teacher.');
+    await tester.tap(find.text('Resolve'));
+    await tester.pumpAndSettle();
+    expect(find.text('Maryam · Resolved'), findsOneWidget);
+  });
+
+  testWidgets('coordinator sees makeups to book', (tester) async {
+    await signIn(tester, 'Staff', 'Coordinator');
+    await tester.tap(find.text('Requests'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 makeup class to book'), findsOneWidget);
+    expect(find.text('Book'), findsOneWidget);
+  });
+}
