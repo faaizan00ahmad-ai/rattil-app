@@ -8,3 +8,7 @@ verify_jwt = false
 
 [functions.billing-return]
 verify_jwt = false
+
+# LiveKit signs its webhooks; the function checks that signature.
+[functions.livekit-webhook]
+verify_jwt = false

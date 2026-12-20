@@ -9,9 +9,19 @@ import '../data/classes_repository.dart';
 /// Today's classes in the user's local time, with one action per card
 /// (Join for parents, Start for teachers, Report for QC).
 class TodayClassesList extends ConsumerWidget {
-  const TodayClassesList({super.key, required this.actionLabel, this.onAction});
+  const TodayClassesList({
+    super.key,
+    required this.actionLabel,
+    this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
   final String actionLabel;
   final void Function(BuildContext context, ClassItem item)? onAction;
+
+  /// Optional second button, e.g. the Teacher's lesson log next to Join.
+  final String? secondaryLabel;
+  final void Function(BuildContext context, ClassItem item)? onSecondary;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,10 +44,19 @@ class TodayClassesList extends ConsumerWidget {
                     child: ListTile(
                       title: Text(c.studentName),
                       subtitle: Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}'),
-                      trailing: FilledButton(
-                        onPressed: onAction == null ? null : () => onAction!(context, c),
-                        child: Text(actionLabel),
-                      ),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (secondaryLabel != null) ...[
+                          OutlinedButton(
+                            onPressed: onSecondary == null ? null : () => onSecondary!(context, c),
+                            child: Text(secondaryLabel!),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        FilledButton(
+                          onPressed: onAction == null ? null : () => onAction!(context, c),
+                          child: Text(actionLabel),
+                        ),
+                      ]),
                     ),
                   );
                 },
@@ -47,8 +66,3 @@ class TodayClassesList extends ConsumerWidget {
   }
 }
 
-void showVideoComingSoon(BuildContext context, ClassItem item) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('Video class for ${item.studentName} arrives with LiveKit')),
-  );
-}

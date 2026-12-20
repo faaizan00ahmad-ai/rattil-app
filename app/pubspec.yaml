@@ -44,6 +44,8 @@ dependencies:
   intl: ^0.20.3
   flutter_timezone: ^5.1.1
   url_launcher: ^6.3.3
+  livekit_client: ^2.15.0
+  permission_handler: ^13.1.1
 
 dev_dependencies:
   flutter_test:

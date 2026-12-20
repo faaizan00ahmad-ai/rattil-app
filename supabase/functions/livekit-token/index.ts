@@ -1,0 +1,46 @@
+// Gives the caller a LiveKit token for one class room, if the database says
+// they may join it now (class_join_info runs with the caller's own rights).
+import { AccessToken } from "npm:livekit-server-sdk@2.13.3";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { env, json } from "../_shared/clients.ts";
+
+type JoinInfo = { session_id: string; room: string; role: string; display_name: string; can_join: boolean; opens_at: string };
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const authorization = req.headers.get("Authorization");
+  if (!authorization) return json({ error: "Sign in first" }, 401);
+
+  const { session_id } = await req.json().catch(() => ({}));
+  if (typeof session_id !== "string") return json({ error: "session_id is required" }, 400);
+
+  const db = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: user } = await db.auth.getUser();
+  if (!user.user) return json({ error: "Sign in first" }, 401);
+
+  const { data, error } = await db.rpc("class_join_info", { p_session_id: session_id });
+  if (error) return json({ error: error.message }, error.code === "42501" ? 403 : 500);
+  const info = (data as JoinInfo[])[0];
+  if (!info.can_join) {
+    return json({ error: "The class room opens 10 minutes before the start.", opens_at: info.opens_at }, 409);
+  }
+
+  const token = new AccessToken(env("LIVEKIT_API_KEY"), env("LIVEKIT_API_SECRET"), {
+    identity: user.user.id,
+    name: info.display_name,
+    metadata: JSON.stringify({ role: info.role }),
+    ttl: "2h",
+  });
+  token.addGrant({
+    room: info.room,
+    roomJoin: true,
+    canSubscribe: true,
+    canPublish: info.role !== "observer",
+    hidden: info.role === "observer", // office staff can watch quietly
+  });
+
+  return json({ url: env("LIVEKIT_URL"), token: await token.toJwt(), room: info.room, role: info.role });
+});

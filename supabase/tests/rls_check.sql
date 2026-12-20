@@ -607,6 +607,67 @@ begin
   update public.subscriptions set status = 'active' where stripe_subscription_id = 'sub_D';
 end $$;
 
+-- ---------------------------------------------------------------- video (a class for Zara starting now)
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
+select '00000000-0000-0000-0000-0000000000d5', e.id, e.team_id, now() - interval '20 minutes', now() + interval '10 minutes'
+from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  assert (select can_join from public.class_join_info('00000000-0000-0000-0000-0000000000d5')), 'parent can join now';
+  assert (select role from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'family', 'joins as family';
+  assert (select display_name from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'Zara', 'shown as the learner';
+  assert not (select can_join from public.class_join_info(
+    (select id from public.class_sessions where status = 'scheduled' and starts_at > now() + interval '1 hour' limit 1))),
+    'room closed until 10 minutes before';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);  -- QC 2
+do $$ begin
+  assert (select role from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'qc', 'QC joins as QC';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1, other team
+do $$ begin
+  begin
+    perform public.class_join_info('00000000-0000-0000-0000-0000000000d5');
+    raise exception 'FAIL: another team joined the class';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.record_video_presence('00000000-0000-0000-0000-0000000000d5', auth.uid(), 'participant_joined', now());
+    raise exception 'FAIL: a user faked presence';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- LiveKit webhook (server): teacher on time, learner 18 minutes late; QC never comes.
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+select public.record_video_presence('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-000000000021',
+                                    'participant_joined', now() - interval '20 minutes');
+select public.record_video_presence('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-00000000000d',
+                                    'participant_joined', now() - interval '2 minutes');
+select public.record_video_presence('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-00000000000d',
+                                    'participant_left', now());
+do $$ begin
+  assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'teacher') = 'present', 'teacher present';
+  assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student') = 'late', 'learner late';
+  assert (select left_at is not null from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student'), 'leave time kept';
+  assert (select status from public.class_sessions where id = '00000000-0000-0000-0000-0000000000d5') = 'live', 'class is live';
+  update public.class_sessions set starts_at = now() - interval '25 minutes' where id = '00000000-0000-0000-0000-0000000000d5';
+  perform public.mark_no_shows();
+  assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'qc') = 'absent', 'QC no-show';
+  assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student') = 'late', 'existing mark kept';
+end $$;
+
 reset role;
 select 'ALL ACCESS CHECKS PASSED' as result;
 rollback;

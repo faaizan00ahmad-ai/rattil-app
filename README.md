@@ -77,7 +77,12 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
      ```
    - Turn on the customer portal in Stripe (Settings → Billing → Customer portal).
    - Test with Stripe's test card 4242 4242 4242 4242 before switching to live keys.
-6. New sign-ups are always parents. To make someone staff, an Admin calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`. Set the very first Admin in the Supabase SQL editor:
+6. LiveKit (video): create a project at [livekit.io](https://livekit.io), then
+   ```bash
+   supabase secrets set LIVEKIT_URL=wss://<project>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...
+   ```
+   In LiveKit's project settings, add the webhook `https://<ref>.supabase.co/functions/v1/livekit-webhook`.
+7. New sign-ups are always parents. To make someone staff, an Admin calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`. Set the very first Admin in the Supabase SQL editor:
    ```sql
    update profiles set role = 'admin' where id = '<user id>';
    ```
@@ -106,9 +111,9 @@ Done:
 - Phase 4, requests: parent Account tab to change class time (twice a month, same team first), cancel a class (12+ hours' notice gives a makeup credit, up to 2 a month; later counts as taken) and raise complaints; QC Complaints inbox; Coordinator books makeups.
 - Phase 5, chat: one live thread per learner between the family and the learner's Teacher and QC (Supabase Realtime), unread counts, offline copy in SQLite. Phone numbers and emails are removed from messages by the database.
 - Phase 6, payments: prices computed by the database (`quote_family`), Stripe Checkout and customer portal via Edge Functions, a signed webhook that records payments, gives 5 days' grace on a failed payment, pauses classes after that and resumes them when payment clears. No timetable before the first payment. Parent Billing card in Account.
+- Phase 7, video: LiveKit class rooms inside the app (Join on the Today tab for parents, Teachers and QCs). The server hands out a room ticket only to the class's family and team, from 10 minutes before the start; office staff can watch hidden. Attendance is recorded from LiveKit's join and leave events (late after 15 minutes, absent after 20), and a QC's own marks are never overwritten.
 
 ## Next steps
 
-1. LiveKit video rooms, with attendance from join and leave events.
-2. Admin dashboard, staff and teams, payroll.
-3. Push reminders and store release.
+1. Admin dashboard, staff and teams, payroll.
+2. Push reminders, recording add-on (LiveKit Egress) and store release.
