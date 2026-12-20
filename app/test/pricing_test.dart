@@ -41,9 +41,18 @@ void main() {
     expect(q.format(q.total), contains('135'));
   });
 
-  test('slot shows the next weekday', () {
-    const slot = Slot(id: 's', shiftName: 'x', startUtc: '16:00:00');
+  test('demo slots fall on the next weekday', () {
     final saturday = DateTime.utc(2027, 1, 2, 12);
-    expect(slot.nextLocalStart(saturday).toUtc(), DateTime.utc(2027, 1, 4, 16));
+    expect(nextWeekdayUtc(16, 0, saturday), DateTime.utc(2027, 1, 4, 16));
+    expect(nextWeekdayUtc(16, 0, DateTime.utc(2027, 1, 4, 15)), DateTime.utc(2027, 1, 4, 16));
+  });
+
+  test('UK families see the UK shift, North American families the NA shift', () {
+    final uk = Slot(id: 'a', shiftName: 'UK', region: 'uk_ie', nextStart: DateTime.utc(2027));
+    final na = Slot(id: 'b', shiftName: 'NA', region: 'north_america', nextStart: DateTime.utc(2027));
+    expect(uk.suits(Country.ie), isTrue);
+    expect(uk.suits(Country.us), isFalse);
+    expect(na.suits(Country.ca), isTrue);
+    expect(na.suits(Country.gb), isFalse);
   });
 }

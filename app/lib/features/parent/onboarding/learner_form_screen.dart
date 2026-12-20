@@ -7,9 +7,10 @@ import 'learner_draft.dart';
 
 /// Add or edit one learner. Returns the [LearnerDraft] with Navigator.pop.
 class LearnerFormScreen extends StatefulWidget {
-  const LearnerFormScreen({super.key, required this.catalog, required this.currency, this.initial});
+  const LearnerFormScreen({super.key, required this.catalog, required this.country, this.initial});
   final Catalog catalog;
-  final String currency;
+  final Country country;
+  String get currency => country.currency;
   final LearnerDraft? initial;
 
   @override
@@ -124,7 +125,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final slot in widget.catalog.slots)
+                for (final slot in widget.catalog.slots.where((s) => s.suits(widget.country)))
                   ChoiceChip(
                     label: Text(slot.localLabel()),
                     selected: _d.preferredSlotId == slot.id,

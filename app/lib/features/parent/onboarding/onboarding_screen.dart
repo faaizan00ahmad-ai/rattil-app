@@ -142,7 +142,7 @@ class _LearnersStep extends ConsumerWidget {
     final result = await Navigator.of(context).push<LearnerDraft>(MaterialPageRoute(
       builder: (_) => LearnerFormScreen(
         catalog: catalog,
-        currency: state.country.currency,
+        country: state.country,
         initial: index == null ? null : state.learners[index],
       ),
     ));

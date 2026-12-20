@@ -15,14 +15,22 @@ insert into public.app_settings (key, value) values
   ('recording_addon_prices', '{"GBP": 3000, "EUR": 3500, "USD": 3800, "CAD": 5200}')
 on conflict (key) do nothing;
 
--- UK/Ireland evening shift (16:00-20:00 London in winter = UTC).
--- Slots are hourly: 30 or 45 min class plus buffer.
+-- Shifts follow families' after-school hours. Slot times are local to the
+-- shift's time zone; classes keep the same local time through daylight saving.
 with s as (
-  insert into public.shifts (name, region, starts_at_utc, ends_at_utc)
-  values ('UK/Ireland evening', 'uk_ie', '16:00', '20:00')
+  insert into public.shifts (name, region, timezone, starts_at, ends_at)
+  values ('UK/Ireland evening', 'uk_ie', 'Europe/London', '16:00', '20:00')
   returning id
 )
-insert into public.slots (shift_id, start_time_utc)
+insert into public.slots (shift_id, start_time)
+select s.id, t::time from s, unnest(array['16:00', '17:00', '18:00', '19:00']) as t;
+
+with s as (
+  insert into public.shifts (name, region, timezone, starts_at, ends_at)
+  values ('North America evening', 'north_america', 'America/New_York', '16:00', '20:00')
+  returning id
+)
+insert into public.slots (shift_id, start_time)
 select s.id, t::time from s, unnest(array['16:00', '17:00', '18:00', '19:00']) as t;
 
 insert into public.plans (name, category, class_minutes, prices, female_premium) values

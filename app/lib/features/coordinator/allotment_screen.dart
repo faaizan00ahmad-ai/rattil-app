@@ -1,0 +1,176 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/domain.dart';
+import '../../data/catalog.dart';
+import 'allotment_repository.dart';
+
+/// Learners waiting for a team. Tap one to pick a time and a team.
+class AllotmentQueueScreen extends ConsumerWidget {
+  const AllotmentQueueScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final queue = ref.watch(allotmentQueueProvider);
+    final catalog = ref.watch(catalogProvider).value;
+    final slots = {for (final s in catalog?.slots ?? const <Slot>[]) s.id: s};
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(allotmentQueueProvider.future),
+      child: queue.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load the queue: $e'))]),
+        data: (items) => items.isEmpty
+            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('Nobody is waiting. Every learner has a team.'))])
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return Text('${items.length} waiting for a team', style: Theme.of(context).textTheme.titleMedium);
+                  }
+                  final q = items[i - 1];
+                  final slot = slots[q.preferredSlotId];
+                  return Card(
+                    child: ListTile(
+                      title: Text(q.fullName),
+                      subtitle: Text([
+                        '${q.category.label} · ${courseLabel(q.course)} · ${q.classMinutes} min',
+                        '${q.teacherGender.label} teacher, ${q.qcGender.label} QC · ${q.country}',
+                        if (slot != null) 'Wants ${slot.localLabel()} (${slot.shiftName})',
+                      ].join('\n')),
+                      isThreeLine: true,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: catalog == null
+                          ? null
+                          : () => showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                builder: (_) => _AllotSheet(item: q, catalog: catalog),
+                              ),
+                    ),
+                  );
+                },
+              ),
+      ),
+    );
+  }
+}
+
+class _AllotSheet extends ConsumerStatefulWidget {
+  const _AllotSheet({required this.item, required this.catalog});
+  final QueueItem item;
+  final Catalog catalog;
+
+  @override
+  ConsumerState<_AllotSheet> createState() => _AllotSheetState();
+}
+
+class _AllotSheetState extends ConsumerState<_AllotSheet> {
+  late String? _slotId = widget.item.preferredSlotId ?? _slots.firstOrNull?.id;
+  Future<List<TeamSuggestion>>? _suggestions;
+  bool _busy = false;
+  String? _error;
+
+  List<Slot> get _slots {
+    final country = Country.values.where((c) => c.code == widget.item.country).firstOrNull ?? Country.gb;
+    return widget.catalog.slots.where((s) => s.suits(country)).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    final slot = _slotId;
+    _suggestions = slot == null ? Future.value(const []) : ref.read(allotmentRepositoryProvider).suggest(widget.item.enrollmentId, slot);
+  }
+
+  Future<void> _confirm(TeamSuggestion team) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      final n = await ref.read(allotmentRepositoryProvider).confirm(widget.item.enrollmentId, team.teamId, _slotId!);
+      ref.invalidate(allotmentQueueProvider);
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text('${widget.item.fullName} joined ${team.teamName}. $n classes created.')));
+    } on PostgrestException catch (e) {
+      setState(() => _error = e.message);
+    } catch (e) {
+      setState(() => _error = 'Could not confirm: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final waited = DateFormat.MMMd().add_jm().format(widget.item.waitingSince.toLocal());
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Allot ${widget.item.fullName}', style: text.titleLarge),
+            Text('Waiting since $waited · ${widget.item.level ?? ''}'),
+            const SizedBox(height: 16),
+            Text('Class time (Monday to Friday)', style: text.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in _slots)
+                ChoiceChip(
+                  label: Text(s.id == widget.item.preferredSlotId ? '${s.localLabel()} ★' : s.localLabel()),
+                  selected: s.id == _slotId,
+                  onSelected: (_) => setState(() {
+                    _slotId = s.id;
+                    _load();
+                  }),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            const Text('★ the family\'s preferred time'),
+            const SizedBox(height: 16),
+            Text('Teams free at this time', style: text.titleSmall),
+            FutureBuilder<List<TeamSuggestion>>(
+              future: _suggestions,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+                }
+                if (snap.hasError) return Text('Could not load teams: ${snap.error}');
+                final teams = snap.data ?? const [];
+                if (teams.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No team with the right teacher and QC is free at this time. Try another time, or hire for this slot.'),
+                  );
+                }
+                return Column(children: [
+                  for (final t in teams)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${t.teamName}${t.hasSibling ? ' · teaches a sibling' : ''}'),
+                      subtitle: Text('${t.teacherName} + ${t.qcName} · ${t.learners}/${t.capacity} learners'),
+                      trailing: FilledButton(onPressed: _busy ? null : () => _confirm(t), child: const Text('Confirm')),
+                    ),
+                ]);
+              },
+            ),
+            if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+        ),
+      ),
+    );
+  }
+}

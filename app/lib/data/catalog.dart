@@ -32,26 +32,40 @@ class Plan {
       );
 }
 
-/// A school-style timetable slot. [startUtc] is "HH:MM" or "HH:MM:SS" in UTC.
+/// A school-style timetable slot, e.g. 17:00 London time on weekdays.
+/// [nextStart] is its next weekday start as a UTC instant, worked out by the
+/// server so daylight saving is right; it is shown in the phone's local time.
 class Slot {
-  const Slot({required this.id, required this.shiftName, required this.startUtc});
+  const Slot({required this.id, required this.shiftName, required this.region, required this.nextStart});
   final String id;
   final String shiftName;
-  final String startUtc;
+  final String region; // uk_ie | north_america | adult_day
+  final DateTime nextStart;
 
-  /// The slot's start on the next weekday, in the phone's local time.
-  /// Uses a real date so daylight saving is applied correctly.
-  DateTime nextLocalStart([DateTime? now]) {
-    final parts = startUtc.split(':');
-    var d = (now ?? DateTime.now()).toUtc();
-    var start = DateTime.utc(d.year, d.month, d.day, int.parse(parts[0]), int.parse(parts[1]));
-    while (start.isBefore(d) || start.weekday > DateTime.friday) {
-      start = start.add(const Duration(days: 1));
-    }
-    return start.toLocal();
+  String localLabel() => DateFormat.jm().format(nextStart.toLocal());
+
+  /// UK and Ireland families get the UK shift; USA and Canada the North America shift.
+  bool suits(Country country) => switch (country) {
+        Country.gb || Country.ie => region != 'north_america',
+        Country.us || Country.ca => region != 'uk_ie',
+      };
+
+  factory Slot.fromJson(Map<String, dynamic> j) => Slot(
+        id: j['id'] as String,
+        shiftName: j['shift_name'] as String? ?? '',
+        region: j['region'] as String? ?? '',
+        nextStart: DateTime.parse(j['next_start_at'] as String).toUtc(),
+      );
+}
+
+/// Next weekday at [hour]:[minute] UTC. Demo data only.
+DateTime nextWeekdayUtc(int hour, int minute, [DateTime? now]) {
+  final n = (now ?? DateTime.now()).toUtc();
+  var d = DateTime.utc(n.year, n.month, n.day, hour, minute);
+  while (d.isBefore(n) || d.weekday > DateTime.friday) {
+    d = d.add(const Duration(days: 1));
   }
-
-  String localLabel([DateTime? now]) => DateFormat.jm().format(nextLocalStart(now));
+  return d;
 }
 
 class Catalog {
@@ -75,7 +89,7 @@ class Catalog {
   }
 
   /// Same values as supabase/seed.sql, for demo mode and tests.
-  static final sample = Catalog(
+  static Catalog get sample => Catalog(
     plans: [
       for (final c in LearnerCategory.values)
         for (final m in const [30, 45])
@@ -90,11 +104,11 @@ class Catalog {
             femalePremium: const {'GBP': 1000, 'EUR': 1200, 'USD': 1500, 'CAD': 2000},
           ),
     ],
-    slots: const [
-      Slot(id: 'slot-16', shiftName: 'UK/Ireland evening', startUtc: '16:00'),
-      Slot(id: 'slot-17', shiftName: 'UK/Ireland evening', startUtc: '17:00'),
-      Slot(id: 'slot-18', shiftName: 'UK/Ireland evening', startUtc: '18:00'),
-      Slot(id: 'slot-19', shiftName: 'UK/Ireland evening', startUtc: '19:00'),
+    slots: [
+      for (final h in const [16, 17, 18, 19])
+        Slot(id: 'slot-uk-$h', shiftName: 'UK/Ireland evening', region: 'uk_ie', nextStart: nextWeekdayUtc(h, 0)),
+      for (final h in const [21, 22, 23])
+        Slot(id: 'slot-na-$h', shiftName: 'North America evening', region: 'north_america', nextStart: nextWeekdayUtc(h, 0)),
     ],
     siblingDiscountPct: 10,
     recordingPrices: const {'GBP': 3000, 'EUR': 3500, 'USD': 3800, 'CAD': 5200},
@@ -111,19 +125,13 @@ final catalogProvider = FutureProvider<Catalog>((ref) async {
   final db = Supabase.instance.client;
   final results = await Future.wait([
     db.from('plans').select().eq('active', true).eq('is_family_package', false),
-    db.from('slots').select('id, start_time_utc, shifts(name)').order('start_time_utc'),
+    db.from('slot_options').select().order('next_start_at'),
     db.from('app_settings').select().inFilter('key', ['sibling_discount_pct', 'recording_addon_prices']),
   ]);
   final settings = {for (final r in results[2]) r['key'] as String: r['value']};
   return Catalog(
     plans: results[0].map(Plan.fromJson).toList(),
-    slots: results[1]
-        .map((r) => Slot(
-              id: r['id'] as String,
-              shiftName: (r['shifts'] as Map?)?['name'] as String? ?? '',
-              startUtc: r['start_time_utc'] as String,
-            ))
-        .toList(),
+    slots: results[1].map(Slot.fromJson).toList(),
     siblingDiscountPct: (settings['sibling_discount_pct'] as num?)?.toInt() ?? 0,
     recordingPrices: _cents(settings['recording_addon_prices']),
   );

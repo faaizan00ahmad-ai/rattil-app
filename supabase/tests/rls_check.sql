@@ -189,7 +189,8 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
 
 do $$
-declare v_slot uuid := (select id from public.slots order by start_time_utc limit 1);
+declare v_slot uuid := (select sl.id from public.slots sl join public.shifts sh on sh.id = sl.shift_id
+                         where sh.region = 'uk_ie' and sl.start_time = '18:00');
 begin
   begin
     perform public.submit_onboarding('FR', 'Europe/Paris', null, '[{"full_name":"X"}]');
@@ -239,6 +240,89 @@ do $$ begin
     raise exception 'FAIL: teacher ran onboarding';
   exception when insufficient_privilege then null;
   end;
+end $$;
+
+-- ---------------------------------------------------------------- allotment (Coordinator)
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);
+
+do $$
+declare
+  v_zara uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara');
+  v_omar uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Omar');
+  v_mum uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Mum');
+  v_slot uuid := (select preferred_slot_id from public.enrollments where id = (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara'));
+  v_team2 uuid := '00000000-0000-0000-0000-0000000000f2';
+  v_n int;
+begin
+  assert (select count(*) from public.allotment_queue) = 3, 'three learners wait in the queue';
+
+  -- Zara wants a female teacher and QC: only Team 2 fits.
+  assert (select array_agg(team_id) from public.suggest_teams(v_zara)) = array[v_team2], 'suggests the female team';
+  -- Omar wants male staff: Team 1.
+  assert (select team_id from public.suggest_teams(v_omar) limit 1) = '00000000-0000-0000-0000-0000000000f1', 'suggests the male team';
+
+  begin
+    perform public.confirm_allotment(v_omar, v_team2, v_slot);
+    raise exception 'FAIL: allotted to a team with the wrong gender';
+  exception when invalid_parameter_value then null;
+  end;
+
+  v_n := public.confirm_allotment(v_zara, v_team2, v_slot);
+  assert v_n > 0, 'allotment creates classes';
+  assert (select count(*) from public.schedule_patterns where enrollment_id = v_zara) = 5, 'Monday to Friday pattern';
+  assert (select count(*) from public.class_sessions where enrollment_id = v_zara and is_assessment) = 1, 'first class is the assessment';
+  assert (select bool_and(extract(isodow from starts_at at time zone 'Europe/London') <= 5
+                         and (starts_at at time zone 'Europe/London')::time = '18:00')
+          from public.class_sessions where enrollment_id = v_zara), 'classes at 18:00 London time on weekdays';
+  assert (select count(*) from public.allotment_queue) = 2, 'Zara left the queue';
+
+  begin
+    perform public.confirm_allotment(v_zara, v_team2, v_slot);
+    raise exception 'FAIL: allotted twice';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- Mum also wants female staff at the same time: Team 2's slot is now taken,
+  -- so nothing fits until the Coordinator picks another time.
+  assert (select count(*) from public.suggest_teams(v_mum, v_slot)) = 0, 'taken slot is not offered';
+  assert (select team_id from public.suggest_teams(v_mum, (select id from public.slots sl where sl.id <> v_slot
+            and sl.shift_id = (select shift_id from public.slots where id = v_slot) order by start_time limit 1))) = v_team2,
+         'same team suggested at another time (sibling first)';
+
+  -- Next month's classes: created once, the second run adds nothing.
+  v_n := public.generate_sessions((date_trunc('month', now()) + interval '1 month')::date);
+  assert v_n > 0, 'monthly job creates next month';
+  assert public.generate_sessions((date_trunc('month', now()) + interval '1 month')::date) = 0, 'monthly job is safe to rerun';
+end $$;
+
+-- Daylight saving: a London 18:00 class is 17:00 UTC in summer, 18:00 UTC in winter.
+do $$ begin
+  assert ('2027-07-05'::date + '18:00'::time) at time zone 'Europe/London' = '2027-07-05 17:00Z', 'summer time';
+  assert ('2027-01-04'::date + '18:00'::time) at time zone 'Europe/London' = '2027-01-04 18:00Z', 'winter time';
+end $$;
+
+-- Parent D sees Zara's timetable; Teacher 2 now sees Zara; Teacher 1 does not.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+do $$ begin
+  assert (select count(*) from public.class_sessions) > 0, 'parent sees allotted classes';
+  begin
+    perform public.confirm_allotment((select id from public.enrollments where status = 'awaiting_team' limit 1),
+                                     '00000000-0000-0000-0000-0000000000f1', (select id from public.slots limit 1));
+    raise exception 'FAIL: parent allotted a learner';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000021', true);
+do $$ begin
+  assert (select count(*) from public.students where full_name = 'Zara') = 1, 'Teacher 2 sees allotted learner';
+  assert (select count(*) from public.allotment_queue) = 0, 'teachers do not see the queue';
 end $$;
 
 reset role;

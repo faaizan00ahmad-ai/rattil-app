@@ -17,17 +17,24 @@ class ClassesRepository {
 
   Future<List<ClassItem>> today() async {
     if (_user.demo) return SampleData.todayClasses();
-
     final now = DateTime.now();
     final from = DateTime(now.year, now.month, now.day).toUtc();
-    final to = from.add(const Duration(days: 1));
+    return between(from, from.add(const Duration(days: 1)));
+  }
+
+  /// Classes starting in [from, to). Fetches from the server and refreshes
+  /// the SQLite copy for that range; when offline, returns the copy.
+  Future<List<ClassItem>> between(DateTime from, DateTime to) async {
+    if (_user.demo) {
+      return SampleData.classesBetween(from, to);
+    }
 
     try {
       final rows = await Supabase.instance.client
           .from('class_sessions')
-          .select('id, starts_at, ends_at, status, enrollments!inner(students!inner(id, full_name, course))')
-          .gte('starts_at', from.toIso8601String())
-          .lt('starts_at', to.toIso8601String())
+          .select('id, starts_at, ends_at, status, is_assessment, enrollments!inner(students!inner(id, full_name, course))')
+          .gte('starts_at', from.toUtc().toIso8601String())
+          .lt('starts_at', to.toUtc().toIso8601String())
           .order('starts_at');
       final companions = rows.map((r) {
         final student = r['enrollments']['students'] as Map<String, dynamic>;
@@ -38,15 +45,15 @@ class ClassesRepository {
           course: student['course'] as String,
           startsAt: DateTime.parse(r['starts_at'] as String).toUtc(),
           endsAt: DateTime.parse(r['ends_at'] as String).toUtc(),
-          status: r['status'] as String,
+          status: (r['is_assessment'] == true) ? 'assessment' : r['status'] as String,
         );
       }).toList();
-      await _db.replaceSessionsBetween(from, to, companions);
+      await _db.replaceSessionsBetween(from.toUtc(), to.toUtc(), companions);
     } catch (_) {
       // Offline or server error: fall through to the SQLite copy.
     }
 
-    final cached = await _db.sessionsBetween(from, to);
+    final cached = await _db.sessionsBetween(from.toUtc(), to.toUtc());
     return cached
         .map((s) => ClassItem(
               id: s.id,
@@ -71,3 +78,12 @@ final todayClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   return repo == null ? const [] : repo.today();
 });
 
+
+/// The next 4 weeks of classes, for the Timetable tab.
+final upcomingClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
+  final repo = ref.watch(classesRepositoryProvider);
+  if (repo == null) return const [];
+  final now = DateTime.now();
+  final from = DateTime(now.year, now.month, now.day);
+  return repo.between(from, from.add(const Duration(days: 28)));
+});

@@ -42,3 +42,11 @@ enum Country {
 }
 
 const learnerLevels = ['Complete beginner', 'Knows some letters', 'Reads slowly', 'Reads fluently'];
+
+/// Label for a course stored by its database name; passes other text through.
+String courseLabel(String value) {
+  for (final c in Course.values) {
+    if (c.dbName == value) return c.label;
+  }
+  return value;
+}

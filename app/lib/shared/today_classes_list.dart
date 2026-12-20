@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/class_item.dart';
+import '../core/domain.dart';
 import '../data/classes_repository.dart';
 
 /// Today's classes in the user's local time, with one action per card
@@ -32,7 +33,7 @@ class TodayClassesList extends ConsumerWidget {
                   return Card(
                     child: ListTile(
                       title: Text(c.studentName),
-                      subtitle: Text('${c.course} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}'),
+                      subtitle: Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}'),
                       trailing: FilledButton(
                         onPressed: onAction == null ? null : () => onAction!(context, c),
                         child: Text(actionLabel),
