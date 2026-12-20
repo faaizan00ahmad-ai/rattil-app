@@ -1,0 +1,123 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/class_item.dart';
+import '../../data/reports_repository.dart';
+
+/// Teacher logs what was taught. Opens with any earlier entry for this class.
+class LessonLogScreen extends ConsumerStatefulWidget {
+  const LessonLogScreen({super.key, required this.item});
+  final ClassItem item;
+
+  static void open(BuildContext context, ClassItem item) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LessonLogScreen(item: item)));
+
+  @override
+  ConsumerState<LessonLogScreen> createState() => _LessonLogScreenState();
+}
+
+class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
+  final _lesson = TextEditingController();
+  final _from = TextEditingController();
+  final _to = TextEditingController();
+  final _mistakes = TextEditingController();
+  final _homework = TextEditingController();
+  final _notes = TextEditingController();
+  bool _loaded = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_lesson, _from, _to, _mistakes, _homework, _notes]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(ClassReport r) {
+    if (_loaded) return;
+    _loaded = true;
+    _lesson.text = r.lesson ?? '';
+    _from.text = r.fromRef ?? '';
+    _to.text = r.toRef ?? '';
+    _mistakes.text = r.mistakes ?? '';
+    _homework.text = r.homework ?? '';
+    _notes.text = r.teacherNotes ?? '';
+  }
+
+  Future<void> _save() async {
+    if (_lesson.text.trim().isEmpty) {
+      setState(() => _error = 'Write what was taught');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(reportsRepositoryProvider).saveLessonLog(
+            widget.item.id,
+            lesson: _lesson.text,
+            fromRef: _from.text,
+            toRef: _to.text,
+            mistakes: _mistakes.text,
+            homework: _homework.text,
+            notes: _notes.text,
+          );
+      ref.invalidate(reportProvider(widget.item.id));
+      ref.invalidate(studentProgressProvider);
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text('Lesson saved for ${widget.item.studentName}')));
+    } catch (e) {
+      setState(() => _error = 'Could not save: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _field(TextEditingController c, String label, {String? hint, int lines = 1}) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: TextField(
+          controller: c,
+          minLines: lines,
+          maxLines: lines + 2,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: label, hintText: hint),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final report = ref.watch(reportProvider(widget.item.id));
+    return Scaffold(
+      appBar: AppBar(title: Text('Lesson log · ${widget.item.studentName}')),
+      body: report.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('Could not load: $e')),
+        data: (r) {
+          _fill(r);
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              _field(_lesson, 'Lesson or surah', hint: 'e.g. Surah Al-Mulk, or Qaida lesson 7'),
+              Row(children: [
+                Expanded(child: _field(_from, 'From', hint: 'ayah or page')),
+                const SizedBox(width: 12),
+                Expanded(child: _field(_to, 'To', hint: 'ayah or page')),
+              ]),
+              _field(_mistakes, 'Mistakes to revise', lines: 2),
+              _field(_homework, 'Homework', lines: 2),
+              _field(_notes, 'Notes for the QC', lines: 2),
+              if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _busy ? null : _save, child: const Text('Save lesson')),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

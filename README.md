@@ -94,13 +94,13 @@ The database itself enforces the spec's rules, whichever app is used:
 Done:
 - Phase 1, parent onboarding: sign-up, family details, learners, preferred times in local time, monthly price with female-teacher premium, recording add-on and sibling discount, consent, saved in one transaction by `submit_onboarding`.
 - Phase 2, allotment and timetable: Coordinator queue with team suggestions (right genders, free slot, capacity, siblings first), `confirm_allotment` writes the Monday to Friday pattern and creates the classes with the first one as the assessment, `generate_sessions` runs monthly, Timetable tab for parents, Teachers and QCs. Class times stay at the same local time for families through daylight saving.
+- Phase 3, class day: Teacher lesson log, QC attendance and daily report (`send_daily_report` closes the class and notifies the parent), parent Reports tab with unread markers, Teacher and QC Students tab with the latest lesson, `build_monthly_reports` on the 1st of each month.
 
 ## Next steps
 
-1. Teacher lesson log, QC attendance and daily report, parent reports screen.
-2. Time changes, makeups and complaints.
-3. In-app chat (Supabase Realtime).
-4. Stripe Checkout and webhooks (Edge Functions) to activate subscriptions.
-5. LiveKit video rooms, with attendance from join and leave events.
-6. Admin dashboard, staff and teams, payroll.
-7. Push reminders and store release.
+1. Time changes, makeups and complaints.
+2. In-app chat (Supabase Realtime).
+3. Stripe Checkout and webhooks (Edge Functions) to activate subscriptions.
+4. LiveKit video rooms, with attendance from join and leave events.
+5. Admin dashboard, staff and teams, payroll.
+6. Push reminders and store release.

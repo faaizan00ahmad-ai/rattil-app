@@ -325,6 +325,71 @@ do $$ begin
   assert (select count(*) from public.allotment_queue) = 0, 'teachers do not see the queue';
 end $$;
 
+-- ---------------------------------------------------------------- class day (Team 1, Aisha's class a5)
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
+select public.save_lesson_log('00000000-0000-0000-0000-0000000000a5', 'Surah Al-Mulk', '1', '10', 'madd in ayah 3', 'Revise 1-10', null);
+do $$ begin
+  assert (select to_ref from public.lesson_logs where session_id = '00000000-0000-0000-0000-0000000000a5') = '10', 'teacher updated the log';
+  begin
+    perform public.send_daily_report('00000000-0000-0000-0000-0000000000a5', 'x', 30);
+    raise exception 'FAIL: teacher sent the QC report';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.mark_attendance('00000000-0000-0000-0000-0000000000b5', 'student', 'present');
+    raise exception 'FAIL: teacher marked another team''s class';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Reset the earlier report so this section starts from a draft.
+reset role;
+update public.daily_reports set sent_at = null, read_at = null where session_id = '00000000-0000-0000-0000-0000000000a5';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
+do $$ begin
+  begin
+    perform public.send_daily_report('00000000-0000-0000-0000-0000000000a5', 'Good class', 30);
+    raise exception 'FAIL: report sent without attendance';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+select public.mark_attendance('00000000-0000-0000-0000-0000000000a5', 'student', 'late');
+select public.mark_attendance('00000000-0000-0000-0000-0000000000a5', 'teacher', 'present');
+select public.send_daily_report('00000000-0000-0000-0000-0000000000a5', 'Aisha read well today.', 28);
+do $$ begin
+  assert (select status from public.class_sessions where id = '00000000-0000-0000-0000-0000000000a5') = 'done', 'class closed';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);  -- Parent A
+do $$ begin
+  assert (select count(*) from public.notifications where kind = 'daily_report') = 1, 'parent notified';
+  assert (select student_mark from public.class_reports where sent_at is not null) = 'late', 'parent sees attendance';
+  assert (select lesson from public.class_reports where sent_at is not null) = 'Surah Al-Mulk', 'parent sees the lesson';
+  assert (select count(*) from public.class_reports where student_name = 'Bilal') = 0, 'parent cannot see other reports';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
+do $$ begin
+  assert (select lesson from public.student_progress where full_name = 'Aisha') = 'Surah Al-Mulk', 'teacher sees latest lesson';
+  assert (select count(*) from public.student_progress) = 1, 'teacher sees only own learners';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$ begin
+  assert public.build_monthly_reports('2027-01-01') >= 1, 'monthly reports built';
+  assert (select attendance_pct from public.monthly_reports m join public.students s on s.id = m.student_id
+          where s.full_name = 'Aisha' and m.month = '2027-01-01') = 100, 'late counts as attended';
+end $$;
+
 reset role;
 select 'ALL ACCESS CHECKS PASSED' as result;
 rollback;
