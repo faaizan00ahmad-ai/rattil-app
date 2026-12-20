@@ -3,13 +3,58 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/domain.dart';
+import '../data/qc_repository.dart';
 import '../data/reports_repository.dart';
+import '../features/qc/assessment_screen.dart';
+import '../features/qc/weekly_report_screen.dart';
+import 'report_pdf.dart';
 
 const _markLabels = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
+const _homeworkLabels = {'done': 'Done', 'partly': 'Partly done', 'not_done': 'Not done', 'none': 'No homework set'};
 
-/// Recent class reports. Parents see sent reports; staff also see drafts.
-class ReportsList extends ConsumerWidget {
+enum _Kind { daily, weekly, assessment }
+
+/// Reports: a daily report after each class, a weekly summary, and the
+/// placement assessment. Families see what was sent; the QC also sees
+/// drafts and writes the weekly reports here.
+class ReportsList extends ConsumerStatefulWidget {
   const ReportsList({super.key, required this.forParent});
+  final bool forParent;
+
+  @override
+  ConsumerState<ReportsList> createState() => _ReportsListState();
+}
+
+class _ReportsListState extends ConsumerState<ReportsList> {
+  var _kind = _Kind.daily;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+          child: SegmentedButton<_Kind>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: _Kind.daily, label: Text('Daily'), icon: Icon(Icons.today)),
+              ButtonSegment(value: _Kind.weekly, label: Text('Weekly'), icon: Icon(Icons.date_range)),
+              ButtonSegment(value: _Kind.assessment, label: Text('Assessment'), icon: Icon(Icons.assignment_ind_outlined)),
+            ],
+            selected: {_kind},
+            onSelectionChanged: (s) => setState(() => _kind = s.first),
+          ),
+        ),
+        Expanded(
+          child: switch (_kind) {
+            _Kind.daily => _DailyList(forParent: widget.forParent),
+            _Kind.weekly => widget.forParent ? const _FamilyWeeklyList() : const WeeklyReportsQc(),
+            _Kind.assessment => _AssessmentList(forParent: widget.forParent),
+          },
+        ),
+      ]);
+}
+
+class _DailyList extends ConsumerWidget {
+  const _DailyList({required this.forParent});
   final bool forParent;
 
   @override
@@ -31,7 +76,11 @@ class ReportsList extends ConsumerWidget {
                   final unread = forParent && r.readAt == null;
                   return Card(
                     child: ListTile(
-                      leading: Icon(unread ? Icons.mark_email_unread_outlined : Icons.description_outlined),
+                      leading: Icon(unread
+                          ? Icons.mark_email_unread_outlined
+                          : r.isSent
+                              ? Icons.description_outlined
+                              : Icons.edit_note),
                       title: Text('${r.studentName} · ${date.format(r.startsAt.toLocal())}',
                           style: unread ? const TextStyle(fontWeight: FontWeight.bold) : null),
                       subtitle: Text([
@@ -39,6 +88,12 @@ class ReportsList extends ConsumerWidget {
                         r.covered ?? courseLabel(r.course),
                         if (!forParent) r.isSent ? 'Sent' : 'Draft',
                       ].join(' · ')),
+                      trailing: r.recitation == null
+                          ? null
+                          : Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.star, size: 16, color: Colors.amber.shade700),
+                              Text('${r.recitation}'),
+                            ]),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: forParent),
                       )),
@@ -46,6 +101,83 @@ class ReportsList extends ConsumerWidget {
                   );
                 },
               ),
+      ),
+    );
+  }
+}
+
+class _FamilyWeeklyList extends ConsumerWidget {
+  const _FamilyWeeklyList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final weekly = ref.watch(weeklyReportsProvider);
+    final d = DateFormat('d MMM');
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(weeklyReportsProvider.future),
+      child: weekly.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
+        data: (items) {
+          final sent = items.where((w) => w.isSent).toList();
+          return sent.isEmpty
+              ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('The QC sends a weekly summary at the end of each week.'))])
+              : ListView(padding: const EdgeInsets.all(12), children: [
+                  for (final w in sent)
+                    Card(
+                      child: ListTile(
+                        leading: CircleAvatar(child: Text('${w.attendancePct}%', style: const TextStyle(fontSize: 11))),
+                        title: Text('${w.studentName} · week of ${d.format(w.weekStart)}',
+                            style: w.readAt == null ? const TextStyle(fontWeight: FontWeight.bold) : null),
+                        subtitle: Text('${w.attended} of ${w.classesHeld} classes · ${w.summary ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                        onTap: () => Navigator.of(context)
+                            .push(MaterialPageRoute<void>(builder: (_) => WeeklyReportView(report: w, forFamily: true))),
+                      ),
+                    ),
+                ]);
+        },
+      ),
+    );
+  }
+}
+
+class _AssessmentList extends ConsumerWidget {
+  const _AssessmentList({required this.forParent});
+  final bool forParent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(assessmentsProvider);
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(assessmentsProvider.future),
+      child: list.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
+        data: (items) {
+          final shown = forParent ? items.where((a) => a.isSent).toList() : items;
+          return shown.isEmpty
+              ? ListView(children: [
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(forParent
+                        ? 'A new learner\'s first class is a placement assessment. The result shows here.'
+                        : 'Assessments you score from Today show here.'),
+                  ),
+                ])
+              : ListView(padding: const EdgeInsets.all(12), children: [
+                  for (final a in shown)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.assignment_ind_outlined),
+                        title: Text(a.studentName),
+                        subtitle: Text([a.level ?? 'No level yet', if (a.course != null) courseLabel(a.course!), if (!forParent) a.isSent ? 'Sent' : 'Draft']
+                            .join(' · ')),
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => AssessmentResultScreen(assessment: a, forFamily: forParent))),
+                      ),
+                    ),
+                ]);
+        },
       ),
     );
   }
@@ -76,6 +208,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.sessionId));
     final text = Theme.of(context).textTheme;
+    final time = DateFormat.jm();
     Widget section(String title, String? body) => body == null || body.isEmpty
         ? const SizedBox.shrink()
         : Padding(
@@ -86,8 +219,26 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
               Text(body, style: text.bodyLarge),
             ]),
           );
+    Widget stars(String label, int? v) => v == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              SizedBox(width: 100, child: Text(label)),
+              for (var i = 1; i <= 5; i++) Icon(i <= v ? Icons.star : Icons.star_border, size: 20, color: Colors.amber.shade700),
+              Text('  ${scoreLabels[v]}'),
+            ]),
+          );
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily report')),
+      appBar: AppBar(title: const Text('Daily report'), actions: [
+        if (report.value != null)
+          IconButton(
+            tooltip: 'Share PDF',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => sharePdf(context, () => dailyReportPdf(report.value!),
+                pdfName('Daily', report.value!.studentName, report.value!.startsAt)),
+          ),
+      ]),
       body: report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load: $e')),
@@ -99,11 +250,22 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             const SizedBox(height: 20),
             section('Attendance', [
               _markLabels[r.studentMark] ?? 'Not marked',
+              if (r.joinedAt != null) 'joined ${time.format(r.joinedAt!.toLocal())}',
+              if (r.leftAt != null) 'left ${time.format(r.leftAt!.toLocal())}',
               if (r.minutesTaught != null) '${r.minutesTaught} minutes taught',
             ].join(' · ')),
+            if (r.recitation != null || r.tajweed != null || r.focus != null) ...[
+              Text('How it went', style: text.titleSmall),
+              const SizedBox(height: 4),
+              stars('Recitation', r.recitation),
+              stars('Tajweed', r.tajweed),
+              stars('Focus', r.focus),
+              const SizedBox(height: 16),
+            ],
             section('What was covered', r.covered),
             section('To revise', r.mistakes),
             section('Homework', r.homework),
+            section('Last homework', _homeworkLabels[r.homeworkStatus]),
             section('From the QC', r.qcNotes),
           ],
         ),

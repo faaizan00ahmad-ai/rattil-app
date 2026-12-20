@@ -9,6 +9,7 @@ import '../../core/session.dart';
 import '../../data/account_repository.dart';
 import '../../data/billing_repository.dart';
 import '../../data/classes_repository.dart';
+import '../../shared/complaints_screen.dart';
 import '../../shared/text_dialog.dart';
 
 String _errorText(Object e) => switch (e) {
@@ -50,6 +51,7 @@ class AccountScreen extends ConsumerWidget {
               if (items.isEmpty) const Text('No learners yet.'),
             ],
           ),
+          const MyComplaintsCard(),
           const SizedBox(height: 16),
           const _PrivacyCard(),
         ],
@@ -198,23 +200,8 @@ class _LearnerCard extends ConsumerWidget {
     }
   }
 
-  Future<void> _complain(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await showTextDialog<bool>(
-      context,
-      title: 'Complaint about ${learner.fullName}\'s classes',
-      hint: 'What went wrong?',
-      actions: const [('Send', true)],
-    );
-    final details = result?.$2;
-    if (details == null || details.isEmpty) return;
-    try {
-      await ref.read(accountRepositoryProvider).raiseComplaint(learner.studentId, details);
-      showMessage(messenger, 'Complaint sent. The QC will reply here.');
-    } catch (e) {
-      showMessage(messenger, _errorText(e));
-    }
-  }
+  Future<void> _complain(BuildContext context, WidgetRef ref) =>
+      raiseComplaint(context, ref, learner.studentId, learner.fullName);
 }
 
 class _BillingCard extends ConsumerWidget {

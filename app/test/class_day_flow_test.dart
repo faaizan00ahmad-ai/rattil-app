@@ -45,14 +45,27 @@ void main() {
 
   testWidgets('QC must mark attendance before sending the report', (tester) async {
     await signIn(tester, 'Staff', 'QC');
-    await tester.tap(find.text('Report').first);
+    // Before or after the class (depends on the clock): the report button.
+    final report = find.byTooltip('Report');
+    await tester.tap(report.evaluate().isNotEmpty ? report.first : find.text('Write report').first);
     await tester.pumpAndSettle();
+    expect(find.text('Daily report · Aisha'), findsOneWidget);
 
     await tester.tap(find.text('Send report'));
     await tester.pumpAndSettle();
     expect(find.textContaining('attendance first'), findsOneWidget);
 
+    await tester.tap(find.text('Mark attendance'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Present').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Joined'), findsWidgets);
+    await tester.tap(find.text('Present').last); // the Teacher
+    await tester.tap(find.text('Save attendance'));
+    await tester.pumpAndSettle();
+    expect(find.text('Learner: Present'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('4 Good').first); // recitation
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Notes for the family (English)'), 'Lovely reading today.');
     await tester.tap(find.text('Send report'));
@@ -62,6 +75,20 @@ void main() {
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Sent'), findsWidgets);
+
+    // The parent sees it, with the rating.
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I am a Parent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as Parent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Aisha ·').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Lovely reading today.'), findsOneWidget);
+    expect(find.text('How it went'), findsOneWidget);
   });
 
   testWidgets('parent reads a daily report', (tester) async {
@@ -70,9 +97,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.mark_email_unread_outlined), findsOneWidget);
 
-    await tester.tap(find.textContaining('Aisha ·'));
+    await tester.tap(find.textContaining('Aisha ·').first);
     await tester.pumpAndSettle();
     expect(find.text('From the QC'), findsOneWidget);
+    expect(find.byTooltip('Share PDF'), findsOneWidget);
     expect(find.text('Read page 15 twice'), findsOneWidget);
 
     await tester.pageBack();

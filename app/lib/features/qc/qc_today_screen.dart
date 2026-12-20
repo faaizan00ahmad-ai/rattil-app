@@ -1,0 +1,388 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/domain.dart';
+import '../../data/chat_repository.dart';
+import '../../data/class_item.dart';
+import '../../data/class_link_repository.dart';
+import '../../data/classes_repository.dart';
+import '../../data/complaints_repository.dart';
+import '../../data/reports_repository.dart';
+import '../../shared/chat_screens.dart';
+import '../../shared/join_class.dart';
+import '../../shared/reports_list.dart';
+import 'assessment_screen.dart';
+import 'attendance_sheet.dart';
+import 'class_report_screen.dart';
+import 'start_class_sheet.dart';
+
+/// Where a class stands on the QC's day.
+enum ClassStage {
+  upcoming('Upcoming'),
+  startNow('Start now'),
+  live('Started'),
+  reportDue('Report due'),
+  done('Report sent');
+
+  const ClassStage(this.label);
+  final String label;
+}
+
+ClassStage stageOf(ClassItem c, {required bool hasLink, required bool reportSent, DateTime? now}) {
+  final t = now ?? DateTime.now();
+  if (reportSent) return ClassStage.done;
+  if (t.isAfter(c.endsAt)) return ClassStage.reportDue;
+  if (hasLink) return ClassStage.live;
+  if (t.isAfter(c.startsAt.subtract(const Duration(minutes: 15)))) return ClassStage.startNow;
+  return ClassStage.upcoming;
+}
+
+Color stageColor(BuildContext context, ClassStage s) {
+  final scheme = Theme.of(context).colorScheme;
+  return switch (s) {
+    ClassStage.upcoming => scheme.outline,
+    ClassStage.startNow => scheme.error,
+    ClassStage.live => Colors.blue.shade700,
+    ClassStage.reportDue => Colors.orange.shade800,
+    ClassStage.done => Colors.green.shade700,
+  };
+}
+
+String untilText(DateTime start, DateTime now) {
+  final d = start.difference(now);
+  if (d.inMinutes <= 0) return 'now';
+  if (d.inMinutes < 60) return 'in ${d.inMinutes} min';
+  final h = d.inHours;
+  final m = d.inMinutes % 60;
+  return m == 0 ? 'in ${h}h' : 'in ${h}h ${m}m';
+}
+
+enum _Filter { all, toStart, reportDue, done }
+
+/// The QC's day: what to start next, then every class with its stage and
+/// one-tap actions (start on Google Meet, attendance, report or assessment,
+/// message the family).
+class QcTodayScreen extends ConsumerStatefulWidget {
+  const QcTodayScreen({super.key});
+
+  @override
+  ConsumerState<QcTodayScreen> createState() => _QcTodayScreenState();
+}
+
+class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
+  late final Timer _tick;
+  var _filter = _Filter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(classLinkProvider);
+    ref.invalidate(reportProvider);
+    ref.invalidate(complaintsProvider);
+    final _ = await ref.refresh(todayClassesProvider.future);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final classes = ref.watch(todayClassesProvider);
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: classes.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
+        data: (items) => _body(context, items),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, List<ClassItem> items) {
+    final now = DateTime.now();
+    final stages = {
+      for (final c in items)
+        c.id: stageOf(
+          c,
+          hasLink: ref.watch(classLinkProvider(c.id)).value?.meetUrl != null,
+          reportSent: ref.watch(reportProvider(c.id)).value?.isSent ?? false,
+          now: now,
+        ),
+    };
+    final openComplaints = ref.watch(complaintsProvider).value?.where((c) => !c.isClosed).length;
+    final next = items.where((c) => now.isBefore(c.endsAt) && stages[c.id] != ClassStage.done).firstOrNull;
+    final shown = items.where((c) {
+      final s = stages[c.id]!;
+      return switch (_filter) {
+        _Filter.all => true,
+        _Filter.toStart => s == ClassStage.upcoming || s == ClassStage.startNow,
+        _Filter.reportDue => s == ClassStage.reportDue || s == ClassStage.live,
+        _Filter.done => s == ClassStage.done,
+      };
+    }).toList();
+    final text = Theme.of(context).textTheme;
+
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+      Text(DateFormat('EEEE d MMMM').format(now), style: text.titleLarge),
+      const SizedBox(height: 10),
+      Row(children: [
+        _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event),
+        _Stat(label: 'Started', value: '${stages.values.where((s) => s == ClassStage.live).length}', icon: Icons.videocam_outlined),
+        _Stat(
+            label: 'Reports due',
+            value: '${stages.values.where((s) => s == ClassStage.reportDue).length}',
+            icon: Icons.assignment_late_outlined),
+        _Stat(label: 'Complaints', value: openComplaints == null ? '-' : '$openComplaints', icon: Icons.report_outlined),
+      ]),
+      const SizedBox(height: 14),
+      if (items.isEmpty)
+        const Card(child: ListTile(leading: Icon(Icons.free_breakfast_outlined), title: Text('No classes today')))
+      else if (next != null)
+        _UpNext(item: next, stage: stages[next.id]!, now: now)
+      else
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.task_alt, color: Colors.green),
+            title: Text('All of today\'s classes are done'),
+            subtitle: Text('Remember the weekly reports on Friday.'),
+          ),
+        ),
+      const SizedBox(height: 14),
+      if (items.isNotEmpty) ...[
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<_Filter>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: _Filter.all, label: Text('All')),
+              ButtonSegment(value: _Filter.toStart, label: Text('To start')),
+              ButtonSegment(value: _Filter.reportDue, label: Text('In class / report')),
+              ButtonSegment(value: _Filter.done, label: Text('Done')),
+            ],
+            selected: {_filter},
+            onSelectionChanged: (s) => setState(() => _filter = s.first),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (shown.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Nothing here.')),
+        for (final c in shown) _ClassCard(item: c, stage: stages[c.id]!, now: now),
+      ],
+    ]);
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        color: scheme.surfaceContainerHighest,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Column(children: [
+            Icon(icon, size: 18, color: scheme.primary),
+            Text(value, style: Theme.of(context).textTheme.titleLarge),
+            Text(label, style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center, maxLines: 1),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class StageChip extends StatelessWidget {
+  const StageChip(this.stage, {super.key});
+  final ClassStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = stageColor(context, stage);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      child: Text(stage.label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+    );
+  }
+}
+
+/// The class to act on now, with one big button.
+class _UpNext extends ConsumerWidget {
+  const _UpNext({required this.item, required this.stage, required this.now});
+  final ClassItem item;
+  final ClassStage stage;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final time = DateFormat.jm();
+    final live = stage == ClassStage.live;
+    final assessment = item.status == 'assessment';
+    return Card(
+      color: scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text(live ? 'IN CLASS NOW' : 'UP NEXT · ${untilText(item.startsAt, now).toUpperCase()}',
+                style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, letterSpacing: 1)),
+            const Spacer(),
+            if (assessment) const Chip(label: Text('Assessment'), visualDensity: VisualDensity.compact),
+          ]),
+          const SizedBox(height: 4),
+          Text(item.studentName, style: text.headlineSmall?.copyWith(color: scheme.onPrimaryContainer)),
+          Text('${courseLabel(item.course)} · ${time.format(item.startsAt.toLocal())} – ${time.format(item.endsAt.toLocal())}',
+              style: TextStyle(color: scheme.onPrimaryContainer)),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => StartClassSheet.open(context, item),
+                icon: Icon(live ? Icons.link : Icons.video_call),
+                label: Text(live ? 'Class link' : 'Start class'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Attendance',
+              onPressed: () => AttendanceSheet.open(context, item.id, item.studentName),
+              icon: const Icon(Icons.how_to_reg),
+            ),
+            if (live)
+              IconButton.filledTonal(tooltip: 'Join class', onPressed: () => joinClass(context, item), icon: const Icon(Icons.login)),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ClassCard extends ConsumerWidget {
+  const _ClassCard({required this.item, required this.stage, required this.now});
+  final ClassItem item;
+  final ClassStage stage;
+  final DateTime now;
+
+  Future<void> _message(BuildContext context, WidgetRef ref) async {
+    final navigator = Navigator.of(context);
+    final threadId = await ref.read(chatRepositoryProvider).openChat(item.studentId);
+    await navigator.push(MaterialPageRoute<void>(builder: (_) => ChatScreen(threadId: threadId, title: item.studentName)));
+    ref.invalidate(chatInboxProvider);
+  }
+
+  void _report(BuildContext context) {
+    if (item.status == 'assessment') {
+      AssessmentScreen.open(context, item);
+    } else if (stage == ClassStage.done) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportDetailScreen(sessionId: item.id, forParent: false)));
+    } else {
+      ClassReportScreen.open(context, item);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final time = DateFormat.jm();
+    final text = Theme.of(context).textTheme;
+    final color = stageColor(context, stage);
+    final report = ref.watch(reportProvider(item.id)).value;
+    final assessment = item.status == 'assessment';
+    final (label, icon, action) = switch (stage) {
+      ClassStage.upcoming || ClassStage.startNow => ('Start class', Icons.video_call, () => StartClassSheet.open(context, item)),
+      ClassStage.live => ('Class link', Icons.link, () => StartClassSheet.open(context, item)),
+      ClassStage.reportDue => (assessment ? 'Assessment' : 'Write report', Icons.edit_note, () => _report(context)),
+      ClassStage.done => (assessment ? 'Assessment' : 'View report', Icons.description_outlined, () => _report(context)),
+    };
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 5, color: color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: time.format(item.startsAt.toLocal()), style: text.titleMedium),
+                        TextSpan(text: '  –  ${time.format(item.endsAt.toLocal())}', style: text.bodySmall),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  StageChip(stage),
+                ]),
+                const SizedBox(height: 4),
+                Row(children: [
+                  Flexible(child: Text(item.studentName, style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                  if (assessment) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.assignment_ind_outlined, size: 16),
+                    const Flexible(child: Text(' Assessment', overflow: TextOverflow.ellipsis)),
+                  ],
+                ]),
+                Text([
+                  courseLabel(item.course),
+                  if (stage == ClassStage.upcoming) untilText(item.startsAt, now),
+                  if (report?.studentMark != null) attendanceMarks[report!.studentMark]!,
+                  if ((report?.lateMinutes ?? 0) > 0) '${report!.lateMinutes} min late',
+                ].join(' · ')),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Flexible(
+                    child: FilledButton.tonalIcon(
+                      onPressed: action,
+                      icon: Icon(icon, size: 18),
+                      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Attendance',
+                    onPressed: () => AttendanceSheet.open(context, item.id, item.studentName),
+                    icon: Icon(report?.studentMark == null ? Icons.how_to_reg_outlined : Icons.how_to_reg),
+                  ),
+                  if (stage != ClassStage.reportDue && stage != ClassStage.done)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: assessment ? 'Assessment' : 'Report',
+                      onPressed: () => _report(context),
+                      icon: const Icon(Icons.edit_note),
+                    ),
+                  IconButton(visualDensity: VisualDensity.compact, tooltip: 'Message family', onPressed: () => _message(context, ref), icon: const Icon(Icons.chat_bubble_outline)),
+                ]),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

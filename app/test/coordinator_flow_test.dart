@@ -46,8 +46,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Timetable'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('This week: 15 classes'), findsOneWidget);
 
+    // Monday: everyone's first class this week; Maryam's is her assessment.
+    await tester.tap(find.byKey(const ValueKey('day-1')));
+    await tester.pumpAndSettle();
     expect(find.text('Aisha'), findsWidgets);
     expect(find.text('Assessment'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('day-6')));
+    await tester.pumpAndSettle();
+    expect(find.text('No classes on Saturday'), findsOneWidget);
   });
 }

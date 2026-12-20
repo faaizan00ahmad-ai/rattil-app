@@ -49,8 +49,39 @@ class SampleData {
           course: course,
           startsAt: day.add(Duration(hours: h, minutes: m)),
           endsAt: day.add(Duration(hours: h, minutes: m + minutes)),
-          status: 'scheduled',
+          // Maryam is new: today's class is her placement assessment.
+          status: name == 'Maryam' ? 'assessment' : 'scheduled',
         ),
     ];
+  }
+
+  /// Id of a past demo class.
+  static String pastId(String name, DateTime day) =>
+      'past-$name-${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+  /// Weekday classes of the last 35 days (not today), for reports and the
+  /// attendance sheet.
+  static List<ClassItem> recentClasses() {
+    final now = DateTime.now().toUtc();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final items = <ClassItem>[];
+    for (var back = 35; back >= 1; back--) {
+      final day = today.subtract(Duration(days: back));
+      if (day.weekday > DateTime.friday) continue;
+      for (final (name, course, h, m, minutes) in _learners) {
+        if (name == 'Maryam') continue; // Maryam starts today.
+        final start = day.add(Duration(hours: h, minutes: m));
+        items.add(ClassItem(
+          id: pastId(name, day),
+          studentId: 'demo-$name',
+          studentName: name,
+          course: course,
+          startsAt: start,
+          endsAt: start.add(Duration(minutes: minutes)),
+          status: 'done',
+        ));
+      }
+    }
+    return items;
   }
 }

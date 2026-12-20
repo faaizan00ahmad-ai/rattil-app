@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/learner_focus.dart';
 import '../core/session.dart';
+import 'demo_attendance.dart';
+import 'sample_data.dart';
 
 /// One class with its attendance, lesson log and QC report
 /// (the `class_reports` view).
@@ -24,6 +26,16 @@ class ClassReport {
     this.minutesTaught,
     this.sentAt,
     this.readAt,
+    this.endsAt,
+    this.isAssessment = false,
+    this.joinedAt,
+    this.leftAt,
+    this.recitation,
+    this.tajweed,
+    this.focus,
+    this.homeworkStatus,
+    this.teacherName,
+    this.qcName,
   });
 
   final String sessionId;
@@ -42,8 +54,31 @@ class ClassReport {
   final int? minutesTaught;
   final DateTime? sentAt;
   final DateTime? readAt;
+  final DateTime? endsAt;
+  final bool isAssessment;
+
+  /// When the learner joined and left (QC's attendance sheet).
+  final DateTime? joinedAt;
+  final DateTime? leftAt;
+
+  /// QC's ratings, 1 to 5.
+  final int? recitation;
+  final int? tajweed;
+  final int? focus;
+
+  /// done, partly, not_done or none.
+  final String? homeworkStatus;
+  final String? teacherName;
+  final String? qcName;
 
   bool get isSent => sentAt != null;
+
+  /// Minutes the learner joined after the start, when known.
+  int? get lateMinutes {
+    if (joinedAt == null) return null;
+    final m = joinedAt!.difference(startsAt).inMinutes;
+    return m > 0 ? m : 0;
+  }
 
   String? get covered {
     if (lesson == null) return null;
@@ -70,6 +105,16 @@ class ClassReport {
       minutesTaught: (j['minutes_taught'] as num?)?.toInt(),
       sentAt: t('sent_at'),
       readAt: t('read_at'),
+      endsAt: t('ends_at'),
+      isAssessment: j['is_assessment'] == true,
+      joinedAt: t('student_joined_at'),
+      leftAt: t('student_left_at'),
+      recitation: (j['recitation'] as num?)?.toInt(),
+      tajweed: (j['tajweed'] as num?)?.toInt(),
+      focus: (j['focus'] as num?)?.toInt(),
+      homeworkStatus: j['homework_status'] as String?,
+      teacherName: j['teacher_name'] as String?,
+      qcName: j['qc_name'] as String?,
     );
   }
 
@@ -86,6 +131,13 @@ class ClassReport {
     int? minutesTaught,
     DateTime? sentAt,
     DateTime? readAt,
+    DateTime? joinedAt,
+    DateTime? leftAt,
+    bool clearTimes = false,
+    int? recitation,
+    int? tajweed,
+    int? focus,
+    String? homeworkStatus,
   }) =>
       ClassReport(
         sessionId: sessionId,
@@ -104,11 +156,22 @@ class ClassReport {
         minutesTaught: minutesTaught ?? this.minutesTaught,
         sentAt: sentAt ?? this.sentAt,
         readAt: readAt ?? this.readAt,
+        endsAt: endsAt,
+        isAssessment: isAssessment,
+        joinedAt: clearTimes ? null : joinedAt ?? this.joinedAt,
+        leftAt: clearTimes ? null : leftAt ?? this.leftAt,
+        recitation: recitation ?? this.recitation,
+        tajweed: tajweed ?? this.tajweed,
+        focus: focus ?? this.focus,
+        homeworkStatus: homeworkStatus ?? this.homeworkStatus,
+        teacherName: teacherName,
+        qcName: qcName,
       );
 }
 
 class StudentProgress {
-  const StudentProgress({required this.name, required this.course, this.level, this.lesson, this.toRef, this.homework, this.lastClassAt});
+  const StudentProgress({this.studentId = '', required this.name, required this.course, this.level, this.lesson, this.toRef, this.homework, this.lastClassAt});
+  final String studentId;
   final String name;
   final String course;
   final String? level;
@@ -118,6 +181,7 @@ class StudentProgress {
   final DateTime? lastClassAt;
 
   factory StudentProgress.fromJson(Map<String, dynamic> j) => StudentProgress(
+        studentId: j['student_id'] as String? ?? '',
         name: j['full_name'] as String,
         course: j['course'] as String,
         level: j['level'] as String?,
@@ -134,7 +198,14 @@ abstract class ReportsRepository {
   Future<ClassReport> get(String sessionId);
   Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes});
   Future<void> markAttendance(String sessionId, String attendee, String mark);
-  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught);
+  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
+      {int? recitation, int? tajweed, int? focus, String? homeworkStatus});
+
+  /// QC's attendance sheet: the mark, and for the learner when they joined and left.
+  Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt});
+
+  /// Every class of the month with its attendance, for the QC's sheet.
+  Future<List<ClassReport>> month(DateTime month);
   Future<void> markRead(String sessionId);
   Future<List<StudentProgress>> students();
 }
@@ -172,8 +243,41 @@ class SupabaseReportsRepository implements ReportsRepository {
       _db.rpc('mark_attendance', params: {'p_session_id': sessionId, 'p_attendee': attendee, 'p_mark': mark});
 
   @override
-  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught) => _db.rpc('send_daily_report',
-      params: {'p_session_id': sessionId, 'p_qc_notes': qcNotes, 'p_minutes_taught': minutesTaught});
+  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
+          {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) =>
+      _db.rpc('send_class_report', params: {
+        'p_session_id': sessionId,
+        'p_qc_notes': qcNotes,
+        'p_minutes_taught': minutesTaught,
+        'p_recitation': recitation,
+        'p_tajweed': tajweed,
+        'p_focus': focus,
+        'p_homework_status': homeworkStatus,
+      });
+
+  @override
+  Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt}) =>
+      _db.rpc('record_attendance', params: {
+        'p_session_id': sessionId,
+        'p_attendee': attendee,
+        'p_mark': mark,
+        'p_joined_at': joinedAt?.toUtc().toIso8601String(),
+        'p_left_at': leftAt?.toUtc().toIso8601String(),
+      });
+
+  @override
+  Future<List<ClassReport>> month(DateTime month) async {
+    final from = DateTime.utc(month.year, month.month);
+    final to = DateTime.utc(month.year, month.month + 1);
+    final rows = await _db
+        .from('class_reports')
+        .select()
+        .gte('starts_at', from.toIso8601String())
+        .lt('starts_at', to.toIso8601String())
+        .not('status', 'in', '(cancelled,rescheduled)')
+        .order('starts_at');
+    return rows.map(ClassReport.fromJson).toList();
+  }
 
   @override
   Future<void> markRead(String sessionId) => _db.rpc('mark_report_read', params: {'p_session_id': sessionId});
@@ -185,35 +289,110 @@ class SupabaseReportsRepository implements ReportsRepository {
   }
 }
 
-/// In-memory reports for demo mode.
+/// In-memory reports for demo mode. Kept for the whole app run, so a report
+/// the QC sends shows when you sign in again as the parent.
 class DemoReportsRepository implements ReportsRepository {
   DemoReportsRepository() {
-    final y = DateTime.now().toUtc().subtract(const Duration(days: 1));
-    final yesterday = DateTime.utc(y.year, y.month, y.day, 16);
-    _reports['demo-yesterday'] = ClassReport(
-      sessionId: 'demo-yesterday',
-      startsAt: yesterday,
-      studentName: 'Aisha',
-      course: 'noorani_qaida',
-      studentMark: 'present',
-      teacherMark: 'present',
-      lesson: 'Lesson 7: joined letters',
-      fromRef: 'page 14',
-      toRef: 'page 15',
-      mistakes: 'Mixing up ث and س',
-      homework: 'Read page 15 twice',
-      qcNotes: 'Aisha was focused and read confidently. Please help her practise page 15.',
-      minutesTaught: 30,
-      sentAt: yesterday.add(const Duration(hours: 1)),
-    );
+    if (_reports.isEmpty) _seed();
   }
 
-  final _reports = <String, ClassReport>{};
+  static final _reports = <String, ClassReport>{};
+  static void resetForTests() => _reports.clear();
 
-  ClassReport _ensure(String sessionId) => _reports.putIfAbsent(
-        sessionId,
-        () => ClassReport(sessionId: sessionId, startsAt: DateTime.now().toUtc(), studentName: sessionId.replaceFirst('today-', ''), course: 'nazra'),
+  /// Past classes: attendance marked and reports sent, except the last two
+  /// school days, which the QC still has to do.
+  static void _seed() {
+    final recent = SampleData.recentClasses();
+    final cutoff = recent.isEmpty ? DateTime.now().toUtc() : recent.last.startsAt.subtract(const Duration(days: 2));
+    const lessons = {
+      'Aisha': ['Lesson 5: letters with fatha', 'Lesson 6: kasra and damma', 'Lesson 7: joined letters'],
+      'Yusuf': ['Surah An-Naba', 'Surah An-Naziat', 'Surah Abasa'],
+    };
+    var i = 0;
+    for (final c in recent) {
+      i++;
+      final done = c.startsAt.isBefore(cutoff);
+      final mark = !done ? null : i % 11 == 0 ? 'absent' : i % 5 == 0 ? 'late' : 'present';
+      final late = mark == 'late' ? 6 + i % 7 : i % 3;
+      final list = lessons[c.studentName]!;
+      _reports[c.id] = ClassReport(
+        sessionId: c.id,
+        startsAt: c.startsAt,
+        endsAt: c.endsAt,
+        studentName: c.studentName,
+        course: c.course,
+        studentMark: mark,
+        teacherMark: done ? (i % 17 == 0 ? 'late' : 'present') : null,
+        lesson: done && mark != 'absent' ? list[(i ~/ 3) % list.length] : null,
+        fromRef: done && mark != 'absent' ? 'page ${10 + i ~/ 2}' : null,
+        toRef: done && mark != 'absent' ? 'page ${11 + i ~/ 2}' : null,
+        homework: done && mark != 'absent' ? 'Read the page twice' : null,
+        qcNotes: done ? (mark == 'absent' ? '${c.studentName} did not join today.' : '${c.studentName} read well and stayed focused.') : null,
+        minutesTaught: done && mark != 'absent' ? 30 - late : null,
+        sentAt: done ? c.endsAt.add(const Duration(minutes: 20)) : null,
+        readAt: done ? c.endsAt.add(const Duration(hours: 3)) : null,
+        joinedAt: done && mark != 'absent' ? c.startsAt.add(Duration(minutes: late)) : null,
+        leftAt: done && mark != 'absent' ? c.endsAt : null,
+        recitation: done && mark != 'absent' ? 3 + i % 3 : null,
+        tajweed: done && mark != 'absent' ? 2 + i % 4 : null,
+        focus: done && mark != 'absent' ? 3 + i % 3 : null,
+        homeworkStatus: done && mark != 'absent' ? const ['done', 'partly', 'done', 'not_done'][i % 4] : null,
+        teacherName: 'Ustadh Bilal',
+        qcName: 'Sana',
       );
+    }
+    // The newest sent report for Aisha is still unread by the parent.
+    final latest = _reports.values.where((r) => r.studentName == 'Aisha' && r.isSent && r.studentMark != 'absent').toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    if (latest.isNotEmpty) {
+      final r = latest.first;
+      _reports[r.sessionId] = ClassReport(
+        sessionId: r.sessionId,
+        startsAt: r.startsAt,
+        endsAt: r.endsAt,
+        studentName: r.studentName,
+        course: r.course,
+        studentMark: r.studentMark,
+        teacherMark: r.teacherMark,
+        lesson: 'Lesson 7: joined letters',
+        fromRef: 'page 14',
+        toRef: 'page 15',
+        mistakes: 'Mixing up ث and س',
+        homework: 'Read page 15 twice',
+        qcNotes: 'Aisha was focused and read confidently. Please help her practise page 15.',
+        minutesTaught: r.minutesTaught,
+        sentAt: r.sentAt,
+        joinedAt: r.joinedAt,
+        leftAt: r.leftAt,
+        recitation: 4,
+        tajweed: 3,
+        focus: 5,
+        homeworkStatus: 'done',
+        teacherName: r.teacherName,
+        qcName: r.qcName,
+      );
+    }
+  }
+
+  /// A class's report, created from the demo timetable the first time.
+  static ClassReport _ensure(String sessionId) => _reports.putIfAbsent(sessionId, () {
+        final item = [...SampleData.todayClasses(), ...SampleData.recentClasses()]
+            .where((c) => c.id == sessionId)
+            .firstOrNull;
+        return ClassReport(
+          sessionId: sessionId,
+          startsAt: item?.startsAt ?? DateTime.now().toUtc(),
+          endsAt: item?.endsAt,
+          studentName: item?.studentName ?? sessionId.replaceFirst('today-', ''),
+          course: item?.course ?? 'nazra',
+          isAssessment: item?.status == 'assessment',
+          teacherName: 'Ustadh Bilal',
+          qcName: 'Sana',
+        );
+      });
+
+  /// Used by the other demo repositories (weekly reports).
+  static List<ClassReport> all() => _reports.values.toList();
 
   @override
   Future<List<ClassReport>> recent({bool sentOnly = false}) async {
@@ -233,15 +412,57 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> markAttendance(String sessionId, String attendee, String mark) async {
+    if (DemoAttendanceMonths.isLocked(_ensure(sessionId).startsAt)) {
+      throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
+    }
     final r = _ensure(sessionId);
     _reports[sessionId] = attendee == 'student' ? r.copyWith(studentMark: mark) : r.copyWith(teacherMark: mark);
   }
 
   @override
-  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught) async {
+  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
+      {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) async {
     final r = _ensure(sessionId);
     if (r.studentMark == null) throw StateError('Mark the learner\'s attendance first');
-    _reports[sessionId] = r.copyWith(qcNotes: qcNotes, minutesTaught: minutesTaught, sentAt: DateTime.now().toUtc());
+    _reports[sessionId] = r.copyWith(
+        qcNotes: qcNotes,
+        minutesTaught: minutesTaught,
+        sentAt: DateTime.now().toUtc(),
+        recitation: recitation,
+        tajweed: tajweed,
+        focus: focus,
+        homeworkStatus: homeworkStatus);
+  }
+
+  @override
+  Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt}) async {
+    if (DemoAttendanceMonths.isLocked(_ensure(sessionId).startsAt)) {
+      throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
+    }
+    final r = _ensure(sessionId);
+    if (attendee != 'student') {
+      _reports[sessionId] = r.copyWith(teacherMark: mark);
+      return;
+    }
+    final noTimes = mark == 'absent' || mark == 'excused';
+    if (!noTimes && joinedAt != null && leftAt != null && leftAt.isBefore(joinedAt)) {
+      throw StateError('The leaving time is before the joining time');
+    }
+    _reports[sessionId] = r.copyWith(studentMark: mark, joinedAt: joinedAt, leftAt: leftAt, clearTimes: noTimes);
+  }
+
+  @override
+  Future<List<ClassReport>> month(DateTime month) async {
+    final from = DateTime.utc(month.year, month.month);
+    final to = DateTime.utc(month.year, month.month + 1);
+    final now = DateTime.now().toUtc();
+    for (final c in [...SampleData.recentClasses(), ...SampleData.todayClasses()]) {
+      if (!c.startsAt.isBefore(from) && c.startsAt.isBefore(to)) _ensure(c.id);
+    }
+    return _reports.values
+        .where((r) => !r.startsAt.isBefore(from) && r.startsAt.isBefore(to) && r.startsAt.isBefore(now.add(const Duration(days: 1))))
+        .toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 
   @override
@@ -251,9 +472,9 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<List<StudentProgress>> students() async => const [
-        StudentProgress(name: 'Aisha', course: 'noorani_qaida', level: 'Knows some letters', lesson: 'Lesson 7: joined letters', toRef: 'page 15', homework: 'Read page 15 twice'),
-        StudentProgress(name: 'Maryam', course: 'tajweed', level: 'Reads fluently', lesson: 'Rules of noon sakinah', toRef: 'Ikhfa'),
-        StudentProgress(name: 'Yusuf', course: 'nazra', level: 'Reads slowly'),
+        StudentProgress(studentId: 'demo-Aisha', name: 'Aisha', course: 'noorani_qaida', level: 'Knows some letters', lesson: 'Lesson 7: joined letters', toRef: 'page 15', homework: 'Read page 15 twice'),
+        StudentProgress(studentId: 'demo-Maryam', name: 'Maryam', course: 'tajweed', level: 'Reads fluently', lesson: 'Rules of noon sakinah', toRef: 'Ikhfa'),
+        StudentProgress(studentId: 'demo-Yusuf', name: 'Yusuf', course: 'nazra', level: 'Reads slowly'),
       ];
 }
 

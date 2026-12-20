@@ -94,3 +94,11 @@ final upcomingClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   final from = DateTime(now.year, now.month, now.day);
   return _forLearner(await repo.between(from, from.add(const Duration(days: 28))), learner);
 });
+
+/// One week of classes (Monday to Sunday, local time), for the Timetable.
+final weekClassesProvider = FutureProvider.family<List<ClassItem>, DateTime>((ref, monday) async {
+  final repo = ref.watch(classesRepositoryProvider);
+  final learner = ref.watch(focusedLearnerProvider);
+  if (repo == null) return const [];
+  return _forLearner(await repo.between(monday, monday.add(const Duration(days: 7))), learner);
+});

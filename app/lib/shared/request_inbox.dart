@@ -15,8 +15,9 @@ const _statusLabels = {
 
 /// Complaints and other requests for QC and office staff to handle.
 class RequestInbox extends ConsumerWidget {
-  const RequestInbox({super.key, this.type});
+  const RequestInbox({super.key, this.type, this.excludeType});
   final String? type;
+  final String? excludeType;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,7 +25,7 @@ class RequestInbox extends ConsumerWidget {
     final date = DateFormat('d MMM, h:mm a');
     return RefreshIndicator(
       onRefresh: () => ref.refresh(requestsProvider(type).future),
-      child: requests.when(
+      child: requests.whenData((all) => [for (final r in all) if (r.type != excludeType) r]).when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
         data: (items) => items.isEmpty

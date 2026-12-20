@@ -32,7 +32,8 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
                 ]),
               ),
       ),
-      const Expanded(child: RequestInbox()),
+      // Complaints have their own tab, with levels and deadlines.
+      const Expanded(child: RequestInbox(excludeType: 'complaint')),
     ]);
   }
 

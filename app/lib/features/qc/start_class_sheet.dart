@@ -28,18 +28,27 @@ class StartClassSheet extends ConsumerStatefulWidget {
   ConsumerState<StartClassSheet> createState() => _StartClassSheetState();
 }
 
-class _StartClassSheetState extends ConsumerState<StartClassSheet> {
+class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsBindingObserver {
   final _link = TextEditingController();
   String? _current;
   String? _last;
   bool _loading = true;
   bool _saving = false;
+  bool _openedMeet = false;
+  bool _fromClipboard = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  /// Back from Chrome: if a Meet link was copied, put it in the box.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _openedMeet && _link.text.isEmpty) _paste(quiet: true);
   }
 
   Future<void> _load() async {
@@ -60,22 +69,26 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _link.dispose();
     super.dispose();
   }
 
   Future<void> _openMeet() async {
+    _openedMeet = true;
     // Chrome Custom Tab: Chrome inside the app, with the QC's own Google login.
     final ok = await launchUrl(Uri.parse('https://meet.google.com/new'), mode: LaunchMode.inAppBrowserView);
     if (!ok && mounted) setState(() => _error = 'Could not open the browser. Install Google Chrome.');
   }
 
-  Future<void> _paste() async {
+  Future<void> _paste({bool quiet = false}) async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text ?? '';
     // A copied Meet invite has more text around the link: pick the link out.
     final found = RegExp(r'(https?://)?meet\.google\.com/[A-Za-z0-9_-]+').firstMatch(text)?.group(0);
+    if (!mounted || (quiet && found == null)) return;
     setState(() {
+      _fromClipboard = quiet;
       _link.text = found ?? text.trim();
       _error = found == null && text.isNotEmpty ? 'That does not look like a Google Meet link.' : null;
     });
@@ -96,6 +109,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> {
       final saved = await ref.read(classLinkRepositoryProvider).setLink(widget.item.id, clean);
       if (!mounted) return;
       setState(() => _current = saved);
+      ref.invalidate(classLinkProvider(widget.item.id));
       showMessage(messenger, 'Class started. The Teacher, learner and parent can join now.');
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
@@ -125,11 +139,25 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> {
                     title: const Text('Class started'),
                     subtitle: Text(_current!),
                   ),
-                  FilledButton.icon(
-                    onPressed: () => joinClass(context, item),
-                    icon: const Icon(Icons.video_call),
-                    label: const Text('Join class'),
-                  ),
+                  Row(children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => joinClass(context, item),
+                        icon: const Icon(Icons.video_call),
+                        label: const Text('Join class'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await Clipboard.setData(ClipboardData(text: _current!));
+                        showMessage(messenger, 'Link copied');
+                      },
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Copy link'),
+                    ),
+                  ]),
                   const SizedBox(height: 8),
                   const Text('To use a different meeting, paste the new link below.'),
                   const SizedBox(height: 8),
@@ -154,6 +182,11 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> {
                     suffixIcon: IconButton(tooltip: 'Paste', icon: const Icon(Icons.content_paste), onPressed: _paste),
                   ),
                 ),
+                if (_fromClipboard)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text('Link found from what you copied. Check it and start the class.'),
+                  ),
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: _saving ? null : () => _save(_link.text),

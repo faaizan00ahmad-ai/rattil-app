@@ -1,0 +1,23 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rattil/data/chat_repository.dart';
+import 'package:rattil/data/class_link_repository.dart';
+import 'package:rattil/data/complaints_repository.dart';
+import 'package:rattil/data/demo_attendance.dart';
+import 'package:rattil/data/qc_repository.dart';
+import 'package:rattil/data/reports_repository.dart';
+
+/// Demo data lives for the whole app run (so the QC's work shows to the
+/// parent). Each test starts from the seed.
+Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  setUp(() {
+    DemoReportsRepository.resetForTests();
+    DemoQcRepository.resetForTests();
+    DemoComplaintsRepository.resetForTests();
+    DemoAttendanceMonths.resetForTests();
+    DemoChatRepository.resetForTests();
+    DemoClassLinkRepository.resetForTests();
+  });
+  await testMain();
+}

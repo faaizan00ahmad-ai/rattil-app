@@ -100,3 +100,7 @@ final classLinkRepositoryProvider = Provider<ClassLinkRepository>((ref) {
   }
   return SupabaseClassLinkRepository();
 });
+
+/// A class's link, for status chips (Started / Not started).
+final classLinkProvider =
+    FutureProvider.family<ClassLink, String>((ref, sessionId) => ref.watch(classLinkRepositoryProvider).info(sessionId));

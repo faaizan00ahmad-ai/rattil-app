@@ -526,6 +526,7 @@ begin
   assert (select count(*) from public.notifications where kind = 'chat') = 1, 'QC notified';
   perform public.mark_chat_read(v_thread);
   assert (select unread from public.chat_inbox where student_name = 'Zara') = 0, 'marked read';
+  assert (select count(*) from public.notifications where kind = 'chat' and read_at is null) = 0, 'reading the chat clears its notification';
   insert into public.chat_messages (thread_id, sender_id, body) values (v_thread, auth.uid(), 'Wa alaikum salam, noted.');
 end $$;
 
@@ -943,6 +944,212 @@ do $$ begin
                                        'participant_joined', now());
   assert (select joined_at is not null from public.attendance
            where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student'), 'learner join recorded';
+end $$;
+
+
+-- ---------------------------------------------------------------- QC workspace (Aisha, Team 1, QC 1)
+-- Last week: three classes and an assessment for Aisha.
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+create temp table wk as select date_trunc('week', now() - interval '7 days')::date as monday;
+grant select on wk to authenticated;
+insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at, is_assessment)
+select x.id::uuid, '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000f1',
+       (wk.monday + x.d)::timestamp at time zone 'UTC' + interval '16 hours',
+       (wk.monday + x.d)::timestamp at time zone 'UTC' + interval '16 hours 30 minutes', x.assess
+from wk, (values ('00000000-0000-0000-0000-0000000000e1', 0, true), ('00000000-0000-0000-0000-0000000000e2', 1, false),
+                 ('00000000-0000-0000-0000-0000000000e3', 2, false), ('00000000-0000-0000-0000-0000000000e4', 3, false)) x(id, d, assess);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
+do $$ begin
+  begin
+    perform public.record_attendance('00000000-0000-0000-0000-0000000000e2', 'student', 'present');
+    raise exception 'FAIL: teacher used the QC attendance sheet';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.save_assessment('00000000-0000-0000-0000-0000000000e1', '{"letters": 3}', null, 'Beginner', null, null, null, null, true);
+    raise exception 'FAIL: teacher sent the assessment';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select public.save_lesson_log('00000000-0000-0000-0000-0000000000e2', 'Qaida lesson 8', 'page 16', 'page 17', null, 'Read page 17', null);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
+do $$
+declare v_month date := date_trunc('month', (select monday from wk))::date;
+begin
+  -- Assessment: scores 1 to 5, not visible to the family until sent.
+  begin
+    perform public.save_assessment('00000000-0000-0000-0000-0000000000e2', '{"letters": 3}', null, 'x', null, null, null, null, false);
+    raise exception 'FAIL: assessment on a normal class';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.save_assessment('00000000-0000-0000-0000-0000000000e1', '{"letters": 7}', null, 'x', null, null, null, null, false);
+    raise exception 'FAIL: score out of range';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.save_assessment('00000000-0000-0000-0000-0000000000e1',
+    '{"letters": 4, "makharij": 3, "harakat": 3, "fluency": 2, "tajweed": 1}', 'noorani_qaida', 'Developing reader',
+    'Qaida lesson 8', 'Knows all letters', 'Joining letters', 'A good start.', false);
+
+  -- Attendance with join and leave times; the Teacher only gets a mark.
+  begin
+    perform public.record_attendance('00000000-0000-0000-0000-0000000000e2', 'student', 'present',
+                                     now(), now() - interval '1 hour');
+    raise exception 'FAIL: left before joining';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.record_attendance('00000000-0000-0000-0000-0000000000e2', 'student', 'late',
+    ((select monday from wk) + 1)::timestamp at time zone 'UTC' + interval '16 hours 7 minutes',
+    ((select monday from wk) + 1)::timestamp at time zone 'UTC' + interval '16 hours 30 minutes');
+  perform public.record_attendance('00000000-0000-0000-0000-0000000000e2', 'teacher', 'present');
+  perform public.send_class_report('00000000-0000-0000-0000-0000000000e2', 'Good effort.', 23, 4, 3, 5, 'partly');
+  assert (select recitation from public.class_reports where session_id = '00000000-0000-0000-0000-0000000000e2') = 4, 'ratings saved';
+  assert (select extract(minute from student_joined_at) from public.class_reports
+          where session_id = '00000000-0000-0000-0000-0000000000e2') = 7, 'join time saved';
+  assert (select qc_name from public.class_reports where session_id = '00000000-0000-0000-0000-0000000000e2') = 'QC 1', 'names for the PDF';
+  perform public.record_attendance('00000000-0000-0000-0000-0000000000e3', 'student', 'absent', now(), now());
+  assert (select student_joined_at from public.class_reports where session_id = '00000000-0000-0000-0000-0000000000e3') is null,
+    'no times for an absent learner';
+
+  -- The month cannot be submitted while classes lack attendance.
+  assert (select unmarked from public.attendance_month_status(v_month) where team_name = 'Team 1') >= 2, 'two classes unmarked';
+  begin
+    perform public.submit_attendance_month('00000000-0000-0000-0000-0000000000f1', v_month);
+    raise exception 'FAIL: submitted with gaps';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.record_attendance('00000000-0000-0000-0000-0000000000e1', 'student', 'present');
+  perform public.record_attendance('00000000-0000-0000-0000-0000000000e4', 'student', 'present');
+  perform public.record_attendance(cs.id, 'student', 'present')
+  from public.class_sessions cs
+  where cs.team_id = '00000000-0000-0000-0000-0000000000f1' and cs.starts_at < now()
+    and cs.starts_at >= v_month and cs.status not in ('cancelled', 'rescheduled')
+    and not exists (select 1 from public.attendance a where a.session_id = cs.id and a.attendee = 'student');
+  begin
+    perform public.submit_attendance_month('00000000-0000-0000-0000-0000000000f2', v_month);
+    raise exception 'FAIL: submitted another team''s month';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.submit_attendance_month('00000000-0000-0000-0000-0000000000f1', v_month);
+  assert (select submitted_at from public.attendance_month_status(v_month) where team_name = 'Team 1') is not null, 'submitted';
+  begin
+    perform public.record_attendance('00000000-0000-0000-0000-0000000000e4', 'student', 'late');
+    raise exception 'FAIL: changed a submitted month';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Weekly report from the week's numbers.
+  assert (select attended from public.weekly_report_stats('00000000-0000-0000-0000-0000000000a2', (select monday from wk))) = 3,
+    'three of four attended';
+  begin
+    perform public.send_weekly_report('00000000-0000-0000-0000-0000000000a2', (select monday from wk) + 1, 'x', null);
+    raise exception 'FAIL: week not on a Monday';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.send_weekly_report('00000000-0000-0000-0000-0000000000a2', (select monday from wk),
+    'Aisha came to 3 of 4 classes and is joining letters well.', 'Finish Qaida lesson 9');
+  assert (select covered[1] from public.weekly_report_list) = 'Qaida lesson 8, page 16 to page 17', 'lessons listed';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);  -- Parent A
+do $$ begin
+  assert (select count(*) from public.assessments) = 0, 'draft assessment hidden from the family';
+  assert (select count(*) from public.weekly_report_list where sent_at is not null) = 1, 'parent sees the weekly report';
+  assert exists (select 1 from public.notifications where kind = 'weekly_report'), 'parent told about the weekly report';
+  perform public.mark_weekly_report_read((select id from public.weekly_report_list limit 1));
+  assert (select read_at from public.weekly_report_list limit 1) is not null, 'read';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
+select public.save_assessment('00000000-0000-0000-0000-0000000000e1',
+  '{"letters": 4, "makharij": 3, "harakat": 3, "fluency": 2, "tajweed": 1}', 'noorani_qaida', 'Developing reader',
+  'Qaida lesson 8', 'Knows all letters', 'Joining letters', 'A good start.', true);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);  -- Parent A
+do $$
+declare v_req uuid;
+begin
+  assert (select recommended_level from public.assessment_list) = 'Developing reader', 'parent sees the sent assessment';
+  assert (select level from public.students where full_name = 'Aisha') = 'Developing reader', 'learner level updated';
+  assert exists (select 1 from public.notifications where kind = 'assessment'), 'parent told about the assessment';
+
+  -- Complaint: QC acknowledges, the family sees the public timeline only.
+  v_req := public.raise_complaint('00000000-0000-0000-0000-0000000000a2', 'The teacher joined late twice.', null, 'teacher');
+  assert (select level from public.request_inbox where id = v_req) = 1, 'starts with the QC';
+  assert (select due_at from public.request_inbox where id = v_req) > now() + interval '47 hours', 'deadline set';
+  perform set_config('test.req', v_req::text, true);
+  begin
+    perform public.request_action(v_req, 'resolve', 'done');
+    raise exception 'FAIL: parent resolved their own complaint';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
+do $$
+declare v_req uuid := current_setting('test.req')::uuid;
+begin
+  assert exists (select 1 from public.notifications where kind = 'complaint' and data ->> 'request_id' = v_req::text), 'QC told';
+  perform public.request_action(v_req, 'acknowledge', null);
+  perform public.request_action(v_req, 'note', 'Teacher had a power cut both days.');
+  begin
+    perform public.request_action(v_req, 'escalate', '');
+    raise exception 'FAIL: escalated without a reason';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.request_action(v_req, 'escalate', 'Needs a teacher change.');
+  assert (select level from public.request_inbox where id = v_req) = 2, 'with the Coordinator';
+  begin
+    perform public.request_action(v_req, 'resolve', 'Sorted.');
+    raise exception 'FAIL: QC resolved after escalating';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$
+declare v_req uuid := current_setting('test.req')::uuid;
+begin
+  assert exists (select 1 from public.notifications where kind = 'complaint' and data ->> 'request_id' = v_req::text), 'coordinator told';
+  perform public.request_action(v_req, 'resolve', 'We moved Aisha to an earlier time with a backup teacher.');
+  assert (select status from public.request_inbox where id = v_req) = 'resolved', 'resolved';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);  -- Parent A
+do $$
+declare v_req uuid := current_setting('test.req')::uuid;
+begin
+  assert (select count(*) from public.request_events where request_id = v_req and action = 'note') = 0, 'staff notes hidden';
+  assert (select count(*) from public.request_events where request_id = v_req) = 4, 'raised, acknowledged, escalated, resolved';
+  perform public.reopen_request(v_req, 'Still late this week.');
+  assert (select level from public.request_inbox where id = v_req) = 3, 'reopened goes to the Admin';
+end $$;
+
+-- Overdue complaints move up by themselves.
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+update public.requests set level = 1, status = 'open', due_at = now() - interval '1 minute'
+ where id = current_setting('test.req')::uuid;
+do $$ begin
+  assert public.escalate_overdue_requests() = 1, 'one overdue complaint escalated';
+  assert (select level from public.requests where id = current_setting('test.req')::uuid) = 2, 'moved to level 2';
 end $$;
 
 -- ---------------------------------------------------------------- notifications and privacy

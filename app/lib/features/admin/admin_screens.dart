@@ -1,3 +1,5 @@
+import '../../shared/complaints_screen.dart';
+import '../qc/team_attendance_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -40,6 +42,26 @@ class AdminDashboardScreen extends ConsumerWidget {
                 _Tile('Overdue families', '${d['overdue_families']}', warn: (d['overdue_families'] as num? ?? 0) > 0),
                 _Tile('Open complaints', '${d['open_complaints']}', warn: (d['open_complaints'] as num? ?? 0) > 0),
               ]),
+              const SizedBox(height: 12),
+              Card(
+                child: Column(children: [
+                  ListTile(
+                    leading: const Icon(Icons.report_outlined),
+                    title: const Text('Complaints'),
+                    subtitle: const Text('Escalated ones come to you after the QC and Coordinator'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Complaints')), body: const ComplaintsScreen()))),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.fact_check_outlined),
+                    title: const Text('Attendance sheets'),
+                    subtitle: const Text('What each QC submitted for payroll'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => TeamAttendanceScreen.openForAdmin(context),
+                  ),
+                ]),
+              ),
               const SizedBox(height: 16),
               Text('Revenue this month', style: Theme.of(context).textTheme.titleMedium),
               if (revenue.isEmpty) const ListTile(title: Text('No payments yet')),
@@ -758,6 +780,9 @@ const settingLabels = {
   'max_learners_per_team_shift': 'Learners per team per shift',
   'payroll_classes_per_month': 'Classes per month for pay deductions',
   'max_learners_per_family': 'Learners per family account',
+  'complaint_ack_hours': 'Hours to acknowledge a complaint',
+  'complaint_resolve_hours': 'Hours to resolve a complaint before it moves up a level',
+  'complaint_reopen_days': 'Days a family can reopen a resolved complaint',
 };
 
 class SettingsScreen extends ConsumerWidget {

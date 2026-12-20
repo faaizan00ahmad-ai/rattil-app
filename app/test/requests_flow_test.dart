@@ -47,24 +47,74 @@ void main() {
 
     await tester.tap(find.text('Raise a complaint').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Class time or lateness'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Teacher joined late.');
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Complaint sent'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Teacher joined late.'), 200);
+    expect(find.text('Teacher joined late.'), findsOneWidget);
   });
 
-  testWidgets('QC resolves a complaint', (tester) async {
+  testWidgets('QC acknowledges and resolves a complaint; the family can reopen it', (tester) async {
     await signIn(tester, 'Staff', 'QC');
-    await tester.tap(find.text('Complaints'));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Complaints')));
     await tester.pumpAndSettle();
-    expect(find.text('Maryam · Open'), findsOneWidget);
+    expect(find.text('Aisha · Class time or lateness'), findsOneWidget);
+    expect(find.textContaining('Due in'), findsOneWidget);
+    // Yusuf's was escalated to the Coordinator: not the QC's to resolve.
+    expect(find.textContaining('Yusuf'), findsNothing);
+    await tester.tap(find.text('Escalated'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yusuf · Connection or app'), findsOneWidget);
+    await tester.tap(find.text('To handle'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Maryam · Open'));
+    await tester.tap(find.text('Aisha · Class time or lateness'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acknowledge'));
+    await tester.pumpAndSettle();
+    expect(find.text('Acknowledged'), findsOneWidget);
+
+    await tester.tap(find.text('Note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Teacher had a power cut.');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Staff note (staff only)'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Resolve'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'We have spoken to the teacher.');
-    await tester.tap(find.text('Resolve'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Maryam · Resolved'), findsOneWidget);
+    expect(find.text('Resolved'), findsWidgets);
+
+    // The parent sees the answer, not the staff note, and reopens it.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I am a Parent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as Parent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.textContaining('started 10 minutes late'), 200);
+    await tester.tap(find.textContaining('started 10 minutes late'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('We have spoken to the teacher.'), findsOneWidget);
+    expect(find.textContaining('power cut'), findsNothing);
+    await tester.tap(find.text('Not resolved? Reopen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Still late today.');
+    await tester.tap(find.text('Reopen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reopened by the family'), findsOneWidget);
   });
 
   testWidgets('coordinator sees makeups to book', (tester) async {

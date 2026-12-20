@@ -1,14 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/class_item.dart';
+import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
+import '../../shared/report_pdf.dart';
+import 'attendance_sheet.dart';
 
-const _marks = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
+const homeworkLabels = {'done': 'Done', 'partly': 'Partly', 'not_done': 'Not done', 'none': 'None set'};
 
-/// QC marks attendance, reads the Teacher's log, adds English notes and
-/// sends the daily report to the parent.
+/// The daily report the QC sends after each class: attendance (with join
+/// and leave times), what the Teacher logged, the QC's ratings for
+/// recitation, tajweed and focus, last homework, and a note in English.
+/// The family gets it in the app and can save it as a PDF.
 class ClassReportScreen extends ConsumerStatefulWidget {
   const ClassReportScreen({super.key, required this.item});
   final ClassItem item;
@@ -23,6 +29,10 @@ class ClassReportScreen extends ConsumerStatefulWidget {
 class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   final _notes = TextEditingController();
   late final _minutes = TextEditingController(text: '${widget.item.endsAt.difference(widget.item.startsAt).inMinutes}');
+  int? _recitation;
+  int? _tajweed;
+  int? _focus;
+  String? _homework;
   bool _loaded = false;
   bool _busy = false;
   String? _error;
@@ -34,16 +44,31 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     super.dispose();
   }
 
-  Future<void> _mark(String attendee, String mark) async {
-    try {
-      await ref.read(reportsRepositoryProvider).markAttendance(widget.item.id, attendee, mark);
-      ref.invalidate(reportProvider(widget.item.id));
-    } catch (e) {
-      setState(() => _error = 'Could not save attendance: $e');
-    }
+  void _load(ClassReport r) {
+    if (_loaded) return;
+    _loaded = true;
+    _notes.text = r.qcNotes ?? '';
+    if (r.minutesTaught != null) _minutes.text = '${r.minutesTaught}';
+    _recitation = r.recitation;
+    _tajweed = r.tajweed;
+    _focus = r.focus;
+    _homework = r.homeworkStatus;
   }
 
-  Future<void> _send() async {
+  ClassReport _draft(ClassReport r) => r.copyWith(
+        qcNotes: _notes.text.trim(),
+        minutesTaught: int.tryParse(_minutes.text),
+        recitation: _recitation,
+        tajweed: _tajweed,
+        focus: _focus,
+        homeworkStatus: _homework,
+      );
+
+  Future<void> _send(ClassReport r) async {
+    if (r.studentMark == null) {
+      setState(() => _error = 'Mark the learner\'s attendance first');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -51,9 +76,11 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(reportsRepositoryProvider).sendReport(widget.item.id, _notes.text, int.tryParse(_minutes.text) ?? 0);
+      await ref.read(reportsRepositoryProvider).sendReport(widget.item.id, _notes.text, int.tryParse(_minutes.text) ?? 0,
+          recitation: _recitation, tajweed: _tajweed, focus: _focus, homeworkStatus: _homework);
       ref.invalidate(reportProvider(widget.item.id));
       ref.invalidate(recentReportsProvider);
+      ref.invalidate(monthSheetProvider);
       navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text('Report sent to ${widget.item.studentName}\'s family')));
     } on PostgrestException catch (e) {
@@ -67,14 +94,24 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     }
   }
 
-  Widget _attendance(String title, String attendee, String? current) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  Widget _rating(String title, String hint, int? value, ValueChanged<int> onChanged) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, children: [
-            for (final m in _marks.entries)
-              ChoiceChip(label: Text(m.value), selected: current == m.key, onSelected: (_) => _mark(attendee, m.key)),
+          Row(children: [
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(width: 8),
+            if (value != null) Text(scoreLabels[value]!, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+          Text(hint, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Row(children: [
+            for (var i = 1; i <= 5; i++)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: '$i ${scoreLabels[i]}',
+                onPressed: () => onChanged(i),
+                icon: Icon(value != null && i <= value ? Icons.star : Icons.star_border, color: Colors.amber.shade700),
+              ),
           ]),
         ]),
       );
@@ -83,57 +120,97 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.item.id));
     final text = Theme.of(context).textTheme;
+    final time = DateFormat.jm();
     return Scaffold(
-      appBar: AppBar(title: Text('Class report · ${widget.item.studentName}')),
+      appBar: AppBar(title: Text('Daily report · ${widget.item.studentName}')),
       body: report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load: $e')),
         data: (r) {
-          if (!_loaded) {
-            _loaded = true;
-            _notes.text = r.qcNotes ?? '';
-          }
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              if (r.isSent)
-                const Card(child: ListTile(leading: Icon(Icons.check_circle), title: Text('Report already sent. Sending again updates it.'))),
-              _attendance('Learner', 'student', r.studentMark),
-              _attendance('Teacher', 'teacher', r.teacherMark),
-              const Divider(height: 28),
-              Text('Teacher\'s lesson log', style: text.titleSmall),
-              const SizedBox(height: 6),
-              Text(r.covered ?? 'The Teacher has not logged this lesson yet.'),
-              if (r.mistakes != null) Text('Revise: ${r.mistakes}'),
-              if (r.homework != null) Text('Homework: ${r.homework}'),
-              if (r.teacherNotes != null) Text('Teacher\'s note: ${r.teacherNotes}'),
-              const Divider(height: 28),
-              TextField(
-                controller: _notes,
-                minLines: 3,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Notes for the family (English)'),
+          _load(r);
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
+            if (r.isSent)
+              const Card(child: ListTile(leading: Icon(Icons.check_circle), title: Text('Already sent. Sending again updates it.'))),
+            Card(
+              child: ListTile(
+                leading: Icon(r.studentMark == null ? Icons.how_to_reg_outlined : Icons.how_to_reg),
+                title: Text(r.studentMark == null ? 'Mark attendance' : 'Learner: ${attendanceMarks[r.studentMark]}'),
+                subtitle: Text([
+                  if (r.joinedAt != null) 'Joined ${time.format(r.joinedAt!.toLocal())}',
+                  if (r.leftAt != null) 'left ${time.format(r.leftAt!.toLocal())}',
+                  if ((r.lateMinutes ?? 0) > 0) '${r.lateMinutes} min late',
+                  'Teacher: ${attendanceMarks[r.teacherMark] ?? 'not marked'}',
+                ].join(' · ')),
+                trailing: const Icon(Icons.edit),
+                onTap: () => AttendanceSheet.open(context, widget.item.id, widget.item.studentName),
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _minutes,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Minutes taught'),
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Teacher\'s lesson log', style: text.titleSmall),
+                  const SizedBox(height: 4),
+                  Text(r.covered ?? 'The Teacher has not logged this lesson yet.'),
+                  if (r.mistakes != null) Text('Revise: ${r.mistakes}'),
+                  if (r.homework != null) Text('Homework: ${r.homework}'),
+                  if (r.teacherNotes != null) Text('Teacher\'s note: ${r.teacherNotes}'),
+                ]),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              const SizedBox(height: 18),
-              FilledButton.icon(
+            ),
+            const SizedBox(height: 6),
+            _rating('Recitation', 'Reading accuracy and flow', _recitation, (v) => setState(() => _recitation = v)),
+            _rating('Tajweed', 'Pronunciation and rules', _tajweed, (v) => setState(() => _tajweed = v)),
+            _rating('Focus', 'Attention and behaviour in class', _focus, (v) => setState(() => _focus = v)),
+            Text('Last homework', style: text.titleSmall),
+            const SizedBox(height: 4),
+            Wrap(spacing: 8, children: [
+              for (final h in homeworkLabels.entries)
+                ChoiceChip(label: Text(h.value), selected: _homework == h.key, onSelected: (_) => setState(() => _homework = h.key)),
+            ]),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _notes,
+              minLines: 3,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Notes for the family (English)'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _minutes,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Minutes taught'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ]);
+        },
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(children: [
+            OutlinedButton.icon(
+              onPressed: report.value == null
+                  ? null
+                  : () => sharePdf(context, () => dailyReportPdf(_draft(report.value!)),
+                      pdfName('Daily', widget.item.studentName, widget.item.startsAt)),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('PDF'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy || report.value == null ? null : () => _send(report.value!),
                 icon: const Icon(Icons.send),
-                onPressed: _busy ? null : _send,
                 label: const Text('Send report'),
               ),
-            ],
-          );
-        },
+            ),
+          ]),
+        ),
       ),
     );
   }

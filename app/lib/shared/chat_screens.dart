@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/chat_repository.dart';
+import '../data/notifications_repository.dart';
 
 /// One conversation per learner.
 class ChatInboxScreen extends ConsumerWidget {
@@ -37,7 +38,9 @@ class ChatInboxScreen extends ConsumerWidget {
                       await navigator.push(MaterialPageRoute<void>(
                         builder: (_) => ChatScreen(threadId: threadId, title: c.studentName),
                       ));
+                      // Reading the chat also clears its notifications.
                       ref.invalidate(chatInboxProvider);
+                      ref.invalidate(notificationsProvider);
                     },
                   ),
               ]),

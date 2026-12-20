@@ -46,6 +46,7 @@ void main() {
 
     await tester.tap(find.text('Continue as QC'));
     await tester.pumpAndSettle();
-    expect(find.text('Complaints'), findsOneWidget);
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Complaints')), findsOneWidget);
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Team')), findsOneWidget);
   });
 }

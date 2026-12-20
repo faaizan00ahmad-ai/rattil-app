@@ -122,9 +122,17 @@ class SupabaseChatRepository implements ChatRepository {
   Future<void> markRead(String threadId) => _db.rpc('mark_chat_read', params: {'p_thread_id': threadId});
 }
 
-/// In-memory chat for demo mode.
+/// In-memory chat for demo mode. Unread counts clear when the chat is
+/// opened or answered, as on the server.
 class DemoChatRepository implements ChatRepository {
-  final _threads = <String, List<ChatMessage>>{
+  static final _unread = <String, int>{'demo-thread-Aisha': 1};
+  static void resetForTests() {
+    _unread
+      ..clear()
+      ..['demo-thread-Aisha'] = 1;
+  }
+
+  static final _threads = <String, List<ChatMessage>>{
     'demo-thread-Aisha': [
       ChatMessage(id: 'm1', senderId: 'qc', senderName: 'Sana (QC)', body: 'Assalamu alaikum! Aisha did very well today. Please help her revise page 15.',
           createdAt: DateTime.now().subtract(const Duration(hours: 20))),
@@ -141,7 +149,7 @@ class DemoChatRepository implements ChatRepository {
             threadId: _threads.containsKey('demo-thread-$name') ? 'demo-thread-$name' : null,
             lastBody: _threads['demo-thread-$name']?.last.body,
             lastAt: _threads['demo-thread-$name']?.last.createdAt,
-            unread: name == 'Aisha' ? 1 : 0,
+            unread: _unread['demo-thread-$name'] ?? 0,
           ),
       ];
 
@@ -167,10 +175,11 @@ class DemoChatRepository implements ChatRepository {
     list.add(ChatMessage(
         id: 'm${list.length + 100}', senderId: 'me', senderName: 'You', body: scrubContactDetails(body), createdAt: DateTime.now()));
     _controller(threadId).add(List.of(list));
+    _unread.remove(threadId);
   }
 
   @override
-  Future<void> markRead(String threadId) async {}
+  Future<void> markRead(String threadId) async => _unread.remove(threadId);
 }
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) {
