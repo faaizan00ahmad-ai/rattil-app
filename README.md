@@ -73,6 +73,8 @@ The parent signs in as Ahmed Khan, the learner as Aisha, the Teacher as Ustadha 
    supabase db push                 # creates every table, rule and job
    supabase functions deploy        # Stripe, LiveKit, staff invites, learner logins, push, account deletion
    ```
+   No CLI? Run `scripts/build_database_file.sh` (or use the ready-made `dist/rattil_database.sql`), turn on **pg_cron** and **pg_net**, then paste the file into the dashboard's SQL editor and run it once on the empty project: it holds every migration and the starter data.
+
    Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** and **pg_net** extensions (Database → Extensions) before `db push`, so the monthly, daily and per-minute jobs are scheduled.
 3. Run the app against it:
    ```bash

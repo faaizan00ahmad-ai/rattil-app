@@ -1,0 +1,4126 @@
+-- Rattil: the whole database in one file (all migrations, then the starter data).
+-- For a Supabase project: first turn on pg_cron and pg_net (Database -> Extensions),
+-- then paste this file into the SQL editor and run it once, on an empty project.
+
+-- ===== supabase/migrations/20261219000000_initial_schema.sql =====
+-- Rattil: initial schema.
+-- Chain that matters: family -> student -> enrollment -> schedule pattern
+--   -> class session -> attendance + lesson log -> daily report.
+-- Every time is stored in UTC (timestamptz, or `time` columns named *_utc).
+-- Apps show each user their own local time.
+
+create extension if not exists btree_gist;
+
+-- ---------------------------------------------------------------- enums
+create type public.app_role as enum ('parent', 'teacher', 'qc', 'coordinator', 'admin');
+create type public.gender as enum ('male', 'female');
+create type public.learner_category as enum ('child', 'adult');
+create type public.course as enum ('noorani_qaida', 'nazra', 'tajweed', 'hifz', 'islamic_studies');
+create type public.currency as enum ('GBP', 'EUR', 'USD', 'CAD');
+create type public.record_status as enum ('active', 'paused', 'inactive');
+create type public.subscription_status as enum ('incomplete', 'active', 'past_due', 'paused', 'cancelled');
+create type public.enrollment_status as enum ('awaiting_team', 'active', 'paused', 'ended');
+create type public.session_status as enum ('scheduled', 'live', 'done', 'missed', 'rescheduled', 'cancelled');
+create type public.attendee_type as enum ('student', 'teacher', 'qc');
+create type public.attendance_mark as enum ('present', 'late', 'absent', 'excused');
+create type public.request_type as enum ('reschedule', 'complaint', 'cancel_class', 'cancel_subscription', 'makeup', 'group_class');
+create type public.request_status as enum ('open', 'in_progress', 'resolved', 'escalated', 'rejected');
+create type public.pay_type as enum ('per_class', 'monthly');
+create type public.payroll_status as enum ('draft', 'approved', 'paid');
+
+-- ---------------------------------------------------------------- people
+-- One row per login. Role is set by Admin/server only (see grants below).
+create table public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  role public.app_role not null default 'parent',
+  full_name text not null default '',
+  timezone text not null default 'Europe/London',
+  country text,
+  status public.record_status not null default 'active',
+  created_at timestamptz not null default now()
+);
+
+-- Phone numbers live apart from profiles so staff can never read them.
+create table public.private_contacts (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  phone text,
+  updated_at timestamptz not null default now()
+);
+
+create table public.families (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null unique references public.profiles (id) on delete cascade,
+  country text not null,
+  currency public.currency not null,
+  stripe_customer_id text unique,
+  created_at timestamptz not null default now()
+);
+
+create table public.students (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  full_name text not null,
+  category public.learner_category not null,
+  date_of_birth date,
+  gender public.gender,
+  course public.course not null,
+  level text,
+  status public.record_status not null default 'active',
+  created_at timestamptz not null default now()
+);
+create index on public.students (family_id);
+
+create table public.staff_profiles (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  gender public.gender not null,
+  languages text[] not null default '{}',
+  courses public.course[] not null default '{}',
+  working_hours jsonb not null default '{}',
+  pay_type public.pay_type not null default 'monthly',
+  pay_rate_cents integer not null default 0,
+  vetting_checked_at date,
+  vetting_notes text
+);
+
+-- The unit of capacity: one Teacher + one QC.
+create table public.teams (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  teacher_id uuid not null references public.staff_profiles (user_id),
+  qc_id uuid not null references public.staff_profiles (user_id),
+  active boolean not null default true,
+  max_classes_per_day smallint not null default 10,
+  created_at timestamptz not null default now(),
+  check (teacher_id <> qc_id)
+);
+create index on public.teams (teacher_id);
+create index on public.teams (qc_id);
+
+-- ---------------------------------------------------------------- timetable
+create table public.shifts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,                -- e.g. 'UK/Ireland evening'
+  region text not null,              -- 'uk_ie' | 'north_america' | 'adult_day'
+  starts_at_utc time not null,
+  ends_at_utc time not null
+);
+
+create table public.slots (
+  id uuid primary key default gen_random_uuid(),
+  shift_id uuid not null references public.shifts (id) on delete cascade,
+  start_time_utc time not null,
+  unique (shift_id, start_time_utc)
+);
+
+-- ---------------------------------------------------------------- plans and billing
+create table public.plans (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  category public.learner_category not null,
+  class_minutes smallint not null check (class_minutes in (30, 45)),
+  days_per_week smallint not null default 5,
+  prices jsonb not null,             -- {"GBP": 8000, "EUR": 9000, ...} in cents
+  female_premium jsonb not null default '{}',
+  is_family_package boolean not null default false,
+  max_learners smallint,
+  active boolean not null default true
+);
+
+create table public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  stripe_subscription_id text unique,
+  status public.subscription_status not null default 'incomplete',
+  current_period_start timestamptz,
+  current_period_end timestamptz,
+  grace_until timestamptz,           -- classes pause after this if still unpaid
+  created_at timestamptz not null default now()
+);
+create index on public.subscriptions (family_id);
+
+create table public.payments (
+  id uuid primary key default gen_random_uuid(),
+  subscription_id uuid not null references public.subscriptions (id) on delete cascade,
+  stripe_invoice_id text unique,
+  amount_cents integer not null,
+  currency public.currency not null,
+  status text not null,              -- mirrors Stripe invoice status
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index on public.payments (subscription_id);
+
+-- ---------------------------------------------------------------- enrollment and classes
+create table public.enrollments (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students (id) on delete cascade,
+  plan_id uuid not null references public.plans (id),
+  team_id uuid references public.teams (id),       -- null until the Coordinator allots
+  preferred_slot_id uuid references public.slots (id),
+  slot_id uuid references public.slots (id),
+  teacher_gender public.gender not null,
+  qc_gender public.gender not null,
+  recording_addon boolean not null default false,
+  start_date date not null,
+  end_date date,
+  status public.enrollment_status not null default 'awaiting_team',
+  created_at timestamptz not null default now()
+);
+create index on public.enrollments (student_id);
+create index on public.enrollments (team_id);
+
+create table public.schedule_patterns (
+  id uuid primary key default gen_random_uuid(),
+  enrollment_id uuid not null references public.enrollments (id) on delete cascade,
+  weekday smallint not null check (weekday between 1 and 7),  -- ISO, 1 = Monday
+  start_time_utc time not null,
+  minutes smallint not null check (minutes in (30, 45)),
+  unique (enrollment_id, weekday)
+);
+
+create table public.class_sessions (
+  id uuid primary key default gen_random_uuid(),
+  enrollment_id uuid not null references public.enrollments (id) on delete cascade,
+  team_id uuid not null references public.teams (id),
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  status public.session_status not null default 'scheduled',
+  is_assessment boolean not null default false,
+  is_makeup boolean not null default false,
+  group_id uuid,                     -- Phase 2: sibling group classes
+  video_room text,
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at),
+  -- No double booking of a team. Cancelled/rescheduled sessions free the slot.
+  constraint class_sessions_no_team_overlap exclude using gist (
+    team_id with =, tstzrange(starts_at, ends_at) with &&
+  ) where (status not in ('cancelled', 'rescheduled') and group_id is null)
+);
+create index on public.class_sessions (enrollment_id, starts_at);
+create index on public.class_sessions (team_id, starts_at);
+
+create table public.attendance (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.class_sessions (id) on delete cascade,
+  attendee public.attendee_type not null,
+  person_id uuid,                    -- student id or staff profile id
+  joined_at timestamptz,
+  left_at timestamptz,
+  mark public.attendance_mark,
+  marked_by uuid references public.profiles (id),
+  unique (session_id, attendee)
+);
+
+create table public.lesson_logs (
+  session_id uuid primary key references public.class_sessions (id) on delete cascade,
+  course public.course not null,
+  lesson text,                       -- Qaida lesson, surah name, topic
+  from_ref text,                     -- ayah or page
+  to_ref text,
+  mistakes text,
+  homework text,
+  teacher_notes text,
+  created_by uuid references public.profiles (id),
+  updated_at timestamptz not null default now()
+);
+
+create table public.daily_reports (
+  session_id uuid primary key references public.class_sessions (id) on delete cascade,
+  qc_notes text,
+  minutes_taught smallint,
+  sent_at timestamptz,               -- null = draft, invisible to the parent
+  read_at timestamptz
+);
+
+create table public.monthly_reports (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students (id) on delete cascade,
+  month date not null,               -- first day of the month
+  attendance_pct numeric(5, 2),
+  summary jsonb not null default '{}',
+  sent_at timestamptz,
+  unique (student_id, month)
+);
+
+create table public.recordings (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.class_sessions (id) on delete cascade,
+  storage_key text not null,         -- object key in Cloudflare R2
+  expires_at timestamptz not null,   -- deleted by a scheduled job after 1 month
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------- requests and quality
+create table public.requests (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  student_id uuid references public.students (id) on delete cascade,
+  session_id uuid references public.class_sessions (id) on delete set null,
+  type public.request_type not null,
+  status public.request_status not null default 'open',
+  details text,
+  handled_by uuid references public.profiles (id),
+  resolution text,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+create index on public.requests (family_id);
+
+create table public.time_changes (
+  id uuid primary key default gen_random_uuid(),
+  enrollment_id uuid not null references public.enrollments (id) on delete cascade,
+  from_slot_id uuid references public.slots (id),
+  to_slot_id uuid not null references public.slots (id),
+  to_team_id uuid references public.teams (id),
+  month date not null,               -- counts the 2-per-month limit
+  approved_by uuid references public.profiles (id),
+  created_at timestamptz not null default now()
+);
+create index on public.time_changes (enrollment_id, month);
+
+create table public.makeup_credits (
+  id uuid primary key default gen_random_uuid(),
+  enrollment_id uuid not null references public.enrollments (id) on delete cascade,
+  source_session_id uuid references public.class_sessions (id) on delete set null,
+  reason text not null,              -- 'parent_cancelled' | 'academy_cancelled' | ...
+  expires_at timestamptz not null,
+  used_session_id uuid references public.class_sessions (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table public.teacher_reviews (
+  session_id uuid primary key references public.class_sessions (id) on delete cascade,
+  qc_id uuid not null references public.profiles (id),
+  rating smallint not null check (rating between 1 and 5),
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------- payroll
+create table public.payroll_runs (
+  id uuid primary key default gen_random_uuid(),
+  month date not null unique,
+  status public.payroll_status not null default 'draft',
+  approved_by uuid references public.profiles (id),
+  approved_at timestamptz
+);
+
+create table public.payroll_items (
+  id uuid primary key default gen_random_uuid(),
+  run_id uuid not null references public.payroll_runs (id) on delete cascade,
+  staff_id uuid not null references public.staff_profiles (user_id),
+  classes_taken integer not null default 0,
+  absences integer not null default 0,
+  makeups integer not null default 0,
+  amount_cents integer not null default 0,
+  unique (run_id, staff_id)
+);
+
+-- ---------------------------------------------------------------- chat and notifications
+create table public.chat_threads (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  student_id uuid references public.students (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (family_id, student_id)
+);
+
+create table public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  thread_id uuid not null references public.chat_threads (id) on delete cascade,
+  sender_id uuid not null references public.profiles (id),
+  body text not null check (length(body) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index on public.chat_messages (thread_id, created_at);
+
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null,
+  title text not null,
+  body text,
+  data jsonb not null default '{}',
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index on public.notifications (user_id, created_at desc);
+
+create table public.device_tokens (
+  token text primary key,            -- Firebase Cloud Messaging token
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  platform text not null,
+  updated_at timestamptz not null default now()
+);
+
+create table public.audit_log (
+  id bigint generated always as identity primary key,
+  actor_id uuid,
+  table_name text not null,
+  row_id text,
+  action text not null,
+  old_data jsonb,
+  new_data jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+-- ===== supabase/migrations/20261219000100_security.sql =====
+-- Rattil: who can see and change what (row level security).
+--
+-- Rules from the spec:
+-- * Parents see only their own family and learners.
+-- * Teachers and QCs see only learners allotted to their team, and never a
+--   parent's phone or email (phones live in private_contacts; emails stay
+--   in auth.users, which clients cannot read).
+-- * Coordinators and Admins ("office") see everything.
+-- * Card details never touch this database (Stripe holds them).
+-- Stripe webhooks, LiveKit webhooks and scheduled jobs use the service
+-- role, which bypasses these policies.
+
+create schema if not exists private;
+grant usage on schema private to authenticated;
+
+-- ---------------------------------------------------------------- helpers
+create or replace function private.my_role()
+returns public.app_role language sql stable security definer set search_path = '' as $$
+  select role from public.profiles where id = auth.uid()
+$$;
+
+create or replace function private.is_office()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(private.my_role() in ('coordinator', 'admin'), false)
+$$;
+
+create or replace function private.is_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(private.my_role() = 'admin', false)
+$$;
+
+create or replace function private.my_family_id()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select id from public.families where parent_id = auth.uid()
+$$;
+
+create or replace function private.my_team_ids()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select id from public.teams where teacher_id = auth.uid() or qc_id = auth.uid()
+$$;
+
+create or replace function private.can_see_student(p_student_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.students s
+                 where s.id = p_student_id and s.family_id = private.my_family_id())
+      or exists (select 1 from public.enrollments e
+                 where e.student_id = p_student_id
+                   and e.status in ('active', 'paused')
+                   and e.team_id in (select private.my_team_ids()))
+$$;
+
+create or replace function private.can_see_family(p_family_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or p_family_id = private.my_family_id()
+      or exists (select 1 from public.students s
+                 join public.enrollments e on e.student_id = s.id
+                 where s.family_id = p_family_id
+                   and e.status in ('active', 'paused')
+                   and e.team_id in (select private.my_team_ids()))
+$$;
+
+create or replace function private.can_see_enrollment(p_enrollment_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.enrollments e
+                 where e.id = p_enrollment_id and private.can_see_student(e.student_id))
+$$;
+
+create or replace function private.can_see_session(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs
+                 where cs.id = p_session_id and cs.team_id in (select private.my_team_ids()))
+      or exists (select 1 from public.class_sessions cs
+                 join public.enrollments e on e.id = cs.enrollment_id
+                 join public.students s on s.id = e.student_id
+                 where cs.id = p_session_id and s.family_id = private.my_family_id())
+$$;
+
+-- Teacher or QC of the team teaching this session (or office).
+create or replace function private.works_session(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs
+                 where cs.id = p_session_id and cs.team_id in (select private.my_team_ids()))
+$$;
+
+create or replace function private.can_see_profile(p_profile_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_profile_id = auth.uid()
+      or private.is_office()
+      -- staff see the names of parents they teach
+      or exists (select 1 from public.families f
+                 where f.parent_id = p_profile_id and private.can_see_family(f.id))
+      -- parents see the names of their learners' Teacher and QC
+      or exists (select 1 from public.teams t
+                 join public.enrollments e on e.team_id = t.id
+                 join public.students s on s.id = e.student_id
+                 where s.family_id = private.my_family_id()
+                   and p_profile_id in (t.teacher_id, t.qc_id))
+$$;
+
+-- ---------------------------------------------------------------- new users
+-- Every sign-up becomes a parent. Staff roles are set by Admin with
+-- public.admin_set_role, never by the user.
+create or replace function private.handle_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''));
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function private.handle_new_user();
+
+create or replace function public.admin_set_role(p_user_id uuid, p_role public.app_role)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'only an admin can change roles' using errcode = '42501';
+  end if;
+  update public.profiles set role = p_role where id = p_user_id;
+end $$;
+
+-- Parent marks a daily report as read without being able to edit it.
+create or replace function public.mark_report_read(p_session_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.daily_reports r set read_at = coalesce(r.read_at, now())
+  where r.session_id = p_session_id
+    and r.sent_at is not null
+    and exists (select 1 from public.class_sessions cs
+                join public.enrollments e on e.id = cs.enrollment_id
+                join public.students s on s.id = e.student_id
+                where cs.id = p_session_id and s.family_id = private.my_family_id());
+end $$;
+
+-- ---------------------------------------------------------------- business rules
+-- Time change limit: 2 per learner per month unless office approves.
+create or replace function private.check_time_change_limit()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_limit int := coalesce((select (value)::int from public.app_settings where key = 'time_changes_per_month'), 2);
+begin
+  if private.is_office() or auth.uid() is null then
+    return new;
+  end if;
+  if (select count(*) from public.time_changes
+      where enrollment_id = new.enrollment_id and month = new.month) >= v_limit then
+    raise exception 'time change limit reached for this month; ask the Coordinator' using errcode = 'P0001';
+  end if;
+  new.approved_by := null;
+  return new;
+end $$;
+
+create trigger time_changes_limit
+  before insert on public.time_changes
+  for each row execute function private.check_time_change_limit();
+
+-- Audit log of schedule and billing changes.
+create or replace function private.audit()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.audit_log (actor_id, table_name, row_id, action, old_data, new_data)
+  values (auth.uid(), tg_table_name,
+          coalesce((to_jsonb(new) ->> 'id'), (to_jsonb(old) ->> 'id')),
+          tg_op,
+          case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end,
+          case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end);
+  return coalesce(new, old);
+end $$;
+
+create trigger audit_enrollments after insert or update or delete on public.enrollments
+  for each row execute function private.audit();
+create trigger audit_class_sessions after update or delete on public.class_sessions
+  for each row execute function private.audit();
+create trigger audit_subscriptions after insert or update or delete on public.subscriptions
+  for each row execute function private.audit();
+create trigger audit_time_changes after insert or update or delete on public.time_changes
+  for each row execute function private.audit();
+create trigger audit_profiles_role after update of role on public.profiles
+  for each row execute function private.audit();
+
+-- ---------------------------------------------------------------- column guards
+-- Users may edit only these profile fields; role and status are server/admin only.
+revoke update on public.profiles from authenticated, anon;
+grant update (full_name, timezone, country) on public.profiles to authenticated;
+-- Stripe ids are written by webhooks only.
+revoke update on public.families from authenticated, anon;
+grant update (country) on public.families to authenticated;
+
+-- ---------------------------------------------------------------- enable RLS everywhere
+do $$
+declare t text;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- policies
+-- profiles
+create policy "see allowed profiles" on public.profiles for select to authenticated
+  using (private.can_see_profile(id));
+create policy "edit own profile" on public.profiles for update to authenticated
+  using (id = auth.uid() or private.is_admin()) with check (id = auth.uid() or private.is_admin());
+
+-- private_contacts: owner and office only, never Teacher/QC
+create policy "own or office reads contact" on public.private_contacts for select to authenticated
+  using (user_id = auth.uid() or private.is_office());
+create policy "own contact insert" on public.private_contacts for insert to authenticated
+  with check (user_id = auth.uid());
+create policy "own contact update" on public.private_contacts for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- families
+create policy "see family" on public.families for select to authenticated
+  using (private.can_see_family(id));
+create policy "parent creates own family" on public.families for insert to authenticated
+  with check (parent_id = auth.uid() and private.my_role() = 'parent' and stripe_customer_id is null);
+create policy "parent or office edits family" on public.families for update to authenticated
+  using (parent_id = auth.uid() or private.is_office());
+
+-- students
+create policy "see student" on public.students for select to authenticated
+  using (private.can_see_student(id));
+create policy "parent adds learner" on public.students for insert to authenticated
+  with check (family_id = private.my_family_id() or private.is_office());
+create policy "parent, team or office edits learner" on public.students for update to authenticated
+  using (private.can_see_student(id)) with check (private.can_see_student(id));
+create policy "office removes learner" on public.students for delete to authenticated
+  using (private.is_office());
+
+-- staff and teams
+create policy "staff sees self, office sees all" on public.staff_profiles for select to authenticated
+  using (user_id = auth.uid() or private.is_office());
+create policy "office manages staff" on public.staff_profiles for all to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+create policy "see teams" on public.teams for select to authenticated
+  using (private.is_office() or id in (select private.my_team_ids())
+         or exists (select 1 from public.enrollments e join public.students s on s.id = e.student_id
+                    where e.team_id = teams.id and s.family_id = private.my_family_id()));
+create policy "office manages teams" on public.teams for all to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+-- reference data: everyone signed in reads, admin writes
+create policy "read shifts" on public.shifts for select to authenticated using (true);
+create policy "admin writes shifts" on public.shifts for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+create policy "read slots" on public.slots for select to authenticated using (true);
+create policy "admin writes slots" on public.slots for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+create policy "read plans" on public.plans for select to authenticated using (true);
+create policy "admin writes plans" on public.plans for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+create policy "read settings" on public.app_settings for select to authenticated using (true);
+create policy "admin writes settings" on public.app_settings for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+
+-- billing: Teacher/QC see status only (subscriptions), never payments
+create policy "see subscription status" on public.subscriptions for select to authenticated
+  using (private.can_see_family(family_id));
+create policy "office edits subscription" on public.subscriptions for update to authenticated
+  using (private.is_office());
+create policy "parent or office sees payments" on public.payments for select to authenticated
+  using (private.is_office() or exists (
+    select 1 from public.subscriptions s where s.id = payments.subscription_id
+      and s.family_id = private.my_family_id()));
+
+-- enrollments and timetable
+create policy "see enrollment" on public.enrollments for select to authenticated
+  using (private.can_see_student(student_id));
+create policy "parent requests enrollment" on public.enrollments for insert to authenticated
+  with check (private.is_office() or (
+    status = 'awaiting_team' and team_id is null and slot_id is null
+    and exists (select 1 from public.students s where s.id = student_id
+                and s.family_id = private.my_family_id())));
+create policy "office edits enrollment" on public.enrollments for update to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+create policy "see schedule" on public.schedule_patterns for select to authenticated
+  using (private.can_see_enrollment(enrollment_id));
+create policy "office edits schedule" on public.schedule_patterns for all to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+-- classes
+create policy "see session" on public.class_sessions for select to authenticated
+  using (private.can_see_session(id));
+create policy "team or office updates session" on public.class_sessions for update to authenticated
+  using (private.works_session(id)) with check (private.works_session(id));
+create policy "office creates sessions" on public.class_sessions for insert to authenticated
+  with check (private.is_office());
+create policy "office deletes sessions" on public.class_sessions for delete to authenticated
+  using (private.is_office());
+
+create policy "see attendance" on public.attendance for select to authenticated
+  using (private.can_see_session(session_id));
+create policy "team marks attendance" on public.attendance for insert to authenticated
+  with check (private.works_session(session_id));
+create policy "team edits attendance" on public.attendance for update to authenticated
+  using (private.works_session(session_id)) with check (private.works_session(session_id));
+
+create policy "see lesson log" on public.lesson_logs for select to authenticated
+  using (private.can_see_session(session_id));
+create policy "team writes lesson log" on public.lesson_logs for insert to authenticated
+  with check (private.works_session(session_id));
+create policy "team edits lesson log" on public.lesson_logs for update to authenticated
+  using (private.works_session(session_id)) with check (private.works_session(session_id));
+
+-- daily reports: parents see them only once the QC has sent them
+create policy "team sees reports, parent sees sent" on public.daily_reports for select to authenticated
+  using (private.works_session(session_id)
+         or (sent_at is not null and private.can_see_session(session_id)));
+create policy "team writes report" on public.daily_reports for insert to authenticated
+  with check (private.works_session(session_id));
+create policy "team edits report" on public.daily_reports for update to authenticated
+  using (private.works_session(session_id)) with check (private.works_session(session_id));
+
+create policy "see sent monthly report" on public.monthly_reports for select to authenticated
+  using (private.can_see_student(student_id)
+         and (sent_at is not null or private.my_role() <> 'parent'));
+create policy "office writes monthly report" on public.monthly_reports for all to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+-- recordings: QC, office and the family only (not the Teacher)
+create policy "qc, office or family sees recording" on public.recordings for select to authenticated
+  using (private.can_see_session(session_id) and private.my_role() <> 'teacher');
+
+-- requests and complaints
+create policy "see requests" on public.requests for select to authenticated
+  using (private.can_see_family(family_id));
+create policy "parent or staff raises request" on public.requests for insert to authenticated
+  with check (private.can_see_family(family_id) and status = 'open' and handled_by is null);
+create policy "staff handles request" on public.requests for update to authenticated
+  using (private.my_role() in ('qc', 'coordinator', 'admin') and private.can_see_family(family_id))
+  with check (private.my_role() in ('qc', 'coordinator', 'admin'));
+
+create policy "see time changes" on public.time_changes for select to authenticated
+  using (private.can_see_enrollment(enrollment_id));
+create policy "parent or office changes time" on public.time_changes for insert to authenticated
+  with check (private.is_office() or exists (
+    select 1 from public.enrollments e join public.students s on s.id = e.student_id
+    where e.id = enrollment_id and s.family_id = private.my_family_id()));
+
+create policy "see makeup credits" on public.makeup_credits for select to authenticated
+  using (private.can_see_enrollment(enrollment_id));
+create policy "office manages makeups" on public.makeup_credits for all to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+create policy "team and office see reviews" on public.teacher_reviews for select to authenticated
+  using (private.works_session(session_id));
+create policy "qc reviews own team" on public.teacher_reviews for insert to authenticated
+  with check (qc_id = auth.uid() and private.my_role() = 'qc' and private.works_session(session_id));
+
+-- payroll
+create policy "admin sees payroll runs" on public.payroll_runs for select to authenticated
+  using (private.is_office());
+create policy "admin manages payroll runs" on public.payroll_runs for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+create policy "staff sees own pay" on public.payroll_items for select to authenticated
+  using (staff_id = auth.uid() or private.is_office());
+create policy "admin manages payroll items" on public.payroll_items for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+
+-- chat: in-app only, auditable, no edits or deletes
+create or replace function private.can_see_thread(p_thread_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.chat_threads t
+                 where t.id = p_thread_id
+                   and (private.is_office()
+                        or t.family_id = private.my_family_id()
+                        or (t.student_id is not null and private.can_see_student(t.student_id))))
+$$;
+
+create policy "see thread" on public.chat_threads for select to authenticated
+  using (private.can_see_thread(id));
+create policy "open thread" on public.chat_threads for insert to authenticated
+  with check (private.can_see_family(family_id)
+              and (student_id is null or private.can_see_student(student_id)));
+create policy "see messages" on public.chat_messages for select to authenticated
+  using (private.can_see_thread(thread_id));
+create policy "send message" on public.chat_messages for insert to authenticated
+  with check (sender_id = auth.uid() and private.can_see_thread(thread_id));
+
+-- notifications and devices
+create policy "own notifications" on public.notifications for select to authenticated
+  using (user_id = auth.uid());
+create policy "mark own notification read" on public.notifications for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "own device tokens" on public.device_tokens for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- audit log
+create policy "admin reads audit log" on public.audit_log for select to authenticated
+  using (private.is_admin());
+
+-- Live chat updates (the publication exists on Supabase projects).
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    alter publication supabase_realtime add table public.chat_messages;
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261220000000_onboarding.sql =====
+-- Phase 1: parent onboarding.
+
+-- Age is asked as years; we keep only the birth year (data minimisation for
+-- children), not a full date of birth.
+alter table public.students add column birth_year smallint
+  check (birth_year between 1900 and 2100);
+
+create or replace function public.currency_for_country(p_country text)
+returns public.currency language sql immutable as $$
+  select case upper(p_country)
+    when 'GB' then 'GBP' when 'IE' then 'EUR'
+    when 'US' then 'USD' when 'CA' then 'CAD'
+  end::public.currency
+$$;
+
+-- Saves the whole onboarding in one transaction: family details, learners
+-- and one enrollment request per learner (status awaiting_team, for the
+-- Coordinator to allot). Runs as the caller, so row level security applies.
+-- Can be called again later to add more learners to the same family.
+--
+-- p_learners: [{ "full_name", "category": "child"|"adult", "age", "gender",
+--   "course", "level", "class_minutes": 30|45, "teacher_gender", "qc_gender",
+--   "preferred_slot_id", "recording_addon": bool }]
+create or replace function public.submit_onboarding(
+  p_country text,
+  p_timezone text,
+  p_phone text,
+  p_learners jsonb
+) returns uuid
+language plpgsql security invoker set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_currency public.currency := public.currency_for_country(p_country);
+  v_family uuid;
+  v_learner jsonb;
+  v_student uuid;
+  v_plan uuid;
+  v_age int;
+begin
+  if v_uid is null or private.my_role() is distinct from 'parent' then
+    raise exception 'only a parent account can do onboarding' using errcode = '42501';
+  end if;
+  if v_currency is null then
+    raise exception 'country must be GB, IE, US or CA' using errcode = '22023';
+  end if;
+  if jsonb_typeof(p_learners) <> 'array' or jsonb_array_length(p_learners) not between 1 and 10 then
+    raise exception 'add between 1 and 10 learners' using errcode = '22023';
+  end if;
+
+  update public.profiles
+     set country = upper(p_country),
+         timezone = coalesce(nullif(p_timezone, ''), timezone)
+   where id = v_uid;
+
+  if nullif(trim(p_phone), '') is not null then
+    insert into public.private_contacts (user_id, phone) values (v_uid, trim(p_phone))
+    on conflict (user_id) do update set phone = excluded.phone, updated_at = now();
+  end if;
+
+  select id into v_family from public.families where parent_id = v_uid;
+  if v_family is null then
+    insert into public.families (parent_id, country, currency)
+    values (v_uid, upper(p_country), v_currency)
+    returning id into v_family;
+  end if;
+
+  for v_learner in select * from jsonb_array_elements(p_learners) loop
+    if coalesce(trim(v_learner ->> 'full_name'), '') = '' then
+      raise exception 'every learner needs a name' using errcode = '22023';
+    end if;
+    v_age := (v_learner ->> 'age')::int;
+    if v_age is not null and v_age not between 3 and 100 then
+      raise exception 'age must be between 3 and 100' using errcode = '22023';
+    end if;
+
+    select id into v_plan from public.plans
+     where active and not is_family_package
+       and category = (v_learner ->> 'category')::public.learner_category
+       and class_minutes = (v_learner ->> 'class_minutes')::smallint
+     limit 1;
+    if v_plan is null then
+      raise exception 'no plan for % / % min', v_learner ->> 'category', v_learner ->> 'class_minutes'
+        using errcode = '22023';
+    end if;
+
+    insert into public.students (family_id, full_name, category, birth_year, gender, course, level)
+    values (v_family,
+            trim(v_learner ->> 'full_name'),
+            (v_learner ->> 'category')::public.learner_category,
+            case when v_age is not null then extract(year from now())::int - v_age end,
+            (v_learner ->> 'gender')::public.gender,
+            (v_learner ->> 'course')::public.course,
+            nullif(v_learner ->> 'level', ''))
+    returning id into v_student;
+
+    insert into public.enrollments (student_id, plan_id, preferred_slot_id, teacher_gender, qc_gender,
+                                    recording_addon, start_date, status)
+    values (v_student, v_plan,
+            nullif(v_learner ->> 'preferred_slot_id', '')::uuid,
+            (v_learner ->> 'teacher_gender')::public.gender,
+            (v_learner ->> 'qc_gender')::public.gender,
+            coalesce((v_learner ->> 'recording_addon')::boolean, false),
+            current_date, 'awaiting_team');
+  end loop;
+
+  return v_family;
+end $$;
+
+revoke execute on function public.submit_onboarding(text, text, text, jsonb) from anon;
+
+-- Row-based read rules for the owner. The helper functions look rows up in
+-- the table, which cannot see a row inserted by the same statement, so
+-- `insert ... returning` needs a policy that checks the row's own columns.
+create policy "parent sees own family row" on public.families for select to authenticated
+  using (parent_id = auth.uid());
+create policy "parent sees own learner rows" on public.students for select to authenticated
+  using (family_id = private.my_family_id());
+
+-- ===== supabase/migrations/20261220000100_allotment.sql =====
+-- Phase 2: allotment and timetable.
+
+-- ---------------------------------------------------------------- local-time slots
+-- Families expect "5pm every weekday" to stay 5pm when the clocks change.
+-- So a slot is a local time in its shift's time zone, and each class's UTC
+-- start is worked out per date. Pakistan has no daylight saving, so the
+-- teacher's local time moves instead, as the spec describes.
+alter table public.shifts rename column starts_at_utc to starts_at;
+alter table public.shifts rename column ends_at_utc to ends_at;
+alter table public.shifts add column timezone text not null default 'Europe/London';
+alter table public.slots rename column start_time_utc to start_time;
+alter table public.schedule_patterns rename column start_time_utc to start_time;
+alter table public.schedule_patterns add column timezone text not null default 'Europe/London';
+
+-- Slots with their next weekday start as a real timestamp, for display.
+create view public.slot_options with (security_invoker = true) as
+select sl.id, sh.name as shift_name, sh.region, sh.timezone, sl.start_time,
+       (select (d::date + sl.start_time) at time zone sh.timezone
+          from generate_series(current_date - 1, current_date + 8, interval '1 day') d
+         where extract(isodow from d) <= 5
+           and (d::date + sl.start_time) at time zone sh.timezone > now()
+         order by d limit 1) as next_start_at
+from public.slots sl
+join public.shifts sh on sh.id = sl.shift_id;
+
+-- ---------------------------------------------------------------- holidays
+create table public.academy_holidays (
+  day date primary key,
+  name text not null
+);
+alter table public.academy_holidays enable row level security;
+create policy "read holidays" on public.academy_holidays for select to authenticated using (true);
+create policy "admin writes holidays" on public.academy_holidays for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+
+-- ---------------------------------------------------------------- integrity
+-- A team teaches one learner per slot.
+create unique index enrollments_one_learner_per_team_slot
+  on public.enrollments (team_id, slot_id)
+  where status in ('active', 'paused') and team_id is not null and slot_id is not null;
+-- Session generation can run again without making duplicates.
+create unique index class_sessions_one_per_start on public.class_sessions (enrollment_id, starts_at);
+
+-- ---------------------------------------------------------------- queue
+create view public.allotment_queue with (security_invoker = true) as
+select e.id as enrollment_id, e.created_at, s.id as student_id, s.full_name, s.category, s.course,
+       s.level, s.birth_year, e.teacher_gender, e.qc_gender, e.preferred_slot_id, e.recording_addon,
+       p.class_minutes, f.country
+from public.enrollments e
+join public.students s on s.id = e.student_id
+join public.families f on f.id = s.family_id
+join public.plans p on p.id = e.plan_id
+where e.status = 'awaiting_team';
+
+-- Teams that can take this learner at this slot: right teacher and QC
+-- gender, teacher teaches the course (or has no course list yet), slot free,
+-- under capacity. Teams already teaching a sibling come first, then the
+-- least loaded.
+create or replace function public.suggest_teams(p_enrollment_id uuid, p_slot_id uuid default null)
+returns table (team_id uuid, team_name text, teacher_name text, qc_name text, learners int, capacity int, has_sibling boolean)
+language sql stable security invoker set search_path = '' as $$
+  with e as (
+    select en.id, en.teacher_gender, en.qc_gender, coalesce(p_slot_id, en.preferred_slot_id) as slot_id,
+           s.course, s.family_id
+    from public.enrollments en join public.students s on s.id = en.student_id
+    where en.id = p_enrollment_id
+  ), cap as (
+    select coalesce((select (value)::int from public.app_settings where key = 'max_learners_per_team_shift'), 10) as n
+  ), candidates as (
+    select t.id, t.name, tp.full_name as teacher_name, qp.full_name as qc_name,
+           (select count(*)::int from public.enrollments x
+             where x.team_id = t.id and x.status in ('active', 'paused') and x.id <> e.id) as learners,
+           exists (select 1 from public.enrollments x join public.students s2 on s2.id = x.student_id
+                    where x.team_id = t.id and s2.family_id = e.family_id
+                      and x.status in ('active', 'paused')) as has_sibling
+    from e
+    cross join public.teams t
+    join public.staff_profiles ts on ts.user_id = t.teacher_id
+    join public.staff_profiles qs on qs.user_id = t.qc_id
+    join public.profiles tp on tp.id = t.teacher_id
+    join public.profiles qp on qp.id = t.qc_id
+    where t.active
+      and ts.gender = e.teacher_gender
+      and qs.gender = e.qc_gender
+      and (cardinality(ts.courses) = 0 or e.course = any (ts.courses))
+      and not exists (select 1 from public.enrollments x
+                       where x.team_id = t.id and x.slot_id = e.slot_id and x.status in ('active', 'paused'))
+  )
+  select c.id, c.name, c.teacher_name, c.qc_name, c.learners, cap.n, c.has_sibling
+  from candidates c, cap
+  where c.learners < cap.n
+  order by c.has_sibling desc, c.learners, c.name
+$$;
+
+-- ---------------------------------------------------------------- sessions
+-- Creates class sessions for one enrollment on dates in [p_from, p_to).
+-- Skips weekends (per schedule pattern), holidays, the past and dates after
+-- the enrollment ends. Safe to run again.
+create or replace function private.create_sessions(p_enrollment_id uuid, p_from date, p_to date)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare n int;
+begin
+  insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at)
+  select e.id, e.team_id,
+         (d::date + sp.start_time) at time zone sp.timezone,
+         ((d::date + sp.start_time) at time zone sp.timezone) + make_interval(mins => sp.minutes)
+  from public.enrollments e
+  join public.schedule_patterns sp on sp.enrollment_id = e.id
+  cross join generate_series(p_from, p_to - 1, interval '1 day') d
+  where e.id = p_enrollment_id
+    and e.status = 'active'
+    and extract(isodow from d) = sp.weekday
+    and (d::date + sp.start_time) at time zone sp.timezone > now()
+    and (e.end_date is null or d::date <= e.end_date)
+    and not exists (select 1 from public.academy_holidays h where h.day = d::date)
+  on conflict (enrollment_id, starts_at) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Coordinator confirms a team and slot. Writes the Monday-Friday pattern,
+-- creates classes for the rest of this month (and next month once the
+-- monthly job has run on the 25th), and marks the first class as the
+-- assessment class. Returns the number of classes created.
+create or replace function public.confirm_allotment(p_enrollment_id uuid, p_team_id uuid, p_slot_id uuid)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare
+  v_e public.enrollments;
+  v_start time;
+  v_tz text;
+  v_minutes int;
+  v_until date;
+  v_count int;
+begin
+  if not private.is_office() then
+    raise exception 'only a coordinator or admin can allot learners' using errcode = '42501';
+  end if;
+
+  select * into v_e from public.enrollments where id = p_enrollment_id for update;
+  if v_e.id is null then
+    raise exception 'enrollment not found' using errcode = 'P0002';
+  end if;
+  if v_e.status <> 'awaiting_team' then
+    raise exception 'this learner is already allotted' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.suggest_teams(p_enrollment_id, p_slot_id) t where t.team_id = p_team_id) then
+    raise exception 'that team cannot take this learner at that time' using errcode = '22023';
+  end if;
+
+  select sl.start_time, sh.timezone into v_start, v_tz
+  from public.slots sl join public.shifts sh on sh.id = sl.shift_id where sl.id = p_slot_id;
+  select class_minutes into v_minutes from public.plans where id = v_e.plan_id;
+
+  update public.enrollments
+     set team_id = p_team_id, slot_id = p_slot_id, status = 'active',
+         start_date = greatest(start_date, current_date)
+   where id = p_enrollment_id;
+
+  delete from public.schedule_patterns where enrollment_id = p_enrollment_id;
+  insert into public.schedule_patterns (enrollment_id, weekday, start_time, timezone, minutes)
+  select p_enrollment_id, d, v_start, v_tz, v_minutes from generate_series(1, 5) d;
+
+  v_until := (date_trunc('month', current_date) + interval '1 month')::date;
+  if extract(day from current_date) >= 25 then
+    v_until := (v_until + interval '1 month')::date;
+  end if;
+  v_count := private.create_sessions(p_enrollment_id, greatest(v_e.start_date, current_date), v_until);
+
+  update public.class_sessions set is_assessment = true
+   where id = (select id from public.class_sessions
+                where enrollment_id = p_enrollment_id order by starts_at limit 1);
+  return v_count;
+end $$;
+
+-- Monthly job: classes for every active enrollment in the given month.
+create or replace function public.generate_sessions(p_month date)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare
+  v_from date := date_trunc('month', p_month)::date;
+  v_to date := (date_trunc('month', p_month) + interval '1 month')::date;
+  v_total int := 0;
+  v_id uuid;
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'only a coordinator or admin can generate classes' using errcode = '42501';
+  end if;
+  for v_id in select id from public.enrollments where status = 'active' loop
+    v_total := v_total + private.create_sessions(v_id, v_from, v_to);
+  end loop;
+  return v_total;
+end $$;
+
+revoke execute on function public.confirm_allotment(uuid, uuid, uuid) from anon;
+revoke execute on function public.generate_sessions(date) from anon;
+revoke execute on function public.suggest_teams(uuid, uuid) from anon;
+
+-- On the 25th, create next month's classes (only where pg_cron is enabled).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('generate-next-month-sessions', '0 2 25 * *',
+      $job$select public.generate_sessions((date_trunc('month', now()) + interval '1 month')::date)$job$);
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261220000200_class_day.sql =====
+-- Phase 3: lesson log, attendance, daily and monthly reports.
+
+-- In-app notifications are written by trusted SQL only.
+create or replace function private.notify(p_user_id uuid, p_kind text, p_title text, p_body text, p_data jsonb default '{}')
+returns void language sql security definer set search_path = '' as $$
+  insert into public.notifications (user_id, kind, title, body, data)
+  values (p_user_id, p_kind, p_title, p_body, coalesce(p_data, '{}'))
+$$;
+
+-- Teacher (or QC) writes or updates the lesson log for a class.
+create or replace function public.save_lesson_log(
+  p_session_id uuid, p_lesson text, p_from_ref text, p_to_ref text,
+  p_mistakes text, p_homework text, p_teacher_notes text
+) returns void language plpgsql security invoker set search_path = '' as $$
+declare v_course public.course;
+begin
+  if not private.works_session(p_session_id) then
+    raise exception 'only this class''s Teacher or QC can log the lesson' using errcode = '42501';
+  end if;
+  select s.course into v_course
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  where cs.id = p_session_id;
+
+  insert into public.lesson_logs (session_id, course, lesson, from_ref, to_ref, mistakes, homework, teacher_notes, created_by)
+  values (p_session_id, v_course, nullif(trim(p_lesson), ''), nullif(trim(p_from_ref), ''), nullif(trim(p_to_ref), ''),
+          nullif(trim(p_mistakes), ''), nullif(trim(p_homework), ''), nullif(trim(p_teacher_notes), ''), auth.uid())
+  on conflict (session_id) do update set
+    lesson = excluded.lesson, from_ref = excluded.from_ref, to_ref = excluded.to_ref,
+    mistakes = excluded.mistakes, homework = excluded.homework,
+    teacher_notes = excluded.teacher_notes, updated_at = now();
+end $$;
+
+-- QC (or office) marks attendance for the learner, the Teacher or the QC.
+create or replace function public.mark_attendance(p_session_id uuid, p_attendee public.attendee_type, p_mark public.attendance_mark)
+returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if not private.works_session(p_session_id) then
+    raise exception 'only this class''s team can mark attendance' using errcode = '42501';
+  end if;
+  insert into public.attendance (session_id, attendee, mark, marked_by)
+  values (p_session_id, p_attendee, p_mark, auth.uid())
+  on conflict (session_id, attendee) do update set mark = excluded.mark, marked_by = excluded.marked_by;
+end $$;
+
+-- QC sends the daily report. Needs the learner's attendance; closes the class
+-- (done, or missed when the learner was absent) and tells the parent.
+create or replace function public.send_daily_report(p_session_id uuid, p_qc_notes text, p_minutes_taught int)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare
+  v_mark public.attendance_mark;
+  v_parent uuid;
+  v_student text;
+begin
+  if not (private.is_office() or (private.my_role() = 'qc' and private.works_session(p_session_id))) then
+    raise exception 'only this class''s QC can send the report' using errcode = '42501';
+  end if;
+  select mark into v_mark from public.attendance where session_id = p_session_id and attendee = 'student';
+  if v_mark is null then
+    raise exception 'mark the learner''s attendance first' using errcode = '22023';
+  end if;
+
+  insert into public.daily_reports (session_id, qc_notes, minutes_taught, sent_at)
+  values (p_session_id, nullif(trim(p_qc_notes), ''), p_minutes_taught, now())
+  on conflict (session_id) do update set
+    qc_notes = excluded.qc_notes, minutes_taught = excluded.minutes_taught, sent_at = now();
+
+  update public.class_sessions
+     set status = case when v_mark = 'absent' then 'missed'::public.session_status else 'done'::public.session_status end
+   where id = p_session_id;
+
+  select f.parent_id, s.full_name into v_parent, v_student
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  where cs.id = p_session_id;
+  perform private.notify(v_parent, 'daily_report', 'Daily report for ' || v_student,
+                         'Today''s class report is ready.', jsonb_build_object('session_id', p_session_id));
+end $$;
+
+-- One row per class with its report, log and attendance. Parents only see
+-- rows whose report has been sent (daily_reports policy).
+create view public.class_reports with (security_invoker = true) as
+select cs.id as session_id, cs.starts_at, cs.ends_at, cs.status, cs.is_assessment,
+       s.id as student_id, s.full_name as student_name, s.course,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_mark,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'teacher') as teacher_mark,
+       ll.lesson, ll.from_ref, ll.to_ref, ll.mistakes, ll.homework, ll.teacher_notes,
+       dr.qc_notes, dr.minutes_taught, dr.sent_at, dr.read_at
+from public.class_sessions cs
+join public.enrollments e on e.id = cs.enrollment_id
+join public.students s on s.id = e.student_id
+left join public.lesson_logs ll on ll.session_id = cs.id
+left join public.daily_reports dr on dr.session_id = cs.id;
+
+-- A teacher's learners with their latest lesson.
+create view public.student_progress with (security_invoker = true) as
+select s.id as student_id, s.full_name, s.course, s.level, s.category, e.team_id,
+       last.lesson, last.to_ref, last.homework, last.starts_at as last_class_at
+from public.students s
+join public.enrollments e on e.student_id = s.id and e.status in ('active', 'paused')
+left join lateral (
+  select ll.lesson, ll.to_ref, ll.homework, cs.starts_at
+  from public.class_sessions cs
+  join public.lesson_logs ll on ll.session_id = cs.id
+  where cs.enrollment_id = e.id
+  order by cs.starts_at desc limit 1
+) last on true;
+
+-- Month-end report per learner: attendance %, classes, lessons covered.
+create or replace function public.build_monthly_reports(p_month date)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare
+  v_from timestamptz := date_trunc('month', p_month);
+  v_to timestamptz := date_trunc('month', p_month) + interval '1 month';
+  n int;
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'only a coordinator or admin can build monthly reports' using errcode = '42501';
+  end if;
+  insert into public.monthly_reports (student_id, month, attendance_pct, summary, sent_at)
+  select e.student_id, v_from::date,
+         round(100.0 * count(*) filter (where a.mark in ('present', 'late'))
+               / nullif(count(*) filter (where cs.status in ('done', 'missed')), 0), 2),
+         jsonb_build_object(
+           'classes_held', count(*) filter (where cs.status in ('done', 'missed')),
+           'attended', count(*) filter (where a.mark in ('present', 'late')),
+           'late', count(*) filter (where a.mark = 'late'),
+           'first_lesson', (array_agg(ll.lesson order by cs.starts_at) filter (where ll.lesson is not null))[1],
+           'last_lesson', (array_agg(ll.lesson || coalesce(' to ' || ll.to_ref, '') order by cs.starts_at desc)
+                           filter (where ll.lesson is not null))[1]),
+         now()
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  left join public.attendance a on a.session_id = cs.id and a.attendee = 'student'
+  left join public.lesson_logs ll on ll.session_id = cs.id
+  where cs.starts_at >= v_from and cs.starts_at < v_to
+    and cs.status not in ('cancelled', 'rescheduled')
+  group by e.student_id
+  on conflict (student_id, month) do update set
+    attendance_pct = excluded.attendance_pct, summary = excluded.summary, sent_at = excluded.sent_at;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+revoke execute on function public.save_lesson_log(uuid, text, text, text, text, text, text) from anon;
+revoke execute on function public.mark_attendance(uuid, public.attendee_type, public.attendance_mark) from anon;
+revoke execute on function public.send_daily_report(uuid, text, int) from anon;
+revoke execute on function public.build_monthly_reports(date) from anon;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('build-monthly-reports', '0 3 1 * *',
+      $job$select public.build_monthly_reports((date_trunc('month', now()) - interval '1 month')::date)$job$);
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261220000300_requests.sql =====
+-- Phase 4: time changes, cancellations and makeups, complaints.
+-- These functions run with owner rights (security definer) because a parent
+-- must find free teams without seeing staff records. Each one checks who is
+-- calling before doing anything.
+
+create or replace function private.owns_enrollment(p_enrollment_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.enrollments e join public.students s on s.id = e.student_id
+                 where e.id = p_enrollment_id and s.family_id = private.my_family_id())
+$$;
+
+create or replace function private.notify_team(p_team_id uuid, p_kind text, p_title text, p_body text, p_data jsonb)
+returns void language sql security definer set search_path = '' as $$
+  select private.notify(u, p_kind, p_title, p_body, p_data)
+  from public.teams t, unnest(array[t.teacher_id, t.qc_id]) u
+  where t.id = p_team_id
+$$;
+
+create or replace function private.setting_int(p_key text, p_default int)
+returns int language sql stable security definer set search_path = '' as $$
+  select coalesce((select (value)::int from public.app_settings where key = p_key), p_default)
+$$;
+
+-- ---------------------------------------------------------------- time changes
+-- Times this learner could move to: same shift region, a team with the right
+-- staff free at that slot. The current team first.
+create or replace function public.available_slots(p_enrollment_id uuid)
+returns table (slot_id uuid, next_start_at timestamptz, team_id uuid, same_team boolean)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_e public.enrollments; v_region text;
+begin
+  if not (private.is_office() or private.owns_enrollment(p_enrollment_id)) then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  select * into v_e from public.enrollments where id = p_enrollment_id;
+  select sh.region into v_region from public.slots sl join public.shifts sh on sh.id = sl.shift_id
+   where sl.id = coalesce(v_e.slot_id, v_e.preferred_slot_id);
+
+  return query
+  select so.id, so.next_start_at, pick.team_id, pick.team_id = v_e.team_id
+  from public.slot_options so
+  cross join lateral (
+    select t.team_id from public.suggest_teams(p_enrollment_id, so.id) t
+    order by (t.team_id = v_e.team_id) desc, t.has_sibling desc, t.learners
+    limit 1
+  ) pick
+  where so.region = v_region and so.id is distinct from v_e.slot_id
+  order by (pick.team_id = v_e.team_id) desc, so.next_start_at;
+end $$;
+
+create or replace function public.time_changes_left(p_enrollment_id uuid)
+returns int language sql stable security definer set search_path = '' as $$
+  select greatest(0, private.setting_int('time_changes_per_month', 2) - count(*)::int)
+  from public.time_changes
+  where enrollment_id = p_enrollment_id
+    and month = date_trunc('month', current_date)::date
+    and (private.is_office() or private.owns_enrollment(p_enrollment_id))
+$$;
+
+-- Moves a learner to a new weekday time from today on. Twice a month for
+-- parents (the time_changes trigger refuses a third); office has no limit.
+create or replace function public.change_class_time(p_enrollment_id uuid, p_slot_id uuid)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_e public.enrollments;
+  v_team uuid;
+  v_start time;
+  v_tz text;
+  v_until date;
+begin
+  if not (private.is_office() or private.owns_enrollment(p_enrollment_id)) then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  select * into v_e from public.enrollments where id = p_enrollment_id for update;
+  if v_e.status <> 'active' then
+    raise exception 'only an active learner can change time' using errcode = '22023';
+  end if;
+  select a.team_id into v_team from public.available_slots(p_enrollment_id) a where a.slot_id = p_slot_id limit 1;
+  if v_team is null then
+    raise exception 'that time is not free' using errcode = '22023';
+  end if;
+
+  -- Counts toward the monthly limit; the trigger raises if it is used up.
+  insert into public.time_changes (enrollment_id, from_slot_id, to_slot_id, to_team_id, month)
+  values (p_enrollment_id, v_e.slot_id, p_slot_id, v_team, date_trunc('month', current_date)::date);
+
+  select sl.start_time, sh.timezone into v_start, v_tz
+  from public.slots sl join public.shifts sh on sh.id = sl.shift_id where sl.id = p_slot_id;
+
+  update public.class_sessions set status = 'rescheduled'
+   where enrollment_id = p_enrollment_id and status = 'scheduled' and starts_at > now();
+  update public.enrollments set slot_id = p_slot_id, team_id = v_team where id = p_enrollment_id;
+  update public.schedule_patterns set start_time = v_start, timezone = v_tz where enrollment_id = p_enrollment_id;
+
+  v_until := (select coalesce(max(starts_at)::date + 1, (date_trunc('month', current_date) + interval '1 month')::date)
+                from public.class_sessions where enrollment_id = p_enrollment_id);
+  perform private.create_sessions(p_enrollment_id, current_date, greatest(v_until, (date_trunc('month', current_date) + interval '1 month')::date));
+
+  perform private.notify_team(v_team, 'time_change', 'Class time changed',
+                              'A learner''s class time has changed.', jsonb_build_object('enrollment_id', p_enrollment_id));
+  if v_e.team_id is distinct from v_team then
+    perform private.notify_team(v_e.team_id, 'time_change', 'Learner moved to another team',
+                                'A learner has moved to another team.', jsonb_build_object('enrollment_id', p_enrollment_id));
+  end if;
+  return v_team;
+end $$;
+
+-- ---------------------------------------------------------------- cancellations
+-- Parent cancels one class. With enough notice it becomes a makeup credit
+-- (up to the monthly limit); otherwise it counts as taken.
+-- Returns 'makeup_credit' or 'counts_as_taken'.
+create or replace function public.cancel_class(p_session_id uuid, p_reason text default null)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  v_s public.class_sessions;
+  v_family uuid;
+  v_student uuid;
+  v_credits int;
+  v_result text;
+begin
+  select * into v_s from public.class_sessions where id = p_session_id for update;
+  if v_s.id is null or not (private.is_office() or private.owns_enrollment(v_s.enrollment_id)) then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  if v_s.status <> 'scheduled' or v_s.starts_at <= now() then
+    raise exception 'only an upcoming class can be cancelled' using errcode = '22023';
+  end if;
+
+  select s.family_id, s.id into v_family, v_student
+  from public.enrollments e join public.students s on s.id = e.student_id where e.id = v_s.enrollment_id;
+  select count(*) into v_credits from public.makeup_credits
+   where enrollment_id = v_s.enrollment_id and reason = 'parent_cancelled'
+     and created_at >= date_trunc('month', now());
+
+  if v_s.starts_at - now() >= make_interval(hours => private.setting_int('cancel_notice_hours', 12))
+     and v_credits < private.setting_int('makeup_credits_per_month', 2) then
+    update public.class_sessions set status = 'cancelled' where id = p_session_id;
+    insert into public.makeup_credits (enrollment_id, source_session_id, reason, expires_at)
+    values (v_s.enrollment_id, p_session_id, 'parent_cancelled', date_trunc('month', now()) + interval '1 month');
+    v_result := 'makeup_credit';
+  else
+    -- Late notice, or no credits left: the class counts as taken and staff are paid.
+    update public.class_sessions set status = 'missed' where id = p_session_id;
+    insert into public.attendance (session_id, attendee, mark, marked_by)
+    values (p_session_id, 'student', 'absent', auth.uid())
+    on conflict (session_id, attendee) do update set mark = 'absent';
+    v_result := 'counts_as_taken';
+  end if;
+
+  insert into public.requests (family_id, student_id, session_id, type, status, details, resolution, resolved_at)
+  values (v_family, v_student, p_session_id, 'cancel_class', 'resolved', nullif(trim(p_reason), ''), v_result, now());
+  perform private.notify_team(v_s.team_id, 'class_cancelled', 'Class cancelled by the family',
+                              case v_result when 'makeup_credit' then 'A makeup class will be booked.'
+                                            else 'Late cancellation: the class counts as taken.' end,
+                              jsonb_build_object('session_id', p_session_id));
+  return v_result;
+end $$;
+
+-- Coordinator books a makeup class with the same team.
+create or replace function public.book_makeup(p_credit_id uuid, p_starts_at timestamptz)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_c public.makeup_credits;
+  v_team uuid;
+  v_minutes int;
+  v_id uuid;
+begin
+  if not private.is_office() then
+    raise exception 'only a coordinator can book makeups' using errcode = '42501';
+  end if;
+  select * into v_c from public.makeup_credits where id = p_credit_id for update;
+  if v_c.id is null or v_c.used_session_id is not null or v_c.expires_at < now() then
+    raise exception 'this credit is used or expired' using errcode = '22023';
+  end if;
+  select e.team_id, p.class_minutes into v_team, v_minutes
+  from public.enrollments e join public.plans p on p.id = e.plan_id where e.id = v_c.enrollment_id;
+
+  insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at, is_makeup)
+  values (v_c.enrollment_id, v_team, p_starts_at, p_starts_at + make_interval(mins => v_minutes), true)
+  returning id into v_id;   -- the overlap rule refuses a time the team is busy
+  update public.makeup_credits set used_session_id = v_id where id = p_credit_id;
+  perform private.notify_team(v_team, 'makeup_booked', 'Makeup class booked', 'A makeup class was added to your timetable.',
+                              jsonb_build_object('session_id', v_id));
+  return v_id;
+end $$;
+
+create view public.open_makeup_credits with (security_invoker = true) as
+select mc.id, mc.enrollment_id, mc.reason, mc.expires_at, mc.created_at, s.full_name, e.team_id
+from public.makeup_credits mc
+join public.enrollments e on e.id = mc.enrollment_id
+join public.students s on s.id = e.student_id
+where mc.used_session_id is null and mc.expires_at > now();
+
+-- ---------------------------------------------------------------- complaints
+create or replace function public.raise_complaint(p_student_id uuid, p_details text, p_session_id uuid default null)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_family uuid; v_team uuid; v_id uuid;
+begin
+  select s.family_id into v_family from public.students s where s.id = p_student_id;
+  if v_family is null or v_family is distinct from private.my_family_id() then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  if coalesce(trim(p_details), '') = '' then
+    raise exception 'describe the problem' using errcode = '22023';
+  end if;
+  insert into public.requests (family_id, student_id, session_id, type, details)
+  values (v_family, p_student_id, p_session_id, 'complaint', trim(p_details))
+  returning id into v_id;
+  select team_id into v_team from public.enrollments where student_id = p_student_id and status in ('active', 'paused') limit 1;
+  if v_team is not null then
+    perform private.notify(t.qc_id, 'complaint', 'New complaint', 'A family raised a complaint.', jsonb_build_object('request_id', v_id))
+    from public.teams t where t.id = v_team;
+  end if;
+  return v_id;
+end $$;
+
+-- QC, Coordinator or Admin resolves, rejects or escalates a request.
+create or replace function public.handle_request(p_request_id uuid, p_status public.request_status, p_resolution text)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare v_parent uuid;
+begin
+  if private.my_role() not in ('qc', 'coordinator', 'admin') then
+    raise exception 'only QC or office staff handle requests' using errcode = '42501';
+  end if;
+  update public.requests
+     set status = p_status, resolution = nullif(trim(p_resolution), ''), handled_by = auth.uid(),
+         resolved_at = case when p_status in ('resolved', 'rejected') then now() end
+   where id = p_request_id;
+  if not found then
+    raise exception 'request not found' using errcode = 'P0002';
+  end if;
+  select f.parent_id into v_parent from public.requests r join public.families f on f.id = r.family_id where r.id = p_request_id;
+  perform private.notify(v_parent, 'request_update', 'Update on your request', coalesce(p_resolution, p_status::text),
+                         jsonb_build_object('request_id', p_request_id));
+end $$;
+
+create view public.request_inbox with (security_invoker = true) as
+select r.id, r.type, r.status, r.details, r.resolution, r.created_at, r.resolved_at,
+       s.full_name as student_name, r.student_id, r.session_id
+from public.requests r
+left join public.students s on s.id = r.student_id;
+
+-- A parent's learners with their class time and changes left this month.
+create view public.my_learners with (security_invoker = true) as
+select s.id as student_id, s.full_name, s.category, s.course, s.level,
+       e.id as enrollment_id, e.status as enrollment_status, e.slot_id, e.preferred_slot_id,
+       e.teacher_gender, e.qc_gender, e.recording_addon,
+       (select so.next_start_at from public.slot_options so where so.id = coalesce(e.slot_id, e.preferred_slot_id)) as next_slot_start,
+       public.time_changes_left(e.id) as time_changes_left
+from public.students s
+join public.enrollments e on e.student_id = s.id and e.status <> 'ended';
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.available_slots(uuid)', 'public.time_changes_left(uuid)', 'public.change_class_time(uuid, uuid)',
+    'public.cancel_class(uuid, text)', 'public.book_makeup(uuid, timestamptz)',
+    'public.raise_complaint(uuid, text, uuid)', 'public.handle_request(uuid, public.request_status, text)'] loop
+    execute format('revoke execute on function %s from anon', f);
+  end loop;
+end $$;
+
+-- ===== supabase/migrations/20261220000400_chat.sql =====
+-- Phase 5: in-app chat. One thread per learner between the family and the
+-- learner's Teacher and QC. Coordinator and Admin can read every thread.
+
+-- Row-based read rule (needed for insert ... on conflict, which checks the
+-- new row before it is visible to the lookup in can_see_thread).
+create policy "see thread row" on public.chat_threads for select to authenticated
+  using (private.is_office() or family_id = private.my_family_id()
+         or (student_id is not null and private.can_see_student(student_id)));
+
+-- Safeguarding: contact details never travel through chat. Phone numbers and
+-- email addresses are replaced before the message is stored.
+create or replace function private.scrub_contact_details()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.body := regexp_replace(new.body, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[contact details removed]', 'g');
+  new.body := regexp_replace(new.body, '\+?\d[\d\s().-]{7,}\d', '[contact details removed]', 'g');
+  return new;
+end $$;
+
+create trigger chat_messages_scrub before insert on public.chat_messages
+  for each row execute function private.scrub_contact_details();
+
+-- Everyone in a thread except the sender gets a notification.
+create or replace function private.notify_chat()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_student text;
+begin
+  select s.full_name into v_student from public.chat_threads t
+  join public.students s on s.id = t.student_id where t.id = new.thread_id;
+  perform private.notify(p, 'chat', 'New message about ' || coalesce(v_student, 'your learner'),
+                         left(new.body, 120), jsonb_build_object('thread_id', new.thread_id))
+  from (
+    select f.parent_id as p from public.chat_threads t join public.families f on f.id = t.family_id where t.id = new.thread_id
+    union
+    select unnest(array[tm.teacher_id, tm.qc_id]) from public.chat_threads t
+    join public.enrollments e on e.student_id = t.student_id and e.status in ('active', 'paused')
+    join public.teams tm on tm.id = e.team_id where t.id = new.thread_id
+  ) people
+  where p <> new.sender_id;
+  return new;
+end $$;
+
+create trigger chat_messages_notify after insert on public.chat_messages
+  for each row execute function private.notify_chat();
+
+-- Read markers for unread counts.
+create table public.chat_reads (
+  thread_id uuid not null references public.chat_threads (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  last_read_at timestamptz not null default now(),
+  primary key (thread_id, user_id)
+);
+alter table public.chat_reads enable row level security;
+create policy "own read markers" on public.chat_reads for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and private.can_see_thread(thread_id));
+
+-- Returns the learner's thread, creating it the first time.
+create or replace function public.open_chat(p_student_id uuid)
+returns uuid language plpgsql security invoker set search_path = '' as $$
+declare v_family uuid; v_id uuid;
+begin
+  if not private.can_see_student(p_student_id) then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  select family_id into v_family from public.students where id = p_student_id;
+  select id into v_id from public.chat_threads where family_id = v_family and student_id = p_student_id;
+  if v_id is null then
+    insert into public.chat_threads (family_id, student_id) values (v_family, p_student_id)
+    on conflict (family_id, student_id) do nothing;
+    select id into v_id from public.chat_threads where family_id = v_family and student_id = p_student_id;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.mark_chat_read(p_thread_id uuid)
+returns void language sql security invoker set search_path = '' as $$
+  insert into public.chat_reads (thread_id, user_id) values (p_thread_id, auth.uid())
+  on conflict (thread_id, user_id) do update set last_read_at = now()
+$$;
+
+-- Names (never contact details) of the people in a thread.
+create or replace function public.chat_participants(p_thread_id uuid)
+returns table (user_id uuid, full_name text, role public.app_role)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.full_name, p.role
+  from public.profiles p
+  where private.can_see_thread(p_thread_id)
+    and p.id in (
+      select f.parent_id from public.chat_threads t join public.families f on f.id = t.family_id where t.id = p_thread_id
+      union
+      select unnest(array[tm.teacher_id, tm.qc_id]) from public.chat_threads t
+      join public.enrollments e on e.student_id = t.student_id and e.status in ('active', 'paused')
+      join public.teams tm on tm.id = e.team_id where t.id = p_thread_id
+      union
+      select m.sender_id from public.chat_messages m where m.thread_id = p_thread_id
+    )
+$$;
+
+-- Learners the user can chat about, with their thread's last message and
+-- unread count. A learner without a thread yet shows with nulls.
+create view public.chat_inbox with (security_invoker = true) as
+select s.id as student_id, s.full_name as student_name, t.id as thread_id,
+       last.body as last_body, last.created_at as last_at,
+       (select count(*)::int from public.chat_messages m
+         where m.thread_id = t.id and m.sender_id <> auth.uid()
+           and m.created_at > coalesce((select r.last_read_at from public.chat_reads r
+                                         where r.thread_id = t.id and r.user_id = auth.uid()), '-infinity')) as unread
+from public.students s
+join public.enrollments e on e.student_id = s.id and e.status in ('active', 'paused')
+left join public.chat_threads t on t.student_id = s.id
+left join lateral (
+  select m.body, m.created_at from public.chat_messages m where m.thread_id = t.id order by m.created_at desc limit 1
+) last on true;
+
+revoke execute on function public.open_chat(uuid) from anon;
+revoke execute on function public.mark_chat_read(uuid) from anon;
+revoke execute on function public.chat_participants(uuid) from anon;
+
+-- ===== supabase/migrations/20261220000500_billing.sql =====
+-- Phase 6: billing with Stripe.
+-- Prices are computed here (the server is what charges); the app only shows
+-- a preview with the same rules. Stripe webhooks call the stripe_* functions
+-- with the service role; parents and staff cannot call them.
+
+create unique index subscriptions_one_per_family on public.subscriptions (family_id);
+
+-- Monthly price per learner for a family: base plan for the currency, female
+-- teacher premium, recording add-on, and the sibling discount on lessons for
+-- everyone but the most expensive learner.
+create or replace function public.quote_family(p_family_id uuid)
+returns table (enrollment_id uuid, student_name text, description text, base_cents int, female_cents int,
+               recording_cents int, discount_cents int, total_cents int, currency public.currency)
+language sql stable security invoker set search_path = '' as $$
+  with fam as (
+    select id, currency from public.families
+    where id = p_family_id
+      -- the family itself, office staff, or the server (webhooks, no user)
+      and (auth.uid() is null or private.is_office() or id = private.my_family_id())
+  ),
+  settings as (
+    select coalesce((select (value)::int from public.app_settings where key = 'sibling_discount_pct'), 0) as pct,
+           (select value from public.app_settings where key = 'recording_addon_prices') as rec
+  ),
+  lines as (
+    select e.id, e.created_at, s.full_name, p.class_minutes, s.course,
+           coalesce((p.prices ->> fam.currency::text)::int, 0) as base,
+           case when e.teacher_gender = 'female' then coalesce((p.female_premium ->> fam.currency::text)::int, 0) else 0 end as female,
+           case when e.recording_addon then coalesce((settings.rec ->> fam.currency::text)::int, 0) else 0 end as rec,
+           fam.currency
+    from fam
+    cross join settings
+    join public.students s on s.family_id = fam.id
+    join public.enrollments e on e.student_id = s.id and e.status in ('awaiting_team', 'active', 'paused')
+    join public.plans p on p.id = e.plan_id
+  ),
+  ranked as (
+    select l.*, row_number() over (order by l.base + l.female desc, l.created_at) as rnk from lines l
+  )
+  select r.id, r.full_name,
+         r.full_name || ': ' || initcap(replace(r.course::text, '_', ' ')) || ', ' || r.class_minutes || ' min, 5 days a week',
+         r.base, r.female, r.rec,
+         case when r.rnk = 1 then 0 else round((r.base + r.female) * (select pct from settings) / 100.0)::int end,
+         r.base + r.female + r.rec - case when r.rnk = 1 then 0 else round((r.base + r.female) * (select pct from settings) / 100.0)::int end,
+         r.currency
+  from ranked r
+  order by r.created_at
+$$;
+
+-- What the parent's Billing card shows.
+create view public.billing_overview with (security_invoker = true) as
+select f.id as family_id, f.currency, sub.status, sub.current_period_end, sub.grace_until,
+       (select sum(q.total_cents)::int from public.quote_family(f.id) q) as monthly_total_cents,
+       (select max(p.paid_at) from public.payments p where p.subscription_id = sub.id and p.status = 'paid') as last_paid_at
+from public.families f
+left join public.subscriptions sub on sub.family_id = f.id
+where f.id = private.my_family_id() or private.is_office();
+
+-- ---------------------------------------------------------------- pause and resume
+create or replace function private.pause_family(p_family_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  update public.enrollments e set status = 'paused'
+    from public.students s where s.id = e.student_id and s.family_id = p_family_id and e.status = 'active';
+  update public.class_sessions cs set status = 'cancelled'
+    from public.enrollments e join public.students s on s.id = e.student_id
+   where cs.enrollment_id = e.id and s.family_id = p_family_id and cs.status = 'scheduled' and cs.starts_at > now();
+  perform private.notify(f.parent_id, 'billing', 'Classes paused',
+                         'Classes are paused until the payment goes through. Update your card to continue.', '{}')
+  from public.families f where f.id = p_family_id;
+end $$;
+
+-- Classes come back when payment clears: the team and slot were held.
+create or replace function private.resume_family(p_family_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  for v_id in
+    update public.enrollments e set status = 'active'
+      from public.students s where s.id = e.student_id and s.family_id = p_family_id and e.status = 'paused'
+    returning e.id
+  loop
+    update public.class_sessions set status = 'scheduled'
+     where enrollment_id = v_id and status = 'cancelled' and starts_at > now()
+       and not exists (select 1 from public.makeup_credits mc where mc.source_session_id = class_sessions.id);
+    perform private.create_sessions(v_id, current_date, (date_trunc('month', current_date) + interval '2 months')::date);
+  end loop;
+end $$;
+
+-- Daily job: families still unpaid after the grace period are paused.
+create or replace function public.pause_overdue_families()
+returns int language plpgsql security definer set search_path = '' as $$
+declare v_family uuid; n int := 0;
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  for v_family in
+    select s.family_id from public.subscriptions s
+    where s.status = 'past_due' and s.grace_until < now()
+      and exists (select 1 from public.enrollments e join public.students st on st.id = e.student_id
+                  where st.family_id = s.family_id and e.status = 'active')
+  loop
+    perform private.pause_family(v_family);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- ---------------------------------------------------------------- Stripe webhook handlers (service role only)
+create or replace function public.stripe_subscription_changed(
+  p_family_id uuid, p_stripe_subscription_id text, p_status text,
+  p_period_start timestamptz, p_period_end timestamptz
+) returns void language plpgsql security definer set search_path = '' as $$
+declare v_status public.subscription_status := case p_status
+    when 'active' then 'active' when 'trialing' then 'active'
+    when 'past_due' then 'past_due' when 'unpaid' then 'past_due'
+    when 'paused' then 'paused'
+    when 'canceled' then 'cancelled' when 'incomplete_expired' then 'cancelled'
+    else 'incomplete' end;
+begin
+  insert into public.subscriptions (family_id, stripe_subscription_id, status, current_period_start, current_period_end)
+  values (p_family_id, p_stripe_subscription_id, v_status, p_period_start, p_period_end)
+  on conflict (family_id) do update set
+    stripe_subscription_id = excluded.stripe_subscription_id, status = excluded.status,
+    current_period_start = coalesce(excluded.current_period_start, public.subscriptions.current_period_start),
+    current_period_end = coalesce(excluded.current_period_end, public.subscriptions.current_period_end),
+    grace_until = case when excluded.status = 'active' then null else public.subscriptions.grace_until end;
+  if v_status = 'active' then
+    perform private.resume_family(p_family_id);
+  elsif v_status = 'cancelled' then
+    update public.enrollments e set status = 'ended', end_date = current_date
+      from public.students s where s.id = e.student_id and s.family_id = p_family_id and e.status <> 'ended';
+    update public.class_sessions cs set status = 'cancelled'
+      from public.enrollments e join public.students s on s.id = e.student_id
+     where cs.enrollment_id = e.id and s.family_id = p_family_id and cs.status = 'scheduled' and cs.starts_at > now();
+  end if;
+end $$;
+
+create or replace function public.stripe_invoice_paid(
+  p_stripe_subscription_id text, p_invoice_id text, p_amount_cents int, p_currency text,
+  p_period_start timestamptz, p_period_end timestamptz
+) returns void language plpgsql security definer set search_path = '' as $$
+declare v_sub public.subscriptions;
+begin
+  update public.subscriptions
+     set status = 'active', grace_until = null,
+         current_period_start = coalesce(p_period_start, current_period_start),
+         current_period_end = coalesce(p_period_end, current_period_end)
+   where stripe_subscription_id = p_stripe_subscription_id
+  returning * into v_sub;
+  if v_sub.id is null then
+    raise exception 'unknown subscription %', p_stripe_subscription_id using errcode = 'P0002';
+  end if;
+  insert into public.payments (subscription_id, stripe_invoice_id, amount_cents, currency, status, paid_at)
+  values (v_sub.id, p_invoice_id, p_amount_cents, upper(p_currency)::public.currency, 'paid', now())
+  on conflict (stripe_invoice_id) do update set status = 'paid', paid_at = coalesce(public.payments.paid_at, now());
+  perform private.resume_family(v_sub.family_id);
+end $$;
+
+create or replace function public.stripe_invoice_failed(
+  p_stripe_subscription_id text, p_invoice_id text, p_amount_cents int, p_currency text
+) returns void language plpgsql security definer set search_path = '' as $$
+declare v_sub public.subscriptions;
+begin
+  update public.subscriptions
+     set status = 'past_due',
+         grace_until = coalesce(grace_until, now() + make_interval(days => private.setting_int('grace_days', 5)))
+   where stripe_subscription_id = p_stripe_subscription_id
+  returning * into v_sub;
+  if v_sub.id is null then
+    raise exception 'unknown subscription %', p_stripe_subscription_id using errcode = 'P0002';
+  end if;
+  insert into public.payments (subscription_id, stripe_invoice_id, amount_cents, currency, status)
+  values (v_sub.id, p_invoice_id, p_amount_cents, upper(p_currency)::public.currency, 'failed')
+  on conflict (stripe_invoice_id) do update set status = 'failed';
+  perform private.notify(f.parent_id, 'billing', 'Payment failed',
+                         'We could not take this month''s payment. Please update your card within '
+                         || private.setting_int('grace_days', 5) || ' days to keep classes going.', '{}')
+  from public.families f where f.id = v_sub.family_id;
+end $$;
+
+revoke execute on function public.stripe_subscription_changed(uuid, text, text, timestamptz, timestamptz) from public, anon, authenticated;
+revoke execute on function public.stripe_invoice_paid(text, text, int, text, timestamptz, timestamptz) from public, anon, authenticated;
+revoke execute on function public.stripe_invoice_failed(text, text, int, text) from public, anon, authenticated;
+grant execute on function public.stripe_subscription_changed(uuid, text, text, timestamptz, timestamptz) to service_role;
+grant execute on function public.stripe_invoice_paid(text, text, int, text, timestamptz, timestamptz) to service_role;
+grant execute on function public.stripe_invoice_failed(text, text, int, text) to service_role;
+revoke execute on function public.quote_family(uuid) from anon;
+revoke execute on function public.pause_overdue_families() from anon;
+
+-- ---------------------------------------------------------------- no timetable before the first payment
+create or replace view public.allotment_queue with (security_invoker = true) as
+select e.id as enrollment_id, e.created_at, s.id as student_id, s.full_name, s.category, s.course,
+       s.level, s.birth_year, e.teacher_gender, e.qc_gender, e.preferred_slot_id, e.recording_addon,
+       p.class_minutes, f.country,
+       coalesce(sub.status = 'active', false) as paid
+from public.enrollments e
+join public.students s on s.id = e.student_id
+join public.families f on f.id = s.family_id
+join public.plans p on p.id = e.plan_id
+left join public.subscriptions sub on sub.family_id = f.id
+where e.status = 'awaiting_team';
+
+create or replace function private.require_paid_before_allotment()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.status = 'awaiting_team' and new.status = 'active' and not exists (
+    select 1 from public.subscriptions sub join public.students s on s.family_id = sub.family_id
+    where s.id = new.student_id and sub.status = 'active') then
+    raise exception 'the family has not paid yet' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+
+create trigger enrollments_paid_before_allotment before update of status on public.enrollments
+  for each row execute function private.require_paid_before_allotment();
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('pause-overdue-families', '15 4 * * *', $job$select public.pause_overdue_families()$job$);
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261220000600_video.sql =====
+-- Phase 7: video classes (LiveKit).
+-- The livekit-token Edge Function asks class_join_info whether the caller may
+-- join; LiveKit's webhook reports joins and leaves to record_video_presence.
+
+-- Who is joining, as what, and whether the room is open (10 minutes before
+-- the start until the end). Runs as the caller, so row level security
+-- decides whether the class is theirs at all.
+create or replace function public.class_join_info(p_session_id uuid)
+returns table (session_id uuid, room text, role text, display_name text, opens_at timestamptz, closes_at timestamptz, can_join boolean)
+language plpgsql stable security invoker set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_role text;
+  v_name text;
+  v_paused boolean;
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;   -- RLS: null if not theirs
+  if v_cs.id is null then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  v_role := case
+    when auth.uid() = v_team.teacher_id then 'teacher'
+    when auth.uid() = v_team.qc_id then 'qc'
+    when private.is_office() then 'observer'
+    else 'family' end;
+  select case when v_role = 'family' then s.full_name else p.full_name end into v_name
+  from public.enrollments e join public.students s on s.id = e.student_id, public.profiles p
+  where e.id = v_cs.enrollment_id and p.id = auth.uid();
+  select e.status = 'paused' into v_paused from public.enrollments e where e.id = v_cs.enrollment_id;
+
+  return query select v_cs.id, 'session-' || v_cs.id::text, v_role, v_name,
+    v_cs.starts_at - interval '10 minutes', v_cs.ends_at,
+    v_cs.status in ('scheduled', 'live') and not v_paused
+      and now() between v_cs.starts_at - interval '10 minutes' and v_cs.ends_at;
+end $$;
+
+-- LiveKit webhook (service role): a person joined or left a class room.
+-- Fills attendance join and leave times. The first join marks attendance
+-- automatically (learner late after the setting's minutes); a QC's manual
+-- mark is never overwritten.
+create or replace function public.record_video_presence(p_session_id uuid, p_user_id uuid, p_event text, p_at timestamptz)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_attendee public.attendee_type;
+  v_mark public.attendance_mark;
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;
+  if v_cs.id is null then return; end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  v_attendee := case
+    when p_user_id = v_team.teacher_id then 'teacher'
+    when p_user_id = v_team.qc_id then 'qc'
+    when exists (select 1 from public.enrollments e join public.students s on s.id = e.student_id
+                 join public.families f on f.id = s.family_id
+                 where e.id = v_cs.enrollment_id and f.parent_id = p_user_id) then 'student'
+    end::public.attendee_type;
+  if v_attendee is null then return; end if;   -- office observers are not counted
+
+  if p_event = 'participant_joined' then
+    v_mark := case
+      when v_attendee = 'student' and p_at > v_cs.starts_at + make_interval(mins => private.setting_int('late_after_minutes', 15))
+        then 'late' else 'present' end;
+    insert into public.attendance (session_id, attendee, person_id, joined_at, mark)
+    values (p_session_id, v_attendee, p_user_id, p_at, v_mark)
+    on conflict (session_id, attendee) do update set
+      joined_at = coalesce(public.attendance.joined_at, excluded.joined_at),
+      person_id = coalesce(public.attendance.person_id, excluded.person_id),
+      mark = coalesce(public.attendance.mark, excluded.mark);
+    update public.class_sessions set status = 'live', video_room = 'session-' || p_session_id
+     where id = p_session_id and status = 'scheduled';
+  elsif p_event = 'participant_left' then
+    update public.attendance set left_at = p_at where session_id = p_session_id and attendee = v_attendee;
+  end if;
+end $$;
+
+-- Ten-minute job: anyone missing 20 minutes after the start is absent;
+-- a class nobody from the family joined is missed.
+create or replace function public.mark_no_shows()
+returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  insert into public.attendance (session_id, attendee, mark)
+  select cs.id, a.attendee, 'absent'
+  from public.class_sessions cs
+  cross join unnest(array['student', 'teacher', 'qc']::public.attendee_type[]) a(attendee)
+  where cs.status in ('scheduled', 'live')
+    and now() > cs.starts_at + make_interval(mins => private.setting_int('absent_after_minutes', 20))
+    and cs.starts_at > now() - interval '1 day'
+  on conflict (session_id, attendee) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+revoke execute on function public.record_video_presence(uuid, uuid, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.record_video_presence(uuid, uuid, text, timestamptz) to service_role;
+revoke execute on function public.class_join_info(uuid) from anon;
+revoke execute on function public.mark_no_shows() from anon;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('mark-no-shows', '*/10 * * * *', $job$select public.mark_no_shows()$job$);
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261220000700_admin.sql =====
+-- Phase 8: admin dashboard, staff and teams, payroll.
+
+-- ---------------------------------------------------------------- dashboard
+create or replace function public.admin_dashboard()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb;
+begin
+  if not private.is_office() then
+    raise exception 'office staff only' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'active_learners', (select count(*) from public.enrollments where status = 'active'),
+    'awaiting_team', (select count(*) from public.enrollments where status = 'awaiting_team'),
+    'paused_learners', (select count(*) from public.enrollments where status = 'paused'),
+    'classes_today', (select count(*) from public.class_sessions
+                       where starts_at >= date_trunc('day', now()) and starts_at < date_trunc('day', now()) + interval '1 day'
+                         and status not in ('cancelled', 'rescheduled')),
+    'attendance_pct_30d', (select round(100.0 * count(*) filter (where a.mark in ('present', 'late')) / nullif(count(*), 0), 1)
+                            from public.attendance a join public.class_sessions cs on cs.id = a.session_id
+                            where a.attendee = 'student' and cs.starts_at > now() - interval '30 days'),
+    'overdue_families', (select count(*) from public.subscriptions where status = 'past_due'),
+    'open_complaints', (select count(*) from public.requests where type = 'complaint' and status in ('open', 'in_progress', 'escalated')),
+    'revenue_this_month', coalesce((select jsonb_object_agg(currency, cents) from (
+                            select currency::text, sum(amount_cents) as cents from public.payments
+                            where status = 'paid' and paid_at >= date_trunc('month', now()) group by currency) r), '{}'),
+    -- Free seats per shift and teacher gender: team slots not yet taken.
+    'free_capacity', coalesce((select jsonb_agg(row_to_json(c)) from (
+        select sh.name as shift, sp.gender::text as teacher_gender,
+               count(*) filter (where not exists (
+                 select 1 from public.enrollments e where e.team_id = t.id and e.slot_id = sl.id and e.status in ('active', 'paused'))) as free_slots,
+               count(*) as total_slots
+        from public.teams t
+        join public.staff_profiles sp on sp.user_id = t.teacher_id
+        cross join public.slots sl
+        join public.shifts sh on sh.id = sl.shift_id
+        where t.active
+        group by sh.name, sp.gender
+        order by sh.name, sp.gender) c), '[]')
+  ) into v;
+  return v;
+end $$;
+
+-- ---------------------------------------------------------------- staff and teams
+-- Staff list for the office (names, role, gender, team). No contact details.
+create view public.staff_directory with (security_invoker = true) as
+select p.id, p.full_name, p.role, p.status, sp.gender, sp.pay_type, sp.pay_rate_cents, sp.courses,
+       (select t.name from public.teams t where t.active and p.id in (t.teacher_id, t.qc_id) limit 1) as team_name
+from public.profiles p
+join public.staff_profiles sp on sp.user_id = p.id
+where p.role in ('teacher', 'qc', 'coordinator', 'admin');
+
+create view public.team_overview with (security_invoker = true) as
+select t.id, t.name, t.active, t.max_classes_per_day,
+       tp.full_name as teacher_name, ts.gender as teacher_gender,
+       qp.full_name as qc_name, qs.gender as qc_gender,
+       (select count(*)::int from public.enrollments e where e.team_id = t.id and e.status in ('active', 'paused')) as learners
+from public.teams t
+join public.profiles tp on tp.id = t.teacher_id
+join public.staff_profiles ts on ts.user_id = t.teacher_id
+join public.profiles qp on qp.id = t.qc_id
+join public.staff_profiles qs on qs.user_id = t.qc_id;
+
+-- Called by the invite-staff Edge Function after it creates the login.
+create or replace function public.setup_staff(p_user_id uuid, p_full_name text, p_role public.app_role,
+                                              p_gender public.gender, p_pay_type public.pay_type, p_pay_rate_cents int)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if p_role = 'parent' then
+    raise exception 'staff role required' using errcode = '22023';
+  end if;
+  update public.profiles set role = p_role, full_name = p_full_name where id = p_user_id;
+  insert into public.staff_profiles (user_id, gender, pay_type, pay_rate_cents)
+  values (p_user_id, p_gender, p_pay_type, p_pay_rate_cents)
+  on conflict (user_id) do update set gender = excluded.gender, pay_type = excluded.pay_type, pay_rate_cents = excluded.pay_rate_cents;
+end $$;
+revoke execute on function public.setup_staff(uuid, text, public.app_role, public.gender, public.pay_type, int) from public, anon, authenticated;
+grant execute on function public.setup_staff(uuid, text, public.app_role, public.gender, public.pay_type, int) to service_role;
+
+-- ---------------------------------------------------------------- payroll
+-- Classes count toward pay when the staff member was there, even if the
+-- learner did not come. Absences do not count; makeups taught do.
+-- Per-class pay: classes x rate. Monthly pay: rate, less a share for each absence.
+create view public.staff_month_activity with (security_invoker = true) as
+select date_trunc('month', cs.starts_at)::date as month, sp.user_id as staff_id,
+       count(*) filter (where a.mark in ('present', 'late')) as classes_taken,
+       count(*) filter (where a.mark = 'absent') as absences,
+       count(*) filter (where a.mark in ('present', 'late') and cs.is_makeup) as makeups
+from public.class_sessions cs
+join public.teams t on t.id = cs.team_id
+join public.staff_profiles sp on sp.user_id in (t.teacher_id, t.qc_id)
+join public.attendance a on a.session_id = cs.id
+  and a.attendee = case when sp.user_id = t.teacher_id then 'teacher' else 'qc' end::public.attendee_type
+where cs.status not in ('cancelled', 'rescheduled')
+  and (sp.user_id = auth.uid() or private.is_office())
+group by 1, 2;
+
+create or replace function public.build_payroll(p_month date)
+returns uuid language plpgsql security invoker set search_path = '' as $$
+declare v_run uuid; v_month date := date_trunc('month', p_month)::date;
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.payroll_runs where month = v_month and status <> 'draft') then
+    raise exception 'payroll for this month is already approved' using errcode = '22023';
+  end if;
+  insert into public.payroll_runs (month) values (v_month)
+  on conflict (month) do update set month = excluded.month
+  returning id into v_run;
+  delete from public.payroll_items where run_id = v_run;
+  insert into public.payroll_items (run_id, staff_id, classes_taken, absences, makeups, amount_cents)
+  select v_run, sp.user_id, coalesce(m.classes_taken, 0), coalesce(m.absences, 0), coalesce(m.makeups, 0),
+         case sp.pay_type
+           when 'per_class' then coalesce(m.classes_taken, 0) * sp.pay_rate_cents
+           -- monthly salary less salary / classes_per_month for each absence not made up;
+           -- learner no-shows are still paid (the staff member was there)
+           else greatest(sp.pay_rate_cents - round(sp.pay_rate_cents::numeric
+                  * greatest(coalesce(m.absences, 0) - coalesce(m.makeups, 0), 0)
+                  / private.setting_int('payroll_classes_per_month', 220))::int, 0)
+         end
+  from public.staff_profiles sp
+  join public.profiles p on p.id = sp.user_id and p.role in ('teacher', 'qc')
+  left join public.staff_month_activity m on m.staff_id = sp.user_id and m.month = v_month;
+  return v_run;
+end $$;
+
+create or replace function public.approve_payroll(p_month date)
+returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  update public.payroll_runs set status = 'approved', approved_by = auth.uid(), approved_at = now()
+   where month = date_trunc('month', p_month)::date and status = 'draft';
+  if not found then
+    raise exception 'no draft payroll for that month' using errcode = 'P0002';
+  end if;
+end $$;
+
+create view public.payroll_sheet with (security_invoker = true) as
+select r.month, r.status as run_status, pi.staff_id, p.full_name, p.role,
+       pi.classes_taken, pi.absences, pi.makeups, pi.amount_cents, sp.pay_type, sp.pay_rate_cents
+from public.payroll_items pi
+join public.payroll_runs r on r.id = pi.run_id
+join public.profiles p on p.id = pi.staff_id
+join public.staff_profiles sp on sp.user_id = pi.staff_id;
+
+-- Staff need to read the run status of their own pay lines.
+create policy "staff see runs with their pay" on public.payroll_runs for select to authenticated
+  using (exists (select 1 from public.payroll_items pi where pi.run_id = payroll_runs.id and pi.staff_id = auth.uid()));
+-- Staff see their own pay rate (in staff_directory and payroll_sheet).
+create policy "staff see own profile name" on public.profiles for select to authenticated
+  using (id = auth.uid());
+
+revoke execute on function public.admin_dashboard() from anon;
+revoke execute on function public.build_payroll(date) from anon;
+revoke execute on function public.approve_payroll(date) from anon;
+
+-- Coordinator's overdue list: families in the grace period or paused.
+create view public.overdue_families with (security_invoker = true) as
+select f.id as family_id, p.full_name as parent_name, f.country, sub.status, sub.grace_until,
+       (select string_agg(s.full_name, ', ' order by s.full_name) from public.students s where s.family_id = f.id) as learners
+from public.subscriptions sub
+join public.families f on f.id = sub.family_id
+join public.profiles p on p.id = f.parent_id
+where sub.status = 'past_due' and private.is_office();
+
+-- ===== supabase/migrations/20261220000800_notifications_privacy.sql =====
+-- Phase 9: push notifications, data export, account deletion, recording expiry.
+
+-- ---------------------------------------------------------------- push
+alter table public.notifications add column pushed_at timestamptz;
+create index notifications_unpushed on public.notifications (created_at) where pushed_at is null;
+
+-- One reminder per person per class.
+create unique index notifications_one_reminder on public.notifications (user_id, (data ->> 'session_id'))
+  where kind = 'class_reminder';
+
+-- A phone's FCM token belongs to whoever signed in on it last. The token is
+-- the key, so a definer function moves it between accounts on a shared phone.
+create or replace function public.register_device(p_token text, p_platform text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then
+    raise exception 'sign in first' using errcode = '42501';
+  end if;
+  if length(coalesce(p_token, '')) not between 20 and 4096 or p_platform not in ('android', 'ios', 'web') then
+    raise exception 'invalid device token' using errcode = '22023';
+  end if;
+  insert into public.device_tokens (token, user_id, platform)
+  values (p_token, auth.uid(), p_platform)
+  on conflict (token) do update set user_id = excluded.user_id, platform = excluded.platform, updated_at = now();
+end $$;
+
+create or replace function public.unregister_device(p_token text)
+returns void language sql security invoker set search_path = '' as $$
+  delete from public.device_tokens where token = p_token and user_id = auth.uid()
+$$;
+
+-- Queues a reminder for the family, Teacher and QC of every class starting
+-- within `reminder_minutes_before` minutes. Runs every minute.
+create or replace function public.queue_class_reminders()
+returns int language plpgsql security definer set search_path = '' as $$
+declare v_count int;
+begin
+  insert into public.notifications (user_id, kind, title, body, data)
+  select who.user_id, 'class_reminder',
+         'Class at ' || to_char(cs.starts_at at time zone who.tz, 'HH24:MI'),
+         s.full_name || '''s class starts in ' ||
+           greatest(1, ceil(extract(epoch from cs.starts_at - now()) / 60))::int || ' minutes.',
+         jsonb_build_object('session_id', cs.id, 'route', '/' || who.area)
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  join public.teams t on t.id = cs.team_id
+  cross join lateral (values (f.parent_id, 'parent'), (t.teacher_id, 'teacher'), (t.qc_id, 'qc')) as w(user_id, area)
+  join lateral (select w.user_id, w.area, coalesce(p.timezone, 'UTC') as tz
+                from public.profiles p where p.id = w.user_id) who on true
+  where cs.status = 'scheduled'
+    and e.status = 'active'
+    and cs.starts_at > now()
+    and cs.starts_at <= now() + make_interval(mins => private.setting_int('reminder_minutes_before', 15))
+  on conflict do nothing;
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+
+-- For the push-dispatch Edge Function: unsent notices from the last hour
+-- with their device tokens. Older ones stay in the in-app list only.
+create or replace function public.claim_pushes(p_limit int default 200)
+returns table (notification_id uuid, token text, title text, body text, data jsonb)
+language plpgsql security definer set search_path = '' as $$
+begin
+  return query
+  with picked as (
+    update public.notifications n set pushed_at = now()
+     where n.id in (select n2.id from public.notifications n2
+                     where n2.pushed_at is null and n2.created_at > now() - interval '1 hour'
+                     order by n2.created_at limit p_limit
+                     for update skip locked)
+    returning n.id, n.user_id, n.title, n.body, n.data
+  )
+  select p.id, d.token, p.title, coalesce(p.body, ''), p.data
+  from picked p join public.device_tokens d on d.user_id = p.user_id;
+end $$;
+
+-- FCM said the token is dead (app uninstalled).
+create or replace function public.drop_device_token(p_token text)
+returns void language sql security definer set search_path = '' as $$
+  delete from public.device_tokens where token = p_token
+$$;
+
+revoke execute on function public.queue_class_reminders() from public, anon, authenticated;
+revoke execute on function public.claim_pushes(int) from public, anon, authenticated;
+revoke execute on function public.drop_device_token(text) from public, anon, authenticated;
+grant execute on function public.queue_class_reminders() to service_role;
+grant execute on function public.claim_pushes(int) to service_role;
+grant execute on function public.drop_device_token(text) to service_role;
+
+create or replace function public.mark_all_notifications_read()
+returns void language sql security invoker set search_path = '' as $$
+  update public.notifications set read_at = now() where user_id = auth.uid() and read_at is null
+$$;
+
+-- ---------------------------------------------------------------- privacy
+-- Everything Rattil holds about the signed-in parent's family, as JSON.
+create or replace function public.export_my_data()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_uid uuid := auth.uid(); v_family uuid;
+begin
+  if v_uid is null then
+    raise exception 'sign in first' using errcode = '42501';
+  end if;
+  select id into v_family from public.families where parent_id = v_uid;
+  return jsonb_build_object(
+    'exported_at', now(),
+    'profile', (select to_jsonb(p) - 'id' from public.profiles p where p.id = v_uid),
+    'family', (select to_jsonb(f) from public.families f where f.id = v_family),
+    'learners', coalesce((select jsonb_agg(to_jsonb(s)) from public.students s where s.family_id = v_family), '[]'),
+    'enrollments', coalesce((select jsonb_agg(to_jsonb(e)) from public.enrollments e
+                              join public.students s on s.id = e.student_id where s.family_id = v_family), '[]'),
+    'classes', coalesce((select jsonb_agg(jsonb_build_object('starts_at', cs.starts_at, 'ends_at', cs.ends_at, 'status', cs.status,
+                                  'learner', s.full_name) order by cs.starts_at)
+                          from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
+                          join public.students s on s.id = e.student_id where s.family_id = v_family), '[]'),
+    'daily_reports', coalesce((select jsonb_agg(jsonb_build_object('learner', s.full_name, 'class_start', cs.starts_at,
+                                  'notes', r.qc_notes, 'minutes_taught', r.minutes_taught, 'sent_at', r.sent_at))
+                                from public.daily_reports r join public.class_sessions cs on cs.id = r.session_id
+                                join public.enrollments e on e.id = cs.enrollment_id
+                                join public.students s on s.id = e.student_id where s.family_id = v_family), '[]'),
+    'lesson_logs', coalesce((select jsonb_agg(jsonb_build_object('learner', s.full_name, 'class_start', cs.starts_at,
+                                  'lesson', l.lesson, 'from', l.from_ref, 'to', l.to_ref, 'mistakes', l.mistakes, 'homework', l.homework))
+                                from public.lesson_logs l join public.class_sessions cs on cs.id = l.session_id
+                                join public.enrollments e on e.id = cs.enrollment_id
+                                join public.students s on s.id = e.student_id where s.family_id = v_family), '[]'),
+    'messages', coalesce((select jsonb_agg(jsonb_build_object('learner', s.full_name, 'at', m.created_at,
+                                  'from_me', m.sender_id = v_uid, 'body', m.body) order by m.created_at)
+                          from public.chat_messages m join public.chat_threads th on th.id = m.thread_id
+                          join public.students s on s.id = th.student_id where s.family_id = v_family), '[]'),
+    'requests', coalesce((select jsonb_agg(jsonb_build_object('type', r.type, 'status', r.status, 'details', r.details,
+                                  'created_at', r.created_at)) from public.requests r where r.family_id = v_family), '[]'),
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('amount_cents', pm.amount_cents, 'currency', pm.currency,
+                                  'status', pm.status, 'paid_at', pm.paid_at))
+                          from public.payments pm join public.subscriptions sub on sub.id = pm.subscription_id
+                          where sub.family_id = v_family), '[]')
+  );
+end $$;
+
+-- Erases a parent's family before their login is deleted by the
+-- delete-account Edge Function (which cancels Stripe first). Classes, reports,
+-- chats, requests and payment rows go with the family. Stripe keeps its own
+-- invoices for the accounts.
+create or replace function public.erase_parent(p_user_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if (select role from public.profiles where id = p_user_id) <> 'parent' then
+    raise exception 'only parent accounts can be deleted here; staff are removed by the admin' using errcode = '42501';
+  end if;
+  delete from public.chat_messages where sender_id = p_user_id;
+  delete from public.families where parent_id = p_user_id;
+  delete from public.notifications where user_id = p_user_id;
+  delete from public.device_tokens where user_id = p_user_id;
+end $$;
+
+revoke execute on function public.erase_parent(uuid) from public, anon, authenticated;
+grant execute on function public.erase_parent(uuid) to service_role;
+
+-- Recordings older than their expiry date. The R2 bucket also has a 30-day
+-- lifecycle rule, so files go even if this job does not run.
+create or replace function public.expire_recordings()
+returns int language plpgsql security definer set search_path = '' as $$
+declare v_count int;
+begin
+  delete from public.recordings where expires_at < now();
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+revoke execute on function public.expire_recordings() from public, anon, authenticated;
+grant execute on function public.expire_recordings() to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('queue-class-reminders', '* * * * *', $job$select public.queue_class_reminders()$job$);
+    perform cron.schedule('expire-recordings', '30 4 * * *', $job$select public.expire_recordings()$job$);
+    -- Sends queued pushes every minute. Needs pg_net and two Vault secrets
+    -- (project_url, push_dispatch_secret): see README.
+    if exists (select 1 from pg_extension where extname = 'pg_net') then
+      perform cron.schedule('push-dispatch', '* * * * *', $job$
+        select net.http_post(
+          url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/push-dispatch',
+          headers := jsonb_build_object('Content-Type', 'application/json',
+            'x-dispatch-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'push_dispatch_secret')),
+          body := '{}'::jsonb)
+      $job$);
+    end if;
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261220000900_custom_pay.sql =====
+-- Pay is set per person, not by one fixed formula. For each Teacher or QC
+-- the admin chooses: monthly salary or per class, the rate, how an absence
+-- is deducted (a fixed amount, or salary / N classes with N per person or
+-- the academy default), and one-off adjustments (bonus or deduction) for a
+-- month, each with a note. Only the admin can change pay.
+
+alter table public.staff_profiles
+  add column classes_per_month smallint check (classes_per_month between 1 and 1000),
+  add column absence_deduction_cents integer check (absence_deduction_cents >= 0),
+  add constraint pay_rate_not_negative check (pay_rate_cents >= 0);
+
+comment on column public.staff_profiles.classes_per_month is
+  'Monthly pay: an absence not made up deducts salary / this. Null = app setting payroll_classes_per_month.';
+comment on column public.staff_profiles.absence_deduction_cents is
+  'Monthly pay: fixed deduction per absence not made up. Overrides classes_per_month when set.';
+
+-- Coordinators manage staff profiles (courses, hours) but not pay.
+create or replace function private.guard_staff_pay()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null and not private.is_admin()
+     and (tg_op = 'INSERT' and (new.pay_rate_cents <> 0 or new.classes_per_month is not null or new.absence_deduction_cents is not null)
+          or tg_op = 'UPDATE' and (new.pay_type, new.pay_rate_cents, new.classes_per_month, new.absence_deduction_cents)
+                             is distinct from (old.pay_type, old.pay_rate_cents, old.classes_per_month, old.absence_deduction_cents)) then
+    raise exception 'only an admin can change pay' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+create trigger staff_pay_admin_only before insert or update on public.staff_profiles
+  for each row execute function private.guard_staff_pay();
+
+create or replace function public.set_staff_pay(
+  p_user_id uuid, p_pay_type public.pay_type, p_pay_rate_cents int,
+  p_classes_per_month int default null, p_absence_deduction_cents int default null
+) returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  update public.staff_profiles
+     set pay_type = p_pay_type, pay_rate_cents = p_pay_rate_cents,
+         classes_per_month = p_classes_per_month, absence_deduction_cents = p_absence_deduction_cents
+   where user_id = p_user_id;
+  if not found then
+    raise exception 'no such staff member' using errcode = 'P0002';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- one-off adjustments
+create table public.payroll_adjustments (
+  id uuid primary key default gen_random_uuid(),
+  month date not null check (month = date_trunc('month', month)::date),
+  staff_id uuid not null references public.staff_profiles (user_id) on delete cascade,
+  amount_cents integer not null check (amount_cents <> 0),   -- + bonus, - deduction
+  note text not null check (length(trim(note)) between 2 and 300),
+  created_by uuid references public.profiles (id) default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index on public.payroll_adjustments (month, staff_id);
+alter table public.payroll_adjustments enable row level security;
+
+create policy "admin manages adjustments" on public.payroll_adjustments for all to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+create policy "staff see own adjustments" on public.payroll_adjustments for select to authenticated
+  using (staff_id = auth.uid());
+
+create or replace function private.month_is_open(p_month date)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.payroll_runs where month = date_trunc('month', p_month)::date and status <> 'draft')
+$$;
+
+create or replace function public.add_pay_adjustment(p_month date, p_staff_id uuid, p_amount_cents int, p_note text)
+returns uuid language plpgsql security invoker set search_path = '' as $$
+declare v_id uuid;
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if not private.month_is_open(p_month) then
+    raise exception 'payroll for this month is already approved' using errcode = '22023';
+  end if;
+  insert into public.payroll_adjustments (month, staff_id, amount_cents, note)
+  values (date_trunc('month', p_month)::date, p_staff_id, p_amount_cents, trim(p_note))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.remove_pay_adjustment(p_id uuid)
+returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if not private.month_is_open((select month from public.payroll_adjustments where id = p_id)) then
+    raise exception 'payroll for this month is already approved' using errcode = '22023';
+  end if;
+  delete from public.payroll_adjustments where id = p_id;
+end $$;
+
+-- ---------------------------------------------------------------- payroll with per-person rules
+alter table public.payroll_items
+  add column base_cents integer not null default 0,
+  add column deduction_cents integer not null default 0,
+  add column adjustment_cents integer not null default 0;
+
+create or replace function public.build_payroll(p_month date)
+returns uuid language plpgsql security invoker set search_path = '' as $$
+declare v_run uuid; v_month date := date_trunc('month', p_month)::date;
+        v_default int := private.setting_int('payroll_classes_per_month', 220);
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if not private.month_is_open(v_month) then
+    raise exception 'payroll for this month is already approved' using errcode = '22023';
+  end if;
+  insert into public.payroll_runs (month) values (v_month)
+  on conflict (month) do update set month = excluded.month
+  returning id into v_run;
+  delete from public.payroll_items where run_id = v_run;
+
+  insert into public.payroll_items (run_id, staff_id, classes_taken, absences, makeups,
+                                    base_cents, deduction_cents, adjustment_cents, amount_cents)
+  select v_run, x.user_id, x.taken, x.absences, x.makeups, x.base, x.deduction, x.adjustment,
+         greatest(x.base - x.deduction + x.adjustment, 0)
+  from (
+    select sp.user_id,
+           coalesce(m.classes_taken, 0) as taken, coalesce(m.absences, 0) as absences, coalesce(m.makeups, 0) as makeups,
+           case sp.pay_type when 'per_class' then coalesce(m.classes_taken, 0) * sp.pay_rate_cents
+                            else sp.pay_rate_cents end as base,
+           case sp.pay_type when 'per_class' then 0   -- per class: an absence is simply not paid
+                else least(sp.pay_rate_cents,
+                       greatest(coalesce(m.absences, 0) - coalesce(m.makeups, 0), 0)
+                       * coalesce(sp.absence_deduction_cents,
+                                  round(sp.pay_rate_cents::numeric / coalesce(sp.classes_per_month, v_default))::int))
+           end as deduction,
+           coalesce((select sum(a.amount_cents)::int from public.payroll_adjustments a
+                      where a.staff_id = sp.user_id and a.month = v_month), 0) as adjustment
+    from public.staff_profiles sp
+    join public.profiles p on p.id = sp.user_id and p.role in ('teacher', 'qc')
+    left join public.staff_month_activity m on m.staff_id = sp.user_id and m.month = v_month
+  ) x;
+  return v_run;
+end $$;
+
+create or replace view public.payroll_sheet with (security_invoker = true) as
+select r.month, r.status as run_status, pi.staff_id, p.full_name, p.role,
+       pi.classes_taken, pi.absences, pi.makeups, pi.amount_cents, sp.pay_type, sp.pay_rate_cents,
+       pi.base_cents, pi.deduction_cents, pi.adjustment_cents
+from public.payroll_items pi
+join public.payroll_runs r on r.id = pi.run_id
+join public.profiles p on p.id = pi.staff_id
+join public.staff_profiles sp on sp.user_id = pi.staff_id;
+
+create or replace view public.staff_directory with (security_invoker = true) as
+select p.id, p.full_name, p.role, p.status, sp.gender, sp.pay_type, sp.pay_rate_cents, sp.courses,
+       (select t.name from public.teams t where t.active and p.id in (t.teacher_id, t.qc_id) limit 1) as team_name,
+       sp.classes_per_month, sp.absence_deduction_cents
+from public.profiles p
+join public.staff_profiles sp on sp.user_id = p.id
+where p.role in ('teacher', 'qc', 'coordinator', 'admin');
+
+-- ===== supabase/migrations/20261221000000_learner_role.sql =====
+-- Learners (children, or adults learning themselves) get their own login.
+-- A new enum value cannot be used in the transaction that adds it, so it
+-- has its own migration.
+alter type public.app_role add value if not exists 'learner';
+
+-- ===== supabase/migrations/20261221000100_learners.sql =====
+-- Parent and learners together.
+--
+-- One parent account holds the family: up to 5 learners, one subscription and
+-- one bill. Each learner can also have their own login (a username and PIN the
+-- parent sets), for their own phone or tablet. A learner sees only their own
+-- classes, lessons and reports, and can join their class. Billing, chat, time
+-- changes, cancellations and complaints stay with the parent.
+
+alter table public.students
+  add column user_id uuid unique references public.profiles (id) on delete set null,
+  add column login_username text unique check (login_username ~ '^[a-z0-9]{3,20}$');
+
+comment on column public.students.user_id is 'The learner''s own login, if the parent set one up.';
+
+create or replace function private.my_student_id()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select id from public.students where user_id = auth.uid()
+$$;
+
+create or replace function private.is_learner()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(private.my_role() = 'learner', false)
+$$;
+
+-- A learner sees themselves (and through that, their enrollment).
+create or replace function private.can_see_student(p_student_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.students s
+                 where s.id = p_student_id and s.family_id = private.my_family_id())
+      or p_student_id = private.my_student_id()
+      or exists (select 1 from public.enrollments e
+                 where e.student_id = p_student_id
+                   and e.status in ('active', 'paused')
+                   and e.team_id in (select private.my_team_ids()))
+$$;
+
+-- ... and their own classes.
+create or replace function private.can_see_session(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs
+                 where cs.id = p_session_id and cs.team_id in (select private.my_team_ids()))
+      or exists (select 1 from public.class_sessions cs
+                 join public.enrollments e on e.id = cs.enrollment_id
+                 join public.students s on s.id = e.student_id
+                 where cs.id = p_session_id
+                   and (s.family_id = private.my_family_id() or s.id = private.my_student_id()))
+$$;
+
+-- ... and the names of their own Teacher and QC.
+create or replace function private.can_see_profile(p_profile_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_profile_id = auth.uid()
+      or private.is_office()
+      or exists (select 1 from public.families f
+                 where f.parent_id = p_profile_id and private.can_see_family(f.id))
+      or exists (select 1 from public.teams t
+                 join public.enrollments e on e.team_id = t.id
+                 join public.students s on s.id = e.student_id
+                 where (s.family_id = private.my_family_id() or s.id = private.my_student_id())
+                   and p_profile_id in (t.teacher_id, t.qc_id))
+$$;
+
+-- Chat is between the parent and staff; learners are kept out of it.
+create or replace function private.can_see_thread(p_thread_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select not private.is_learner() and exists (
+    select 1 from public.chat_threads t
+    where t.id = p_thread_id
+      and (private.is_office()
+           or t.family_id = private.my_family_id()
+           or (t.student_id is not null and private.can_see_student(t.student_id))))
+$$;
+
+-- Learners read their own row but do not edit learner records.
+drop policy "parent, team or office edits learner" on public.students;
+create policy "parent, team or office edits learner" on public.students for update to authenticated
+  using (private.can_see_student(id) and not private.is_learner())
+  with check (private.can_see_student(id) and not private.is_learner());
+
+-- Login links are set only by the server (learner-login Edge Function).
+create or replace function private.guard_learner_login()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null
+     and (tg_op = 'INSERT' and (new.user_id is not null or new.login_username is not null)
+          or tg_op = 'UPDATE' and (new.user_id, new.login_username) is distinct from (old.user_id, old.login_username)) then
+    raise exception 'learner logins are set up from the parent''s Account screen' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+create trigger students_login_server_only before insert or update on public.students
+  for each row execute function private.guard_learner_login();
+
+-- ---------------------------------------------------------------- up to 5 learners per family
+insert into public.app_settings (key, value) values ('max_learners_per_family', '5')
+on conflict (key) do nothing;
+
+create or replace function private.limit_family_size()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_max int := private.setting_int('max_learners_per_family', 5);
+begin
+  -- serialise inserts for one family so two at once cannot pass the check
+  perform 1 from public.families where id = new.family_id for update;
+  if (select count(*) from public.students where family_id = new.family_id) >= v_max then
+    raise exception 'a family can have up to % learners', v_max using errcode = '22023';
+  end if;
+  return new;
+end $$;
+
+create trigger students_family_limit before insert on public.students
+  for each row execute function private.limit_family_size();
+
+-- ---------------------------------------------------------------- learner logins
+-- Called by the learner-login Edge Function after it created the auth user.
+-- Checks that the caller is the learner's parent.
+create or replace function public.link_learner_login(p_parent_id uuid, p_student_id uuid, p_user_id uuid, p_username text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_student public.students;
+begin
+  select s.* into v_student from public.students s
+  join public.families f on f.id = s.family_id
+  where s.id = p_student_id and f.parent_id = p_parent_id;
+  if v_student.id is null then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  if v_student.user_id is not null and v_student.user_id <> p_user_id then
+    raise exception 'this learner already has a login' using errcode = '23505';
+  end if;
+  update public.profiles
+     set role = 'learner', full_name = v_student.full_name,
+         timezone = (select p.timezone from public.profiles p where p.id = p_parent_id),
+         country = (select p.country from public.profiles p where p.id = p_parent_id)
+   where id = p_user_id;
+  update public.students set user_id = p_user_id, login_username = p_username where id = p_student_id;
+end $$;
+
+revoke execute on function public.link_learner_login(uuid, uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.link_learner_login(uuid, uuid, uuid, text) to service_role;
+
+-- The learner's own name and course, for the app after sign-in.
+create or replace view public.my_learner_profile with (security_invoker = true) as
+select s.id as student_id, s.full_name, s.course, s.level, s.family_id
+from public.students s
+where s.id = private.my_student_id();
+
+-- Parent's list now says which learners have their own login.
+create or replace view public.learner_logins with (security_invoker = true) as
+select s.id as student_id, s.full_name, s.login_username, s.user_id is not null as has_login
+from public.students s
+where s.family_id = private.my_family_id();
+
+-- A learner joining with their own login counts as the student.
+create or replace function public.record_video_presence(p_session_id uuid, p_user_id uuid, p_event text, p_at timestamptz)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_attendee public.attendee_type;
+  v_mark public.attendance_mark;
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;
+  if v_cs.id is null then return; end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  v_attendee := case
+    when p_user_id = v_team.teacher_id then 'teacher'
+    when p_user_id = v_team.qc_id then 'qc'
+    when exists (select 1 from public.enrollments e join public.students s on s.id = e.student_id
+                 join public.families f on f.id = s.family_id
+                 where e.id = v_cs.enrollment_id and (f.parent_id = p_user_id or s.user_id = p_user_id)) then 'student'
+    end::public.attendee_type;
+  if v_attendee is null then return; end if;   -- office observers are not counted
+
+  if p_event = 'participant_joined' then
+    v_mark := case
+      when v_attendee = 'student' and p_at > v_cs.starts_at + make_interval(mins => private.setting_int('late_after_minutes', 15))
+        then 'late' else 'present' end;
+    insert into public.attendance (session_id, attendee, person_id, joined_at, mark)
+    values (p_session_id, v_attendee, p_user_id, p_at, v_mark)
+    on conflict (session_id, attendee) do update set
+      joined_at = coalesce(public.attendance.joined_at, excluded.joined_at),
+      person_id = coalesce(public.attendance.person_id, excluded.person_id),
+      mark = coalesce(public.attendance.mark, excluded.mark);
+    update public.class_sessions set status = 'live', video_room = 'session-' || p_session_id
+     where id = p_session_id and status = 'scheduled';
+  elsif p_event = 'participant_left' then
+    update public.attendance set left_at = p_at where session_id = p_session_id and attendee = v_attendee;
+  end if;
+end $$;
+
+-- The row-based chat policies must keep learners out too.
+drop policy "see thread row" on public.chat_threads;
+create policy "see thread row" on public.chat_threads for select to authenticated
+  using (not private.is_learner()
+         and (private.is_office() or family_id = private.my_family_id()
+              or (student_id is not null and private.can_see_student(student_id))));
+drop policy "open thread" on public.chat_threads;
+create policy "open thread" on public.chat_threads for insert to authenticated
+  with check (not private.is_learner() and private.can_see_family(family_id)
+              and (student_id is null or private.can_see_student(student_id)));
+
+-- Learners with their own login get the class reminder too.
+create or replace function public.queue_class_reminders()
+returns int language plpgsql security definer set search_path = '' as $$
+declare v_count int;
+begin
+  insert into public.notifications (user_id, kind, title, body, data)
+  select who.user_id, 'class_reminder',
+         'Class at ' || to_char(cs.starts_at at time zone who.tz, 'HH24:MI'),
+         case when who.area = 'learner' then 'Your class starts in ' else s.full_name || '''s class starts in ' end ||
+           greatest(1, ceil(extract(epoch from cs.starts_at - now()) / 60))::int || ' minutes.',
+         jsonb_build_object('session_id', cs.id, 'route', '/' || who.area)
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  join public.teams t on t.id = cs.team_id
+  cross join lateral (values (f.parent_id, 'parent'), (s.user_id, 'learner'), (t.teacher_id, 'teacher'), (t.qc_id, 'qc')) as w(user_id, area)
+  join lateral (select w.user_id, w.area, coalesce(p.timezone, 'UTC') as tz
+                from public.profiles p where p.id = w.user_id) who on true
+  where cs.status = 'scheduled'
+    and e.status = 'active'
+    and cs.starts_at > now()
+    and cs.starts_at <= now() + make_interval(mins => private.setting_int('reminder_minutes_before', 15))
+  on conflict do nothing;
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+
+-- ===== supabase/migrations/20261221000200_google_meet.sql =====
+-- Classes on Google Meet (the default), with in-app LiveKit video as an option.
+--
+-- Flow: the QC taps Start class, opens Google Meet in the browser inside the
+-- app (signed in to their own Google account), starts a free meeting, copies
+-- the link and pastes it into the app. From then on the Teacher, the learner,
+-- the parent and the office see a Join class button that opens that link.
+-- Until then, Join says the class will start soon.
+
+insert into public.app_settings (key, value) values ('video_provider', '"google_meet"')
+on conflict (key) do nothing;
+
+create or replace function private.video_provider()
+returns text language sql stable security definer set search_path = '' as $$
+  select coalesce((select value #>> '{}' from public.app_settings where key = 'video_provider'), 'google_meet')
+$$;
+
+alter table public.class_sessions
+  add column meet_url text check (meet_url ~ '^https://meet\.google\.com/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_%.-]*)?$'),
+  add column meet_url_set_at timestamptz,
+  add column meet_url_set_by uuid references public.profiles (id) on delete set null;
+
+-- The QC of the class (or office) pastes the Meet link.
+create or replace function public.set_class_link(p_session_id uuid, p_url text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_url text := trim(coalesce(p_url, ''));
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;
+  if v_cs.id is null then
+    raise exception 'no such class' using errcode = 'P0002';
+  end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  if auth.uid() is distinct from v_team.qc_id and not private.is_office() then
+    raise exception 'only the class''s QC can set the class link' using errcode = '42501';
+  end if;
+  if v_cs.status not in ('scheduled', 'live') then
+    raise exception 'this class is %', v_cs.status using errcode = '22023';
+  end if;
+  -- Accept what people paste: "meet.google.com/abc-defg-hij" or the full link.
+  if v_url !~* '^https?://' then
+    v_url := 'https://' || v_url;
+  end if;
+  v_url := regexp_replace(v_url, '^http://', 'https://');
+  if v_url !~ '^https://meet\.google\.com/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_%.-]*)?$' then
+    raise exception 'paste a Google Meet link, like https://meet.google.com/abc-defg-hij' using errcode = '22023';
+  end if;
+
+  update public.class_sessions
+     set meet_url = v_url, meet_url_set_at = now(), meet_url_set_by = auth.uid()
+   where id = p_session_id;
+
+  -- Tell everyone in the class that they can join now.
+  perform private.notify(who.user_id, 'class_link', s.full_name || '''s class has started',
+                         'Tap Join class to open Google Meet.',
+                         jsonb_build_object('session_id', p_session_id, 'route', '/' || who.area))
+  from public.enrollments e
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  cross join lateral (values (f.parent_id, 'parent'), (s.user_id, 'learner'), (v_team.teacher_id, 'teacher')) as who(user_id, area)
+  where e.id = v_cs.enrollment_id and who.user_id is not null;
+  return v_url;
+end $$;
+
+-- The link this team used last, so the QC can reuse one Meet room.
+create or replace function public.last_class_link(p_session_id uuid)
+returns text language sql stable security invoker set search_path = '' as $$
+  select cs.meet_url from public.class_sessions cs
+  where cs.team_id = (select team_id from public.class_sessions where id = p_session_id)
+    and cs.meet_url is not null and cs.id <> p_session_id
+  order by cs.meet_url_set_at desc nulls last
+  limit 1
+$$;
+
+-- class_join_info now also says how the class runs and gives the Meet link.
+drop function public.class_join_info(uuid);
+create function public.class_join_info(p_session_id uuid)
+returns table (session_id uuid, room text, role text, display_name text, opens_at timestamptz, closes_at timestamptz,
+               can_join boolean, provider text, meet_url text)
+language plpgsql stable security invoker set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_role text;
+  v_name text;
+  v_paused boolean;
+  v_provider text := private.video_provider();
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;   -- RLS: null if not theirs
+  if v_cs.id is null then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  v_role := case
+    when auth.uid() = v_team.teacher_id then 'teacher'
+    when auth.uid() = v_team.qc_id then 'qc'
+    when private.is_office() then 'observer'
+    else 'family' end;
+  select case when v_role = 'family' then s.full_name else p.full_name end into v_name
+  from public.enrollments e join public.students s on s.id = e.student_id, public.profiles p
+  where e.id = v_cs.enrollment_id and p.id = auth.uid();
+  select e.status = 'paused' into v_paused from public.enrollments e where e.id = v_cs.enrollment_id;
+
+  return query select v_cs.id, 'session-' || v_cs.id::text, v_role, v_name,
+    v_cs.starts_at - interval '10 minutes', v_cs.ends_at,
+    v_cs.status in ('scheduled', 'live') and not v_paused and now() <= v_cs.ends_at
+      and case when v_provider = 'google_meet' then v_cs.meet_url is not null
+               else now() >= v_cs.starts_at - interval '10 minutes' end,
+    v_provider,
+    case when v_cs.status in ('scheduled', 'live') and not v_paused then v_cs.meet_url end;
+end $$;
+revoke execute on function public.class_join_info(uuid) from public, anon;
+grant execute on function public.class_join_info(uuid) to authenticated, service_role;
+
+-- With Google Meet there is no join signal, so the QC marks attendance by
+-- hand; automatic "absent" marks only make sense with in-app video.
+create or replace function public.mark_no_shows()
+returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if private.video_provider() <> 'livekit' then
+    return 0;
+  end if;
+  insert into public.attendance (session_id, attendee, mark)
+  select cs.id, a.attendee, 'absent'
+  from public.class_sessions cs
+  cross join unnest(array['student', 'teacher', 'qc']::public.attendee_type[]) a(attendee)
+  where cs.status in ('scheduled', 'live')
+    and now() > cs.starts_at + make_interval(mins => private.setting_int('absent_after_minutes', 20))
+    and cs.starts_at > now() - interval '1 day'
+  on conflict (session_id, attendee) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- ---------------------------------------------------------------- admin assigns Teacher and QC
+-- Change who teaches a team. Classes follow the team, so every learner on it
+-- gets the new Teacher or QC from the next class. A learner who asked for a
+-- female teacher is never moved to a male one.
+create or replace function public.admin_update_team(p_team_id uuid, p_name text, p_teacher_id uuid, p_qc_id uuid)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare v_gender public.gender;
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if p_teacher_id = p_qc_id then
+    raise exception 'the Teacher and the QC must be two different people' using errcode = '22023';
+  end if;
+  if (select role from public.profiles where id = p_teacher_id) <> 'teacher' then
+    raise exception 'pick a Quran Teacher as the teacher' using errcode = '22023';
+  end if;
+  if (select role from public.profiles where id = p_qc_id) <> 'qc' then
+    raise exception 'pick a QC as the QC' using errcode = '22023';
+  end if;
+  select gender into v_gender from public.staff_profiles where user_id = p_teacher_id;
+  if v_gender = 'male' and exists (select 1 from public.enrollments e
+                                    where e.team_id = p_team_id and e.status in ('active', 'paused')
+                                      and e.teacher_gender = 'female') then
+    raise exception 'a learner on this team asked for a female teacher' using errcode = '22023';
+  end if;
+  update public.teams set name = coalesce(nullif(trim(p_name), ''), name), teacher_id = p_teacher_id, qc_id = p_qc_id
+   where id = p_team_id;
+  if not found then
+    raise exception 'no such team' using errcode = 'P0002';
+  end if;
+end $$;
+
+-- team_overview gains the staff ids, so the admin can edit a team.
+create or replace view public.team_overview with (security_invoker = true) as
+select t.id, t.name, t.active, t.max_classes_per_day,
+       tp.full_name as teacher_name, ts.gender as teacher_gender,
+       qp.full_name as qc_name, qs.gender as qc_gender,
+       (select count(*)::int from public.enrollments e where e.team_id = t.id and e.status in ('active', 'paused')) as learners,
+       t.teacher_id, t.qc_id
+from public.teams t
+join public.profiles tp on tp.id = t.teacher_id
+join public.staff_profiles ts on ts.user_id = t.teacher_id
+join public.profiles qp on qp.id = t.qc_id
+join public.staff_profiles qs on qs.user_id = t.qc_id;
+
+-- ===== supabase/migrations/20261222000000_qc_workspace.sql =====
+-- QC workspace: placement assessments, attendance with join and leave times,
+-- monthly attendance sheets (QC acts as HR for the team), richer daily
+-- reports, weekly reports, complaint escalation with deadlines, and chat
+-- notifications cleared when the chat is read.
+
+-- ---------------------------------------------------------------- chat
+-- Reading a chat also clears its "New message" notifications, so the bell
+-- does not keep showing a message the user has already seen.
+create or replace function public.mark_chat_read(p_thread_id uuid)
+returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  insert into public.chat_reads (thread_id, user_id) values (p_thread_id, auth.uid())
+  on conflict (thread_id, user_id) do update set last_read_at = now();
+  update public.notifications set read_at = now()
+   where user_id = auth.uid() and kind = 'chat' and read_at is null
+     and data ->> 'thread_id' = p_thread_id::text;
+end $$;
+
+-- ---------------------------------------------------------------- settings
+insert into public.app_settings (key, value) values
+  ('complaint_ack_hours', '4'),
+  ('complaint_resolve_hours', '48'),
+  ('complaint_reopen_days', '7')
+on conflict (key) do nothing;
+
+create or replace function private.setting_int(p_key text, p_default int)
+returns int language sql stable security definer set search_path = '' as $$
+  select coalesce((select (value #>> '{}')::int from public.app_settings where key = p_key), p_default)
+$$;
+
+-- ---------------------------------------------------------------- attendance sheets
+-- The QC submits each month's attendance for their team. A submitted month
+-- is locked for everyone but the Admin, who can reopen it.
+create table public.attendance_months (
+  team_id uuid not null references public.teams (id) on delete cascade,
+  month date not null check (month = date_trunc('month', month)::date),
+  submitted_by uuid references public.profiles (id),
+  submitted_at timestamptz not null default now(),
+  primary key (team_id, month)
+);
+alter table public.attendance_months enable row level security;
+create policy "team or office sees attendance sheets" on public.attendance_months for select to authenticated
+  using (private.is_office() or team_id in (select private.my_team_ids()));
+
+create or replace function private.attendance_locked(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.class_sessions cs
+                 join public.attendance_months am
+                   on am.team_id = cs.team_id and am.month = date_trunc('month', cs.starts_at at time zone 'UTC')::date
+                 where cs.id = p_session_id)
+$$;
+
+create or replace function private.guard_attendance_lock()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null and not private.is_admin() and private.attendance_locked(coalesce(new.session_id, old.session_id)) then
+    raise exception 'this month''s attendance was submitted; ask the Admin to reopen it' using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger attendance_lock before insert or update or delete on public.attendance
+  for each row execute function private.guard_attendance_lock();
+
+-- QC (the team's HR) marks attendance. For the learner it can also record
+-- when they joined and left; for the Teacher only the mark.
+create or replace function public.record_attendance(
+  p_session_id uuid, p_attendee public.attendee_type, p_mark public.attendance_mark,
+  p_joined_at timestamptz default null, p_left_at timestamptz default null
+) returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if not (private.is_office() or (private.my_role() = 'qc' and private.works_session(p_session_id))) then
+    raise exception 'only this class''s QC marks attendance' using errcode = '42501';
+  end if;
+  if p_mark in ('absent', 'excused') then
+    p_joined_at := null;
+    p_left_at := null;
+  end if;
+  if p_joined_at is not null and p_left_at is not null and p_left_at < p_joined_at then
+    raise exception 'left before joining' using errcode = '22023';
+  end if;
+  insert into public.attendance (session_id, attendee, mark, joined_at, left_at, marked_by)
+  values (p_session_id, p_attendee, p_mark, p_joined_at, p_left_at, auth.uid())
+  on conflict (session_id, attendee) do update set
+    mark = excluded.mark, joined_at = excluded.joined_at, left_at = excluded.left_at, marked_by = excluded.marked_by;
+end $$;
+
+-- Teams the user works in (or every team for the office), with the month's
+-- sheet: classes held so far, how many still need the learner's attendance,
+-- and whether it was submitted.
+create or replace function public.attendance_month_status(p_month date)
+returns table (team_id uuid, team_name text, classes int, unmarked int, submitted_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select t.id, t.name,
+         count(cs.id)::int,
+         count(cs.id) filter (where a.mark is null)::int,
+         am.submitted_at
+  from public.teams t
+  left join public.class_sessions cs
+    on cs.team_id = t.id
+   and cs.starts_at >= date_trunc('month', p_month)::timestamp at time zone 'UTC'
+   and cs.starts_at < (date_trunc('month', p_month) + interval '1 month')::timestamp at time zone 'UTC'
+   and cs.starts_at < now()
+   and cs.status not in ('cancelled', 'rescheduled')
+  left join public.attendance a on a.session_id = cs.id and a.attendee = 'student'
+  left join public.attendance_months am on am.team_id = t.id and am.month = date_trunc('month', p_month)::date
+  where private.is_office() or t.id in (select private.my_team_ids())
+  group by t.id, t.name, am.submitted_at
+  order by t.name
+$$;
+
+create or replace function public.submit_attendance_month(p_team_id uuid, p_month date)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_missing int; v_team text;
+begin
+  if not (private.is_office() or exists (select 1 from public.teams where id = p_team_id and qc_id = auth.uid())) then
+    raise exception 'only this team''s QC submits attendance' using errcode = '42501';
+  end if;
+  select unmarked, team_name into v_missing, v_team from public.attendance_month_status(p_month) where team_id = p_team_id;
+  if coalesce(v_missing, 0) > 0 then
+    raise exception '% classes still need attendance', v_missing using errcode = '22023';
+  end if;
+  insert into public.attendance_months (team_id, month, submitted_by)
+  values (p_team_id, date_trunc('month', p_month)::date, auth.uid())
+  on conflict (team_id, month) do update set submitted_by = excluded.submitted_by, submitted_at = now();
+  perform private.notify(p.id, 'attendance_submitted', 'Attendance submitted',
+                         v_team || ' sent the attendance for ' || to_char(p_month, 'FMMonth YYYY') || '.',
+                         jsonb_build_object('team_id', p_team_id, 'month', date_trunc('month', p_month)::date))
+  from public.profiles p where p.role = 'admin';
+end $$;
+
+create or replace function public.reopen_attendance_month(p_team_id uuid, p_month date)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'only the Admin reopens attendance' using errcode = '42501';
+  end if;
+  delete from public.attendance_months where team_id = p_team_id and month = date_trunc('month', p_month)::date;
+end $$;
+
+-- ---------------------------------------------------------------- daily reports
+alter table public.daily_reports
+  add column recitation smallint check (recitation between 1 and 5),
+  add column tajweed smallint check (tajweed between 1 and 5),
+  add column focus smallint check (focus between 1 and 5),
+  add column homework_status text check (homework_status in ('done', 'partly', 'not_done', 'none'));
+
+-- The daily report with the QC's ratings (1 to 5) and whether the last
+-- homework was done.
+create or replace function public.send_class_report(
+  p_session_id uuid, p_qc_notes text, p_minutes_taught int,
+  p_recitation int default null, p_tajweed int default null, p_focus int default null,
+  p_homework_status text default null
+) returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  perform public.send_daily_report(p_session_id, p_qc_notes, p_minutes_taught);
+  update public.daily_reports
+     set recitation = p_recitation, tajweed = p_tajweed, focus = p_focus, homework_status = p_homework_status
+   where session_id = p_session_id;
+end $$;
+
+-- The class report view gains join and leave times, ratings, the team and
+-- the names of its Teacher and QC (for the PDF).
+create or replace view public.class_reports with (security_invoker = true) as
+select cs.id as session_id, cs.starts_at, cs.ends_at, cs.status, cs.is_assessment,
+       s.id as student_id, s.full_name as student_name, s.course,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_mark,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'teacher') as teacher_mark,
+       ll.lesson, ll.from_ref, ll.to_ref, ll.mistakes, ll.homework, ll.teacher_notes,
+       dr.qc_notes, dr.minutes_taught, dr.sent_at, dr.read_at,
+       (select a.joined_at from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_joined_at,
+       (select a.left_at from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_left_at,
+       dr.recitation, dr.tajweed, dr.focus, dr.homework_status,
+       cs.team_id,
+       (select p.full_name from public.teams t join public.profiles p on p.id = t.teacher_id where t.id = cs.team_id) as teacher_name,
+       (select p.full_name from public.teams t join public.profiles p on p.id = t.qc_id where t.id = cs.team_id) as qc_name
+from public.class_sessions cs
+join public.enrollments e on e.id = cs.enrollment_id
+join public.students s on s.id = e.student_id
+left join public.lesson_logs ll on ll.session_id = cs.id
+left join public.daily_reports dr on dr.session_id = cs.id;
+
+-- ---------------------------------------------------------------- assessments
+-- The first class is a placement assessment. The QC scores the learner 1 to 5
+-- on each skill, recommends a course, level and starting point, and sends it
+-- to the family.
+create table public.assessments (
+  session_id uuid primary key references public.class_sessions (id) on delete cascade,
+  student_id uuid not null references public.students (id) on delete cascade,
+  scores jsonb not null default '{}',
+  recommended_course public.course,
+  recommended_level text,
+  start_point text,
+  strengths text,
+  focus_areas text,
+  notes text,
+  assessed_by uuid references public.profiles (id),
+  updated_at timestamptz not null default now(),
+  sent_at timestamptz,
+  read_at timestamptz
+);
+alter table public.assessments enable row level security;
+create policy "team sees assessments, family sees sent" on public.assessments for select to authenticated
+  using (private.can_see_session(session_id)
+         and (sent_at is not null or private.my_role() not in ('parent', 'learner')));
+
+create or replace function public.save_assessment(
+  p_session_id uuid, p_scores jsonb, p_course public.course, p_level text, p_start_point text,
+  p_strengths text, p_focus_areas text, p_notes text, p_send boolean default false
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_student uuid; v_name text; v_parent uuid; v_learner uuid; v_is_assessment boolean; k text; v text;
+begin
+  if not (private.is_office() or (private.my_role() = 'qc' and private.works_session(p_session_id))) then
+    raise exception 'only this class''s QC records the assessment' using errcode = '42501';
+  end if;
+  select s.id, s.full_name, f.parent_id, s.user_id, cs.is_assessment
+    into v_student, v_name, v_parent, v_learner, v_is_assessment
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  where cs.id = p_session_id;
+  if not coalesce(v_is_assessment, false) then
+    raise exception 'this class is not an assessment' using errcode = '22023';
+  end if;
+  for k, v in select * from jsonb_each_text(coalesce(p_scores, '{}')) loop
+    if k not in ('letters', 'makharij', 'harakat', 'fluency', 'tajweed', 'memorisation')
+       or v !~ '^[1-5]$' then
+      raise exception 'score % must be 1 to 5', k using errcode = '22023';
+    end if;
+  end loop;
+  if p_send and coalesce(trim(p_level), '') = '' then
+    raise exception 'choose a level before sending' using errcode = '22023';
+  end if;
+
+  insert into public.assessments as a (session_id, student_id, scores, recommended_course, recommended_level,
+                                       start_point, strengths, focus_areas, notes, assessed_by, sent_at)
+  values (p_session_id, v_student, coalesce(p_scores, '{}'), p_course, nullif(trim(p_level), ''),
+          nullif(trim(p_start_point), ''), nullif(trim(p_strengths), ''), nullif(trim(p_focus_areas), ''),
+          nullif(trim(p_notes), ''), auth.uid(), case when p_send then now() end)
+  on conflict (session_id) do update set
+    scores = excluded.scores, recommended_course = excluded.recommended_course,
+    recommended_level = excluded.recommended_level, start_point = excluded.start_point,
+    strengths = excluded.strengths, focus_areas = excluded.focus_areas, notes = excluded.notes,
+    assessed_by = excluded.assessed_by, updated_at = now(),
+    sent_at = case when p_send then now() else a.sent_at end;
+
+  if p_send then
+    update public.students set level = trim(p_level), course = coalesce(p_course, course) where id = v_student;
+    update public.class_sessions set status = 'done' where id = p_session_id and status in ('scheduled', 'live');
+    perform private.notify(x, 'assessment', 'Assessment result for ' || v_name,
+                           'The placement assessment is ready. Level: ' || trim(p_level) || '.',
+                           jsonb_build_object('session_id', p_session_id))
+    from unnest(array[v_parent, v_learner]) x where x is not null;
+  end if;
+end $$;
+
+create or replace function public.mark_assessment_read(p_session_id uuid)
+returns void language sql security definer set search_path = '' as $$
+  update public.assessments set read_at = coalesce(read_at, now())
+   where session_id = p_session_id and sent_at is not null
+     and student_id in (select id from public.students
+                        where family_id = private.my_family_id() or id = private.my_student_id())
+$$;
+
+create view public.assessment_list with (security_invoker = true) as
+select a.session_id, a.student_id, s.full_name as student_name, s.course as current_course,
+       cs.starts_at, a.scores, a.recommended_course, a.recommended_level, a.start_point,
+       a.strengths, a.focus_areas, a.notes, a.updated_at, a.sent_at, a.read_at,
+       (select p.full_name from public.profiles p where p.id = a.assessed_by) as assessed_by_name
+from public.assessments a
+join public.students s on s.id = a.student_id
+join public.class_sessions cs on cs.id = a.session_id;
+
+-- ---------------------------------------------------------------- weekly reports
+create table public.weekly_reports (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students (id) on delete cascade,
+  week_start date not null check (extract(isodow from week_start) = 1),
+  classes_held smallint not null default 0,
+  attended smallint not null default 0,
+  late smallint not null default 0,
+  absent smallint not null default 0,
+  covered text[] not null default '{}',
+  avg_recitation numeric(3, 1),
+  avg_focus numeric(3, 1),
+  summary text,
+  next_target text,
+  sent_by uuid references public.profiles (id),
+  sent_at timestamptz,
+  read_at timestamptz,
+  unique (student_id, week_start)
+);
+alter table public.weekly_reports enable row level security;
+create policy "team sees weekly reports, family sees sent" on public.weekly_reports for select to authenticated
+  using (private.can_see_student(student_id)
+         and (sent_at is not null or private.my_role() not in ('parent', 'learner')));
+
+-- The week's numbers for one learner, worked out from classes, attendance,
+-- lesson logs and daily ratings.
+create or replace function public.weekly_report_stats(p_student_id uuid, p_week_start date)
+returns table (classes_held int, attended int, late int, absent int, covered text[],
+               avg_recitation numeric, avg_focus numeric)
+language sql stable security invoker set search_path = '' as $$
+  select count(*) filter (where cs.status in ('done', 'missed') or a.mark is not null)::int,
+         count(*) filter (where a.mark in ('present', 'late'))::int,
+         count(*) filter (where a.mark = 'late')::int,
+         count(*) filter (where a.mark = 'absent')::int,
+         coalesce(array_agg(ll.lesson || coalesce(', ' || ll.from_ref, '') || coalesce(' to ' || ll.to_ref, '')
+                            order by cs.starts_at) filter (where ll.lesson is not null), '{}'),
+         round(avg(dr.recitation), 1),
+         round(avg(dr.focus), 1)
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  left join public.attendance a on a.session_id = cs.id and a.attendee = 'student'
+  left join public.lesson_logs ll on ll.session_id = cs.id
+  left join public.daily_reports dr on dr.session_id = cs.id
+  where e.student_id = p_student_id
+    and cs.starts_at >= p_week_start::timestamp at time zone 'UTC'
+    and cs.starts_at < (p_week_start + 7)::timestamp at time zone 'UTC'
+    and cs.starts_at < now()
+    and cs.status not in ('cancelled', 'rescheduled')
+$$;
+
+create or replace function public.send_weekly_report(p_student_id uuid, p_week_start date, p_summary text, p_next_target text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_id uuid; v_name text; v_parent uuid; v_learner uuid; st record;
+begin
+  if not (private.is_office() or (private.my_role() = 'qc' and exists (
+            select 1 from public.enrollments e join public.teams t on t.id = e.team_id
+            where e.student_id = p_student_id and e.status in ('active', 'paused') and t.qc_id = auth.uid()))) then
+    raise exception 'only the learner''s QC sends the weekly report' using errcode = '42501';
+  end if;
+  if extract(isodow from p_week_start) <> 1 then
+    raise exception 'a week starts on Monday' using errcode = '22023';
+  end if;
+  if coalesce(trim(p_summary), '') = '' then
+    raise exception 'write a short summary for the family' using errcode = '22023';
+  end if;
+  select * into st from public.weekly_report_stats(p_student_id, p_week_start);
+  insert into public.weekly_reports (student_id, week_start, classes_held, attended, late, absent, covered,
+                                     avg_recitation, avg_focus, summary, next_target, sent_by, sent_at)
+  values (p_student_id, p_week_start, st.classes_held, st.attended, st.late, st.absent, st.covered,
+          st.avg_recitation, st.avg_focus, trim(p_summary), nullif(trim(p_next_target), ''), auth.uid(), now())
+  on conflict (student_id, week_start) do update set
+    classes_held = excluded.classes_held, attended = excluded.attended, late = excluded.late,
+    absent = excluded.absent, covered = excluded.covered, avg_recitation = excluded.avg_recitation,
+    avg_focus = excluded.avg_focus, summary = excluded.summary, next_target = excluded.next_target,
+    sent_by = excluded.sent_by, sent_at = now(), read_at = null
+  returning id into v_id;
+
+  select s.full_name, f.parent_id, s.user_id into v_name, v_parent, v_learner
+  from public.students s join public.families f on f.id = s.family_id where s.id = p_student_id;
+  perform private.notify(x, 'weekly_report', 'Weekly report for ' || v_name,
+                         st.attended || ' of ' || st.classes_held || ' classes attended this week.',
+                         jsonb_build_object('weekly_report_id', v_id))
+  from unnest(array[v_parent, v_learner]) x where x is not null;
+  return v_id;
+end $$;
+
+create or replace function public.mark_weekly_report_read(p_id uuid)
+returns void language sql security definer set search_path = '' as $$
+  update public.weekly_reports set read_at = coalesce(read_at, now())
+   where id = p_id and sent_at is not null
+     and student_id in (select id from public.students
+                        where family_id = private.my_family_id() or id = private.my_student_id())
+$$;
+
+create view public.weekly_report_list with (security_invoker = true) as
+select w.id, w.student_id, s.full_name as student_name, s.course, w.week_start, w.classes_held, w.attended,
+       w.late, w.absent, w.covered, w.avg_recitation, w.avg_focus, w.summary, w.next_target, w.sent_at, w.read_at,
+       (select p.full_name from public.profiles p where p.id = w.sent_by) as sent_by_name
+from public.weekly_reports w
+join public.students s on s.id = w.student_id;
+
+-- ---------------------------------------------------------------- complaints
+-- Three levels: 1 the team's QC, 2 a Coordinator, 3 the Admin. Each level has
+-- a deadline; a complaint not resolved in time moves up a level by itself.
+alter table public.requests
+  add column category text not null default 'other'
+    check (category in ('teacher', 'qc', 'timing', 'technical', 'billing', 'other')),
+  add column priority text not null default 'normal' check (priority in ('low', 'normal', 'high', 'urgent')),
+  add column level smallint not null default 1 check (level between 1 and 3),
+  add column acknowledged_at timestamptz,
+  add column due_at timestamptz,
+  add column reopened_count smallint not null default 0;
+
+create table public.request_events (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.requests (id) on delete cascade,
+  actor_id uuid references public.profiles (id) on delete set null,
+  action text not null check (action in ('raised', 'acknowledged', 'replied', 'note', 'priority',
+                                         'escalated', 'auto_escalated', 'resolved', 'rejected', 'reopened')),
+  note text,
+  public boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index on public.request_events (request_id, created_at);
+alter table public.request_events enable row level security;
+create policy "see request timeline" on public.request_events for select to authenticated
+  using (exists (select 1 from public.requests r where r.id = request_id and private.can_see_family(r.family_id))
+         and (public or private.my_role() not in ('parent', 'learner')));
+
+create or replace function private.complaint_due(p_priority text)
+returns timestamptz language sql stable security definer set search_path = '' as $$
+  select now() + make_interval(hours => private.setting_int('complaint_resolve_hours', 48))
+               * case p_priority when 'urgent' then 0.25 when 'high' then 0.5 when 'low' then 2 else 1 end
+$$;
+
+create or replace function private.request_raised()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_when = 'BEFORE' then
+    if new.type = 'complaint' and new.due_at is null then
+      new.due_at := private.complaint_due(new.priority);
+    end if;
+    return new;
+  end if;
+  insert into public.request_events (request_id, actor_id, action, note, public)
+  values (new.id, auth.uid(), 'raised', new.details, true);
+  return new;
+end $$;
+create trigger requests_due before insert on public.requests
+  for each row execute function private.request_raised();
+create trigger requests_raised after insert on public.requests
+  for each row execute function private.request_raised();
+
+-- Who works a complaint at each level.
+create or replace function private.notify_level(p_request_id uuid, p_level int, p_title text, p_body text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if p_level = 1 then
+    perform private.notify(t.qc_id, 'complaint', p_title, p_body, jsonb_build_object('request_id', p_request_id))
+    from public.requests r
+    join public.enrollments e on e.student_id = r.student_id and e.status in ('active', 'paused')
+    join public.teams t on t.id = e.team_id
+    where r.id = p_request_id;
+  else
+    perform private.notify(p.id, 'complaint', p_title, p_body, jsonb_build_object('request_id', p_request_id))
+    from public.profiles p where p.role = case when p_level = 2 then 'coordinator'::public.app_role else 'admin'::public.app_role end;
+  end if;
+end $$;
+
+create or replace function private.notify_family(p_request_id uuid, p_title text, p_body text)
+returns void language sql security definer set search_path = '' as $$
+  select private.notify(f.parent_id, 'request_update', p_title, p_body, jsonb_build_object('request_id', p_request_id))
+  from public.requests r join public.families f on f.id = r.family_id where r.id = p_request_id
+$$;
+
+drop function public.raise_complaint(uuid, text, uuid);
+create function public.raise_complaint(p_student_id uuid, p_details text, p_session_id uuid default null,
+                                       p_category text default 'other')
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_family uuid; v_id uuid;
+begin
+  select s.family_id into v_family from public.students s where s.id = p_student_id;
+  if v_family is null or v_family is distinct from private.my_family_id() then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  if coalesce(trim(p_details), '') = '' then
+    raise exception 'describe the problem' using errcode = '22023';
+  end if;
+  -- A complaint about the QC goes straight to a Coordinator.
+  insert into public.requests (family_id, student_id, session_id, type, details, category, level)
+  values (v_family, p_student_id, p_session_id, 'complaint', trim(p_details), coalesce(p_category, 'other'),
+          case when p_category = 'qc' then 2 else 1 end)
+  returning id into v_id;
+  perform private.notify_level(v_id, case when p_category = 'qc' then 2 else 1 end,
+                               'New complaint', 'A family raised a complaint.');
+  return v_id;
+end $$;
+
+-- One action on a complaint by QC, Coordinator or Admin:
+--   acknowledge, reply (family sees it), note (staff only), priority,
+--   escalate (reason needed), resolve or reject (answer needed).
+create or replace function public.request_action(p_request_id uuid, p_action text, p_note text default null,
+                                                 p_priority text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  r public.requests;
+  v_role public.app_role := private.my_role();
+  v_rank int := case private.my_role() when 'qc' then 1 when 'coordinator' then 2 when 'admin' then 3 else 0 end;
+  v_note text := nullif(trim(p_note), '');
+begin
+  select * into r from public.requests where id = p_request_id for update;
+  if not found or v_rank = 0 or not private.can_see_family(r.family_id) then
+    raise exception 'only QC or office staff handle complaints' using errcode = '42501';
+  end if;
+  if r.status in ('resolved', 'rejected') then
+    raise exception 'this complaint is closed' using errcode = '22023';
+  end if;
+  if p_action in ('resolve', 'reject', 'escalate', 'priority', 'acknowledge') and v_rank < r.level then
+    raise exception 'this complaint is with the % now', case r.level when 2 then 'Coordinator' else 'Admin' end
+      using errcode = '42501';
+  end if;
+
+  case p_action
+  when 'acknowledge' then
+    update public.requests set status = 'in_progress', acknowledged_at = coalesce(acknowledged_at, now()), handled_by = auth.uid()
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note, public)
+    values (r.id, auth.uid(), 'acknowledged', coalesce(v_note, 'We have received your complaint and are looking into it.'), true);
+    perform private.notify_family(r.id, 'We are looking into it', coalesce(v_note, 'We have received your complaint.'));
+  when 'reply' then
+    if v_note is null then raise exception 'write a reply' using errcode = '22023'; end if;
+    update public.requests set status = case when status = 'open' then 'in_progress' else status end,
+                               acknowledged_at = coalesce(acknowledged_at, now())
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note, public) values (r.id, auth.uid(), 'replied', v_note, true);
+    perform private.notify_family(r.id, 'Reply about your complaint', v_note);
+  when 'note' then
+    if v_note is null then raise exception 'write a note' using errcode = '22023'; end if;
+    insert into public.request_events (request_id, actor_id, action, note) values (r.id, auth.uid(), 'note', v_note);
+  when 'priority' then
+    if p_priority not in ('low', 'normal', 'high', 'urgent') then
+      raise exception 'priority is low, normal, high or urgent' using errcode = '22023';
+    end if;
+    update public.requests set priority = p_priority, due_at = private.complaint_due(p_priority) where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note) values (r.id, auth.uid(), 'priority', p_priority);
+  when 'escalate' then
+    if v_note is null then raise exception 'say why it needs escalating' using errcode = '22023'; end if;
+    if r.level >= 3 then raise exception 'already with the Admin' using errcode = '22023'; end if;
+    update public.requests set level = r.level + 1, status = 'escalated', due_at = private.complaint_due(r.priority)
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note) values (r.id, auth.uid(), 'escalated', v_note);
+    insert into public.request_events (request_id, actor_id, action, note, public)
+    values (r.id, auth.uid(), 'escalated', 'Passed to our senior team.', true);
+    perform private.notify_level(r.id, r.level + 1, 'Complaint escalated to you', v_note);
+  when 'resolve', 'reject' then
+    if v_note is null then raise exception 'write the answer for the family' using errcode = '22023'; end if;
+    update public.requests
+       set status = case when p_action = 'resolve' then 'resolved'::public.request_status else 'rejected'::public.request_status end,
+           resolution = v_note, resolved_at = now(), handled_by = auth.uid(),
+           acknowledged_at = coalesce(acknowledged_at, now())
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note, public)
+    values (r.id, auth.uid(), case when p_action = 'resolve' then 'resolved' else 'rejected' end, v_note, true);
+    perform private.notify_family(r.id, case when p_action = 'resolve' then 'Complaint resolved' else 'About your complaint' end, v_note);
+  else
+    raise exception 'unknown action %', p_action using errcode = '22023';
+  end case;
+end $$;
+
+-- The family is not happy with the answer: the complaint opens again, one
+-- level higher, within the reopen window.
+create or replace function public.reopen_request(p_request_id uuid, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r public.requests; v_level int;
+begin
+  select * into r from public.requests where id = p_request_id for update;
+  if not found or r.family_id is distinct from private.my_family_id() then
+    raise exception 'not your complaint' using errcode = '42501';
+  end if;
+  if r.status not in ('resolved', 'rejected')
+     or r.resolved_at < now() - make_interval(days => private.setting_int('complaint_reopen_days', 7)) then
+    raise exception 'this complaint can no longer be reopened' using errcode = '22023';
+  end if;
+  if coalesce(trim(p_reason), '') = '' then
+    raise exception 'say what is still wrong' using errcode = '22023';
+  end if;
+  v_level := least(r.level + 1, 3);
+  update public.requests
+     set status = 'escalated', level = v_level, resolved_at = null, reopened_count = reopened_count + 1,
+         due_at = private.complaint_due(r.priority)
+   where id = r.id;
+  insert into public.request_events (request_id, actor_id, action, note, public)
+  values (r.id, auth.uid(), 'reopened', trim(p_reason), true);
+  perform private.notify_level(r.id, v_level, 'Complaint reopened by the family', trim(p_reason));
+end $$;
+
+-- Runs every 15 minutes: complaints past their deadline move up a level.
+create or replace function public.escalate_overdue_requests()
+returns int language plpgsql security definer set search_path = '' as $$
+declare r record; n int := 0;
+begin
+  for r in select id, level, priority from public.requests
+           where type = 'complaint' and status in ('open', 'in_progress', 'escalated')
+             and level < 3 and due_at < now()
+           for update skip locked loop
+    update public.requests set level = r.level + 1, status = 'escalated', due_at = private.complaint_due(r.priority)
+     where id = r.id;
+    insert into public.request_events (request_id, action, note)
+    values (r.id, 'auto_escalated', 'Not resolved in time, moved up a level.');
+    perform private.notify_level(r.id, r.level + 1, 'Overdue complaint escalated to you', 'Not resolved in time.');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+create or replace view public.request_inbox with (security_invoker = true) as
+select r.id, r.type, r.status, r.details, r.resolution, r.created_at, r.resolved_at,
+       s.full_name as student_name, r.student_id, r.session_id,
+       r.category, r.priority, r.level, r.acknowledged_at, r.due_at, r.reopened_count
+from public.requests r
+left join public.students s on s.id = r.student_id;
+
+-- ---------------------------------------------------------------- grants and jobs
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.record_attendance(uuid, public.attendee_type, public.attendance_mark, timestamptz, timestamptz)',
+    'public.attendance_month_status(date)', 'public.submit_attendance_month(uuid, date)',
+    'public.reopen_attendance_month(uuid, date)',
+    'public.send_class_report(uuid, text, int, int, int, int, text)',
+    'public.save_assessment(uuid, jsonb, public.course, text, text, text, text, text, boolean)',
+    'public.mark_assessment_read(uuid)',
+    'public.weekly_report_stats(uuid, date)', 'public.send_weekly_report(uuid, date, text, text)',
+    'public.mark_weekly_report_read(uuid)',
+    'public.raise_complaint(uuid, text, uuid, text)', 'public.request_action(uuid, text, text, text)',
+    'public.reopen_request(uuid, text)', 'public.mark_chat_read(uuid)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+revoke execute on function public.escalate_overdue_requests() from public, anon, authenticated;
+grant execute on function public.escalate_overdue_requests() to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('escalate-overdue-complaints', '*/15 * * * *',
+      $job$select public.escalate_overdue_requests()$job$);
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261222000100_qc_oversight.sql =====
+-- Admin and Coordinator oversight of the QCs: a live class monitor, a QC
+-- scorecard, reminders to a QC, and payroll that waits for every team's
+-- attendance sheet.
+
+insert into public.app_settings (key, value) values
+  ('report_due_hours', '12'),
+  ('late_start_minutes', '5')
+on conflict (key) do nothing;
+
+-- Every class in a time range, across all teams, with what the QC has done
+-- for it so far. Office only.
+create or replace function public.class_monitor(p_from timestamptz, p_to timestamptz)
+returns table (
+  session_id uuid, starts_at timestamptz, ends_at timestamptz, status public.session_status, is_assessment boolean,
+  student_id uuid, student_name text, course public.course,
+  team_id uuid, team_name text, teacher_name text, qc_id uuid, qc_name text,
+  meet_url text, meet_url_set_at timestamptz, student_mark public.attendance_mark, teacher_mark public.attendance_mark,
+  report_sent_at timestamptz, assessment_sent_at timestamptz
+) language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_office() then
+    raise exception 'only the office sees every class' using errcode = '42501';
+  end if;
+  return query
+  select cs.id, cs.starts_at, cs.ends_at, cs.status, cs.is_assessment,
+         s.id, s.full_name, s.course,
+         t.id, t.name, tp.full_name, t.qc_id, qp.full_name,
+         cs.meet_url, cs.meet_url_set_at,
+         (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student'),
+         (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'teacher'),
+         dr.sent_at, asm.sent_at
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.teams t on t.id = cs.team_id
+  left join public.profiles tp on tp.id = t.teacher_id
+  left join public.profiles qp on qp.id = t.qc_id
+  left join public.daily_reports dr on dr.session_id = cs.id
+  left join public.assessments asm on asm.session_id = cs.id
+  where cs.starts_at >= p_from and cs.starts_at < p_to
+    and cs.status not in ('cancelled', 'rescheduled')
+  order by cs.starts_at, t.name;
+end $$;
+
+-- One row per team (its QC) for a period: how the QC is doing.
+--   started_on_time: Meet link set no later than late_start_minutes after the start
+--   reports_on_time: daily report sent within report_due_hours of the end
+--   reports_overdue: past that deadline and still not sent
+create or replace function public.qc_scorecard(p_from date, p_to date)
+returns table (
+  team_id uuid, team_name text, qc_id uuid, qc_name text,
+  classes int, started_on_time int, started_late int, not_started int,
+  attendance_marked int, reports_sent int, reports_on_time int, reports_overdue int,
+  assessments_pending int, learners int, weekly_sent int,
+  complaints_open int, complaints_overdue int, sheet_submitted_at timestamptz
+) language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_late interval := make_interval(mins => private.setting_int('late_start_minutes', 5));
+  v_due interval := make_interval(hours => private.setting_int('report_due_hours', 12));
+  v_from timestamptz := p_from::timestamp at time zone 'UTC';
+  v_to timestamptz := (p_to + 1)::timestamp at time zone 'UTC';
+begin
+  if not private.is_office() then
+    raise exception 'only the office sees QC scorecards' using errcode = '42501';
+  end if;
+  return query
+  with c as (
+    select cs.team_id, cs.id, cs.starts_at, cs.ends_at, cs.is_assessment, cs.meet_url_set_at,
+           (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as mark,
+           dr.sent_at as report_at, asm.sent_at as assessment_at
+    from public.class_sessions cs
+    left join public.daily_reports dr on dr.session_id = cs.id
+    left join public.assessments asm on asm.session_id = cs.id
+    where cs.starts_at >= v_from and cs.starts_at < v_to and cs.starts_at < now()
+      and cs.status not in ('cancelled', 'rescheduled')
+  )
+  select t.id, t.name, t.qc_id, qp.full_name,
+         (select count(*) from c where c.team_id = t.id)::int,
+         (select count(*) from c where c.team_id = t.id and c.meet_url_set_at <= c.starts_at + v_late)::int,
+         (select count(*) from c where c.team_id = t.id and c.meet_url_set_at > c.starts_at + v_late)::int,
+         (select count(*) from c where c.team_id = t.id and c.meet_url_set_at is null)::int,
+         (select count(*) from c where c.team_id = t.id and c.mark is not null)::int,
+         (select count(*) from c where c.team_id = t.id and not c.is_assessment and c.report_at is not null)::int,
+         (select count(*) from c where c.team_id = t.id and not c.is_assessment and c.report_at <= c.ends_at + v_due)::int,
+         (select count(*) from c where c.team_id = t.id and not c.is_assessment and c.report_at is null
+                                    and c.ends_at + v_due < now())::int,
+         (select count(*) from c where c.team_id = t.id and c.is_assessment and c.assessment_at is null and c.ends_at < now())::int,
+         (select count(*) from public.enrollments e where e.team_id = t.id and e.status in ('active', 'paused'))::int,
+         (select count(*) from public.weekly_reports w
+           join public.enrollments e on e.student_id = w.student_id and e.team_id = t.id and e.status in ('active', 'paused')
+           where w.week_start between p_from - 6 and p_to and w.sent_at is not null)::int,
+         (select count(*) from public.requests r
+           join public.enrollments e on e.student_id = r.student_id and e.team_id = t.id and e.status in ('active', 'paused')
+           where r.type = 'complaint' and r.status not in ('resolved', 'rejected'))::int,
+         (select count(*) from public.requests r
+           join public.enrollments e on e.student_id = r.student_id and e.team_id = t.id and e.status in ('active', 'paused')
+           where r.type = 'complaint' and r.status not in ('resolved', 'rejected') and r.due_at < now())::int,
+         (select am.submitted_at from public.attendance_months am
+           where am.team_id = t.id and am.month = date_trunc('month', p_from)::date)
+  from public.teams t
+  left join public.profiles qp on qp.id = t.qc_id
+  order by t.name;
+end $$;
+
+-- The office reminds a team's QC (late start, report overdue, sheet missing).
+create or replace function public.nudge_qc(p_team_id uuid, p_message text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_qc uuid;
+begin
+  if not private.is_office() then
+    raise exception 'only the office sends reminders' using errcode = '42501';
+  end if;
+  if coalesce(trim(p_message), '') = '' then
+    raise exception 'write the reminder' using errcode = '22023';
+  end if;
+  select qc_id into v_qc from public.teams where id = p_team_id;
+  if v_qc is null then
+    raise exception 'team not found' using errcode = 'P0002';
+  end if;
+  perform private.notify(v_qc, 'reminder', 'Reminder from the office', trim(p_message),
+                         jsonb_build_object('team_id', p_team_id, 'from', auth.uid()));
+end $$;
+
+-- Payroll is approved once every team with classes that month has submitted
+-- its attendance sheet. The Admin can approve anyway (p_force).
+drop function public.approve_payroll(date);
+create function public.approve_payroll(p_month date, p_force boolean default false)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare v_missing text;
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  select string_agg(team_name, ', ' order by team_name) into v_missing
+  from public.attendance_month_status(p_month) where classes > 0 and submitted_at is null;
+  if v_missing is not null and not p_force then
+    raise exception 'attendance not submitted yet: %', v_missing using errcode = '22023';
+  end if;
+  update public.payroll_runs set status = 'approved', approved_by = auth.uid(), approved_at = now()
+   where month = date_trunc('month', p_month)::date and status = 'draft';
+  if not found then
+    raise exception 'no draft payroll for that month' using errcode = 'P0002';
+  end if;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.class_monitor(timestamptz, timestamptz)', 'public.qc_scorecard(date, date)',
+    'public.nudge_qc(uuid, text)', 'public.approve_payroll(date, boolean)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+
+-- ===== supabase/migrations/20261222000200_teacher_workspace.sql =====
+-- The Quran Teacher's side of a class: accept it, join it (which records
+-- when they joined), teach and write their own remarks (lesson log). The QC
+-- still marks attendance, which payroll uses; the self check-in is the
+-- second side the QC and the office can compare it with.
+-- Also: a learner with their own login can chat with their Teacher and QC
+-- in their own learner's thread (the parent, QC and office see it too).
+
+-- ---------------------------------------------------------------- accept
+alter table public.class_sessions add column if not exists teacher_accepted_at timestamptz;
+
+create or replace function public.accept_class(p_session_id uuid)
+returns timestamptz language plpgsql security definer set search_path = '' as $$
+declare v_at timestamptz;
+begin
+  if not exists (select 1 from public.class_sessions cs join public.teams t on t.id = cs.team_id
+                 where cs.id = p_session_id and t.teacher_id = auth.uid()) then
+    raise exception 'only this class''s Teacher accepts it' using errcode = '42501';
+  end if;
+  update public.class_sessions set teacher_accepted_at = coalesce(teacher_accepted_at, now())
+   where id = p_session_id and status not in ('cancelled', 'rescheduled')
+  returning teacher_accepted_at into v_at;
+  if v_at is null then
+    raise exception 'this class was cancelled or moved' using errcode = '22023';
+  end if;
+  return v_at;
+end $$;
+
+-- ---------------------------------------------------------------- check-ins
+-- Who tapped Join class, and when. Written only by check_in().
+create table if not exists public.class_checkins (
+  session_id uuid not null references public.class_sessions (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  role text not null check (role in ('teacher', 'qc', 'learner', 'parent', 'office')),
+  first_joined_at timestamptz not null default now(),
+  last_joined_at timestamptz not null default now(),
+  joins int not null default 1,
+  primary key (session_id, user_id)
+);
+alter table public.class_checkins enable row level security;
+create policy "see check-ins of visible classes" on public.class_checkins for select to authenticated
+  using (private.can_see_session(session_id));
+
+-- Records that the caller joined the class. Joins from 15 minutes before
+-- the start to 30 minutes after the end count; others are ignored.
+create or replace function public.check_in(p_session_id uuid)
+returns timestamptz language plpgsql security definer set search_path = '' as $$
+declare
+  v_role text;
+  v_at timestamptz;
+  cs record;
+begin
+  if not private.can_see_session(p_session_id) then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  select c.starts_at, c.ends_at, t.teacher_id, t.qc_id, s.user_id as learner_id
+    into cs
+  from public.class_sessions c
+  join public.teams t on t.id = c.team_id
+  join public.enrollments e on e.id = c.enrollment_id
+  join public.students s on s.id = e.student_id
+  where c.id = p_session_id;
+  if now() < cs.starts_at - interval '15 minutes' or now() > cs.ends_at + interval '30 minutes' then
+    return null;
+  end if;
+  v_role := case
+    when auth.uid() = cs.teacher_id then 'teacher'
+    when auth.uid() = cs.qc_id then 'qc'
+    when auth.uid() = cs.learner_id then 'learner'
+    when private.is_office() then 'office'
+    else 'parent' end;
+  insert into public.class_checkins (session_id, user_id, role)
+  values (p_session_id, auth.uid(), v_role)
+  on conflict (session_id, user_id) do update set last_joined_at = now(), joins = public.class_checkins.joins + 1
+  returning first_joined_at into v_at;
+  return v_at;
+end $$;
+
+-- ---------------------------------------------------------------- monitor
+-- The office's class monitor also shows the Teacher's accept and both
+-- check-ins.
+drop function if exists public.class_monitor(timestamptz, timestamptz);
+create function public.class_monitor(p_from timestamptz, p_to timestamptz)
+returns table (
+  session_id uuid, starts_at timestamptz, ends_at timestamptz, status public.session_status, is_assessment boolean,
+  student_id uuid, student_name text, course public.course,
+  team_id uuid, team_name text, teacher_name text, qc_id uuid, qc_name text,
+  meet_url text, meet_url_set_at timestamptz, student_mark public.attendance_mark, teacher_mark public.attendance_mark,
+  report_sent_at timestamptz, assessment_sent_at timestamptz,
+  teacher_accepted_at timestamptz, teacher_checkin_at timestamptz, student_checkin_at timestamptz
+) language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_office() then
+    raise exception 'only the office sees every class' using errcode = '42501';
+  end if;
+  return query
+  select cs.id, cs.starts_at, cs.ends_at, cs.status, cs.is_assessment,
+         s.id, s.full_name, s.course,
+         t.id, t.name, tp.full_name, t.qc_id, qp.full_name,
+         cs.meet_url, cs.meet_url_set_at,
+         (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student'),
+         (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'teacher'),
+         dr.sent_at, asm.sent_at,
+         cs.teacher_accepted_at,
+         (select min(ci.first_joined_at) from public.class_checkins ci where ci.session_id = cs.id and ci.role = 'teacher'),
+         (select min(ci.first_joined_at) from public.class_checkins ci where ci.session_id = cs.id and ci.role in ('learner', 'parent'))
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.teams t on t.id = cs.team_id
+  left join public.profiles tp on tp.id = t.teacher_id
+  left join public.profiles qp on qp.id = t.qc_id
+  left join public.daily_reports dr on dr.session_id = cs.id
+  left join public.assessments asm on asm.session_id = cs.id
+  where cs.starts_at >= p_from and cs.starts_at < p_to
+    and cs.status not in ('cancelled', 'rescheduled')
+  order by cs.starts_at, t.name;
+end $$;
+
+-- ---------------------------------------------------------------- chat with learners
+-- A learner sees and writes in their own learner's thread only. The parent,
+-- the team's Teacher and QC, and the office are in the same thread, so no
+-- adult talks to a child alone.
+create or replace function private.can_see_thread(p_thread_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.chat_threads t
+    where t.id = p_thread_id
+      and (private.is_office()
+           or t.family_id = private.my_family_id()
+           or (t.student_id is not null and private.can_see_student(t.student_id))))
+$$;
+
+drop policy "see thread row" on public.chat_threads;
+create policy "see thread row" on public.chat_threads for select to authenticated
+  using (private.is_office() or family_id = private.my_family_id()
+         or (student_id is not null and private.can_see_student(student_id)));
+
+drop policy "open thread" on public.chat_threads;
+create policy "open thread" on public.chat_threads for insert to authenticated
+  with check (student_id is not null and private.can_see_student(student_id)
+              and family_id = (select s.family_id from public.students s where s.id = student_id)
+              and (private.can_see_family(family_id) or student_id = private.my_student_id()));
+
+-- Everyone in a thread except the sender gets a notification: now the
+-- learner too, if they have a login.
+create or replace function private.notify_chat()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_student text;
+begin
+  select s.full_name into v_student from public.chat_threads t
+  join public.students s on s.id = t.student_id where t.id = new.thread_id;
+  perform private.notify(p, 'chat', 'New message about ' || coalesce(v_student, 'your learner'),
+                         left(new.body, 120), jsonb_build_object('thread_id', new.thread_id))
+  from (
+    select f.parent_id as p from public.chat_threads t join public.families f on f.id = t.family_id where t.id = new.thread_id
+    union
+    select s.user_id from public.chat_threads t join public.students s on s.id = t.student_id
+     where t.id = new.thread_id and s.user_id is not null
+    union
+    select unnest(array[tm.teacher_id, tm.qc_id]) from public.chat_threads t
+    join public.enrollments e on e.student_id = t.student_id and e.status in ('active', 'paused')
+    join public.teams tm on tm.id = e.team_id where t.id = new.thread_id
+  ) people
+  where p is not null and p <> new.sender_id;
+  return new;
+end $$;
+
+create or replace function public.chat_participants(p_thread_id uuid)
+returns table (user_id uuid, full_name text, role public.app_role)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.full_name, p.role
+  from public.profiles p
+  where private.can_see_thread(p_thread_id)
+    and p.id in (
+      select f.parent_id from public.chat_threads t join public.families f on f.id = t.family_id where t.id = p_thread_id
+      union
+      select s.user_id from public.chat_threads t join public.students s on s.id = t.student_id where t.id = p_thread_id
+      union
+      select unnest(array[tm.teacher_id, tm.qc_id]) from public.chat_threads t
+      join public.enrollments e on e.student_id = t.student_id and e.status in ('active', 'paused')
+      join public.teams tm on tm.id = e.team_id where t.id = p_thread_id
+      union
+      select m.sender_id from public.chat_messages m where m.thread_id = p_thread_id
+    )
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.accept_class(uuid)', 'public.check_in(uuid)', 'public.class_monitor(timestamptz, timestamptz)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+grant select on public.class_checkins to authenticated;
+
+-- ===== supabase/migrations/20261222000300_meeting_links.sql =====
+-- QC meeting links: Meet rooms a QC makes ahead of time and keeps, and links
+-- attached to upcoming classes before they start.
+--
+-- A link set more than 10 minutes before the class is "prepared": nobody is
+-- told yet, and the Teacher, learner and parent see Join class from 10
+-- minutes before the start (as with the class reminder). The QC and the
+-- office see it at once.
+
+create table public.meeting_rooms (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  label text not null check (length(trim(label)) between 1 and 60),
+  url text not null check (url ~ '^https://meet\.google\.com/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_%.-]*)?$'),
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  unique (owner_id, url)
+);
+alter table public.meeting_rooms enable row level security;
+create policy "own meeting rooms" on public.meeting_rooms for all to authenticated
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid() and private.my_role() in ('qc', 'coordinator', 'admin'));
+grant select, insert, update, delete on public.meeting_rooms to authenticated;
+
+-- The QC of the class (or office) pastes the Meet link, now or ahead of time.
+create or replace function public.set_class_link(p_session_id uuid, p_url text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_url text := trim(coalesce(p_url, ''));
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;
+  if v_cs.id is null then
+    raise exception 'no such class' using errcode = 'P0002';
+  end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  if auth.uid() is distinct from v_team.qc_id and not private.is_office() then
+    raise exception 'only the class''s QC can set the class link' using errcode = '42501';
+  end if;
+  if v_cs.status not in ('scheduled', 'live') then
+    raise exception 'this class is %', v_cs.status using errcode = '22023';
+  end if;
+  if now() > v_cs.ends_at then
+    raise exception 'this class has ended' using errcode = '22023';
+  end if;
+  if v_url !~* '^https?://' then
+    v_url := 'https://' || v_url;
+  end if;
+  v_url := regexp_replace(v_url, '^http://', 'https://');
+  if v_url !~ '^https://meet\.google\.com/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_%.-]*)?$' then
+    raise exception 'paste a Google Meet link, like https://meet.google.com/abc-defg-hij' using errcode = '22023';
+  end if;
+
+  update public.class_sessions
+     set meet_url = v_url, meet_url_set_at = now(), meet_url_set_by = auth.uid()
+   where id = p_session_id;
+  update public.meeting_rooms set last_used_at = now() where owner_id = auth.uid() and url = v_url;
+
+  -- Prepared ahead: the class reminder tells everyone; Join opens 10
+  -- minutes before the start.
+  if now() < v_cs.starts_at - interval '10 minutes' then
+    return v_url;
+  end if;
+
+  perform private.notify(who.user_id, 'class_link', s.full_name || '''s class has started',
+                         'Tap Join class to open Google Meet.',
+                         jsonb_build_object('session_id', p_session_id, 'route', '/' || who.area))
+  from public.enrollments e
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  cross join lateral (values (f.parent_id, 'parent'), (s.user_id, 'learner'), (v_team.teacher_id, 'teacher')) as who(user_id, area)
+  where e.id = v_cs.enrollment_id and who.user_id is not null;
+  return v_url;
+end $$;
+
+-- The QC removes a link (for example, a wrong one prepared ahead).
+create or replace function public.clear_class_link(p_session_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.class_sessions cs join public.teams t on t.id = cs.team_id
+                 where cs.id = p_session_id and (t.qc_id = auth.uid() or private.is_office())) then
+    raise exception 'only the class''s QC can change the class link' using errcode = '42501';
+  end if;
+  update public.class_sessions set meet_url = null, meet_url_set_at = null, meet_url_set_by = null
+   where id = p_session_id;
+end $$;
+
+-- Join info: a prepared link reaches the Teacher and family from 10 minutes
+-- before the start; the QC and office see it straight away.
+create or replace function public.class_join_info(p_session_id uuid)
+returns table (session_id uuid, room text, role text, display_name text, opens_at timestamptz, closes_at timestamptz,
+               can_join boolean, provider text, meet_url text)
+language plpgsql stable security invoker set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_role text;
+  v_name text;
+  v_paused boolean;
+  v_provider text := private.video_provider();
+  v_open boolean;
+  v_url text;
+begin
+  select * into v_cs from public.class_sessions where id = p_session_id;   -- RLS: null if not theirs
+  if v_cs.id is null then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  v_role := case
+    when auth.uid() = v_team.qc_id then 'qc'
+    when auth.uid() = v_team.teacher_id then 'teacher'
+    when private.is_office() then 'observer'
+    else 'family' end;
+  select case when v_role = 'family' then s.full_name else p.full_name end into v_name
+  from public.enrollments e join public.students s on s.id = e.student_id, public.profiles p
+  where e.id = v_cs.enrollment_id and p.id = auth.uid();
+  select e.status = 'paused' into v_paused from public.enrollments e where e.id = v_cs.enrollment_id;
+
+  v_open := v_cs.status in ('scheduled', 'live') and not coalesce(v_paused, false);
+  v_url := case when v_open and (v_role in ('qc', 'observer') or now() >= v_cs.starts_at - interval '10 minutes')
+                then v_cs.meet_url end;
+
+  return query select v_cs.id, 'session-' || v_cs.id::text, v_role, v_name,
+    v_cs.starts_at - interval '10 minutes', v_cs.ends_at,
+    v_open and now() <= v_cs.ends_at
+      and case when v_provider = 'google_meet' then v_url is not null
+               else now() >= v_cs.starts_at - interval '10 minutes' end,
+    v_provider,
+    v_url;
+end $$;
+
+-- A QC's upcoming classes (next days) with any link already attached.
+create or replace function public.upcoming_class_links(p_days int default 7)
+returns table (session_id uuid, starts_at timestamptz, ends_at timestamptz, student_id uuid, student_name text,
+               course public.course, is_assessment boolean, meet_url text)
+language sql stable security definer set search_path = '' as $$
+  select cs.id, cs.starts_at, cs.ends_at, s.id, s.full_name, s.course, cs.is_assessment, cs.meet_url
+  from public.class_sessions cs
+  join public.teams t on t.id = cs.team_id
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  where (t.qc_id = auth.uid() or private.is_office())
+    and cs.status in ('scheduled', 'live')
+    and cs.ends_at > now()
+    and cs.starts_at < now() + make_interval(days => least(greatest(p_days, 1), 31))
+  order by cs.starts_at
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.set_class_link(uuid, text)', 'public.clear_class_link(uuid)',
+    'public.class_join_info(uuid)', 'public.upcoming_class_links(int)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+
+-- ===== supabase/seed.sql =====
+-- Starter data for a local or new Supabase project. Prices are placeholders
+-- (in cents) until the real prices are decided.
+
+insert into public.app_settings (key, value) values
+  ('grace_days', '5'),
+  ('time_changes_per_month', '2'),
+  ('makeup_credits_per_month', '2'),
+  ('cancel_notice_hours', '12'),
+  ('late_after_minutes', '15'),
+  ('absent_after_minutes', '20'),
+  ('recording_retention_days', '30'),
+  ('reminder_minutes_before', '15'),
+  ('payroll_classes_per_month', '220'),
+  ('max_learners_per_team_shift', '10'),
+  ('sibling_discount_pct', '10'),
+  ('recording_addon_prices', '{"GBP": 3000, "EUR": 3500, "USD": 3800, "CAD": 5200}')
+on conflict (key) do nothing;
+
+-- Shifts follow families' after-school hours. Slot times are local to the
+-- shift's time zone; classes keep the same local time through daylight saving.
+with s as (
+  insert into public.shifts (name, region, timezone, starts_at, ends_at)
+  values ('UK/Ireland evening', 'uk_ie', 'Europe/London', '16:00', '20:00')
+  returning id
+)
+insert into public.slots (shift_id, start_time)
+select s.id, t::time from s, unnest(array['16:00', '17:00', '18:00', '19:00']) as t;
+
+with s as (
+  insert into public.shifts (name, region, timezone, starts_at, ends_at)
+  values ('North America evening', 'north_america', 'America/New_York', '16:00', '20:00')
+  returning id
+)
+insert into public.slots (shift_id, start_time)
+select s.id, t::time from s, unnest(array['16:00', '17:00', '18:00', '19:00']) as t;
+
+insert into public.plans (name, category, class_minutes, prices, female_premium) values
+  ('Child · 30 min · 5 days', 'child', 30,
+   '{"GBP": 8000, "EUR": 9000, "USD": 10000, "CAD": 13500}', '{"GBP": 1000, "EUR": 1200, "USD": 1500, "CAD": 2000}'),
+  ('Child · 45 min · 5 days', 'child', 45,
+   '{"GBP": 10000, "EUR": 11500, "USD": 12500, "CAD": 17000}', '{"GBP": 1000, "EUR": 1200, "USD": 1500, "CAD": 2000}'),
+  ('Adult · 30 min · 5 days', 'adult', 30,
+   '{"GBP": 8000, "EUR": 9000, "USD": 10000, "CAD": 13500}', '{"GBP": 1000, "EUR": 1200, "USD": 1500, "CAD": 2000}'),
+  ('Adult · 45 min · 5 days', 'adult', 45,
+   '{"GBP": 10000, "EUR": 11500, "USD": 12500, "CAD": 17000}', '{"GBP": 1000, "EUR": 1200, "USD": 1500, "CAD": 2000}');
