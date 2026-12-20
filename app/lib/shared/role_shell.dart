@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/session.dart';
+import '../data/notifications_repository.dart';
+import 'notifications_screen.dart';
 
 class ShellTab {
   const ShellTab({required this.label, required this.icon, required this.body});
@@ -26,10 +28,20 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider);
+    final unread = ref.watch(unreadNotificationsProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              child: const Icon(Icons.notifications_none),
+            ),
+            onPressed: () => NotificationsScreen.open(context),
+          ),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),

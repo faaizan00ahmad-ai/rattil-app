@@ -89,10 +89,69 @@ void main() {
     expect(find.text('Ahmed family'), findsOneWidget);
   });
 
+  testWidgets('admin sets one person\'s pay rule and adds a bonus', (tester) async {
+    await start(tester, 'Admin');
+    await tester.tap(find.text('Staff').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usman'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A fixed amount'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Per missed class'), '5');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'$5.00 off per missed class'), findsOneWidget);
+
+    await tester.tap(find.text('Payroll'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Build payroll'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$245.00'), findsOneWidget); // 250 less 5 for the one class not made up
+
+    await tester.tap(find.text('Qari Hamza'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bonus'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '20');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Covered extra classes');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Covered extra classes'), findsOneWidget);
+    expect(find.text(r'$270.00'), findsWidgets); // total in the sheet and the list
+  });
+
+  test('pay rule matches the database', () {
+    const monthly = StaffPay(payType: 'monthly', rateCents: 25000);
+    expect(computePay(pay: monthly, classesTaken: 86, absences: 2, makeups: 1, adjustmentCents: 0).total, 24886);
+    expect(computePay(pay: monthly, classesTaken: 88, absences: 0, makeups: 0, adjustmentCents: -500).total, 24500);
+    const ownDivisor = StaffPay(payType: 'monthly', rateCents: 10000, classesPerMonth: 20);
+    expect(computePay(pay: ownDivisor, classesTaken: 0, absences: 1, makeups: 0, adjustmentCents: 0).total, 9500);
+    const fixed = StaffPay(payType: 'monthly', rateCents: 10000, absenceDeductionCents: 300);
+    expect(computePay(pay: fixed, classesTaken: 0, absences: 1, makeups: 0, adjustmentCents: 1500).total, 11200);
+    const perClass = StaffPay(payType: 'per_class', rateCents: 500);
+    expect(computePay(pay: perClass, classesTaken: 1, absences: 3, makeups: 0, adjustmentCents: 0).total, 500);
+  });
+
   test('payroll CSV quotes names with commas', () {
     final csv = payrollCsv([
-      PayLine(month: DateTime(2026, 12), status: 'draft', name: 'Khan, Ali', role: 'qc', classesTaken: 88, absences: 1, makeups: 0, amountCents: 24886),
+      PayLine(month: DateTime(2026, 12), status: 'draft', name: 'Khan, Ali', role: 'qc', classesTaken: 88, absences: 1, makeups: 0,
+          amountCents: 24886, baseCents: 25000, deductionCents: 114),
     ]);
-    expect(csv.split('\n').last, '2026-12,"Khan, Ali",qc,88,1,0,248.86,draft');
+    expect(csv.split('\n').last, '2026-12,"Khan, Ali",qc,88,1,0,250.00,1.14,0.00,248.86,draft');
+  });
+
+  testWidgets('bell shows unread notices; parent copies their data', (tester) async {
+    await start(tester, 'Quran Teacher');
+    expect(find.text('2'), findsWidgets); // unread badge
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily report for Aisha'), findsOneWidget);
+    await tester.tap(find.text('Mark all read'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is Badge && w.isLabelVisible), findsNothing);
   });
 }

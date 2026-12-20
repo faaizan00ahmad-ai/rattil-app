@@ -30,8 +30,8 @@ class MyPayScreen extends ConsumerWidget {
                       _Stat('Makeups', '${now['makeups']}'),
                     ]),
                     const SizedBox(height: 8),
-                    const Text('An absence that is not made up reduces pay by 1/220 of the monthly salary. '
-                        'A learner who does not show up does not reduce your pay.'),
+                    const Text('An absence of yours that is not made up can reduce monthly pay, by the rule the admin set for you. '
+                        'A learner who does not show up never reduces your pay.'),
                   ]),
                 ),
               ),
@@ -41,7 +41,13 @@ class MyPayScreen extends ConsumerWidget {
                 Card(
                   child: ListTile(
                     title: Text(DateFormat('MMMM y').format(l.month)),
-                    subtitle: Text('${l.classesTaken} classes · ${l.absences} absences · ${l.makeups} makeups'),
+                    subtitle: Text([
+                      '${l.classesTaken} classes · ${l.absences} absences · ${l.makeups} makeups',
+                      if (l.deductionCents > 0) 'Missed classes −${money(l.deductionCents, payCurrency)}',
+                      if (l.adjustmentCents != 0)
+                        '${l.adjustmentCents > 0 ? 'Bonus +' : 'Deduction −'}${money(l.adjustmentCents.abs(), payCurrency)}',
+                    ].join('\n')),
+                    isThreeLine: l.deductionCents > 0 || l.adjustmentCents != 0,
                     trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text(money(l.amountCents, payCurrency), style: Theme.of(context).textTheme.titleMedium),
                       Text(l.status == 'approved' ? 'Approved' : 'Draft'),

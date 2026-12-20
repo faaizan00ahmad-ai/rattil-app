@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/local/database_provider.dart';
 import 'config.dart';
+import 'push.dart';
 import 'roles.dart';
 
 /// The signed-in user, as the app needs it.
@@ -64,6 +67,7 @@ class SessionController extends Notifier<AppUser?> {
       role: role,
       needsOnboarding: needsOnboarding,
     );
+    unawaited(ref.read(pushServiceProvider).register());
   }
 
   /// Creates a parent account. Every new account is a parent; staff roles
@@ -78,6 +82,7 @@ class SessionController extends Notifier<AppUser?> {
     );
     if (res.session == null || res.user == null) return SignUpResult.confirmEmail;
     state = AppUser(id: res.user!.id, name: fullName, role: AppRole.parent, needsOnboarding: true);
+    unawaited(ref.read(pushServiceProvider).register());
     return SignUpResult.signedIn;
   }
 
@@ -95,8 +100,19 @@ class SessionController extends Notifier<AppUser?> {
     state = AppUser(id: 'demo-${role.name}', name: 'Demo ${role.label}', role: role, demo: true);
   }
 
+  /// After the account was deleted on the server: forget it locally.
+  Future<void> forgetDeletedAccount() async {
+    await ref.read(pushServiceProvider).unregister();
+    try {
+      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+    await ref.read(appDatabaseProvider).clearAll();
+    state = null;
+  }
+
   Future<void> signOut() async {
     if (AppConfig.hasBackend && state?.demo == false) {
+      await ref.read(pushServiceProvider).unregister();
       await Supabase.instance.client.auth.signOut();
     }
     await ref.read(appDatabaseProvider).clearAll();

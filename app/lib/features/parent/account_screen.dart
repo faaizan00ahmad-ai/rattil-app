@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +50,8 @@ class AccountScreen extends ConsumerWidget {
               if (items.isEmpty) const Text('No learners yet.'),
             ],
           ),
+          const SizedBox(height: 16),
+          const _PrivacyCard(),
         ],
       ),
     );
@@ -236,6 +239,69 @@ class _BillingCard extends ConsumerWidget {
       await action(ref.read(billingRepositoryProvider));
     } catch (e) {
       showMessage(messenger, _errorText(e));
+    }
+  }
+}
+
+/// Data export and account deletion (UK GDPR; Play Store requires in-app deletion).
+class _PrivacyCard extends ConsumerWidget {
+  const _PrivacyCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Card(
+        child: Column(children: [
+          const ListTile(
+            leading: Icon(Icons.privacy_tip_outlined),
+            title: Text('Your data'),
+            subtitle: Text('Class recordings are deleted after 30 days. Staff never see your phone number or email.'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('Copy my data'),
+            subtitle: const Text('Profile, learners, classes, reports, messages and payments as JSON'),
+            onTap: () => _export(context, ref),
+          ),
+          ListTile(
+            leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.error),
+            title: Text('Delete account', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            subtitle: const Text('Cancels billing and erases your family\'s data'),
+            onTap: () => _delete(context, ref),
+          ),
+        ]),
+      );
+
+  Future<void> _export(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final json = await ref.read(accountRepositoryProvider).exportMyData();
+      await Clipboard.setData(ClipboardData(text: json));
+      showMessage(messenger, 'Your data is copied. Paste it into an email or a note to keep it.');
+    } catch (e) {
+      showMessage(messenger, _errorText(e));
+    }
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showTextDialog<bool>(
+      context,
+      title: 'Delete account?',
+      message: 'Your subscription is cancelled and your learners, classes, reports and messages are erased. '
+          'This cannot be undone. Type DELETE to confirm.',
+      label: 'Type DELETE',
+      actions: const [('Delete account', true)],
+    );
+    if (result == null) return;
+    if (result.$2.trim() != 'DELETE') {
+      showMessage(messenger, 'Not deleted: type DELETE in capitals to confirm.');
+      return;
+    }
+    try {
+      await ref.read(accountRepositoryProvider).deleteAccount();
+      showMessage(messenger, 'Your account has been deleted.');
+      await ref.read(sessionProvider.notifier).forgetDeletedAccount();
+    } catch (e) {
+      showMessage(messenger, e is FunctionException ? '${(e.details as Map?)?['error'] ?? 'Could not delete. Try again.'}' : _errorText(e));
     }
   }
 }

@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/session.dart';
+
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    required this.read,
+    this.route,
+  });
+  final String id;
+  final String kind;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+  final bool read;
+  final String? route;
+
+  AppNotification markedRead() =>
+      AppNotification(id: id, kind: kind, title: title, body: body, createdAt: createdAt, read: true, route: route);
+}
+
+abstract class NotificationsRepository {
+  Future<List<AppNotification>> recent();
+  Future<void> markRead(String id);
+  Future<void> markAllRead();
+}
+
+class SupabaseNotificationsRepository implements NotificationsRepository {
+  SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  Future<List<AppNotification>> recent() async => (await _db
+          .from('notifications')
+          .select('id, kind, title, body, data, read_at, created_at')
+          .order('created_at', ascending: false)
+          .limit(100))
+      .map((r) => AppNotification(
+            id: r['id'] as String,
+            kind: r['kind'] as String,
+            title: r['title'] as String,
+            body: r['body'] as String? ?? '',
+            createdAt: DateTime.parse(r['created_at'] as String),
+            read: r['read_at'] != null,
+            route: (r['data'] as Map?)?['route'] as String?,
+          ))
+      .toList();
+
+  @override
+  Future<void> markRead(String id) =>
+      _db.from('notifications').update({'read_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+
+  @override
+  Future<void> markAllRead() => _db.rpc('mark_all_notifications_read');
+}
+
+class DemoNotificationsRepository implements NotificationsRepository {
+  DemoNotificationsRepository() {
+    final now = DateTime.now();
+    _items = [
+      AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at ${_hm(now.add(const Duration(minutes: 15)))}',
+          body: 'Ibrahim\'s class starts in 15 minutes.', createdAt: now.subtract(const Duration(minutes: 1)), read: false),
+      AppNotification(id: 'n2', kind: 'report', title: 'Daily report for Aisha',
+          body: 'Surah Al-Mulk, ayah 1 to 10. Read the report in the Reports tab.', createdAt: now.subtract(const Duration(hours: 20)), read: false),
+      AppNotification(id: 'n3', kind: 'billing', title: 'Payment received',
+          body: 'Thank you. Classes continue as normal.', createdAt: now.subtract(const Duration(days: 3)), read: true),
+    ];
+  }
+  late List<AppNotification> _items;
+
+  static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Future<List<AppNotification>> recent() async => List.of(_items);
+
+  @override
+  Future<void> markRead(String id) async => _items = [for (final n in _items) n.id == id ? n.markedRead() : n];
+
+  @override
+  Future<void> markAllRead() async => _items = [for (final n in _items) n.markedRead()];
+}
+
+final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {
+  final user = ref.watch(sessionProvider);
+  return (user?.demo ?? true) ? DemoNotificationsRepository() : SupabaseNotificationsRepository();
+});
+
+final notificationsProvider =
+    FutureProvider<List<AppNotification>>((ref) => ref.watch(notificationsRepositoryProvider).recent());
+
+final unreadNotificationsProvider =
+    Provider<int>((ref) => ref.watch(notificationsProvider).value?.where((n) => !n.read).length ?? 0);

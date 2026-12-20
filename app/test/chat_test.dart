@@ -31,7 +31,7 @@ void main() {
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Badge), findsOneWidget);
+    expect(find.descendant(of: find.byType(ListView), matching: find.byType(Badge)), findsOneWidget);
     await tester.tap(find.text('Aisha'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Aisha did very well today'), findsOneWidget);

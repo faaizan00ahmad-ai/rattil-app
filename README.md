@@ -59,9 +59,9 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
    ```bash
    supabase link --project-ref <your-project-ref>
    supabase db push                 # creates every table, rule and job
-   supabase functions deploy        # Stripe, LiveKit and staff invites
+   supabase functions deploy        # Stripe, LiveKit, staff invites, push, account deletion
    ```
-   Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** extension (Database → Extensions) before `db push`, so the monthly and daily jobs are scheduled.
+   Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** and **pg_net** extensions (Database → Extensions) before `db push`, so the monthly, daily and per-minute jobs are scheduled.
 3. Run the app against it:
    ```bash
    cd app
@@ -82,7 +82,21 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
    supabase secrets set LIVEKIT_URL=wss://<project>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...
    ```
    In LiveKit's project settings, add the webhook `https://<ref>.supabase.co/functions/v1/livekit-webhook`.
-7. New sign-ups are always parents. To make someone staff, an Admin calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`. Set the very first Admin in the Supabase SQL editor:
+7. Push notifications (Firebase Cloud Messaging):
+   - Create a Firebase project and add an Android app with package `com.rattil.rattil`. Add `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID` and `FIREBASE_PROJECT_ID` as repository secrets (or `--dart-define`s); without them the app works but sends no pushes.
+   - In Firebase → Project settings → Service accounts, generate a private key (a JSON file). Choose any long random string as the dispatch secret, then:
+     ```bash
+     supabase secrets set FIREBASE_SERVICE_ACCOUNT="$(cat service-account.json)" PUSH_DISPATCH_SECRET=<random string>
+     ```
+   - In the SQL editor, give the per-minute job the function address and the same secret (Vault keeps them encrypted):
+     ```sql
+     select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+     select vault.create_secret('<the same random string>', 'push_dispatch_secret');
+     ```
+   - Notices are always in the app's bell list too, so a missed push loses nothing.
+8. Recordings (when the add-on is switched on): in the Cloudflare R2 bucket, add a lifecycle rule that deletes objects after 30 days. The database also removes expired recording rows daily.
+9. Releasing to Google Play: see `docs/RELEASE.md`.
+10. New sign-ups are always parents. To make someone staff, an Admin invites them from the Staff tab (or calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`). Set the very first Admin in the Supabase SQL editor:
    ```sql
    update profiles set role = 'admin' where id = '<user id>';
    ```
@@ -113,7 +127,10 @@ Done:
 - Phase 6, payments: prices computed by the database (`quote_family`), Stripe Checkout and customer portal via Edge Functions, a signed webhook that records payments, gives 5 days' grace on a failed payment, pauses classes after that and resumes them when payment clears. No timetable before the first payment. Parent Billing card in Account.
 - Phase 7, video: LiveKit class rooms inside the app (Join on the Today tab for parents, Teachers and QCs). The server hands out a room ticket only to the class's family and team, from 10 minutes before the start; office staff can watch hidden. Attendance is recorded from LiveKit's join and leave events (late after 15 minutes, absent after 20), and a QC's own marks are never overwritten.
 - Phase 8, admin and payroll: Admin dashboard (learners, classes today, 30-day attendance, overdue, complaints, revenue, free slots per shift), Staff tab (directory, teams, invite staff by email through the `invite-staff` function, new team), Payroll tab (`build_payroll` from attendance, rebuild until approved, approve, copy as CSV), Settings tab for class rules. Teachers and QCs see their own pay; Coordinators get Slots and Overdue tabs. Pay is in US dollars: monthly salary less 1/220 of it for each absence that was not made up (`payroll_classes_per_month`); learner no-shows are still paid.
+- Pay per person: the admin taps a Teacher or QC in Staff to set monthly or per-class pay, the amount, and how a missed class is deducted (academy default, salary ÷ their own number of classes, or a fixed amount, including none). In Payroll, tapping a person shows how the total was worked out and lets the admin add a bonus or deduction with a reason. Only the admin can change pay, and nothing changes once a month is approved.
+- Phase 9, notifications and privacy: a bell with unread notices in every role; push messages through Firebase 15 minutes before class (family, Teacher and QC), and for reports, payments and chat; Account → Copy my data and Delete account (cancels Stripe, erases the family); recordings expire after 30 days; app icon and splash; a signed Play Store bundle workflow (`docs/RELEASE.md`).
 
 ## Next steps
 
-1. Push reminders, recording add-on (LiveKit Egress) and store release.
+1. Recording add-on: LiveKit Egress to R2, a Recordings list for parents (the 30-day expiry is already in place).
+2. Privacy policy and account-deletion pages on the website (Play Store needs both links).

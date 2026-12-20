@@ -40,7 +40,7 @@ void main() {
 
     await tester.tap(find.text('Cancel a class'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(ListTile).at(0));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byType(ListTile)).first);
     await tester.pumpAndSettle();
     expect(find.textContaining('makeup class'), findsOneWidget);
 
@@ -72,5 +72,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 makeup class to book'), findsOneWidget);
     expect(find.text('Book'), findsOneWidget);
+  });
+
+  testWidgets('parent deletes the account only after typing DELETE', (tester) async {
+    await signIn(tester, 'I am a Parent', 'Parent');
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Delete account'), 200);
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'delete');
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not deleted'), findsOneWidget);
+    expect(find.text('Account'), findsOneWidget); // still signed in
+
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'DELETE');
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
+    await tester.pumpAndSettle();
+    expect(find.text('I am a Parent'), findsOneWidget); // back at the start
   });
 }

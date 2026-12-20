@@ -691,23 +691,63 @@ do $$ begin
 end $$;
 
 reset role;
+-- Coordinators manage staff but cannot change pay.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$ begin
+  begin
+    update public.staff_profiles set pay_rate_cents = 99999 where user_id = '00000000-0000-0000-0000-000000000022';
+    raise exception 'FAIL: coordinator changed pay';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.set_staff_pay('00000000-0000-0000-0000-000000000022', 'monthly', 99999);
+    raise exception 'FAIL: coordinator set pay';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', true);  -- Admin
 do $$
-declare v_month date := date_trunc('month', now())::date;
+declare v_month date := date_trunc('month', now())::date; v_adj uuid;
 begin
   perform public.build_payroll(v_month);
   -- Teacher 2 was present in the live class (d5) this month: 1 class x 5.00
   assert (select classes_taken from public.payroll_sheet where full_name = 'Teacher 2' and month = v_month) = 1, 'teacher 2 classes';
   assert (select amount_cents from public.payroll_sheet where full_name = 'Teacher 2' and month = v_month) = 500, 'per-class pay';
-  -- QC 2 was absent there with no makeup: 100.00 less 100.00 / 220 = 99.55
+  -- QC 2 was absent there with no makeup: 100.00 less 100.00 / 220 = 99.55 (academy default)
   assert (select absences from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 1, 'QC 2 absence';
   assert (select amount_cents from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 9955, 'monthly pay less absences';
-  perform public.build_payroll(v_month);   -- rebuild while draft is fine
+
+  -- Per-person rule: QC 2's absences are deducted as salary / 20.
+  perform public.set_staff_pay('00000000-0000-0000-0000-000000000022', 'monthly', 10000, 20, null);
+  perform public.build_payroll(v_month);
+  assert (select amount_cents from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 9500, 'own divisor';
+  -- Or a fixed amount per absence.
+  perform public.set_staff_pay('00000000-0000-0000-0000-000000000022', 'monthly', 10000, null, 300);
+  -- And a one-off bonus for the month, kept across rebuilds.
+  v_adj := public.add_pay_adjustment(v_month, '00000000-0000-0000-0000-000000000022', 1500, 'Covered extra classes');
+  perform public.build_payroll(v_month);
+  assert (select amount_cents from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 11200, 'fixed deduction plus bonus';
+  assert (select (base_cents, deduction_cents, adjustment_cents) from public.payroll_sheet
+           where full_name = 'QC 2' and month = v_month) = (10000, 300, 1500), 'breakdown shown';
+  perform public.remove_pay_adjustment(v_adj);
+  perform public.build_payroll(v_month);
+  assert (select amount_cents from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 9700, 'bonus removed';
+  v_adj := public.add_pay_adjustment(v_month, '00000000-0000-0000-0000-000000000022', 200, 'Eid gift');
+  perform public.build_payroll(v_month);
+
   perform public.approve_payroll(v_month);
   begin
     perform public.build_payroll(v_month);
     raise exception 'FAIL: rebuilt an approved payroll';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.add_pay_adjustment(v_month, '00000000-0000-0000-0000-000000000022', 100, 'Too late');
+    raise exception 'FAIL: adjusted an approved month';
   exception when invalid_parameter_value then null;
   end;
 end $$;
@@ -724,6 +764,74 @@ do $$ begin
     raise exception 'FAIL: teacher opened the dashboard';
   exception when insufficient_privilege then null;
   end;
+end $$;
+
+-- ---------------------------------------------------------------- notifications and privacy
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
+select '00000000-0000-0000-0000-0000000000d6', e.id, e.team_id, now() + interval '12 minutes', now() + interval '42 minutes'
+from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
+do $$ begin
+  perform public.queue_class_reminders();
+  assert (select count(*) from public.notifications where kind = 'class_reminder'
+           and data ->> 'session_id' = '00000000-0000-0000-0000-0000000000d6') = 3, 'family, teacher and QC reminded';
+  assert public.queue_class_reminders() = 0, 'reminded once only';
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  perform public.register_device('fcm-token-parent-d-0000000000000000', 'android');
+  assert (select count(*) from public.device_tokens) = 1, 'own token saved';
+  assert (select count(*) from public.notifications where kind = 'class_reminder') = 1, 'parent sees only their reminder';
+  perform public.mark_all_notifications_read();
+  assert (select count(*) from public.notifications where read_at is null) = 0, 'all read';
+  assert jsonb_array_length(public.export_my_data() -> 'learners') >= 1, 'export has learners';
+  assert (public.export_my_data() -> 'learners') @> '[{"full_name": "Zara"}]', 'export has Zara';
+  begin
+    perform * from public.claim_pushes(10);
+    raise exception 'FAIL: parent claimed pushes';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.erase_parent('00000000-0000-0000-0000-00000000000a');
+    raise exception 'FAIL: parent erased another family';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Same phone, another account signs in: the token moves.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);  -- Parent A
+do $$ begin
+  perform public.register_device('fcm-token-parent-d-0000000000000000', 'android');
+  assert (select count(*) from public.device_tokens) = 1, 'token now belongs to parent A';
+  assert (public.export_my_data() -> 'learners') @> '[{"full_name": "Aisha"}]', 'parent A exports their own';
+  assert not (public.export_my_data() -> 'learners') @> '[{"full_name": "Zara"}]', 'and not parent D''s';
+end $$;
+
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+do $$
+declare v_rows int;
+begin
+  update public.device_tokens set user_id = '00000000-0000-0000-0000-00000000000d';
+  select count(*) into v_rows from public.claim_pushes(500) where token = 'fcm-token-parent-d-0000000000000000';
+  assert v_rows >= 1, 'parent D''s reminder goes to the phone';
+  assert (select count(*) from public.claim_pushes(500)) = 0, 'each notice is pushed once';
+  perform public.drop_device_token('fcm-token-parent-d-0000000000000000');
+  begin
+    perform public.erase_parent('00000000-0000-0000-0000-000000000021');
+    raise exception 'FAIL: erased a teacher';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.erase_parent('00000000-0000-0000-0000-00000000000d');
+  assert not exists (select 1 from public.families where parent_id = '00000000-0000-0000-0000-00000000000d'), 'family erased';
+  assert not exists (select 1 from public.students where full_name = 'Zara'), 'learners erased';
+  delete from auth.users where id = '00000000-0000-0000-0000-00000000000d';
+  assert not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-00000000000d'), 'login and profile gone';
 end $$;
 
 reset role;

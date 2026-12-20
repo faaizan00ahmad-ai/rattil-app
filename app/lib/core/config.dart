@@ -11,4 +11,16 @@ class AppConfig {
 
   static bool get hasBackend =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+
+  // Push notifications (Firebase Cloud Messaging). From Firebase console →
+  // Project settings → Your apps → the Android app. These identify the app;
+  // they are not secrets. Leave them out and the app runs without push.
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
+  static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+  static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+
+  static bool get hasPush =>
+      hasBackend && firebaseApiKey.isNotEmpty && firebaseAppId.isNotEmpty &&
+      firebaseSenderId.isNotEmpty && firebaseProjectId.isNotEmpty;
 }

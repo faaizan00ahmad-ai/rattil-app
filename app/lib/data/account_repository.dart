@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -103,10 +105,26 @@ abstract class AccountRepository {
   Future<void> handleRequest(String id, String status, String resolution);
   Future<List<MakeupCredit>> openCredits();
   Future<void> bookMakeup(String creditId, DateTime startsAt);
+
+  /// Everything held about this family, as readable JSON.
+  Future<String> exportMyData();
+
+  /// Cancels billing and erases the family and the login. Cannot be undone.
+  Future<void> deleteAccount();
 }
 
 class SupabaseAccountRepository implements AccountRepository {
   SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  Future<String> exportMyData() async =>
+      const JsonEncoder.withIndent('  ').convert(await _db.rpc('export_my_data'));
+
+  @override
+  Future<void> deleteAccount() async {
+    final res = await _db.functions.invoke('delete-account', method: HttpMethod.post, body: {'confirm': 'DELETE'});
+    if ((res.data as Map?)?['deleted'] != true) throw StateError('The account was not deleted. Please try again.');
+  }
 
   @override
   Future<List<MyLearner>> learners() async =>
@@ -164,6 +182,15 @@ class SupabaseAccountRepository implements AccountRepository {
 
 /// In-memory version for demo mode. Mirrors the server's rules.
 class DemoAccountRepository implements AccountRepository {
+  @override
+  Future<String> exportMyData() async => const JsonEncoder.withIndent('  ').convert({
+        'note': 'Demo mode: sample data only',
+        'learners': [for (final l in _learners) {'full_name': l.fullName, 'course': l.course, 'status': l.status}],
+      });
+
+  @override
+  Future<void> deleteAccount() async {}
+
   final _learners = <MyLearner>[
     MyLearner(studentId: 'demo-Aisha', enrollmentId: 'demo-en-a', fullName: 'Aisha', course: 'noorani_qaida',
         status: 'active', nextSlotStart: nextWeekdayUtc(16, 0), timeChangesLeft: 2),

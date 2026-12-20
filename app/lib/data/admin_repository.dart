@@ -4,7 +4,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/session.dart';
 
 class StaffMember {
-  const StaffMember({required this.id, required this.name, required this.role, required this.gender, this.teamName, this.payType, this.payRateCents});
+  const StaffMember({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.gender,
+    this.teamName,
+    this.payType,
+    this.payRateCents,
+    this.classesPerMonth,
+    this.absenceDeductionCents,
+  });
   final String id;
   final String name;
   final String role;
@@ -12,6 +22,64 @@ class StaffMember {
   final String? teamName;
   final String? payType;
   final int? payRateCents;
+
+  /// Monthly pay: an absence not made up deducts salary / this (null = academy default).
+  final int? classesPerMonth;
+
+  /// Monthly pay: fixed deduction per absence; overrides [classesPerMonth].
+  final int? absenceDeductionCents;
+
+  bool get isPaidStaff => role == 'teacher' || role == 'qc';
+
+  StaffMember withPay(StaffPay p) => StaffMember(
+        id: id,
+        name: name,
+        role: role,
+        gender: gender,
+        teamName: teamName,
+        payType: p.payType,
+        payRateCents: p.rateCents,
+        classesPerMonth: p.classesPerMonth,
+        absenceDeductionCents: p.absenceDeductionCents,
+      );
+}
+
+/// One person's pay rule, as the admin sets it.
+class StaffPay {
+  const StaffPay({required this.payType, required this.rateCents, this.classesPerMonth, this.absenceDeductionCents});
+  final String payType; // 'monthly' or 'per_class'
+  final int rateCents;
+  final int? classesPerMonth;
+  final int? absenceDeductionCents;
+}
+
+/// A one-off bonus (+) or deduction (-) for a month, with the reason.
+class PayAdjustment {
+  const PayAdjustment({required this.id, required this.staffId, required this.amountCents, required this.note});
+  final String id;
+  final String staffId;
+  final int amountCents;
+  final String note;
+}
+
+/// The payroll rule, the same as `build_payroll` in the database.
+({int base, int deduction, int total}) computePay({
+  required StaffPay pay,
+  required int classesTaken,
+  required int absences,
+  required int makeups,
+  required int adjustmentCents,
+  int defaultClassesPerMonth = 220,
+}) {
+  final base = pay.payType == 'per_class' ? classesTaken * pay.rateCents : pay.rateCents;
+  var deduction = 0;
+  if (pay.payType != 'per_class') {
+    final missed = (absences - makeups).clamp(0, 1 << 30);
+    final each = pay.absenceDeductionCents ?? (pay.rateCents / (pay.classesPerMonth ?? defaultClassesPerMonth)).round();
+    deduction = (missed * each).clamp(0, pay.rateCents);
+  }
+  final total = (base - deduction + adjustmentCents).clamp(0, 1 << 30);
+  return (base: base, deduction: deduction, total: total);
 }
 
 class TeamInfo {
@@ -34,7 +102,15 @@ class PayLine {
     required this.absences,
     required this.makeups,
     required this.amountCents,
+    this.staffId = '',
+    this.baseCents = 0,
+    this.deductionCents = 0,
+    this.adjustmentCents = 0,
   });
+  final String staffId;
+  final int baseCents;
+  final int deductionCents;
+  final int adjustmentCents;
   final DateTime month;
   final String status;
   final String name;
@@ -53,6 +129,10 @@ class PayLine {
         absences: (j['absences'] as num).toInt(),
         makeups: (j['makeups'] as num).toInt(),
         amountCents: (j['amount_cents'] as num).toInt(),
+        staffId: j['staff_id'] as String? ?? '',
+        baseCents: (j['base_cents'] as num?)?.toInt() ?? 0,
+        deductionCents: (j['deduction_cents'] as num?)?.toInt() ?? 0,
+        adjustmentCents: (j['adjustment_cents'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -79,6 +159,10 @@ abstract class AdminRepository {
   Future<void> createTeam(String name, String teacherId, String qcId);
   Future<void> inviteStaff({required String email, required String name, required String role, required String gender, required int payRateCents, required String payType});
   Future<List<PayLine>> payroll(DateTime month);
+  Future<void> setStaffPay(String staffId, StaffPay pay);
+  Future<List<PayAdjustment>> adjustments(DateTime month);
+  Future<void> addAdjustment(DateTime month, String staffId, int amountCents, String note);
+  Future<void> removeAdjustment(String id);
   Future<void> buildPayroll(DateTime month);
   Future<void> approvePayroll(DateTime month);
   Future<List<SettingItem>> settings();
@@ -107,6 +191,8 @@ class SupabaseAdminRepository implements AdminRepository {
             teamName: r['team_name'] as String?,
             payType: r['pay_type'] as String?,
             payRateCents: (r['pay_rate_cents'] as num?)?.toInt(),
+            classesPerMonth: (r['classes_per_month'] as num?)?.toInt(),
+            absenceDeductionCents: (r['absence_deduction_cents'] as num?)?.toInt(),
           ))
       .toList();
 
@@ -146,6 +232,33 @@ class SupabaseAdminRepository implements AdminRepository {
 
   @override
   Future<void> buildPayroll(DateTime month) => _db.rpc('build_payroll', params: {'p_month': _monthIso(month)});
+
+  @override
+  Future<void> setStaffPay(String staffId, StaffPay pay) => _db.rpc('set_staff_pay', params: {
+        'p_user_id': staffId,
+        'p_pay_type': pay.payType,
+        'p_pay_rate_cents': pay.rateCents,
+        'p_classes_per_month': pay.classesPerMonth,
+        'p_absence_deduction_cents': pay.absenceDeductionCents,
+      });
+
+  @override
+  Future<List<PayAdjustment>> adjustments(DateTime month) async =>
+      (await _db.from('payroll_adjustments').select().eq('month', _monthIso(month)).order('created_at'))
+          .map((r) => PayAdjustment(
+                id: r['id'] as String,
+                staffId: r['staff_id'] as String,
+                amountCents: (r['amount_cents'] as num).toInt(),
+                note: r['note'] as String,
+              ))
+          .toList();
+
+  @override
+  Future<void> addAdjustment(DateTime month, String staffId, int amountCents, String note) => _db.rpc('add_pay_adjustment',
+      params: {'p_month': _monthIso(month), 'p_staff_id': staffId, 'p_amount_cents': amountCents, 'p_note': note});
+
+  @override
+  Future<void> removeAdjustment(String id) => _db.rpc('remove_pay_adjustment', params: {'p_id': id});
 
   @override
   Future<void> approvePayroll(DateTime month) => _db.rpc('approve_payroll', params: {'p_month': _monthIso(month)});
@@ -241,31 +354,68 @@ class DemoAdminRepository implements AdminRepository {
     _staff.add(StaffMember(id: 'n${_staff.length}', name: name, role: role, gender: gender, payType: payType, payRateCents: payRateCents));
   }
 
+  // Sample attendance this month: Usman missed 2 classes and made up 1.
+  static const _activity = {'t1': (88, 0, 1), 't2': (88, 0, 1), 'q1': (86, 2, 1), 'q2': (88, 0, 1), 't3': (0, 0, 0), 'q3': (0, 0, 0)};
+  final _adjustments = <PayAdjustment>[];
+  List<PayLine> _lines = const [];
+
   @override
-  Future<List<PayLine>> payroll(DateTime month) async => _payrollStatus == 'none'
-      ? const []
-      : [
-          for (final s in _staff.where((s) => s.role == 'teacher' || s.role == 'qc'))
-            PayLine(
-              month: DateTime(month.year, month.month),
-              status: _payrollStatus,
-              name: s.name,
-              role: s.role,
-              classesTaken: s.teamName == null ? 0 : 88,
-              absences: s.name == 'Usman' ? 2 : 0,
-              makeups: 1,
-              amountCents: s.teamName == null ? 0 : (s.name == 'Usman' ? 24886 : 25000),
-            ),
-        ];
+  Future<List<PayLine>> payroll(DateTime month) async => List.of(_lines);
 
   @override
   Future<void> buildPayroll(DateTime month) async {
     if (_payrollStatus == 'approved') throw StateError('Payroll for this month is already approved');
     _payrollStatus = 'draft';
+    final classesPerMonth = _settings['payroll_classes_per_month'] as int;
+    _lines = [
+      for (final s in _staff.where((s) => s.isPaidStaff))
+        () {
+          final (taken, absences, makeups) = _activity[s.id] ?? (0, 0, 0);
+          final adj = _adjustments.where((a) => a.staffId == s.id).fold<int>(0, (t, a) => t + a.amountCents);
+          final pay = computePay(
+            pay: StaffPay(payType: s.payType!, rateCents: s.payRateCents!, classesPerMonth: s.classesPerMonth,
+                absenceDeductionCents: s.absenceDeductionCents),
+            classesTaken: taken, absences: absences, makeups: makeups, adjustmentCents: adj,
+            defaultClassesPerMonth: classesPerMonth,
+          );
+          return PayLine(month: DateTime(month.year, month.month), status: 'draft', name: s.name, role: s.role,
+              classesTaken: taken, absences: absences, makeups: makeups, amountCents: pay.total, staffId: s.id,
+              baseCents: pay.base, deductionCents: pay.deduction, adjustmentCents: adj);
+        }(),
+    ];
   }
 
   @override
-  Future<void> approvePayroll(DateTime month) async => _payrollStatus = 'approved';
+  Future<void> setStaffPay(String staffId, StaffPay pay) async {
+    final i = _staff.indexWhere((s) => s.id == staffId);
+    _staff[i] = _staff[i].withPay(pay);
+  }
+
+  @override
+  Future<List<PayAdjustment>> adjustments(DateTime month) async => List.of(_adjustments);
+
+  @override
+  Future<void> addAdjustment(DateTime month, String staffId, int amountCents, String note) async {
+    if (_payrollStatus == 'approved') throw StateError('Payroll for this month is already approved');
+    _adjustments.add(PayAdjustment(id: 'a${_adjustments.length}', staffId: staffId, amountCents: amountCents, note: note));
+  }
+
+  @override
+  Future<void> removeAdjustment(String id) async {
+    if (_payrollStatus == 'approved') throw StateError('Payroll for this month is already approved');
+    _adjustments.removeWhere((a) => a.id == id);
+  }
+
+  @override
+  Future<void> approvePayroll(DateTime month) async {
+    _payrollStatus = 'approved';
+    _lines = [
+      for (final l in _lines)
+        PayLine(month: l.month, status: 'approved', name: l.name, role: l.role, classesTaken: l.classesTaken,
+            absences: l.absences, makeups: l.makeups, amountCents: l.amountCents, staffId: l.staffId,
+            baseCents: l.baseCents, deductionCents: l.deductionCents, adjustmentCents: l.adjustmentCents),
+    ];
+  }
 
   @override
   Future<List<SettingItem>> settings() async => [for (final e in _settings.entries) SettingItem(e.key, e.value)];
@@ -295,6 +445,8 @@ final adminRepositoryProvider = Provider<AdminRepository>((ref) {
 final dashboardProvider = FutureProvider<Map<String, dynamic>>((ref) => ref.watch(adminRepositoryProvider).dashboard());
 final staffProvider = FutureProvider<List<StaffMember>>((ref) => ref.watch(adminRepositoryProvider).staff());
 final teamsProvider = FutureProvider<List<TeamInfo>>((ref) => ref.watch(adminRepositoryProvider).teams());
+final adjustmentsProvider = FutureProvider.family<List<PayAdjustment>, DateTime>(
+    (ref, m) => ref.watch(adminRepositoryProvider).adjustments(m));
 final payrollProvider = FutureProvider.family<List<PayLine>, DateTime>((ref, m) => ref.watch(adminRepositoryProvider).payroll(m));
 final settingsProvider = FutureProvider<List<SettingItem>>((ref) => ref.watch(adminRepositoryProvider).settings());
 final overdueProvider = FutureProvider<List<OverdueFamily>>((ref) => ref.watch(adminRepositoryProvider).overdue());

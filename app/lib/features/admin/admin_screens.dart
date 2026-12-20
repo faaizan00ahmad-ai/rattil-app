@@ -132,10 +132,12 @@ class StaffScreen extends ConsumerWidget {
                 _roleLabel(s.role),
                 s.gender == 'female' ? 'Female' : 'Male',
                 s.teamName ?? 'No team',
+                if (s.isPaidStaff) payRuleText(s),
               ].join(' · ')),
               trailing: s.payRateCents == null
                   ? null
                   : Text('${money(s.payRateCents!, payCurrency)}${s.payType == 'per_class' ? ' / class' : ' / month'}'),
+              onTap: s.isPaidStaff ? () => _editPay(context, ref, s) : null,
             ),
         ]),
       ),
@@ -164,6 +166,19 @@ class StaffScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _editPay(BuildContext context, WidgetRef ref, StaffMember s) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final pay = await showDialog<StaffPay>(context: context, builder: (_) => PayDialog(member: s));
+    if (pay == null) return;
+    try {
+      await ref.read(adminRepositoryProvider).setStaffPay(s.id, pay);
+      ref.invalidate(staffProvider);
+      showMessage(messenger, 'Pay for ${s.name} saved. It applies from the next payroll you build.');
+    } catch (e) {
+      showMessage(messenger, 'Could not save: ${_errorText(e)}');
+    }
+  }
+
   Future<void> _newTeam(BuildContext context, WidgetRef ref, List<StaffMember> people) async {
     final teachers = people.where((s) => s.role == 'teacher').toList();
     final qcs = people.where((s) => s.role == 'qc').toList();
@@ -186,6 +201,135 @@ class StaffScreen extends ConsumerWidget {
       showMessage(messenger, 'Could not create the team: ${_errorText(e)}');
     }
   }
+}
+
+
+/// How absences are deducted from this person's pay, in words.
+String payRuleText(StaffMember s) {
+  if (s.payType == 'per_class') return 'paid per class taken';
+  if (s.absenceDeductionCents != null) return '${money(s.absenceDeductionCents!, payCurrency)} off per missed class';
+  if (s.classesPerMonth != null) return 'missed class = salary ÷ ${s.classesPerMonth}';
+  return 'missed class = salary ÷ academy default';
+}
+
+enum _Deduction { academyDefault, divisor, fixed }
+
+/// Admin sets one person's pay: type, amount and how a missed class is deducted.
+class PayDialog extends StatefulWidget {
+  const PayDialog({super.key, required this.member});
+  final StaffMember member;
+
+  @override
+  State<PayDialog> createState() => _PayDialogState();
+}
+
+class _PayDialogState extends State<PayDialog> {
+  final _form = GlobalKey<FormState>();
+  late var _payType = widget.member.payType ?? 'monthly';
+  late final _rate = TextEditingController(text: ((widget.member.payRateCents ?? 0) / 100).toStringAsFixed(2));
+  late var _deduction = widget.member.absenceDeductionCents != null
+      ? _Deduction.fixed
+      : widget.member.classesPerMonth != null
+          ? _Deduction.divisor
+          : _Deduction.academyDefault;
+  late final _divisor = TextEditingController(text: '${widget.member.classesPerMonth ?? 220}');
+  late final _fixed = TextEditingController(
+      text: widget.member.absenceDeductionCents == null ? '' : (widget.member.absenceDeductionCents! / 100).toStringAsFixed(2));
+
+  @override
+  void dispose() {
+    _rate.dispose();
+    _divisor.dispose();
+    _fixed.dispose();
+    super.dispose();
+  }
+
+  static int? _cents(String v) {
+    final d = double.tryParse(v.trim());
+    return d == null || d < 0 ? null : (d * 100).round();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Pay for ${widget.member.name}'),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'monthly', label: Text('Monthly')),
+                  ButtonSegment(value: 'per_class', label: Text('Per class')),
+                ],
+                selected: {_payType},
+                onSelectionChanged: (v) => setState(() => _payType = v.first),
+              ),
+              TextFormField(
+                controller: _rate,
+                decoration: InputDecoration(
+                  labelText: _payType == 'monthly' ? 'Monthly salary' : 'Pay per class taken',
+                  prefixText: r'$',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                validator: (v) => _cents(v ?? '') == null ? 'Enter an amount' : null,
+              ),
+              if (_payType == 'monthly') ...[
+                const SizedBox(height: 12),
+                const Text('A missed class that is not made up deducts:'),
+                RadioGroup<_Deduction>(
+                  groupValue: _deduction,
+                  onChanged: (v) => setState(() => _deduction = v!),
+                  child: Column(children: [
+                    const RadioListTile(value: _Deduction.academyDefault, title: Text('Academy default (Settings)'), dense: true),
+                    const RadioListTile(value: _Deduction.divisor, title: Text('Salary ÷ number of classes'), dense: true),
+                    if (_deduction == _Deduction.divisor)
+                      TextFormField(
+                        controller: _divisor,
+                        decoration: const InputDecoration(labelText: 'Classes per month'),
+                        keyboardType: TextInputType.number,
+                        validator: (v) {
+                          final n = int.tryParse((v ?? '').trim());
+                          return n == null || n < 1 || n > 1000 ? 'Enter 1 to 1000' : null;
+                        },
+                      ),
+                    const RadioListTile(value: _Deduction.fixed, title: Text('A fixed amount'), dense: true),
+                    if (_deduction == _Deduction.fixed)
+                      TextFormField(
+                        controller: _fixed,
+                        decoration: const InputDecoration(labelText: 'Per missed class', prefixText: r'$'),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) => _cents(v ?? '') == null ? 'Enter an amount (0 for no deduction)' : null,
+                      ),
+                  ]),
+                ),
+              ] else
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Only classes taken are paid, so nothing else is deducted.'),
+                ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (!_form.currentState!.validate()) return;
+              final monthly = _payType == 'monthly';
+              Navigator.pop(
+                context,
+                StaffPay(
+                  payType: _payType,
+                  rateCents: _cents(_rate.text)!,
+                  classesPerMonth: monthly && _deduction == _Deduction.divisor ? int.parse(_divisor.text.trim()) : null,
+                  absenceDeductionCents: monthly && _deduction == _Deduction.fixed ? _cents(_fixed.text) : null,
+                ),
+              );
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      );
 }
 
 class _Invite {
@@ -401,8 +545,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               for (final l in items)
                 ListTile(
                   title: Text(l.name),
-                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${l.classesTaken} classes · ${l.absences} absences · ${l.makeups} makeups'),
+                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${l.classesTaken} classes · ${l.absences} absences · ${l.makeups} makeups'
+                      '${l.adjustmentCents == 0 ? '' : ' · adjusted ${l.adjustmentCents > 0 ? '+' : '−'}${money(l.adjustmentCents.abs(), payCurrency)}'}'),
                   trailing: Text(money(l.amountCents, payCurrency)),
+                  onTap: () => _details(l, status),
                 ),
             ]);
           },
@@ -424,6 +570,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _details(PayLine line, String status) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => PayLineSheet(line: line, month: _month, editable: status != 'approved'),
+      );
 
   Future<void> _build() => _run(() => ref.read(adminRepositoryProvider).buildPayroll(_month), 'Payroll built. Check it, then approve.');
 
@@ -449,10 +601,106 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 }
 
+
+/// One person's pay for the month: how it was worked out, and bonuses or
+/// deductions the admin added. Adding one rebuilds the draft payroll.
+class PayLineSheet extends ConsumerWidget {
+  const PayLineSheet({super.key, required this.line, required this.month, required this.editable});
+  final PayLine line;
+  final DateTime month;
+  final bool editable;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final adjustments = ref.watch(adjustmentsProvider(month));
+    final current = ref.watch(payrollProvider(month)).value?.where((l) => l.staffId == line.staffId).firstOrNull ?? line;
+    String m(int c) => money(c, payCurrency);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(current.name, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          _row('Salary or classes', m(current.baseCents)),
+          if (current.deductionCents > 0) _row('Missed classes not made up', '−${m(current.deductionCents)}'),
+          ...adjustments.maybeWhen(
+            data: (list) => [
+              for (final a in list.where((a) => a.staffId == current.staffId))
+                Row(children: [
+                  Expanded(child: Text(a.note)),
+                  Text(a.amountCents > 0 ? '+${m(a.amountCents)}' : '−${m(-a.amountCents)}'),
+                  if (editable)
+                    IconButton(
+                      tooltip: 'Remove',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => _change(ScaffoldMessenger.of(context), ref, () => ref.read(adminRepositoryProvider).removeAdjustment(a.id)),
+                    ),
+                ]),
+            ],
+            orElse: () => const [LinearProgressIndicator()],
+          ),
+          const Divider(),
+          _row('Total', m(current.amountCents), bold: true),
+          const SizedBox(height: 8),
+          if (editable)
+            Wrap(spacing: 8, children: [
+              FilledButton.tonalIcon(onPressed: () => _add(context, ref, 1), icon: const Icon(Icons.add), label: const Text('Bonus')),
+              OutlinedButton.icon(onPressed: () => _add(context, ref, -1), icon: const Icon(Icons.remove), label: const Text('Deduction')),
+            ])
+          else
+            const Text('This month is approved, so it cannot be changed.'),
+        ]),
+      ),
+    );
+  }
+
+  Widget _row(String label, String value, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(child: Text(label, style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null)),
+          Text(value, style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null),
+        ]),
+      );
+
+  Future<void> _add(BuildContext context, WidgetRef ref, int sign) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final amount = await showTextDialog<bool>(context,
+        title: sign > 0 ? 'Bonus for ${line.name}' : 'Deduction for ${line.name}',
+        label: r'Amount in $',
+        actions: const [('Next', true)]);
+    if (amount == null || !context.mounted) return;
+    final value = double.tryParse(amount.$2.trim());
+    if (value == null || value <= 0) {
+      showMessage(messenger, 'Enter an amount above 0.');
+      return;
+    }
+    final note = await showTextDialog<bool>(context,
+        title: 'Reason', hint: sign > 0 ? 'e.g. Covered extra classes' : 'e.g. Late without notice', actions: const [('Save', true)]);
+    if (note == null) return;
+    if (note.$2.trim().length < 2) {
+      showMessage(messenger, 'Write a short reason, so the staff member can see why.');
+      return;
+    }
+    await _change(messenger, ref,
+        () => ref.read(adminRepositoryProvider).addAdjustment(month, line.staffId, sign * (value * 100).round(), note.$2.trim()));
+  }
+
+  Future<void> _change(ScaffoldMessengerState messenger, WidgetRef ref, Future<void> Function() action) async {
+    try {
+      await action();
+      await ref.read(adminRepositoryProvider).buildPayroll(month);
+      ref.invalidate(adjustmentsProvider(month));
+      ref.invalidate(payrollProvider(month));
+    } catch (e) {
+      showMessage(messenger, _errorText(e));
+    }
+  }
+}
+
 String payrollCsv(List<PayLine> items) {
   String q(String s) => s.contains(RegExp('[",\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
   return [
-    'month,name,role,classes_taken,absences,makeups,amount_usd,status',
+    'month,name,role,classes_taken,absences,makeups,base_usd,deduction_usd,adjustment_usd,amount_usd,status',
     for (final l in items)
       [
         DateFormat('yyyy-MM').format(l.month),
@@ -461,6 +709,9 @@ String payrollCsv(List<PayLine> items) {
         l.classesTaken,
         l.absences,
         l.makeups,
+        (l.baseCents / 100).toStringAsFixed(2),
+        (l.deductionCents / 100).toStringAsFixed(2),
+        (l.adjustmentCents / 100).toStringAsFixed(2),
         (l.amountCents / 100).toStringAsFixed(2),
         l.status,
       ].join(','),
