@@ -96,11 +96,11 @@ Done:
 - Phase 2, allotment and timetable: Coordinator queue with team suggestions (right genders, free slot, capacity, siblings first), `confirm_allotment` writes the Monday to Friday pattern and creates the classes with the first one as the assessment, `generate_sessions` runs monthly, Timetable tab for parents, Teachers and QCs. Class times stay at the same local time for families through daylight saving.
 - Phase 3, class day: Teacher lesson log, QC attendance and daily report (`send_daily_report` closes the class and notifies the parent), parent Reports tab with unread markers, Teacher and QC Students tab with the latest lesson, `build_monthly_reports` on the 1st of each month.
 - Phase 4, requests: parent Account tab to change class time (twice a month, same team first), cancel a class (12+ hours' notice gives a makeup credit, up to 2 a month; later counts as taken) and raise complaints; QC Complaints inbox; Coordinator books makeups.
+- Phase 5, chat: one live thread per learner between the family and the learner's Teacher and QC (Supabase Realtime), unread counts, offline copy in SQLite. Phone numbers and emails are removed from messages by the database.
 
 ## Next steps
 
-1. In-app chat (Supabase Realtime).
-2. Stripe Checkout and webhooks (Edge Functions) to activate subscriptions.
-3. LiveKit video rooms, with attendance from join and leave events.
-4. Admin dashboard, staff and teams, payroll.
-5. Push reminders and store release.
+1. Stripe Checkout and webhooks (Edge Functions) to activate subscriptions.
+2. LiveKit video rooms, with attendance from join and leave events.
+3. Admin dashboard, staff and teams, payroll.
+4. Push reminders and store release.

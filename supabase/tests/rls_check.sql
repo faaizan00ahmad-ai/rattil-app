@@ -488,6 +488,51 @@ begin
   end;
 end $$;
 
+-- ---------------------------------------------------------------- chat (Zara: Parent D, Team 2)
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+do $$
+declare v_thread uuid := public.open_chat((select id from public.students where full_name = 'Zara'));
+begin
+  assert public.open_chat((select id from public.students where full_name = 'Zara')) = v_thread, 'one thread per learner';
+  insert into public.chat_messages (thread_id, sender_id, body)
+  values (v_thread, auth.uid(), 'Call me on +44 7700 900123 or mum@example.com please');
+  assert (select body from public.chat_messages order by created_at desc limit 1)
+         = 'Call me on [contact details removed] or [contact details removed] please', 'contact details removed';
+  assert (select count(*) from public.chat_participants(v_thread)) = 3, 'parent, teacher and QC in the thread';
+  begin
+    insert into public.chat_messages (thread_id, sender_id, body) values (v_thread, '00000000-0000-0000-0000-000000000021', 'spoof');
+    raise exception 'FAIL: sent as someone else';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);  -- QC 2
+do $$
+declare v_thread uuid := (select thread_id from public.chat_inbox where student_name = 'Zara');
+begin
+  assert (select unread from public.chat_inbox where student_name = 'Zara') = 1, 'QC has one unread';
+  assert (select count(*) from public.notifications where kind = 'chat') = 1, 'QC notified';
+  perform public.mark_chat_read(v_thread);
+  assert (select unread from public.chat_inbox where student_name = 'Zara') = 0, 'marked read';
+  insert into public.chat_messages (thread_id, sender_id, body) values (v_thread, auth.uid(), 'Wa alaikum salam, noted.');
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
+do $$ begin
+  assert (select count(*) from public.chat_messages) = 0, 'other teams cannot read the chat';
+  begin
+    perform public.open_chat((select id from public.students where full_name = 'Zara'));
+    raise exception 'FAIL: teacher opened a chat for another team''s learner';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
 reset role;
 select 'ALL ACCESS CHECKS PASSED' as result;
 rollback;

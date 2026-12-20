@@ -1,0 +1,182 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show InsertMode, OrderingTerm;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/session.dart';
+import 'local/app_database.dart';
+import 'local/database_provider.dart';
+
+class ChatInboxItem {
+  const ChatInboxItem({required this.studentId, required this.studentName, this.threadId, this.lastBody, this.lastAt, this.unread = 0});
+  final String studentId;
+  final String studentName;
+  final String? threadId;
+  final String? lastBody;
+  final DateTime? lastAt;
+  final int unread;
+}
+
+class ChatMessage {
+  const ChatMessage({required this.id, required this.senderId, required this.senderName, required this.body, required this.createdAt});
+  final String id;
+  final String senderId;
+  final String senderName;
+  final String body;
+  final DateTime createdAt;
+}
+
+/// Same rule as the server's chat trigger: contact details never travel
+/// through chat. Used in demo mode; the server applies it for real.
+String scrubContactDetails(String body) => body
+    .replaceAll(RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'), '[contact details removed]')
+    .replaceAll(RegExp(r'\+?\d[\d\s().-]{7,}\d'), '[contact details removed]');
+
+abstract class ChatRepository {
+  Future<List<ChatInboxItem>> inbox();
+  Future<String> openChat(String studentId);
+
+  /// Messages oldest first, updating live.
+  Stream<List<ChatMessage>> messages(String threadId);
+  Future<void> send(String threadId, String body);
+  Future<void> markRead(String threadId);
+}
+
+class SupabaseChatRepository implements ChatRepository {
+  SupabaseChatRepository(this._local, this._me);
+  final AppDatabase _local;
+  final String _me;
+  SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  Future<List<ChatInboxItem>> inbox() async {
+    final rows = await _db.from('chat_inbox').select().order('last_at', ascending: false, nullsFirst: false);
+    return rows
+        .map((r) => ChatInboxItem(
+              studentId: r['student_id'] as String,
+              studentName: r['student_name'] as String,
+              threadId: r['thread_id'] as String?,
+              lastBody: r['last_body'] as String?,
+              lastAt: r['last_at'] == null ? null : DateTime.parse(r['last_at'] as String),
+              unread: (r['unread'] as num?)?.toInt() ?? 0,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<String> openChat(String studentId) async =>
+      await _db.rpc('open_chat', params: {'p_student_id': studentId}) as String;
+
+  @override
+  Stream<List<ChatMessage>> messages(String threadId) async* {
+    // Offline copy first, so the conversation shows at once.
+    final cached = await (_local.select(_local.cachedMessages)
+          ..where((m) => m.threadId.equals(threadId))
+          ..orderBy([(m) => OrderingTerm.asc(m.createdAt)]))
+        .get();
+    if (cached.isNotEmpty) {
+      yield [
+        for (final m in cached)
+          ChatMessage(id: m.id, senderId: '', senderName: m.senderName, body: m.body, createdAt: m.createdAt),
+      ];
+    }
+
+    final people = await _db.rpc('chat_participants', params: {'p_thread_id': threadId}) as List;
+    final names = {for (final p in people.cast<Map<String, dynamic>>()) p['user_id'] as String: p['full_name'] as String};
+
+    yield* _db
+        .from('chat_messages')
+        .stream(primaryKey: ['id'])
+        .eq('thread_id', threadId)
+        .order('created_at')
+        .asyncMap((rows) async {
+          final list = [
+            for (final r in rows)
+              ChatMessage(
+                id: r['id'] as String,
+                senderId: r['sender_id'] as String,
+                senderName: r['sender_id'] == _me ? 'You' : names[r['sender_id']] ?? 'Academy',
+                body: r['body'] as String,
+                createdAt: DateTime.parse(r['created_at'] as String),
+              ),
+          ];
+          await _local.batch((b) => b.insertAll(
+                _local.cachedMessages,
+                [
+                  for (final m in list)
+                    CachedMessagesCompanion.insert(
+                        id: m.id, threadId: threadId, senderName: m.senderName, body: m.body, createdAt: m.createdAt),
+                ],
+                mode: InsertMode.insertOrReplace,
+              ));
+          return list;
+        });
+  }
+
+  @override
+  Future<void> send(String threadId, String body) =>
+      _db.from('chat_messages').insert({'thread_id': threadId, 'sender_id': _me, 'body': body});
+
+  @override
+  Future<void> markRead(String threadId) => _db.rpc('mark_chat_read', params: {'p_thread_id': threadId});
+}
+
+/// In-memory chat for demo mode.
+class DemoChatRepository implements ChatRepository {
+  final _threads = <String, List<ChatMessage>>{
+    'demo-thread-Aisha': [
+      ChatMessage(id: 'm1', senderId: 'qc', senderName: 'Sana (QC)', body: 'Assalamu alaikum! Aisha did very well today. Please help her revise page 15.',
+          createdAt: DateTime.now().subtract(const Duration(hours: 20))),
+    ],
+  };
+  final _controllers = <String, StreamController<List<ChatMessage>>>{};
+
+  @override
+  Future<List<ChatInboxItem>> inbox() async => [
+        for (final name in const ['Aisha', 'Maryam', 'Yusuf'])
+          ChatInboxItem(
+            studentId: 'demo-$name',
+            studentName: name,
+            threadId: _threads.containsKey('demo-thread-$name') ? 'demo-thread-$name' : null,
+            lastBody: _threads['demo-thread-$name']?.last.body,
+            lastAt: _threads['demo-thread-$name']?.last.createdAt,
+            unread: name == 'Aisha' ? 1 : 0,
+          ),
+      ];
+
+  @override
+  Future<String> openChat(String studentId) async {
+    final id = 'demo-thread-${studentId.replaceFirst('demo-', '')}';
+    _threads.putIfAbsent(id, () => []);
+    return id;
+  }
+
+  StreamController<List<ChatMessage>> _controller(String threadId) =>
+      _controllers.putIfAbsent(threadId, () => StreamController<List<ChatMessage>>.broadcast());
+
+  @override
+  Stream<List<ChatMessage>> messages(String threadId) async* {
+    yield List.of(_threads[threadId] ?? const []);
+    yield* _controller(threadId).stream;
+  }
+
+  @override
+  Future<void> send(String threadId, String body) async {
+    final list = _threads.putIfAbsent(threadId, () => []);
+    list.add(ChatMessage(
+        id: 'm${list.length + 100}', senderId: 'me', senderName: 'You', body: scrubContactDetails(body), createdAt: DateTime.now()));
+    _controller(threadId).add(List.of(list));
+  }
+
+  @override
+  Future<void> markRead(String threadId) async {}
+}
+
+final chatRepositoryProvider = Provider<ChatRepository>((ref) {
+  final user = ref.watch(sessionProvider);
+  if (user == null || user.demo) return DemoChatRepository();
+  return SupabaseChatRepository(ref.watch(appDatabaseProvider), user.id);
+});
+
+final chatInboxProvider = FutureProvider<List<ChatInboxItem>>((ref) => ref.watch(chatRepositoryProvider).inbox());
