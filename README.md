@@ -59,7 +59,7 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
    ```bash
    supabase link --project-ref <your-project-ref>
    supabase db push                 # creates every table, rule and job
-   supabase functions deploy        # Stripe checkout, webhook and portal
+   supabase functions deploy        # Stripe, LiveKit and staff invites
    ```
    Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** extension (Database → Extensions) before `db push`, so the monthly and daily jobs are scheduled.
 3. Run the app against it:
@@ -112,8 +112,8 @@ Done:
 - Phase 5, chat: one live thread per learner between the family and the learner's Teacher and QC (Supabase Realtime), unread counts, offline copy in SQLite. Phone numbers and emails are removed from messages by the database.
 - Phase 6, payments: prices computed by the database (`quote_family`), Stripe Checkout and customer portal via Edge Functions, a signed webhook that records payments, gives 5 days' grace on a failed payment, pauses classes after that and resumes them when payment clears. No timetable before the first payment. Parent Billing card in Account.
 - Phase 7, video: LiveKit class rooms inside the app (Join on the Today tab for parents, Teachers and QCs). The server hands out a room ticket only to the class's family and team, from 10 minutes before the start; office staff can watch hidden. Attendance is recorded from LiveKit's join and leave events (late after 15 minutes, absent after 20), and a QC's own marks are never overwritten.
+- Phase 8, admin and payroll: Admin dashboard (learners, classes today, 30-day attendance, overdue, complaints, revenue, free slots per shift), Staff tab (directory, teams, invite staff by email through the `invite-staff` function, new team), Payroll tab (`build_payroll` from attendance, rebuild until approved, approve, copy as CSV), Settings tab for class rules. Teachers and QCs see their own pay; Coordinators get Slots and Overdue tabs. Pay is in US dollars: monthly salary less 1/220 of it for each absence that was not made up (`payroll_classes_per_month`); learner no-shows are still paid.
 
 ## Next steps
 
-1. Admin dashboard, staff and teams, payroll.
-2. Push reminders, recording add-on (LiveKit Egress) and store release.
+1. Push reminders, recording add-on (LiveKit Egress) and store release.

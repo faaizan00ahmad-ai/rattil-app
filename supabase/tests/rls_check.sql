@@ -12,15 +12,17 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000021', 't2@test', '{"full_name":"Teacher 2"}'),
   ('00000000-0000-0000-0000-000000000022', 'q2@test', '{"full_name":"QC 2"}'),
   ('00000000-0000-0000-0000-0000000000c0', 'coord@test', '{"full_name":"Coord"}'),
-  ('00000000-0000-0000-0000-00000000000d', 'parent.d@test', '{"full_name":"Parent D"}');
+  ('00000000-0000-0000-0000-00000000000d', 'parent.d@test', '{"full_name":"Parent D"}'),
+  ('00000000-0000-0000-0000-0000000000ad', 'admin@test', '{"full_name":"Admin"}');
 
 do $$ begin
-  assert (select count(*) from public.profiles where role = 'parent') = 8, 'sign-up trigger makes every new user a parent';
+  assert (select count(*) from public.profiles where role = 'parent') = 9, 'sign-up trigger makes every new user a parent';
 end $$;
 
 update public.profiles set role = 'teacher' where id in ('00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000021');
 update public.profiles set role = 'qc' where id in ('00000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000022');
 update public.profiles set role = 'coordinator' where id = '00000000-0000-0000-0000-0000000000c0';
+update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000ad';
 
 insert into public.private_contacts (user_id, phone) values
   ('00000000-0000-0000-0000-00000000000a', '+44 7000 000001');
@@ -666,6 +668,62 @@ do $$ begin
   perform public.mark_no_shows();
   assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'qc') = 'absent', 'QC no-show';
   assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student') = 'late', 'existing mark kept';
+end $$;
+
+-- ---------------------------------------------------------------- admin and payroll
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+update public.staff_profiles set pay_type = 'per_class', pay_rate_cents = 500 where user_id = '00000000-0000-0000-0000-000000000021';
+update public.staff_profiles set pay_type = 'monthly', pay_rate_cents = 10000 where user_id = '00000000-0000-0000-0000-000000000022';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$ begin
+  assert (public.admin_dashboard() ->> 'active_learners')::int >= 2, 'dashboard counts learners';
+  assert jsonb_array_length(public.admin_dashboard() -> 'free_capacity') >= 1, 'capacity per shift and gender';
+  assert (select count(*) from public.staff_directory) = 4, 'office sees staff directory';
+  assert (select learners from public.team_overview where name = 'Team 2') >= 1, 'team load';
+  begin
+    perform public.build_payroll(now()::date);
+    raise exception 'FAIL: coordinator built payroll';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', true);  -- Admin
+do $$
+declare v_month date := date_trunc('month', now())::date;
+begin
+  perform public.build_payroll(v_month);
+  -- Teacher 2 was present in the live class (d5) this month: 1 class x 5.00
+  assert (select classes_taken from public.payroll_sheet where full_name = 'Teacher 2' and month = v_month) = 1, 'teacher 2 classes';
+  assert (select amount_cents from public.payroll_sheet where full_name = 'Teacher 2' and month = v_month) = 500, 'per-class pay';
+  -- QC 2 was absent there with no makeup: 100.00 less 100.00 / 220 = 99.55
+  assert (select absences from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 1, 'QC 2 absence';
+  assert (select amount_cents from public.payroll_sheet where full_name = 'QC 2' and month = v_month) = 9955, 'monthly pay less absences';
+  perform public.build_payroll(v_month);   -- rebuild while draft is fine
+  perform public.approve_payroll(v_month);
+  begin
+    perform public.build_payroll(v_month);
+    raise exception 'FAIL: rebuilt an approved payroll';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000021', true);  -- Teacher 2
+do $$ begin
+  assert (select count(*) from public.payroll_sheet) = 1, 'staff see only their own pay';
+  assert (select run_status from public.payroll_sheet) = 'approved', 'and its status';
+  assert (select array_agg(full_name) from public.staff_directory) = array['Teacher 2'], 'staff see only themselves in the directory';
+  begin
+    perform public.admin_dashboard();
+    raise exception 'FAIL: teacher opened the dashboard';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 reset role;

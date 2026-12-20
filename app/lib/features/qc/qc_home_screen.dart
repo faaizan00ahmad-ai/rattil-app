@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/chat_screens.dart';
+import '../../shared/my_pay_screen.dart';
 import '../../shared/role_shell.dart';
 import '../class_room/class_room_screen.dart';
 import '../../shared/timetable_list.dart';
@@ -26,6 +27,7 @@ class QcHomeScreen extends StatelessWidget {
           ShellTab(label: 'Reports', icon: Icons.fact_check_outlined, body: ReportsList(forParent: false)),
           ShellTab(label: 'Complaints', icon: Icons.report_outlined, body: RequestInbox(type: 'complaint')),
           ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
+          ShellTab(label: 'Pay', icon: Icons.payments_outlined, body: MyPayScreen()),
         ],
       );
 }

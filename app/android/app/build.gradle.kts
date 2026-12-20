@@ -18,7 +18,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.rattil.rattil"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android needs 37+; compileSdk does not change which devices can install.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
