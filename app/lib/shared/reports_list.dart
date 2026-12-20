@@ -266,6 +266,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             section('To revise', r.mistakes),
             section('Homework', r.homework),
             section('Last homework', _homeworkLabels[r.homeworkStatus]),
+            section('From the Teacher', r.teacherNotes),
             section('From the QC', r.qcNotes),
           ],
         ),

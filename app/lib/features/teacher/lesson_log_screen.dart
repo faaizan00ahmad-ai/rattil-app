@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/class_item.dart';
 import '../../data/reports_repository.dart';
 
-/// Teacher logs what was taught. Opens with any earlier entry for this class.
+/// The Teacher's remarks on a class: what was taught, mistakes, homework
+/// and a note. The QC uses them for the daily report, and the family sees the
+/// note as "From the Teacher". Opens with any earlier entry for this class.
 class LessonLogScreen extends ConsumerStatefulWidget {
   const LessonLogScreen({super.key, required this.item});
   final ClassItem item;
@@ -70,7 +72,7 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
       ref.invalidate(reportProvider(widget.item.id));
       ref.invalidate(studentProgressProvider);
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text('Lesson saved for ${widget.item.studentName}')));
+      messenger.showSnackBar(SnackBar(content: Text('Remarks saved for ${widget.item.studentName}')));
     } catch (e) {
       setState(() => _error = 'Could not save: $e');
     } finally {
@@ -93,7 +95,7 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.item.id));
     return Scaffold(
-      appBar: AppBar(title: Text('Lesson log · ${widget.item.studentName}')),
+      appBar: AppBar(title: Text('Class remarks · ${widget.item.studentName}')),
       body: report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load: $e')),
@@ -110,10 +112,13 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
               ]),
               _field(_mistakes, 'Mistakes to revise', lines: 2),
               _field(_homework, 'Homework', lines: 2),
-              _field(_notes, 'Notes for the QC', lines: 2),
+              _field(_notes, 'Your remarks on today\'s class', hint: 'How the learner did, what to work on', lines: 3),
+              Text('The QC reads these for the daily report, and the family sees your remarks as "From the Teacher".',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
               if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _busy ? null : _save, child: const Text('Save lesson')),
+              FilledButton(onPressed: _busy ? null : _save, child: const Text('Save remarks')),
             ],
           );
         },

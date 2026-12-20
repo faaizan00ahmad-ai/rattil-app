@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/my_pay_screen.dart';
 import '../../shared/role_shell.dart';
-import '../../shared/join_class.dart';
 import '../../shared/timetable_list.dart';
-import '../../shared/today_classes_list.dart';
-import 'lesson_log_screen.dart';
+import 'teacher_today_screen.dart';
 import 'students_screen.dart';
 
+/// The Quran Teacher: accept, join and teach each class, write remarks, see
+/// their learners, chat with families and learners, and see their pay (from
+/// the Admin's payroll).
 class TeacherHomeScreen extends StatelessWidget {
   const TeacherHomeScreen({super.key});
 
@@ -16,16 +17,11 @@ class TeacherHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => const RoleShell(
         title: 'Teacher',
         tabs: [
-          ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(
-            actionLabel: 'Join class',
-            onAction: joinClass,
-            secondaryLabel: 'Log',
-            onSecondary: LessonLogScreen.open,
-          )),
+          ShellTab(label: 'Today', icon: Icons.today, body: TeacherTodayScreen()),
           ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
           ShellTab(label: 'Students', icon: Icons.groups_outlined, body: StudentsScreen()),
           ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
-          ShellTab(label: 'Payroll', icon: Icons.payments_outlined, body: MyPayScreen()),
+          ShellTab(label: 'Pay', icon: Icons.payments_outlined, body: MyPayScreen()),
         ],
       );
 }

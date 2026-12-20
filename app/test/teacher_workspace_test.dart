@@ -1,0 +1,159 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:rattil/app.dart';
+import 'package:rattil/core/roles.dart';
+import 'package:rattil/core/session.dart';
+import 'package:rattil/data/class_item.dart';
+import 'package:rattil/data/class_link_repository.dart';
+import 'package:rattil/data/classes_repository.dart';
+import 'package:rattil/data/local/app_database.dart';
+import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/data/teacher_repository.dart';
+import 'package:rattil/features/qc/attendance_sheet.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+class _Launcher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
+  final opened = <String>[];
+  @override
+  LinkDelegate? get linkDelegate => null;
+  @override
+  Future<bool> canLaunch(String url) async => true;
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    return true;
+  }
+
+  @override
+  Future<bool> supportsMode(PreferredLaunchMode mode) async => true;
+  @override
+  Future<bool> supportsCloseForMode(PreferredLaunchMode mode) async => false;
+}
+
+void main() {
+  late _Launcher launcher;
+  setUp(() {
+    launcher = _Launcher();
+    UrlLauncherPlatform.instance = launcher;
+  });
+
+  // Aisha's class, on now, whatever the time of day.
+  ClassItem aisha() {
+    final now = DateTime.now().toUtc();
+    return ClassItem(
+      id: 'today-Aisha',
+      studentId: 'demo-Aisha',
+      studentName: 'Aisha',
+      course: 'Noorani Qaida',
+      startsAt: now.subtract(const Duration(minutes: 5)),
+      endsAt: now.add(const Duration(minutes: 25)),
+      status: 'scheduled',
+    );
+  }
+
+  Future<void> start(WidgetTester tester, AppUser user, {Size size = const Size(1200, 2600), double ratio = 1}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = ratio;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        initialUserProvider.overrideWithValue(user),
+        todayClassesProvider.overrideWith((ref) async => [aisha()]),
+      ],
+      child: const RattilApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  const teacher = AppUser(id: 'demo-teacher', name: 'Demo Teacher', role: AppRole.teacher, demo: true);
+  const learner = AppUser(id: 'demo-learner', name: 'Aisha', role: AppRole.learner, demo: true);
+
+  testWidgets('teacher accepts, waits for the QC, joins and writes remarks; the QC sees both sides', (tester) async {
+    await start(tester, teacher);
+    expect(find.text('1 class to accept'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.check));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Accepted Aisha'), findsOneWidget);
+    expect(DemoClassCheckInRepository.acceptedFor('today-Aisha'), isNotNull);
+    expect(find.text('Waiting for the QC'), findsOneWidget);
+
+    // Before the QC starts the meeting: please wait, and no join recorded.
+    await tester.tap(find.text('Join class'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please wait'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNull);
+
+    // The QC starts it; the Teacher joins and the join is recorded.
+    await DemoClassLinkRepository('qc').setLink('today-Aisha', 'https://meet.google.com/abc-defg-hij');
+    await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Join class'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened.last, 'https://meet.google.com/abc-defg-hij');
+    expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNotNull);
+    expect(find.textContaining('You joined'), findsOneWidget);
+    expect(find.text('In class'), findsOneWidget);
+
+    await tester.tap(find.text('Remarks'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Lesson or surah'), 'Qaida lesson 8');
+    await tester.enterText(find.widgetWithText(TextField, 'Your remarks on today\'s class'), 'Aisha read well.');
+    await tester.tap(find.text('Save remarks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit remarks'), findsOneWidget);
+
+    // The QC's attendance sheet shows the Teacher's accept and join, and
+    // suggests Present for them.
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Staff'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as QC'));
+    await tester.pumpAndSettle();
+    AttendanceSheet.open(tester.element(find.byType(NavigationBar)), 'today-Aisha', 'Aisha');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Accepted '), findsOneWidget);
+    expect(find.textContaining('joined '), findsOneWidget);
+    expect(find.text('Has not tapped Join class in the app'), findsOneWidget);
+    // (The demo report keeps the sample class time, so the suggestion may be Late.)
+    bool chosen(String mark) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, mark).last).selected;
+    expect(chosen('Present') || chosen('Late'), isTrue);
+  });
+
+  testWidgets('learner chats with their Teacher and QC', (tester) async {
+    await start(tester, learner);
+    await tester.tap(find.text('Messages'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your parent can see these messages too'), findsOneWidget);
+    expect(find.text('Yusuf'), findsNothing);
+    await tester.tap(find.text('Aisha'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'I finished my homework');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('I finished my homework'), findsOneWidget);
+  });
+
+  testWidgets('teacher screens fit a phone', (tester) async {
+    await start(tester, teacher, size: const Size(1080, 2340), ratio: 2.75);
+    for (final t in ['Timetable', 'Students', 'Messages', 'Pay', 'Today']) {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: t);
+    }
+    await tester.ensureVisible(find.byIcon(Icons.check));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.check));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'after accept');
+  });
+}

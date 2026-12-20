@@ -5,11 +5,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
+import '../../data/teacher_repository.dart';
 
 const attendanceMarks = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 
 /// The QC's attendance for one class: the learner's mark with when they
-/// joined and left, and the Teacher's mark.
+/// joined and left, and the Teacher's mark. The times the Teacher and the
+/// learner tapped Join class are shown next to them (the other side of
+/// attendance); the QC's marks are what payroll uses.
 class AttendanceSheet extends ConsumerStatefulWidget {
   const AttendanceSheet({super.key, required this.sessionId, required this.title});
   final String sessionId;
@@ -34,6 +37,8 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
   bool _loaded = false;
   bool _saving = false;
   String? _error;
+  DateTime? _selfJoined;
+  bool _teacherSuggested = false;
 
   void _load(ClassReport r) {
     if (_loaded) return;
@@ -60,7 +65,7 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
           _joined = null;
           _left = null;
         } else {
-          _joined ??= _start;
+          _joined ??= _selfJoined?.toLocal() ?? _start;
         }
       });
 
@@ -97,6 +102,9 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
   @override
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.sessionId));
+    final (teacherJoined, learnerJoined) = joinTimes(ref.watch(checkInsProvider(widget.sessionId)).value ?? const []);
+    final accepted = ref.watch(acceptedAtProvider(widget.sessionId)).value;
+    _selfJoined = learnerJoined;
     final text = Theme.of(context).textTheme;
     final time = DateFormat.jm();
     final noTimes = _learner == 'absent' || _learner == 'excused';
@@ -108,12 +116,20 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
           error: (e, _) => Text('Could not load: $e'),
           data: (r) {
             _load(r);
+            // Suggest the Teacher's mark from their own join (the QC can change it).
+            if (_teacher == null && teacherJoined != null && !_teacherSuggested) {
+              _teacherSuggested = true;
+              _teacher = teacherJoined.difference(r.startsAt).inMinutes > 5 ? 'late' : 'present';
+            }
             final late = _joined != null && _start != null ? _joined!.difference(_start!).inMinutes : null;
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Attendance · ${widget.title}', style: text.titleLarge),
               Text('Class ${time.format(r.startsAt.toLocal())}${r.endsAt == null ? '' : ' – ${time.format(r.endsAt!.toLocal())}'}'),
               const SizedBox(height: 16),
               Text('Learner', style: text.titleSmall),
+              Text(learnerJoined == null
+                  ? 'Has not tapped Join class in the app'
+                  : 'Tapped Join class at ${time.format(learnerJoined.toLocal())}', style: text.bodySmall),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 for (final m in attendanceMarks.entries)
@@ -147,6 +163,10 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
               ],
               const SizedBox(height: 12),
               Text('Teacher', style: text.titleSmall),
+              Text([
+                accepted == null ? 'Not accepted' : 'Accepted ${time.format(accepted.toLocal())}',
+                teacherJoined == null ? 'has not tapped Join class' : 'joined ${time.format(teacherJoined.toLocal())}',
+              ].join(' · '), style: text.bodySmall),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 for (final m in attendanceMarks.entries)

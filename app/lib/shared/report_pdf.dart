@@ -104,6 +104,7 @@ Future<Uint8List> dailyReportPdf(ClassReport r, {bool withFonts = true}) async {
       _section('What was covered', r.covered),
       _section('To revise', r.mistakes),
       _section('Homework', r.homework),
+      _section('From the Teacher', r.teacherNotes),
       _section('Notes from the QC', r.qcNotes),
       _footer(r.qcName),
     ]),

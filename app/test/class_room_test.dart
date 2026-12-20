@@ -12,6 +12,8 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/features/qc/start_class_sheet.dart';
+import 'package:rattil/features/teacher/teacher_today_screen.dart';
+import 'package:rattil/shared/join_class.dart';
 import 'package:rattil/features/class_room/class_room_screen.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -125,8 +127,19 @@ void main() {
     expect(launcher.opened.last, ('https://meet.google.com/abc-defg-hij', PreferredLaunchMode.externalApplication));
     await signOut(tester);
 
+    // The Teacher accepts, then joins Aisha's class (if it is still on; else
+    // through the same Join class as the card).
     await signIn(tester, 'Staff', 'Quran Teacher');
-    await tester.tap(find.text('Join class').first);
+    if (find.text('Accept all').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Accept all'));
+      await tester.pumpAndSettle();
+    }
+    final aishaJoin = find.descendant(of: find.widgetWithText(TeacherClassCard, 'Aisha'), matching: find.text('Join class'));
+    if (aishaJoin.evaluate().isNotEmpty) {
+      await tester.tap(aishaJoin);
+    } else {
+      unawaited(joinClass(tester.element(find.byType(NavigationBar)), SampleData.todayClasses().first));
+    }
     await tester.pumpAndSettle();
     expect(launcher.opened.last.$1, 'https://meet.google.com/abc-defg-hij');
     expect(launcher.opened.length, 4);

@@ -3,7 +3,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/domain.dart';
+import '../../data/chat_repository.dart';
 import '../../data/reports_repository.dart';
+import '../../shared/chat_screens.dart';
+import '../../shared/reports_list.dart';
 
 /// A Teacher's or QC's learners with their latest lesson.
 class StudentsScreen extends ConsumerWidget {
@@ -35,10 +38,72 @@ class StudentsScreen extends ConsumerWidget {
                         if (s.lastClassAt != null) DateFormat('EEE d MMM').format(s.lastClassAt!.toLocal()),
                       ].join('\n')),
                       isThreeLine: true,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => StudentHistoryScreen(student: s))),
                     ),
                   );
                 },
               ),
+      ),
+    );
+  }
+}
+
+/// One learner's recent classes: lesson, homework and the reports sent.
+class StudentHistoryScreen extends ConsumerWidget {
+  const StudentHistoryScreen({super.key, required this.student});
+  final StudentProgress student;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reports = ref.watch(recentReportsProvider(false));
+    return Scaffold(
+      appBar: AppBar(title: Text(student.name), actions: [
+        IconButton(
+          tooltip: 'Message ${student.name} and family',
+          icon: const Icon(Icons.chat_bubble_outline),
+          onPressed: () async {
+            final navigator = Navigator.of(context);
+            final threadId = await ref.read(chatRepositoryProvider).openChat(student.studentId);
+            await navigator.push(MaterialPageRoute<void>(builder: (_) => ChatScreen(threadId: threadId, title: student.name)));
+          },
+        ),
+      ]),
+      body: reports.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('Could not load: $e')),
+        data: (all) {
+          final mine = all.where((r) => r.studentName == student.name).toList();
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            Card(
+              child: ListTile(
+                title: Text('${courseLabel(student.course)}${student.level == null ? '' : ' · ${student.level}'}'),
+                subtitle: Text(student.homework == null ? 'No homework set' : 'Homework: ${student.homework}'),
+              ),
+            ),
+            if (mine.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No classes yet.')),
+            for (final r in mine.take(40))
+              ListTile(
+                leading: Icon(switch (r.studentMark) {
+                  'absent' => Icons.person_off_outlined,
+                  null => Icons.schedule,
+                  _ => Icons.check_circle_outline,
+                }),
+                title: Text(r.lesson ?? (r.studentMark == 'absent' ? 'Absent' : 'No lesson logged')),
+                subtitle: Text([
+                  DateFormat('EEE d MMM').format(r.startsAt.toLocal()),
+                  if (r.studentMark != null) r.studentMark!,
+                  if (r.homework != null) 'Homework: ${r.homework}',
+                ].join(' · ')),
+                trailing: r.isSent ? const Icon(Icons.chevron_right) : null,
+                onTap: r.isSent
+                    ? () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: false)))
+                    : null,
+              ),
+          ]);
+        },
       ),
     );
   }

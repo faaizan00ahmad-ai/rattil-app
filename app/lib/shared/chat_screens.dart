@@ -7,7 +7,10 @@ import '../data/notifications_repository.dart';
 
 /// One conversation per learner.
 class ChatInboxScreen extends ConsumerWidget {
-  const ChatInboxScreen({super.key});
+  const ChatInboxScreen({super.key, this.forLearner = false});
+
+  /// A learner's own app: their chat with their Teacher and QC.
+  final bool forLearner;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,9 +25,12 @@ class ChatInboxScreen extends ConsumerWidget {
                 Padding(padding: EdgeInsets.all(24), child: Text('Messages open once a learner has a teacher and QC.')),
               ])
             : ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text('Messages stay in the app. Phone numbers and emails are removed automatically.'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(forLearner
+                      ? 'Chat with your Teacher and QC. Your parent can see these messages too.'
+                      : 'Messages stay in the app. Phone numbers and emails are removed automatically. '
+                          'The family, the learner, the Teacher and the QC share one chat per learner.'),
                 ),
                 for (final c in items)
                   ListTile(

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show InsertMode, OrderingTerm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/learner_focus.dart';
 import '../core/session.dart';
 import 'local/app_database.dart';
 import 'local/database_provider.dart';
@@ -188,4 +189,10 @@ final chatRepositoryProvider = Provider<ChatRepository>((ref) {
   return SupabaseChatRepository(ref.watch(appDatabaseProvider), user.id);
 });
 
-final chatInboxProvider = FutureProvider<List<ChatInboxItem>>((ref) => ref.watch(chatRepositoryProvider).inbox());
+/// Learners' chats. In a learner's own app (or the parent's Learner view)
+/// only that learner's thread.
+final chatInboxProvider = FutureProvider<List<ChatInboxItem>>((ref) async {
+  final learner = ref.watch(focusedLearnerProvider);
+  final items = await ref.watch(chatRepositoryProvider).inbox();
+  return learner == null ? items : items.where((c) => c.studentName == learner).toList();
+});

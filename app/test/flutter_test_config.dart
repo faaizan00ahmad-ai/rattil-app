@@ -9,6 +9,7 @@ import 'package:rattil/data/demo_attendance.dart';
 import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
+import 'package:rattil/data/teacher_repository.dart';
 
 /// Demo data lives for the whole app run (so the QC's work shows to the
 /// parent). Each test starts from the seed.
@@ -22,6 +23,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoChatRepository.resetForTests();
     DemoClassLinkRepository.resetForTests();
     DemoOversightRepository.resetForTests();
+    DemoClassCheckInRepository.resetForTests();
   });
   await testMain();
 }

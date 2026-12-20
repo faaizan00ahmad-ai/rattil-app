@@ -23,12 +23,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('learner sees only their own classes and homework, no billing or chat', (tester) async {
+  testWidgets('learner sees only their own classes, homework and chat, no billing', (tester) async {
     await start(tester, 'I am a Learner', 'Learner');
     expect(find.text('Assalamu alaikum, Aisha'), findsOneWidget);
     expect(find.text('Join class'), findsOneWidget); // Aisha's class only
     expect(find.text('Yusuf'), findsNothing);
-    expect(find.text('Messages'), findsNothing);
+    expect(find.text('Messages'), findsOneWidget);
     expect(find.text('Account'), findsNothing);
 
     await tester.tap(find.text('Homework'));

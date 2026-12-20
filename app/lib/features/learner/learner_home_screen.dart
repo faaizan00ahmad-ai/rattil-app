@@ -7,6 +7,7 @@ import '../../core/learner_focus.dart';
 import '../../core/session.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/async_view.dart';
+import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/role_shell.dart';
@@ -16,7 +17,8 @@ import '../../shared/today_classes_list.dart';
 /// The learner's own app: today's class to join, the timetable, homework and
 /// lessons. A child signs in with the username and PIN their parent set up;
 /// a parent can also open it for one child from their own app.
-/// No billing, chat or requests here: those stay with the parent.
+/// Messages are the learner's own thread with their Teacher and QC, which
+/// the parent sees too. Billing and requests stay with the parent.
 class LearnerHomeScreen extends ConsumerWidget {
   const LearnerHomeScreen({super.key, this.fromParent = false});
   final bool fromParent;
@@ -38,6 +40,7 @@ class LearnerHomeScreen extends ConsumerWidget {
         ShellTab(label: 'Homework', icon: Icons.menu_book_outlined, body: HomeworkList()),
         ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
         ShellTab(label: 'Lessons', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
+        ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen(forLearner: true)),
       ],
     );
   }

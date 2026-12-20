@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('teacher sees pay; coordinator sees slots and overdue', (tester) async {
     await start(tester, 'Quran Teacher');
-    await tester.tap(find.text('Payroll'));
+    await tester.tap(find.text('Pay'));
     await tester.pumpAndSettle();
     expect(find.text('This month so far'), findsOneWidget);
     expect(find.text(r'$250.00'), findsOneWidget);

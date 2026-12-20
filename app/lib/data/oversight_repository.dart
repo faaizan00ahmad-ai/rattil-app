@@ -7,6 +7,7 @@ import 'class_link_repository.dart';
 import 'demo_attendance.dart';
 import 'reports_repository.dart';
 import 'sample_data.dart';
+import 'teacher_repository.dart';
 
 /// How the office sees a class right now.
 enum MonitorStage { upcoming, lateStart, live, notStarted, reportDue, reportOverdue, done, cancelled }
@@ -330,9 +331,12 @@ class DemoOversightRepository implements OversightRepository {
         teacherMark: r?.teacherMark,
         reportSentAt: c.status == 'assessment' ? null : r?.sentAt,
         assessmentSentAt: c.status == 'assessment' ? r?.sentAt : null,
-        teacherAcceptedAt: c.startsAt.subtract(const Duration(hours: 3)),
-        teacherCheckinAt: r?.teacherMark == null ? null : c.startsAt.add(const Duration(minutes: 1)),
-        studentCheckinAt: r?.joinedAt,
+        teacherAcceptedAt: DemoClassCheckInRepository.acceptedFor(c.id) ?? (past ? c.startsAt.subtract(const Duration(hours: 3)) : null),
+        teacherCheckinAt: DemoClassCheckInRepository.joinedFor(c.id, 'teacher') ??
+            (r?.teacherMark == null || !past ? null : c.startsAt.add(const Duration(minutes: 1))),
+        studentCheckinAt: DemoClassCheckInRepository.joinedFor(c.id, 'learner') ??
+            DemoClassCheckInRepository.joinedFor(c.id, 'parent') ??
+            (past ? r?.joinedAt : null),
       );
     }
 

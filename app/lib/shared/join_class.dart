@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/class_item.dart';
 import '../data/class_link_repository.dart';
+import '../data/teacher_repository.dart';
 import '../features/class_room/class_room_screen.dart';
 import 'text_dialog.dart';
 
@@ -26,7 +27,18 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
   }
   if (!context.mounted) return;
 
+  // Record the join (the Teacher's and learner's side of attendance).
+  Future<void> checkIn() async {
+    try {
+      await container.read(checkInRepositoryProvider).checkIn(item.id).timeout(const Duration(seconds: 3));
+      container.invalidate(checkInsProvider(item.id));
+      container.invalidate(classLinkProvider(item.id));
+    } catch (_) {}
+  }
+
   if (!link.isMeet) {
+    await checkIn();
+    if (!context.mounted) return;
     ClassRoomScreen.open(context, item);
     return;
   }
@@ -48,6 +60,7 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
     if (again == true && context.mounted) await joinClass(context, item);
     return;
   }
+  await checkIn();
   // externalApplication: Android opens the Google Meet app if installed,
   // otherwise Chrome.
   if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {

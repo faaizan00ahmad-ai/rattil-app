@@ -926,7 +926,14 @@ do $$ begin
   assert (select display_name from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'Zara', 'as herself';
   assert (select count(*) from public.families) = 0, 'no family or billing details';
   assert (select count(*) from public.billing_overview) = 0, 'no billing';
-  assert (select count(*) from public.chat_threads) = 0, 'no chat threads';
+  -- Chat: her own learner's thread, with her parent, Teacher and QC.
+  assert (select count(*) from public.chat_threads) = 1, 'only her own chat thread';
+  assert public.open_chat((select id from public.students where full_name = 'Zara'))
+         = (select id from public.chat_threads), 'opens her thread';
+  insert into public.chat_messages (thread_id, sender_id, body)
+  values ((select id from public.chat_threads), auth.uid(), 'Ustadha, I finished my homework.');
+  assert (select count(*) from public.chat_participants((select id from public.chat_threads))) = 4, 'learner joins the thread';
+  assert (select count(*) from public.chat_inbox) = 1, 'her inbox has her thread';
   assert (select count(*) from public.payments) = 0, 'no payments';
   assert (select count(*) from public.profiles where role = 'teacher') >= 1, 'sees her teacher''s name';
   update public.students set full_name = 'Hacked' where full_name = 'Zara';
@@ -952,6 +959,73 @@ do $$ begin
            where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student'), 'learner join recorded';
 end $$;
 
+
+-- ---------------------------------------------------------------- Teacher: accept, check in, learner chat
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000021', true);  -- Teacher 2
+do $$
+declare v_at timestamptz;
+begin
+  assert (select count(*) from public.notifications where kind = 'chat' and body like 'Ustadha, I finished%') = 1,
+         'Teacher notified of the learner''s message';
+  v_at := public.accept_class('00000000-0000-0000-0000-0000000000d5');
+  assert v_at is not null, 'accepted';
+  assert public.accept_class('00000000-0000-0000-0000-0000000000d5') = v_at, 'accepting twice keeps the first time';
+  assert public.check_in('00000000-0000-0000-0000-0000000000d5') is not null, 'teacher checked in';
+  perform public.check_in('00000000-0000-0000-0000-0000000000d5');
+  assert (select joins from public.class_checkins where user_id = auth.uid()) = 2, 'second join counted';
+  assert (select role from public.class_checkins where user_id = auth.uid()) = 'teacher', 'as the teacher';
+  assert public.check_in('00000000-0000-0000-0000-0000000000d7') is null, 'too early to count';
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);  -- QC 2
+do $$ begin
+  begin
+    perform public.accept_class('00000000-0000-0000-0000-0000000000d5');
+    raise exception 'FAIL: QC accepted for the teacher';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
+do $$ begin
+  begin
+    perform public.accept_class('00000000-0000-0000-0000-0000000000d5');
+    raise exception 'FAIL: another team''s teacher accepted';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.check_in('00000000-0000-0000-0000-0000000000d5');
+    raise exception 'FAIL: checked in to another team''s class';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.class_checkins) = 0, 'other teams see no check-ins';
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);  -- Zara
+do $$ begin
+  perform public.check_in('00000000-0000-0000-0000-0000000000d5');
+  assert (select role from public.class_checkins where user_id = auth.uid()) = 'learner', 'learner check-in';
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  assert (select count(*) from public.notifications where kind = 'chat' and body like 'Ustadha, I finished%') = 1,
+         'parent sees the learner wrote';
+  assert (select count(*) from public.class_checkins) = 2, 'parent sees who joined';
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$
+declare r record;
+begin
+  select * into r from public.class_monitor(now() - interval '1 hour', now() + interval '1 hour')
+   where session_id = '00000000-0000-0000-0000-0000000000d5';
+  assert r.teacher_accepted_at is not null, 'monitor shows the accept';
+  assert r.teacher_checkin_at is not null, 'and the teacher''s join';
+  assert r.student_checkin_at is not null, 'and the learner''s join';
+end $$;
 
 -- ---------------------------------------------------------------- QC workspace (Aisha, Team 1, QC 1)
 -- Last week: three classes and an assessment for Aisha.

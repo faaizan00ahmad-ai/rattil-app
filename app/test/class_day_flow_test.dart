@@ -23,24 +23,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('teacher logs a lesson and sees it under Students', (tester) async {
+  testWidgets('teacher writes class remarks and sees them under Students', (tester) async {
     await signIn(tester, 'Staff', 'Quran Teacher');
-    await tester.tap(find.text('Log').first);
+    await tester.tap(find.text('Remarks').first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Save lesson'));
+    await tester.tap(find.text('Save remarks'));
     await tester.pumpAndSettle();
     expect(find.text('Write what was taught'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextField, 'Lesson or surah'), 'Surah Al-Fil');
     await tester.enterText(find.widgetWithText(TextField, 'Homework'), 'Revise ayah 1-5');
-    await tester.tap(find.text('Save lesson'));
+    await tester.tap(find.text('Save remarks'));
     await tester.pumpAndSettle();
-    expect(find.text('Lesson saved for Aisha'), findsOneWidget);
+    expect(find.text('Remarks saved for Aisha'), findsOneWidget);
 
     await tester.tap(find.text('Students'));
     await tester.pumpAndSettle();
     expect(find.text('Aisha'), findsOneWidget);
+    await tester.tap(find.text('Aisha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Surah Al-Fil'), findsOneWidget);
   });
 
   testWidgets('QC must mark attendance before sending the report', (tester) async {
