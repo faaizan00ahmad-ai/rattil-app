@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/domain.dart';
 import '../../core/session.dart';
 import '../../data/account_repository.dart';
+import '../../data/billing_repository.dart';
 import '../../data/classes_repository.dart';
 import '../../shared/text_dialog.dart';
 
@@ -26,12 +27,20 @@ class AccountScreen extends ConsumerWidget {
     final user = ref.watch(sessionProvider);
     final text = Theme.of(context).textTheme;
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(myLearnersProvider.future),
+      onRefresh: () async {
+        ref.invalidate(billingOverviewProvider);
+        ref.invalidate(myLearnersProvider);
+        await ref.read(myLearnersProvider.future);
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(user?.name ?? '', style: text.titleLarge),
           const SizedBox(height: 12),
+          const _BillingCard(),
+          const SizedBox(height: 8),
+          Text('Learners', style: text.titleMedium),
+          const SizedBox(height: 4),
           ...learners.when(
             loading: () => [const Center(child: CircularProgressIndicator())],
             error: (e, _) => [Text('Could not load learners: $e')],
@@ -162,6 +171,69 @@ class _LearnerCard extends ConsumerWidget {
     try {
       await ref.read(accountRepositoryProvider).raiseComplaint(learner.studentId, details);
       showMessage(messenger, 'Complaint sent. The QC will reply here.');
+    } catch (e) {
+      showMessage(messenger, _errorText(e));
+    }
+  }
+}
+
+class _BillingCard extends ConsumerWidget {
+  const _BillingCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final billing = ref.watch(billingOverviewProvider);
+    return billing.when(
+      loading: () => const Card(child: Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator())),
+      error: (e, _) => Card(child: ListTile(title: const Text('Billing'), subtitle: Text('Could not load: $e'))),
+      data: (b) {
+        if (b == null) return const SizedBox.shrink();
+        final money = NumberFormat.simpleCurrency(name: b.currency);
+        final date = DateFormat('d MMMM');
+        final total = b.monthlyTotalCents == null ? '' : money.format(b.monthlyTotalCents! / 100);
+        final (icon, line) = switch (b) {
+          _ when b.isOverdue => (
+              Icons.error_outline,
+              'Payment failed. Update your card${b.graceUntil == null ? '' : ' by ${date.format(b.graceUntil!.toLocal())}'} to keep classes going.'
+            ),
+          _ when b.needsPayment => (Icons.payment, 'Pay $total a month to start classes. No timetable until the first payment.'),
+          _ when b.status == 'paused' => (Icons.pause_circle_outline, 'Classes are paused.'),
+          _ => (
+              Icons.check_circle_outline,
+              'Paid · $total a month${b.periodEnd == null ? '' : ' · next payment ${date.format(b.periodEnd!.toLocal())}'}'
+            ),
+        };
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(icon),
+                const SizedBox(width: 8),
+                Text('Billing', style: Theme.of(context).textTheme.titleMedium),
+              ]),
+              const SizedBox(height: 6),
+              Text(line),
+              const SizedBox(height: 12),
+              b.needsPayment
+                  ? FilledButton(onPressed: () => _run(context, ref, (r) => r.startCheckout()), child: Text('Pay $total'))
+                  : OutlinedButton(
+                      onPressed: () => _run(context, ref, (r) => r.openPortal()),
+                      child: const Text('Manage card and invoices'),
+                    ),
+              const SizedBox(height: 4),
+              const Text('Payments are handled by Stripe. We never see your card details.'),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _run(BuildContext context, WidgetRef ref, Future<void> Function(BillingRepository) action) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await action(ref.read(billingRepositoryProvider));
     } catch (e) {
       showMessage(messenger, _errorText(e));
     }

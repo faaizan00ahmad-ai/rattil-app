@@ -73,6 +73,6 @@ void main() {
 
     // Lands on the parent home.
     expect(find.text('Today'), findsOneWidget);
-    expect(find.textContaining('Saved. Payment opens here next'), findsOneWidget);
+    expect(find.textContaining('Saved. In the live app, Stripe opens next'), findsOneWidget);
   });
 }

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/domain.dart';
 import '../../../core/session.dart';
+import '../../../data/billing_repository.dart';
 import '../../../data/catalog.dart';
 import 'learner_draft.dart';
 import 'learner_form_screen.dart';
@@ -224,11 +225,20 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final billing = ref.read(billingRepositoryProvider);
+    final demo = ref.read(sessionProvider)?.demo ?? true;
     try {
       await ref.read(onboardingProvider.notifier).submit();
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Saved. Payment opens here next, then a coordinator confirms your class times.'),
+      messenger.showSnackBar(SnackBar(
+        content: Text(demo
+            ? 'Saved. In the live app, Stripe opens next for payment, then a coordinator confirms your class times.'
+            : 'Saved. Opening secure payment… After paying, a coordinator confirms your class times.'),
       ));
+      if (!demo) {
+        // Opens Stripe Checkout in the browser. If it fails, the parent can
+        // pay later from Account → Billing.
+        billing.startCheckout().ignore();
+      }
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {

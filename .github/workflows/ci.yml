@@ -70,3 +70,15 @@ jobs:
           done
       - name: Check access rules
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_check.sql
+
+  functions:
+    name: Edge Functions type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check
+        working-directory: supabase/functions
+        run: deno check */index.ts

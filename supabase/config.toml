@@ -1,0 +1,10 @@
+# Supabase CLI settings. Everything not listed here uses the CLI's defaults.
+project_id = "rattil"
+
+# Stripe calls these without a Supabase login; the webhook checks Stripe's
+# signature instead, and billing-return only redirects into the app.
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.billing-return]
+verify_jwt = false

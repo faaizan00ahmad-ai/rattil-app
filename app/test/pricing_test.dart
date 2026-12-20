@@ -35,6 +35,16 @@ void main() {
     expect(q.total, (8000 + 3000 - 800) + 11000 + (8000 - 800));
   });
 
+  test('matches the server price for the same family (quote_family check)', () {
+    final q = PriceQuote.of(catalog, 'GBP', const [
+      LearnerDraft(fullName: 'Zara', teacherGender: Gender.female, recordingAddon: true),
+      LearnerDraft(fullName: 'Omar', classMinutes: 45),
+      LearnerDraft(fullName: 'Mum', category: LearnerCategory.adult, teacherGender: Gender.female),
+    ]);
+    expect([for (final l in q.lines) l.total], [11100, 10000, 8100]);
+    expect(q.total, 29200);
+  });
+
   test('currency follows the country', () {
     final q = PriceQuote.of(catalog, 'CAD', const [LearnerDraft(fullName: 'A', category: LearnerCategory.adult)]);
     expect(q.total, 13500);

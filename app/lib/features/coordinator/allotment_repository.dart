@@ -18,6 +18,7 @@ class QueueItem {
     required this.country,
     required this.preferredSlotId,
     required this.waitingSince,
+    this.paid = true,
   });
 
   final String enrollmentId;
@@ -32,6 +33,9 @@ class QueueItem {
   final String? preferredSlotId;
   final DateTime waitingSince;
 
+  /// The family's first payment has gone through. No timetable before that.
+  final bool paid;
+
   factory QueueItem.fromJson(Map<String, dynamic> j) => QueueItem(
         enrollmentId: j['enrollment_id'] as String,
         fullName: j['full_name'] as String,
@@ -44,6 +48,7 @@ class QueueItem {
         country: j['country'] as String,
         preferredSlotId: j['preferred_slot_id'] as String?,
         waitingSince: DateTime.parse(j['created_at'] as String),
+        paid: j['paid'] as bool? ?? false,
       );
 }
 
@@ -125,6 +130,7 @@ class DemoAllotmentRepository implements AllotmentRepository {
       enrollmentId: 'demo-e3', fullName: 'Ibrahim Malik', category: LearnerCategory.adult, course: 'tajweed',
       level: 'Reads fluently', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 30,
       country: 'US', preferredSlotId: 'slot-na-22', waitingSince: DateTime.now().subtract(const Duration(hours: 1)),
+      paid: false,
     ),
   ];
 

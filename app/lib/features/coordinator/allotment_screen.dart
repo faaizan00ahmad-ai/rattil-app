@@ -40,6 +40,7 @@ class AllotmentQueueScreen extends ConsumerWidget {
                         '${q.category.label} · ${courseLabel(q.course)} · ${q.classMinutes} min',
                         '${q.teacherGender.label} teacher, ${q.qcGender.label} QC · ${q.country}',
                         if (slot != null) 'Wants ${slot.localLabel()} (${slot.shiftName})',
+                        if (!q.paid) 'Not paid yet',
                       ].join('\n')),
                       isThreeLine: true,
                       trailing: const Icon(Icons.chevron_right),
@@ -162,11 +163,19 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
                       contentPadding: EdgeInsets.zero,
                       title: Text('${t.teamName}${t.hasSibling ? ' · teaches a sibling' : ''}'),
                       subtitle: Text('${t.teacherName} + ${t.qcName} · ${t.learners}/${t.capacity} learners'),
-                      trailing: FilledButton(onPressed: _busy ? null : () => _confirm(t), child: const Text('Confirm')),
+                      trailing: FilledButton(
+                        onPressed: _busy || !widget.item.paid ? null : () => _confirm(t),
+                        child: const Text('Confirm'),
+                      ),
                     ),
                 ]);
               },
             ),
+            if (!widget.item.paid)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('The family has not paid yet. Teams can be confirmed after the first payment.'),
+              ),
             if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
         ),

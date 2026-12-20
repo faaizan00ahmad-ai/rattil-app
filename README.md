@@ -57,11 +57,11 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
 1. Create a project at [supabase.com](https://supabase.com). Pick an EU region (for example London or Ireland) for UK and Irish data rules.
 2. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), then from this folder:
    ```bash
-   supabase init        # only adds supabase/config.toml; keep the existing files
    supabase link --project-ref <your-project-ref>
-   supabase db push     # creates every table and access rule
+   supabase db push                 # creates every table, rule and job
+   supabase functions deploy        # Stripe checkout, webhook and portal
    ```
-   Then load the starter data (placeholder prices, settings, one shift) by running `supabase/seed.sql` in the dashboard's SQL editor.
+   Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** extension (Database → Extensions) before `db push`, so the monthly and daily jobs are scheduled.
 3. Run the app against it:
    ```bash
    cd app
@@ -69,7 +69,15 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
                --dart-define=SUPABASE_ANON_KEY=<publishable key>
    ```
 4. For CI-built APKs, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` as repository secrets (Settings → Secrets and variables → Actions).
-5. New sign-ups are always parents. To make someone staff, an Admin calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`. Set the very first Admin in the Supabase SQL editor:
+5. Stripe (payments):
+   - In the Stripe dashboard, copy the secret key, then add a webhook endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Copy its signing secret.
+   - Save both as Supabase secrets:
+     ```bash
+     supabase secrets set STRIPE_SECRET_KEY=sk_test_... STRIPE_WEBHOOK_SECRET=whsec_...
+     ```
+   - Turn on the customer portal in Stripe (Settings → Billing → Customer portal).
+   - Test with Stripe's test card 4242 4242 4242 4242 before switching to live keys.
+6. New sign-ups are always parents. To make someone staff, an Admin calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`. Set the very first Admin in the Supabase SQL editor:
    ```sql
    update profiles set role = 'admin' where id = '<user id>';
    ```
@@ -97,10 +105,10 @@ Done:
 - Phase 3, class day: Teacher lesson log, QC attendance and daily report (`send_daily_report` closes the class and notifies the parent), parent Reports tab with unread markers, Teacher and QC Students tab with the latest lesson, `build_monthly_reports` on the 1st of each month.
 - Phase 4, requests: parent Account tab to change class time (twice a month, same team first), cancel a class (12+ hours' notice gives a makeup credit, up to 2 a month; later counts as taken) and raise complaints; QC Complaints inbox; Coordinator books makeups.
 - Phase 5, chat: one live thread per learner between the family and the learner's Teacher and QC (Supabase Realtime), unread counts, offline copy in SQLite. Phone numbers and emails are removed from messages by the database.
+- Phase 6, payments: prices computed by the database (`quote_family`), Stripe Checkout and customer portal via Edge Functions, a signed webhook that records payments, gives 5 days' grace on a failed payment, pauses classes after that and resumes them when payment clears. No timetable before the first payment. Parent Billing card in Account.
 
 ## Next steps
 
-1. Stripe Checkout and webhooks (Edge Functions) to activate subscriptions.
-2. LiveKit video rooms, with attendance from join and leave events.
-3. Admin dashboard, staff and teams, payroll.
-4. Push reminders and store release.
+1. LiveKit video rooms, with attendance from join and leave events.
+2. Admin dashboard, staff and teams, payroll.
+3. Push reminders and store release.

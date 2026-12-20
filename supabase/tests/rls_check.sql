@@ -242,6 +242,12 @@ do $$ begin
   end;
 end $$;
 
+-- Parent D pays (as the Stripe webhook would), so learners can be allotted.
+reset role;
+select public.stripe_subscription_changed(
+  (select id from public.families where parent_id = '00000000-0000-0000-0000-00000000000d'),
+  'sub_D', 'active', now(), now() + interval '1 month');
+
 -- ---------------------------------------------------------------- allotment (Coordinator)
 reset role;
 set local role authenticated;
@@ -531,6 +537,74 @@ do $$ begin
     raise exception 'FAIL: teacher opened a chat for another team''s learner';
   exception when insufficient_privilege then null;
   end;
+end $$;
+
+-- ---------------------------------------------------------------- billing
+-- Price for family D matches the app's preview rules:
+-- Omar 45 min male = 100.00 (full price, most expensive)
+-- Zara 30 min female + recording = 80 + 10 + 30 - 10% of 90 = 111.00
+-- Mum adult 30 min female = 80 + 10 - 9 = 81.00
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+do $$
+declare v_family uuid := (select id from public.families where parent_id = auth.uid());
+begin
+  assert (select total_cents from public.quote_family(v_family) where student_name = 'Omar') = 10000, 'Omar full price';
+  assert (select total_cents from public.quote_family(v_family) where student_name = 'Zara') = 11100, 'Zara with discount and recording';
+  assert (select total_cents from public.quote_family(v_family) where student_name = 'Mum') = 8100, 'Mum with discount';
+  assert (select monthly_total_cents from public.billing_overview) = 29200, 'monthly total';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000021', true);  -- Teacher 2 (teaches Zara)
+do $$ begin
+  assert (select count(*) from public.quote_family((select family_id from public.students where full_name = 'Zara'))) = 0,
+    'teachers do not see prices';
+  assert (select count(*) from public.billing_overview) = 0, 'teachers do not see billing';
+  begin
+    perform public.stripe_invoice_paid('sub_D', 'in_fake', 1, 'gbp', null, null);
+    raise exception 'FAIL: a user called the webhook handler';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Webhooks for family A: payment fails, grace period passes, classes pause; payment clears, classes resume.
+-- Runs as the server: no signed-in user.
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+select public.stripe_subscription_changed(
+  '00000000-0000-0000-0000-0000000000a1', 'sub_A', 'active', now(), now() + interval '1 month');
+select public.stripe_invoice_failed('sub_A', 'in_A1', 8000, 'gbp');
+do $$ begin
+  assert (select status from public.subscriptions where stripe_subscription_id = 'sub_A') = 'past_due', 'past due';
+  assert (select grace_until > now() + interval '4 days' from public.subscriptions where stripe_subscription_id = 'sub_A'), '5-day grace';
+  assert public.pause_overdue_families() = 0, 'not paused inside the grace period';
+  update public.subscriptions set grace_until = now() - interval '1 minute' where stripe_subscription_id = 'sub_A';
+  assert public.pause_overdue_families() = 1, 'paused after the grace period';
+  assert (select status from public.enrollments where id = '00000000-0000-0000-0000-0000000000a4') = 'paused', 'enrollment paused';
+  assert (select count(*) from public.notifications n join public.families f on f.parent_id = n.user_id
+          where f.id = '00000000-0000-0000-0000-0000000000a1' and n.kind = 'billing') = 2, 'parent told twice';
+end $$;
+select public.stripe_invoice_paid('sub_A', 'in_A2', 8000, 'gbp', now(), now() + interval '1 month');
+do $$ begin
+  assert (select status from public.subscriptions where stripe_subscription_id = 'sub_A') = 'active', 'active again';
+  assert (select status from public.enrollments where id = '00000000-0000-0000-0000-0000000000a4') = 'active', 'classes resume';
+  assert (select count(*) from public.payments where stripe_invoice_id in ('in_A1', 'in_A2')) = 2, 'both invoices recorded';
+end $$;
+
+-- No timetable before the first payment.
+do $$
+declare v_mum uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Mum');
+begin
+  update public.subscriptions set status = 'incomplete' where stripe_subscription_id = 'sub_D';
+  begin
+    update public.enrollments set status = 'active' where id = v_mum;
+    raise exception 'FAIL: allotted before payment';
+  exception when invalid_parameter_value then null;
+  end;
+  update public.subscriptions set status = 'active' where stripe_subscription_id = 'sub_D';
 end $$;
 
 reset role;
