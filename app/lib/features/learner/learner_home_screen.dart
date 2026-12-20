@@ -7,11 +7,11 @@ import '../../core/learner_focus.dart';
 import '../../core/session.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/async_view.dart';
+import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/timetable_list.dart';
 import '../../shared/today_classes_list.dart';
-import '../class_room/class_room_screen.dart';
 
 /// The learner's own app: today's class to join, the timetable, homework and
 /// lessons. A child signs in with the username and PIN their parent set up;
@@ -34,7 +34,7 @@ class LearnerHomeScreen extends ConsumerWidget {
           : null,
       exitLabel: 'Parent',
       tabs: const [
-        ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join class', onAction: ClassRoomScreen.open)),
+        ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass)),
         ShellTab(label: 'Homework', icon: Icons.menu_book_outlined, body: HomeworkList()),
         ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
         ShellTab(label: 'Lessons', icon: Icons.description_outlined, body: ReportsList(forParent: true)),

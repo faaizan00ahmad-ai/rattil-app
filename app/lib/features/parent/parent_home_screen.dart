@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/learner_focus.dart';
 import '../../data/account_repository.dart';
 import '../../shared/chat_screens.dart';
+import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/timetable_list.dart';
 import '../../shared/today_classes_list.dart';
-import '../class_room/class_room_screen.dart';
 import 'account_screen.dart';
 
 /// The family's app: every learner's classes, reports, messages and billing
@@ -29,7 +29,7 @@ class ParentHomeScreen extends ConsumerWidget {
           ),
         ],
         tabs: const [
-          ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join', onAction: ClassRoomScreen.open)),
+          ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass)),
           ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
           ShellTab(label: 'Reports', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
           ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),

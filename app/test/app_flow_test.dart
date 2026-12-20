@@ -26,7 +26,7 @@ void main() {
 
     expect(find.textContaining('Demo mode'), findsOneWidget);
     expect(find.text('Aisha'), findsOneWidget);
-    expect(find.text('Join'), findsNWidgets(3));
+    expect(find.text('Join class'), findsNWidgets(3));
 
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();

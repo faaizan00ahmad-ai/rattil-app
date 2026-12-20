@@ -122,6 +122,51 @@ void main() {
     expect(find.text(r'$270.00'), findsWidgets); // total in the sheet and the list
   });
 
+  testWidgets('admin assigns a team\'s Teacher and QC, sets prices and the class video', (tester) async {
+    await start(tester, 'Admin');
+    await tester.tap(find.text('Staff').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team Khadija'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change Team Khadija'), findsOneWidget);
+    // Female-teacher learners cannot be moved to a male teacher.
+    await tester.tap(find.text('Ustadha Amina').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Qari Hamza').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('asked for a female teacher'), findsOneWidget);
+
+    await tester.tap(find.text('Team Bilal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usman').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ali').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Qari Hamza (teacher) · Ali (QC)'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The QC starts each class on Google Meet'), findsOneWidget);
+    await tester.tap(find.text('In-app video'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Classes run inside the app'), findsOneWidget);
+
+    await tester.tap(find.textContaining('30 min').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Price').first, '85');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('£85.00'), findsOneWidget);
+
+    await tester.tap(find.text('Allotment'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('waiting for a team'), findsOneWidget);
+  });
+
   test('pay rule matches the database', () {
     const monthly = StaffPay(payType: 'monthly', rateCents: 25000);
     expect(computePay(pay: monthly, classesTaken: 86, absences: 2, makeups: 1, adjustmentCents: 0).total, 24886);

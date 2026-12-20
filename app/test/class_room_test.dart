@@ -2,12 +2,48 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:rattil/app.dart';
+import 'package:rattil/data/class_item.dart';
+import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/features/class_room/class_room_screen.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+/// Records the links the app opens instead of opening a browser.
+class FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
+  final opened = <(String, PreferredLaunchMode)>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add((url, options.mode));
+    return true;
+  }
+
+  @override
+  Future<bool> supportsMode(PreferredLaunchMode mode) async => true;
+
+  @override
+  Future<bool> supportsCloseForMode(PreferredLaunchMode mode) async => false;
+}
 
 void main() {
-  testWidgets('parent joins a class room in demo mode and leaves', (tester) async {
+  late FakeLauncher launcher;
+  setUp(() {
+    launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    DemoClassLinkRepository.resetForTests();
+  });
+
+  Future<void> start(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -17,23 +53,94 @@ void main() {
       overrides: [appDatabaseProvider.overrideWithValue(db)],
       child: const RattilApp(),
     ));
-    await tester.tap(find.text('I am a Parent'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue as Parent'));
-    await tester.pumpAndSettle();
+  }
 
-    await tester.tap(find.text('Join').first);
+  Future<void> signIn(WidgetTester tester, String entry, String role) async {
+    await tester.tap(find.text(entry));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as $role'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> signOut(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Google Meet: wait, QC starts the class, then everyone joins the link', (tester) async {
+    await start(tester);
+
+    // Parent before the QC starts the class: please wait.
+    await signIn(tester, 'I am a Parent', 'Parent');
+    await tester.tap(find.text('Join class').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Please wait'), findsOneWidget);
+    expect(find.textContaining('will be started soon'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await signOut(tester);
+
+    // QC opens Google Meet in the in-app browser, then pastes the link.
+    await signIn(tester, 'Staff', 'QC');
+    await tester.tap(find.text('Start class').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open Google Meet'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened.single, ('https://meet.google.com/new', PreferredLaunchMode.inAppBrowserView));
+
+    await tester.enterText(find.byType(TextField), 'not a link');
+    await tester.tap(find.text('Start class with this link'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Paste a Google Meet link'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'meet.google.com/abc-defg-hij');
+    await tester.tap(find.text('Start class with this link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Class started'), findsOneWidget);
+    expect(find.text('https://meet.google.com/abc-defg-hij'), findsWidgets);
+    Navigator.of(tester.element(find.text('Class started'))).pop();
+    await tester.pumpAndSettle();
+    await signOut(tester);
+
+    // Learner (Aisha, the first class) and parent now join the meeting.
+    await signIn(tester, 'I am a Learner', 'Learner');
+    await tester.tap(find.text('Join class'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened.last, ('https://meet.google.com/abc-defg-hij', PreferredLaunchMode.externalApplication));
+    await signOut(tester);
+
+    await signIn(tester, 'Staff', 'Quran Teacher');
+    await tester.tap(find.text('Join class').first);
+    await tester.pumpAndSettle();
+    expect(launcher.opened.last.$1, 'https://meet.google.com/abc-defg-hij');
+    expect(launcher.opened.length, 3);
+  });
+
+  testWidgets('in-app video room (when Settings choose In-app video)', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => ClassRoomScreen.open(
+                context,
+                ClassItem(id: 'x', studentName: 'Aisha', course: 'Noorani Qaida', startsAt: now, endsAt: now, status: 'scheduled')),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.textContaining('video connects in the live app'), findsOneWidget);
-    expect(find.text('Teacher'), findsOneWidget);
-    expect(find.text('QC'), findsOneWidget);
-
     await tester.tap(find.byTooltip('Mute'));
     await tester.pump();
     expect(find.byTooltip('Unmute'), findsOneWidget);
-
     await tester.tap(find.byTooltip('Leave class'));
     await tester.pumpAndSettle();
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('open'), findsOneWidget);
   });
 }

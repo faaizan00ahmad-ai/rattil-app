@@ -4,7 +4,7 @@ import { AccessToken } from "npm:livekit-server-sdk@2.13.3";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { env, json } from "../_shared/clients.ts";
 
-type JoinInfo = { session_id: string; room: string; role: string; display_name: string; can_join: boolean; opens_at: string };
+type JoinInfo = { session_id: string; room: string; role: string; display_name: string; can_join: boolean; opens_at: string; provider: string };
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -24,6 +24,7 @@ Deno.serve(async (req) => {
   const { data, error } = await db.rpc("class_join_info", { p_session_id: session_id });
   if (error) return json({ error: error.message }, error.code === "42501" ? 403 : 500);
   const info = (data as JoinInfo[])[0];
+  if (info.provider !== "livekit") return json({ error: "This class runs on Google Meet. Use Join class." }, 409);
   if (!info.can_join) {
     return json({ error: "The class room opens 10 minutes before the start.", opens_at: info.opens_at }, 409);
   }

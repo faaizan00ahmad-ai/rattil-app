@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/my_pay_screen.dart';
 import '../../shared/role_shell.dart';
-import '../class_room/class_room_screen.dart';
+import '../../shared/join_class.dart';
 import '../../shared/timetable_list.dart';
 import '../../shared/today_classes_list.dart';
 import 'lesson_log_screen.dart';
@@ -17,8 +17,8 @@ class TeacherHomeScreen extends StatelessWidget {
         title: 'Teacher',
         tabs: [
           ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(
-            actionLabel: 'Join',
-            onAction: ClassRoomScreen.open,
+            actionLabel: 'Join class',
+            onAction: joinClass,
             secondaryLabel: 'Log',
             onSecondary: LessonLogScreen.open,
           )),

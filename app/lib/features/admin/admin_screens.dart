@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/admin_repository.dart';
+import '../../data/catalog.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 
@@ -117,6 +118,7 @@ class StaffScreen extends ConsumerWidget {
                     title: Text(t.name),
                     subtitle: Text('${t.teacherName} (teacher) · ${t.qcName} (QC)'),
                     trailing: Text('${t.learners} learners'),
+                    onTap: () => _editTeam(context, ref, t, people),
                   ),
                 ),
             ],
@@ -176,6 +178,28 @@ class StaffScreen extends ConsumerWidget {
       showMessage(messenger, 'Pay for ${s.name} saved. It applies from the next payroll you build.');
     } catch (e) {
       showMessage(messenger, 'Could not save: ${_errorText(e)}');
+    }
+  }
+
+  /// Admin assigns a different Quran Teacher or QC to a team. Its learners
+  /// get them from the next class.
+  Future<void> _editTeam(BuildContext context, WidgetRef ref, TeamInfo team, List<StaffMember> people) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final teachers = people.where((s) => s.role == 'teacher').toList();
+    final qcs = people.where((s) => s.role == 'qc').toList();
+    if (teachers.isEmpty || qcs.isEmpty) return;
+    final result = await showDialog<(String, String, String)>(
+      context: context,
+      builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, initial: team),
+    );
+    if (result == null) return;
+    try {
+      await ref.read(adminRepositoryProvider).updateTeam(team.id, result.$1, result.$2, result.$3);
+      ref.invalidate(teamsProvider);
+      ref.invalidate(staffProvider);
+      showMessage(messenger, '${result.$1} updated. Its learners have the new Teacher and QC from the next class.');
+    } catch (e) {
+      showMessage(messenger, 'Could not change the team: ${_errorText(e)}');
     }
   }
 
@@ -438,18 +462,20 @@ class _InviteDialogState extends State<_InviteDialog> {
 }
 
 class _TeamDialog extends StatefulWidget {
-  const _TeamDialog({required this.teachers, required this.qcs});
+  const _TeamDialog({required this.teachers, required this.qcs, this.initial});
   final List<StaffMember> teachers;
   final List<StaffMember> qcs;
+  final TeamInfo? initial;
 
   @override
   State<_TeamDialog> createState() => _TeamDialogState();
 }
 
 class _TeamDialogState extends State<_TeamDialog> {
-  final _name = TextEditingController();
-  late String _teacher = widget.teachers.first.id;
-  late String _qc = widget.qcs.first.id;
+  late final _name = TextEditingController(text: widget.initial?.name ?? '');
+  late String _teacher =
+      widget.teachers.any((t) => t.id == widget.initial?.teacherId) ? widget.initial!.teacherId : widget.teachers.first.id;
+  late String _qc = widget.qcs.any((q) => q.id == widget.initial?.qcId) ? widget.initial!.qcId : widget.qcs.first.id;
 
   @override
   void dispose() {
@@ -459,7 +485,7 @@ class _TeamDialogState extends State<_TeamDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('New team'),
+        title: Text(widget.initial == null ? 'New team' : 'Change ${widget.initial!.name}'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: _name, decoration: const InputDecoration(labelText: 'Team name')),
           DropdownButtonFormField<String>(
@@ -482,7 +508,7 @@ class _TeamDialogState extends State<_TeamDialog> {
               if (_name.text.trim().isEmpty) return;
               Navigator.pop(context, (_name.text.trim(), _teacher, _qc));
             },
-            child: const Text('Create'),
+            child: Text(widget.initial == null ? 'Create' : 'Save'),
           ),
         ],
       );
@@ -731,29 +757,92 @@ const settingLabels = {
   'recording_retention_days': 'Days to keep recordings',
   'max_learners_per_team_shift': 'Learners per team per shift',
   'payroll_classes_per_month': 'Classes per month for pay deductions',
+  'max_learners_per_family': 'Learners per family account',
 };
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
-        value: ref.watch(settingsProvider),
-        onRetry: () => ref.invalidate(settingsProvider),
-        builder: (items) => ListView(padding: const EdgeInsets.all(12), children: [
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final plans = ref.watch(plansProvider);
+    return AsyncView(
+      value: ref.watch(settingsProvider),
+      onRetry: () => ref.invalidate(settingsProvider),
+      builder: (items) {
+        final video = items.where((s) => s.key == 'video_provider').firstOrNull?.value ?? 'google_meet';
+        final numbers = items.where((s) => s.value is num).toList();
+        return ListView(padding: const EdgeInsets.all(12), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('These rules apply to everyone at once. Plan prices are changed in Stripe and the plans table.'),
+            child: Text('Everything here applies to everyone at once. Pay is set per person in Staff.'),
           ),
-          for (final s in items)
+          Text('  How classes run', style: text.titleMedium),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'google_meet', label: Text('Google Meet'), icon: Icon(Icons.link)),
+                ButtonSegment(value: 'livekit', label: Text('In-app video'), icon: Icon(Icons.videocam_outlined)),
+              ],
+              selected: {'$video'},
+              onSelectionChanged: (v) => _save(context, ref, 'video_provider', v.first),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(video == 'livekit'
+                ? 'Classes run inside the app. Attendance is recorded automatically.'
+                : 'The QC starts each class on Google Meet and pastes the link; everyone else taps Join class. '
+                    'The QC marks attendance.'),
+          ),
+          const SizedBox(height: 16),
+          Text('  Plans and prices', style: text.titleMedium),
+          ...plans.when(
+            loading: () => [const LinearProgressIndicator()],
+            error: (e, _) => [ListTile(title: Text('Could not load plans: $e'))],
+            data: (list) => [
+              for (final p in list)
+                ListTile(
+                  title: Text(p.name),
+                  subtitle: Text([
+                    for (final c in p.prices.keys)
+                      '${money(p.prices[c]!, c)}${(p.femalePremium[c] ?? 0) > 0 ? ' (+${money(p.femalePremium[c]!, c)} female)' : ''}',
+                  ].join(' · ')),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: () => _editPlan(context, ref, p),
+                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text('New prices apply to new sign-ups and new checkouts. Families already paying keep '
+                    'their price until their subscription is changed in Stripe.'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text('  Class and payment rules', style: text.titleMedium),
+          for (final s in numbers)
             ListTile(
               title: Text(settingLabels[s.key] ?? s.key),
-              subtitle: settingLabels.containsKey(s.key) ? null : const Text('Advanced'),
-              trailing: Text('${s.value}', style: Theme.of(context).textTheme.titleMedium),
-              onTap: s.value is num ? () => _edit(context, ref, s) : null,
+              trailing: Text('${s.value}', style: text.titleMedium),
+              onTap: () => _edit(context, ref, s),
             ),
-        ]),
-      );
+        ]);
+      },
+    );
+  }
+
+  Future<void> _save(BuildContext context, WidgetRef ref, String key, Object value) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(adminRepositoryProvider).saveSetting(key, value);
+      ref.invalidate(settingsProvider);
+      showMessage(messenger, 'Saved.');
+    } catch (e) {
+      showMessage(messenger, 'Could not save: ${_errorText(e)}');
+    }
+  }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, SettingItem s) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -764,18 +853,107 @@ class SettingsScreen extends ConsumerWidget {
       hint: 'New value',
       actions: const [('Save', true)],
     );
-    if (result == null) return;
+    if (result == null || !context.mounted) return;
     final value = int.tryParse(result.$2.trim());
     if (value == null || value < 0) {
       showMessage(messenger, 'Enter a whole number.');
       return;
     }
+    await _save(context, ref, s.key, value);
+  }
+
+  Future<void> _editPlan(BuildContext context, WidgetRef ref, Plan plan) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showDialog<(Map<String, int>, Map<String, int>)>(context: context, builder: (_) => _PlanDialog(plan: plan));
+    if (result == null) return;
     try {
-      await ref.read(adminRepositoryProvider).saveSetting(s.key, value);
-      ref.invalidate(settingsProvider);
-      showMessage(messenger, 'Saved.');
+      await ref.read(adminRepositoryProvider).savePlanPrices(plan.id, result.$1, result.$2);
+      ref.invalidate(plansProvider);
+      showMessage(messenger, 'Prices for ${plan.name} saved.');
     } catch (e) {
       showMessage(messenger, 'Could not save: ${_errorText(e)}');
     }
   }
+}
+
+/// Monthly price and female-teacher premium for each currency.
+class _PlanDialog extends StatefulWidget {
+  const _PlanDialog({required this.plan});
+  final Plan plan;
+
+  @override
+  State<_PlanDialog> createState() => _PlanDialogState();
+}
+
+class _PlanDialogState extends State<_PlanDialog> {
+  static const _currencies = ['GBP', 'EUR', 'USD', 'CAD'];
+  final _form = GlobalKey<FormState>();
+  late final _price = {
+    for (final c in _currencies) c: TextEditingController(text: ((widget.plan.prices[c] ?? 0) / 100).toStringAsFixed(2)),
+  };
+  late final _female = {
+    for (final c in _currencies) c: TextEditingController(text: ((widget.plan.femalePremium[c] ?? 0) / 100).toStringAsFixed(2)),
+  };
+
+  @override
+  void dispose() {
+    for (final c in [..._price.values, ..._female.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static int? _cents(String v) {
+    final d = double.tryParse(v.trim());
+    return d == null || d < 0 ? null : (d * 100).round();
+  }
+
+  String? _check(String? v) => _cents(v ?? '') == null ? 'Amount' : null;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.plan.name),
+        content: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('A month, per learner'),
+              for (final c in _currencies)
+                Row(children: [
+                  SizedBox(width: 48, child: Text(c)),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _price[c],
+                      decoration: const InputDecoration(labelText: 'Price'),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      validator: _check,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _female[c],
+                      decoration: const InputDecoration(labelText: 'Female teacher +'),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      validator: _check,
+                    ),
+                  ),
+                ]),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (!_form.currentState!.validate()) return;
+              Navigator.pop(context, (
+                {for (final c in _currencies) c: _cents(_price[c]!.text)!},
+                {for (final c in _currencies) c: _cents(_female[c]!.text)!},
+              ));
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      );
 }

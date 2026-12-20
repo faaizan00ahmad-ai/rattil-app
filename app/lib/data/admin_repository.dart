@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'catalog.dart';
 
 class StaffMember {
   const StaffMember({
@@ -83,7 +84,18 @@ class PayAdjustment {
 }
 
 class TeamInfo {
-  const TeamInfo({required this.id, required this.name, required this.teacherName, required this.qcName, required this.teacherGender, required this.learners});
+  const TeamInfo({
+    required this.id,
+    required this.name,
+    required this.teacherName,
+    required this.qcName,
+    required this.teacherGender,
+    required this.learners,
+    this.teacherId = '',
+    this.qcId = '',
+  });
+  final String teacherId;
+  final String qcId;
   final String id;
   final String name;
   final String teacherName;
@@ -157,6 +169,12 @@ abstract class AdminRepository {
   Future<List<StaffMember>> staff();
   Future<List<TeamInfo>> teams();
   Future<void> createTeam(String name, String teacherId, String qcId);
+
+  /// Admin changes a team's name, Quran Teacher or QC.
+  Future<void> updateTeam(String teamId, String name, String teacherId, String qcId);
+
+  Future<List<Plan>> plans();
+  Future<void> savePlanPrices(String planId, Map<String, int> prices, Map<String, int> femalePremium);
   Future<void> inviteStaff({required String email, required String name, required String role, required String gender, required int payRateCents, required String payType});
   Future<List<PayLine>> payroll(DateTime month);
   Future<void> setStaffPay(String staffId, StaffPay pay);
@@ -205,12 +223,26 @@ class SupabaseAdminRepository implements AdminRepository {
             qcName: r['qc_name'] as String,
             teacherGender: r['teacher_gender'] as String,
             learners: (r['learners'] as num).toInt(),
+            teacherId: r['teacher_id'] as String? ?? '',
+            qcId: r['qc_id'] as String? ?? '',
           ))
       .toList();
 
   @override
   Future<void> createTeam(String name, String teacherId, String qcId) =>
       _db.from('teams').insert({'name': name, 'teacher_id': teacherId, 'qc_id': qcId});
+
+  @override
+  Future<void> updateTeam(String teamId, String name, String teacherId, String qcId) => _db.rpc('admin_update_team',
+      params: {'p_team_id': teamId, 'p_name': name, 'p_teacher_id': teacherId, 'p_qc_id': qcId});
+
+  @override
+  Future<List<Plan>> plans() async =>
+      (await _db.from('plans').select().eq('active', true).order('category').order('class_minutes')).map(Plan.fromJson).toList();
+
+  @override
+  Future<void> savePlanPrices(String planId, Map<String, int> prices, Map<String, int> femalePremium) =>
+      _db.from('plans').update({'prices': prices, 'female_premium': femalePremium}).eq('id', planId);
 
   @override
   Future<void> inviteStaff({required String email, required String name, required String role, required String gender, required int payRateCents, required String payType}) async {
@@ -306,8 +338,8 @@ class DemoAdminRepository implements AdminRepository {
     const StaffMember(id: 'q3', name: 'Ali', role: 'qc', gender: 'male', payType: 'per_class', payRateCents: 120),
   ];
   final _teams = <TeamInfo>[
-    const TeamInfo(id: 'tm1', name: 'Team Bilal', teacherName: 'Qari Hamza', qcName: 'Usman', teacherGender: 'male', learners: 4),
-    const TeamInfo(id: 'tm2', name: 'Team Khadija', teacherName: 'Ustadha Amina', qcName: 'Sana', teacherGender: 'female', learners: 6),
+    const TeamInfo(id: 'tm1', name: 'Team Bilal', teacherName: 'Qari Hamza', qcName: 'Usman', teacherGender: 'male', learners: 4, teacherId: 't1', qcId: 'q1'),
+    const TeamInfo(id: 'tm2', name: 'Team Khadija', teacherName: 'Ustadha Amina', qcName: 'Sana', teacherGender: 'female', learners: 6, teacherId: 't2', qcId: 'q2'),
   ];
   final _settings = <String, Object>{
     'cancel_notice_hours': 12,
@@ -316,6 +348,7 @@ class DemoAdminRepository implements AdminRepository {
     'makeup_credits_per_month': 2,
     'sibling_discount_pct': 10,
     'payroll_classes_per_month': 220,
+    'video_provider': 'google_meet',
     'time_changes_per_month': 2,
   };
   var _payrollStatus = 'none';
@@ -342,11 +375,38 @@ class DemoAdminRepository implements AdminRepository {
   @override
   Future<List<TeamInfo>> teams() async => List.of(_teams);
 
+  late final _plans = Catalog.sample.plans.toList();
+
+  @override
+  Future<List<Plan>> plans() async => List.of(_plans);
+
+  @override
+  Future<void> savePlanPrices(String planId, Map<String, int> prices, Map<String, int> femalePremium) async {
+    final i = _plans.indexWhere((p) => p.id == planId);
+    final p = _plans[i];
+    _plans[i] = Plan(id: p.id, name: p.name, category: p.category, classMinutes: p.classMinutes, prices: prices, femalePremium: femalePremium);
+  }
+
+  @override
+  Future<void> updateTeam(String teamId, String name, String teacherId, String qcId) async {
+    if (teacherId == qcId) throw StateError('The Teacher and the QC must be two different people');
+    final t = _staff.firstWhere((s) => s.id == teacherId);
+    final q = _staff.firstWhere((s) => s.id == qcId);
+    if (t.role != 'teacher' || q.role != 'qc') throw StateError('Pick a Quran Teacher and a QC');
+    final i = _teams.indexWhere((x) => x.id == teamId);
+    final old = _teams[i];
+    if (old.teacherGender == 'female' && t.gender == 'male') {
+      throw StateError('A learner on this team asked for a female teacher');
+    }
+    _teams[i] = TeamInfo(id: old.id, name: name.trim().isEmpty ? old.name : name.trim(), teacherName: t.name, qcName: q.name,
+        teacherGender: t.gender, learners: old.learners, teacherId: t.id, qcId: q.id);
+  }
+
   @override
   Future<void> createTeam(String name, String teacherId, String qcId) async {
     final t = _staff.firstWhere((s) => s.id == teacherId);
     final q = _staff.firstWhere((s) => s.id == qcId);
-    _teams.add(TeamInfo(id: 'tm${_teams.length + 1}', name: name, teacherName: t.name, qcName: q.name, teacherGender: t.gender, learners: 0));
+    _teams.add(TeamInfo(id: 'tm${_teams.length + 1}', name: name, teacherName: t.name, qcName: q.name, teacherGender: t.gender, learners: 0, teacherId: t.id, qcId: q.id));
   }
 
   @override
@@ -448,6 +508,7 @@ final teamsProvider = FutureProvider<List<TeamInfo>>((ref) => ref.watch(adminRep
 final adjustmentsProvider = FutureProvider.family<List<PayAdjustment>, DateTime>(
     (ref, m) => ref.watch(adminRepositoryProvider).adjustments(m));
 final payrollProvider = FutureProvider.family<List<PayLine>, DateTime>((ref, m) => ref.watch(adminRepositoryProvider).payroll(m));
+final plansProvider = FutureProvider<List<Plan>>((ref) => ref.watch(adminRepositoryProvider).plans());
 final settingsProvider = FutureProvider<List<SettingItem>>((ref) => ref.watch(adminRepositoryProvider).settings());
 final overdueProvider = FutureProvider<List<OverdueFamily>>((ref) => ref.watch(adminRepositoryProvider).overdue());
 final myPayProvider = FutureProvider<(List<PayLine>, Map<String, int>)>((ref) => ref.watch(adminRepositoryProvider).myPay());

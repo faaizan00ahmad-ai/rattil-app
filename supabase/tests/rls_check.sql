@@ -612,6 +612,7 @@ end $$;
 -- ---------------------------------------------------------------- video (a class for Zara starting now)
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
+update public.app_settings set value = '"livekit"' where key = 'video_provider';   -- in-app video first
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d5', e.id, e.team_id, now() - interval '20 minutes', now() + interval '10 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
@@ -668,6 +669,99 @@ do $$ begin
   perform public.mark_no_shows();
   assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'qc') = 'absent', 'QC no-show';
   assert (select mark from public.attendance where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student') = 'late', 'existing mark kept';
+end $$;
+
+-- ---------------------------------------------------------------- Google Meet (the default)
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+update public.app_settings set value = '"google_meet"' where key = 'video_provider';
+insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
+select '00000000-0000-0000-0000-0000000000d7', e.id, e.team_id, now() + interval '50 minutes', now() + interval '80 minutes'
+from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  assert (select provider from public.class_join_info('00000000-0000-0000-0000-0000000000d7')) = 'google_meet', 'Meet by default';
+  assert not (select can_join from public.class_join_info('00000000-0000-0000-0000-0000000000d7')), 'wait until the QC starts it';
+  assert (select meet_url from public.class_join_info('00000000-0000-0000-0000-0000000000d7')) is null, 'no link yet';
+  begin
+    perform public.set_class_link('00000000-0000-0000-0000-0000000000d7', 'https://meet.google.com/abc-defg-hij');
+    raise exception 'FAIL: parent set the class link';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000021', true);  -- Teacher 2 (Zara's teacher)
+do $$ begin
+  begin
+    perform public.set_class_link('00000000-0000-0000-0000-0000000000d7', 'https://meet.google.com/abc-defg-hij');
+    raise exception 'FAIL: teacher set the class link';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);  -- QC 2 (Zara's QC)
+do $$ begin
+  begin
+    perform public.set_class_link('00000000-0000-0000-0000-0000000000d7', 'https://evil.example.com/meet');
+    raise exception 'FAIL: accepted a non-Meet link';
+  exception when invalid_parameter_value then null;
+  end;
+  assert public.set_class_link('00000000-0000-0000-0000-0000000000d7', '  meet.google.com/abc-defg-hij ')
+         = 'https://meet.google.com/abc-defg-hij', 'pasted link cleaned up';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  assert (select can_join from public.class_join_info('00000000-0000-0000-0000-0000000000d7')), 'parent can join now';
+  assert (select meet_url from public.class_join_info('00000000-0000-0000-0000-0000000000d7')) = 'https://meet.google.com/abc-defg-hij', 'gets the link';
+  assert exists (select 1 from public.notifications where kind = 'class_link'), 'parent told the class started';
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ad', true);  -- Admin
+do $$ begin
+  assert (select role from public.class_join_info('00000000-0000-0000-0000-0000000000d7')) = 'observer', 'admin joins as observer';
+  assert (select can_join from public.class_join_info('00000000-0000-0000-0000-0000000000d7')), 'admin can join';
+  assert public.mark_no_shows() = 0, 'no automatic absences with Meet';
+  -- Admin assigns Teacher and QC.
+  begin
+    perform public.admin_update_team((select team_id from public.class_sessions where id = '00000000-0000-0000-0000-0000000000d7'),
+                                     null, '00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000022');
+    raise exception 'FAIL: moved a female-teacher learner to a male teacher';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.admin_update_team((select team_id from public.class_sessions where id = '00000000-0000-0000-0000-0000000000d7'),
+                                     null, '00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000021');
+    raise exception 'FAIL: QC set as teacher';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.admin_update_team((select team_id from public.class_sessions where id = '00000000-0000-0000-0000-0000000000d7'),
+                                   'Team Two', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000012');
+  assert (select qc_id from public.team_overview where name = 'Team Two') = '00000000-0000-0000-0000-000000000012', 'QC reassigned';
+  perform public.admin_update_team((select id from public.teams where name = 'Team Two'),
+                                   'Team 2', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$ begin
+  begin
+    perform public.admin_update_team((select id from public.teams where name = 'Team 2'), null,
+                                     '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
+    raise exception 'FAIL: coordinator reassigned a team';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 -- ---------------------------------------------------------------- admin and payroll
@@ -821,6 +915,7 @@ do $$ begin
   assert not exists (select 1 from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
                      join public.students s on s.id = e.student_id where s.full_name <> 'Zara'), 'only her classes';
   assert (select role from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'family', 'joins her class';
+  assert (select can_join from public.class_join_info('00000000-0000-0000-0000-0000000000d7')), 'learner can join the Meet class';
   assert (select display_name from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'Zara', 'as herself';
   assert (select count(*) from public.families) = 0, 'no family or billing details';
   assert (select count(*) from public.billing_overview) = 0, 'no billing';
