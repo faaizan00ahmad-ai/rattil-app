@@ -1,6 +1,7 @@
 /// Matches the `app_role` enum in supabase/migrations.
 enum AppRole {
   parent('Parent'),
+  learner('Learner'),
   teacher('Quran Teacher'),
   qc('QC'),
   coordinator('Coordinator'),
@@ -16,7 +17,8 @@ enum AppRole {
   String get homePath => '/$name';
 }
 
-/// The three doors on the login screen. Staff is one door; the role stored
-/// on the account decides whether a staff member sees the Teacher, QC or
-/// Coordinator app.
-enum LoginEntry { parent, staff, admin }
+/// The doors on the start screen. Staff is one door; the role stored on the
+/// account decides whether a staff member sees the Teacher, QC or
+/// Coordinator app. Learners sign in with the username and PIN their parent
+/// set up.
+enum LoginEntry { parent, learner, staff, admin }

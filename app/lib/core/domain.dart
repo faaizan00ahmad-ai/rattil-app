@@ -50,3 +50,6 @@ String courseLabel(String value) {
   }
   return value;
 }
+
+/// One parent account holds up to this many learners (server: max_learners_per_family).
+const maxLearnersPerFamily = 5;

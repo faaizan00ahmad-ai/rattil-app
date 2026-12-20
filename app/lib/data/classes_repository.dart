@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/learner_focus.dart';
 import '../core/session.dart';
 import 'class_item.dart';
 import 'local/app_database.dart';
@@ -74,17 +75,22 @@ final classesRepositoryProvider = Provider<ClassesRepository?>((ref) {
   return ClassesRepository(ref.watch(appDatabaseProvider), user);
 });
 
+List<ClassItem> _forLearner(List<ClassItem> items, String? learner) =>
+    learner == null ? items : items.where((c) => c.studentName == learner).toList();
+
 final todayClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);
-  return repo == null ? const [] : repo.today();
+  final learner = ref.watch(focusedLearnerProvider);
+  return repo == null ? const [] : _forLearner(await repo.today(), learner);
 });
 
 
 /// The next 4 weeks of classes, for the Timetable tab.
 final upcomingClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);
+  final learner = ref.watch(focusedLearnerProvider);
   if (repo == null) return const [];
   final now = DateTime.now();
   final from = DateTime(now.year, now.month, now.day);
-  return repo.between(from, from.add(const Duration(days: 28)));
+  return _forLearner(await repo.between(from, from.add(const Duration(days: 28))), learner);
 });

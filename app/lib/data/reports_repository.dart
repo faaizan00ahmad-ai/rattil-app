@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/learner_focus.dart';
 import '../core/session.dart';
 
 /// One class with its attendance, lesson log and QC report
@@ -261,8 +262,11 @@ final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
   return (user?.demo ?? true) ? DemoReportsRepository() : SupabaseReportsRepository();
 });
 
-final recentReportsProvider = FutureProvider.family<List<ClassReport>, bool>(
-    (ref, sentOnly) => ref.watch(reportsRepositoryProvider).recent(sentOnly: sentOnly));
+final recentReportsProvider = FutureProvider.family<List<ClassReport>, bool>((ref, sentOnly) async {
+  final learner = ref.watch(focusedLearnerProvider);
+  final items = await ref.watch(reportsRepositoryProvider).recent(sentOnly: sentOnly);
+  return learner == null ? items : items.where((r) => r.studentName == learner).toList();
+});
 
 final reportProvider = FutureProvider.family<ClassReport, String>((ref, id) => ref.watch(reportsRepositoryProvider).get(id));
 

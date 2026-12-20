@@ -766,6 +766,90 @@ do $$ begin
   end;
 end $$;
 
+-- ---------------------------------------------------------------- learners with their own login
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'zara1234@learners.test', '{"full_name":"zara1234"}');
+do $$
+declare v_zara uuid := (select id from public.students where full_name = 'Zara');
+begin
+  begin
+    perform public.link_learner_login('00000000-0000-0000-0000-00000000000a', v_zara,
+                                      '00000000-0000-0000-0000-0000000000e1', 'zara1234');
+    raise exception 'FAIL: parent A linked parent D''s learner';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.link_learner_login('00000000-0000-0000-0000-00000000000d', v_zara,
+                                    '00000000-0000-0000-0000-0000000000e1', 'zara1234');
+  assert (select role from public.profiles where id = '00000000-0000-0000-0000-0000000000e1') = 'learner', 'learner role';
+end $$;
+
+-- Up to 5 learners per family: D has Zara, Omar and Mum.
+do $$
+declare v_family uuid := (select id from public.families where parent_id = '00000000-0000-0000-0000-00000000000d');
+begin
+  insert into public.students (family_id, full_name, category, course) values
+    (v_family, 'Child 4', 'child', 'noorani_qaida'), (v_family, 'Child 5', 'child', 'noorani_qaida');
+  begin
+    insert into public.students (family_id, full_name, category, course) values (v_family, 'Child 6', 'child', 'noorani_qaida');
+    raise exception 'FAIL: sixth learner added';
+  exception when invalid_parameter_value then null;
+  end;
+  delete from public.students where full_name in ('Child 4', 'Child 5');
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  assert (select has_login from public.learner_logins where full_name = 'Zara'), 'parent sees Zara has a login';
+  assert (select login_username from public.learner_logins where full_name = 'Zara') = 'zara1234', 'and the username';
+  begin
+    update public.students set user_id = '00000000-0000-0000-0000-00000000000a' where full_name = 'Omar';
+    raise exception 'FAIL: parent linked a login by hand';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);  -- Zara herself
+do $$ begin
+  assert (select array_agg(full_name) from public.students) = array['Zara'], 'learner sees only herself';
+  assert (select full_name from public.my_learner_profile) = 'Zara', 'own profile';
+  assert (select count(*) from public.class_sessions) >= 1, 'learner sees her classes';
+  assert not exists (select 1 from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
+                     join public.students s on s.id = e.student_id where s.full_name <> 'Zara'), 'only her classes';
+  assert (select role from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'family', 'joins her class';
+  assert (select display_name from public.class_join_info('00000000-0000-0000-0000-0000000000d5')) = 'Zara', 'as herself';
+  assert (select count(*) from public.families) = 0, 'no family or billing details';
+  assert (select count(*) from public.billing_overview) = 0, 'no billing';
+  assert (select count(*) from public.chat_threads) = 0, 'no chat threads';
+  assert (select count(*) from public.payments) = 0, 'no payments';
+  assert (select count(*) from public.profiles where role = 'teacher') >= 1, 'sees her teacher''s name';
+  update public.students set full_name = 'Hacked' where full_name = 'Zara';
+  assert (select full_name from public.students) = 'Zara', 'learner cannot edit learner records';
+  begin
+    perform public.submit_onboarding('GB', 'Europe/London', null, '[{"full_name":"X","category":"child","age":8,"gender":"female","course":"noorani_qaida","plan_minutes":30,"teacher_gender":"female","slot_ids":[]}]'::jsonb);
+    raise exception 'FAIL: learner did onboarding';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.change_class_time((select id from public.enrollments limit 1), (select id from public.slots limit 1));
+    raise exception 'FAIL: learner changed class time';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+do $$ begin
+  perform public.record_video_presence('00000000-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-0000000000e1',
+                                       'participant_joined', now());
+  assert (select joined_at is not null from public.attendance
+           where session_id = '00000000-0000-0000-0000-0000000000d5' and attendee = 'student'), 'learner join recorded';
+end $$;
+
 -- ---------------------------------------------------------------- notifications and privacy
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
@@ -775,7 +859,7 @@ from public.enrollments e join public.students s on s.id = e.student_id where s.
 do $$ begin
   perform public.queue_class_reminders();
   assert (select count(*) from public.notifications where kind = 'class_reminder'
-           and data ->> 'session_id' = '00000000-0000-0000-0000-0000000000d6') = 3, 'family, teacher and QC reminded';
+           and data ->> 'session_id' = '00000000-0000-0000-0000-0000000000d6') = 4, 'family, learner, teacher and QC reminded';
   assert public.queue_class_reminders() = 0, 'reminded once only';
 end $$;
 

@@ -59,7 +59,7 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
    ```bash
    supabase link --project-ref <your-project-ref>
    supabase db push                 # creates every table, rule and job
-   supabase functions deploy        # Stripe, LiveKit, staff invites, push, account deletion
+   supabase functions deploy        # Stripe, LiveKit, staff invites, learner logins, push, account deletion
    ```
    Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** and **pg_net** extensions (Database → Extensions) before `db push`, so the monthly, daily and per-minute jobs are scheduled.
 3. Run the app against it:
@@ -106,9 +106,10 @@ Without the Supabase secrets (below) the APK runs in **demo mode**: every role c
 The database itself enforces the spec's rules, whichever app is used:
 
 - Parents see only their own family, learners, classes and reports. They see a daily report only after the QC sends it.
+- A learner with their own login sees only themselves: their classes, lessons, reports and their Teacher's and QC's names. No family, billing, payments or chat, and they cannot change records. A family has at most 5 learners, and only the server can link a login to a learner.
 - Teachers and QCs see only learners allotted to their team. They never see a parent's phone number, and see billing status but not payments.
 - Recordings are visible to the QC, office staff and the family, not the Teacher.
-- Coordinators and Admins see everything. Only Admins change roles, prices and settings.
+- Coordinators and Admins see everything. Only Admins change roles, prices, settings and pay.
 - A team cannot be double-booked, and a learner can change class time twice a month before a Coordinator is needed.
 - Changes to schedules, subscriptions and roles are written to an audit log.
 
@@ -128,6 +129,7 @@ Done:
 - Phase 7, video: LiveKit class rooms inside the app (Join on the Today tab for parents, Teachers and QCs). The server hands out a room ticket only to the class's family and team, from 10 minutes before the start; office staff can watch hidden. Attendance is recorded from LiveKit's join and leave events (late after 15 minutes, absent after 20), and a QC's own marks are never overwritten.
 - Phase 8, admin and payroll: Admin dashboard (learners, classes today, 30-day attendance, overdue, complaints, revenue, free slots per shift), Staff tab (directory, teams, invite staff by email through the `invite-staff` function, new team), Payroll tab (`build_payroll` from attendance, rebuild until approved, approve, copy as CSV), Settings tab for class rules. Teachers and QCs see their own pay; Coordinators get Slots and Overdue tabs. Pay is in US dollars: monthly salary less 1/220 of it for each absence that was not made up (`payroll_classes_per_month`); learner no-shows are still paid.
 - Pay per person: the admin taps a Teacher or QC in Staff to set monthly or per-class pay, the amount, and how a missed class is deducted (academy default, salary ÷ their own number of classes, or a fixed amount, including none). In Payroll, tapping a person shows how the total was worked out and lets the admin add a bonus or deduction with a reason. Only the admin can change pay, and nothing changes once a month is approved.
+- Parent and learners together: one parent account holds the family, up to 5 learners, with one subscription and one bill (the Billing card lists each learner's fee and sibling discount). Each learner has their own app: the parent opens it on their phone with **Learner view**, or gives the child a login of their own (Account → learner → Set up login: a username and PIN, no email needed) for the child's phone or tablet. A learner sees only their own classes (with Join), homework, timetable and lessons; billing, chat, time changes and complaints stay with the parent. Learners with a login also get the class reminder.
 - Phase 9, notifications and privacy: a bell with unread notices in every role; push messages through Firebase 15 minutes before class (family, Teacher and QC), and for reports, payments and chat; Account → Copy my data and Delete account (cancels Stripe, erases the family); recordings expire after 30 days; app icon and splash; a signed Play Store bundle workflow (`docs/RELEASE.md`).
 
 ## Next steps

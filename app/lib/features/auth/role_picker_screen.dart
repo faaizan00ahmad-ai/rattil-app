@@ -30,6 +30,8 @@ class RolePickerScreen extends StatelessWidget {
               const Spacer(),
               _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent, primary: true),
               const SizedBox(height: 12),
+              _EntryButton(label: 'I am a Learner', entry: LoginEntry.learner),
+              const SizedBox(height: 12),
               _EntryButton(label: 'Staff', entry: LoginEntry.staff),
               const SizedBox(height: 12),
               _EntryButton(label: 'Admin', entry: LoginEntry.admin),

@@ -20,6 +20,11 @@ class AppConfig {
   static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID');
   static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
 
+  /// Learner logins use `username@<this>` internally (no email is sent).
+  /// Must match LEARNER_EMAIL_DOMAIN on the learner-login Edge Function.
+  static const learnerEmailDomain =
+      String.fromEnvironment('LEARNER_EMAIL_DOMAIN', defaultValue: 'learners.rattil.app');
+
   static bool get hasPush =>
       hasBackend && firebaseApiKey.isNotEmpty && firebaseAppId.isNotEmpty &&
       firebaseSenderId.isNotEmpty && firebaseProjectId.isNotEmpty;

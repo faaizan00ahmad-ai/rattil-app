@@ -30,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   List<AppRole> get _demoRoles => switch (widget.entry) {
         LoginEntry.parent => [AppRole.parent],
+        LoginEntry.learner => [AppRole.learner],
         LoginEntry.staff => [AppRole.teacher, AppRole.qc, AppRole.coordinator],
         LoginEntry.admin => [AppRole.admin],
       };
@@ -56,27 +57,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final title = switch (widget.entry) {
       LoginEntry.parent => 'Parent sign in',
+      LoginEntry.learner => 'Learner sign in',
       LoginEntry.staff => 'Staff sign in',
       LoginEntry.admin => 'Admin sign in',
     };
+    final learner = widget.entry == LoginEntry.learner;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           if (AppConfig.hasBackend) ...[
+            if (learner)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text('Ask your parent for your username and PIN. They set it up in their Account screen.'),
+              ),
             TextField(
               controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              decoration: const InputDecoration(labelText: 'Email'),
+              keyboardType: learner ? TextInputType.text : TextInputType.emailAddress,
+              autofillHints: [learner ? AutofillHints.username : AutofillHints.email],
+              autocorrect: false,
+              decoration: InputDecoration(labelText: learner ? 'Username' : 'Email'),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _password,
               obscureText: true,
+              keyboardType: learner ? TextInputType.number : TextInputType.visiblePassword,
               autofillHints: const [AutofillHints.password],
-              decoration: const InputDecoration(labelText: 'Password'),
+              decoration: InputDecoration(labelText: learner ? 'PIN' : 'Password'),
               onSubmitted: (_) => _signIn(),
             ),
             if (_error != null) ...[

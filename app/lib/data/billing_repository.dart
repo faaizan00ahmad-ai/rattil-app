@@ -4,8 +4,18 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/session.dart';
 
+/// One learner's share of the family's monthly bill.
+class BillingLine {
+  const BillingLine({required this.learner, required this.description, required this.totalCents, this.discountCents = 0});
+  final String learner;
+  final String description;
+  final int totalCents;
+  final int discountCents;
+}
+
 class BillingOverview {
   const BillingOverview({
+    this.lines = const [],
     required this.currency,
     this.status,
     this.monthlyTotalCents,
@@ -14,6 +24,7 @@ class BillingOverview {
     this.lastPaidAt,
   });
 
+  final List<BillingLine> lines;
   final String currency;
   final String? status; // null = never paid; incomplete | active | past_due | paused | cancelled
   final int? monthlyTotalCents;
@@ -24,9 +35,10 @@ class BillingOverview {
   bool get needsPayment => status == null || status == 'incomplete' || status == 'cancelled';
   bool get isOverdue => status == 'past_due';
 
-  factory BillingOverview.fromJson(Map<String, dynamic> j) {
+  factory BillingOverview.fromJson(Map<String, dynamic> j, {List<BillingLine> lines = const []}) {
     DateTime? t(String k) => j[k] == null ? null : DateTime.parse(j[k] as String);
     return BillingOverview(
+      lines: lines,
       currency: j['currency'] as String,
       status: j['status'] as String?,
       monthlyTotalCents: (j['monthly_total_cents'] as num?)?.toInt(),
@@ -55,7 +67,18 @@ class SupabaseBillingRepository implements BillingRepository {
   @override
   Future<BillingOverview?> overview() async {
     final row = await _db.from('billing_overview').select().maybeSingle();
-    return row == null ? null : BillingOverview.fromJson(row);
+    if (row == null) return null;
+    // Each learner's line, priced by the server (same as the Stripe bill).
+    final quote = await _db.rpc('quote_family', params: {'p_family_id': row['family_id']}) as List;
+    return BillingOverview.fromJson(row, lines: [
+      for (final q in quote.cast<Map<String, dynamic>>())
+        BillingLine(
+          learner: q['student_name'] as String,
+          description: q['description'] as String,
+          totalCents: (q['total_cents'] as num).toInt(),
+          discountCents: (q['discount_cents'] as num).toInt(),
+        ),
+    ]);
   }
 
   Future<void> _open(String function) async {
@@ -78,7 +101,12 @@ class DemoBillingRepository implements BillingRepository {
   Future<BillingOverview?> overview() async => BillingOverview(
         currency: 'GBP',
         status: 'active',
-        monthlyTotalCents: 16200,
+        monthlyTotalCents: 24400,
+        lines: const [
+          BillingLine(learner: 'Maryam', description: 'Maryam: Tajweed, 45 min, 5 days a week', totalCents: 10000),
+          BillingLine(learner: 'Aisha', description: 'Aisha: Noorani Qaida, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
+          BillingLine(learner: 'Yusuf', description: 'Yusuf: Nazra, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
+        ],
         periodEnd: DateTime.now().add(const Duration(days: 12)),
         lastPaidAt: DateTime.now().subtract(const Duration(days: 18)),
       );

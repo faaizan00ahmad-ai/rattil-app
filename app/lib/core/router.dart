@@ -8,6 +8,7 @@ import '../features/auth/role_picker_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/parent/onboarding/onboarding_screen.dart';
 import '../features/coordinator/coordinator_home_screen.dart';
+import '../features/learner/learner_home_screen.dart';
 import '../features/parent/parent_home_screen.dart';
 import '../features/qc/qc_home_screen.dart';
 import '../features/teacher/teacher_home_screen.dart';
@@ -46,6 +47,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: onboardingPath, builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: AppRole.parent.homePath, builder: (_, _) => const ParentHomeScreen()),
+      // A parent's view of one child's learner app (the child is chosen first).
+      GoRoute(path: '${AppRole.parent.homePath}/learner', builder: (_, _) => const LearnerHomeScreen(fromParent: true)),
+      GoRoute(path: AppRole.learner.homePath, builder: (_, _) => const LearnerHomeScreen()),
       GoRoute(path: AppRole.teacher.homePath, builder: (_, _) => const TeacherHomeScreen()),
       GoRoute(path: AppRole.qc.homePath, builder: (_, _) => const QcHomeScreen()),
       GoRoute(path: AppRole.coordinator.homePath, builder: (_, _) => const CoordinatorHomeScreen()),

@@ -65,6 +65,7 @@ class _LearnerCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = learner;
+    final username = ref.watch(learnerLoginsProvider).value?[l.studentId];
     final time = l.nextSlotStart == null ? null : DateFormat.jm().format(l.nextSlotStart!.toLocal());
     return Card(
       child: Padding(
@@ -86,9 +87,45 @@ class _LearnerCard extends ConsumerWidget {
             if (l.isActive) OutlinedButton(onPressed: () => _cancelClass(context, ref), child: const Text('Cancel a class')),
             OutlinedButton(onPressed: () => _complain(context, ref), child: const Text('Raise a complaint')),
           ]),
+          const Divider(height: 24),
+          Row(children: [
+            const Icon(Icons.phone_android, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(username == null
+                  ? 'No own login yet. ${l.fullName} can use this phone through Learner view.'
+                  : 'Learner login: $username'),
+            ),
+            TextButton(onPressed: () => _setPin(context, ref, username), child: Text(username == null ? 'Set up login' : 'Change PIN')),
+          ]),
         ]),
       ),
     );
+  }
+
+  Future<void> _setPin(BuildContext context, WidgetRef ref, String? username) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showTextDialog<bool>(
+      context,
+      title: username == null ? 'Login for ${learner.fullName}' : 'New PIN for ${learner.fullName}',
+      message: '${learner.fullName} signs in on their own phone or tablet with "I am a Learner", a username and this PIN. '
+          'They see only their own classes, homework and lessons: no billing or messages.',
+      label: 'PIN (6 to 12 digits)',
+      actions: const [('Save', true)],
+    );
+    if (result == null) return;
+    final pin = result.$2.trim();
+    if (!RegExp(r'^[0-9]{6,12}$').hasMatch(pin)) {
+      showMessage(messenger, 'The PIN must be 6 to 12 digits.');
+      return;
+    }
+    try {
+      final name = await ref.read(accountRepositoryProvider).setLearnerPin(learner.studentId, pin);
+      ref.invalidate(learnerLoginsProvider);
+      showMessage(messenger, username == null ? 'Login ready. Username: $name' : 'PIN changed for $name.');
+    } catch (e) {
+      showMessage(messenger, e is FunctionException ? '${(e.details as Map?)?['error'] ?? 'Could not save. Try again.'}' : _errorText(e));
+    }
   }
 
   Future<void> _changeTime(BuildContext context, WidgetRef ref) async {
@@ -217,6 +254,26 @@ class _BillingCard extends ConsumerWidget {
               ]),
               const SizedBox(height: 6),
               Text(line),
+              if (b.lines.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final l in b.lines)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(l.discountCents > 0
+                            ? '${l.description} (sibling discount ${money.format(l.discountCents / 100)})'
+                            : l.description),
+                      ),
+                      Text(money.format(l.totalCents / 100)),
+                    ]),
+                  ),
+                const Divider(),
+                Row(children: [
+                  const Expanded(child: Text('Family total a month', style: TextStyle(fontWeight: FontWeight.bold))),
+                  Text(total, style: const TextStyle(fontWeight: FontWeight.bold)),
+                ]),
+              ],
               const SizedBox(height: 12),
               b.needsPayment
                   ? FilledButton(onPressed: () => _run(context, ref, (r) => r.startCheckout()), child: Text('Pay $total'))

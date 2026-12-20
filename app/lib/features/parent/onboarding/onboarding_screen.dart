@@ -183,8 +183,13 @@ class _LearnersStep extends ConsumerWidget {
         OutlinedButton.icon(
           icon: const Icon(Icons.person_add_alt),
           label: Text(state.learners.isEmpty ? 'Add a learner' : 'Add another learner'),
-          onPressed: () => _edit(context, ref),
+          onPressed: state.learners.length >= maxLearnersPerFamily ? null : () => _edit(context, ref),
         ),
+        if (state.learners.length >= maxLearnersPerFamily)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('A family account can have up to $maxLearnersPerFamily learners.'),
+          ),
         if (state.learners.length > 1 && catalog.siblingDiscountPct > 0)
           Padding(
             padding: const EdgeInsets.only(top: 12),

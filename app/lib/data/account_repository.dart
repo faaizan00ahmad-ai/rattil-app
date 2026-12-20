@@ -111,6 +111,12 @@ abstract class AccountRepository {
 
   /// Cancels billing and erases the family and the login. Cannot be undone.
   Future<void> deleteAccount();
+
+  /// Learner id → their own login's username (null if none yet).
+  Future<Map<String, String?>> learnerLogins();
+
+  /// Creates the learner's login, or sets a new PIN. Returns the username.
+  Future<String> setLearnerPin(String studentId, String pin);
 }
 
 class SupabaseAccountRepository implements AccountRepository {
@@ -119,6 +125,20 @@ class SupabaseAccountRepository implements AccountRepository {
   @override
   Future<String> exportMyData() async =>
       const JsonEncoder.withIndent('  ').convert(await _db.rpc('export_my_data'));
+
+  @override
+  Future<Map<String, String?>> learnerLogins() async => {
+        for (final r in await _db.from('learner_logins').select('student_id, login_username'))
+          r['student_id'] as String: r['login_username'] as String?,
+      };
+
+  @override
+  Future<String> setLearnerPin(String studentId, String pin) async {
+    final res = await _db.functions.invoke('learner-login', method: HttpMethod.post, body: {'student_id': studentId, 'pin': pin});
+    final username = (res.data as Map?)?['username'];
+    if (username is! String) throw StateError('Could not set up the login. Please try again.');
+    return username;
+  }
 
   @override
   Future<void> deleteAccount() async {
@@ -191,6 +211,17 @@ class DemoAccountRepository implements AccountRepository {
   @override
   Future<void> deleteAccount() async {}
 
+  final _logins = <String, String?>{};
+
+  @override
+  Future<Map<String, String?>> learnerLogins() async => Map.of(_logins);
+
+  @override
+  Future<String> setLearnerPin(String studentId, String pin) async {
+    final name = _learners.firstWhere((l) => l.studentId == studentId).fullName.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+    return _logins[studentId] ??= '${name}4821';
+  }
+
   final _learners = <MyLearner>[
     MyLearner(studentId: 'demo-Aisha', enrollmentId: 'demo-en-a', fullName: 'Aisha', course: 'noorani_qaida',
         status: 'active', nextSlotStart: nextWeekdayUtc(16, 0), timeChangesLeft: 2),
@@ -256,6 +287,8 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
 });
 
 final myLearnersProvider = FutureProvider<List<MyLearner>>((ref) => ref.watch(accountRepositoryProvider).learners());
+
+final learnerLoginsProvider = FutureProvider<Map<String, String?>>((ref) => ref.watch(accountRepositoryProvider).learnerLogins());
 final requestsProvider = FutureProvider.family<List<RequestItem>, String?>(
     (ref, type) => ref.watch(accountRepositoryProvider).requests(type: type));
 final makeupCreditsProvider = FutureProvider<List<MakeupCredit>>((ref) => ref.watch(accountRepositoryProvider).openCredits());

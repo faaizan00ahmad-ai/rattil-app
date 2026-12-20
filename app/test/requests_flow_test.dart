@@ -28,7 +28,8 @@ void main() {
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Paid · £162.00 a month'), findsOneWidget);
+    expect(find.textContaining('Paid · £244.00 a month'), findsOneWidget);
+    expect(find.text('Family total a month'), findsOneWidget);
     expect(find.text('Change time (2 left)'), findsOneWidget);
     expect(find.textContaining('Waiting for a coordinator'), findsOneWidget); // Yusuf
 

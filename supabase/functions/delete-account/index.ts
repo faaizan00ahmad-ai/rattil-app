@@ -32,8 +32,17 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Learners' own logins go with the family.
+  const { data: learnerLogins } = family
+    ? await db.from("students").select("user_id").eq("family_id", family.id).not("user_id", "is", null)
+    : { data: [] };
+
   const { error: eraseError } = await db.rpc("erase_parent", { p_user_id: user.id });
   if (eraseError) return json({ error: eraseError.message }, 400);
+
+  for (const l of learnerLogins ?? []) {
+    if (l.user_id) await db.auth.admin.deleteUser(l.user_id);
+  }
 
   const { error: deleteError } = await db.auth.admin.deleteUser(user.id);
   if (deleteError) return json({ error: deleteError.message }, 500);

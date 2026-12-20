@@ -45,6 +45,10 @@ class SessionController extends Notifier<AppUser?> {
   /// Throws [AuthException] or [StateError] on failure.
   Future<void> signIn(String email, String password, LoginEntry entry) async {
     final client = Supabase.instance.client;
+    // Learners type a username, not an email.
+    if (entry == LoginEntry.learner && !email.contains('@')) {
+      email = '${email.toLowerCase()}@${AppConfig.learnerEmailDomain}';
+    }
     final res = await client.auth.signInWithPassword(email: email, password: password);
     final profile = await client
         .from('profiles')
@@ -97,7 +101,8 @@ class SessionController extends Notifier<AppUser?> {
 
   /// Demo mode: no backend configured, sign in as any role with sample data.
   void signInDemo(AppRole role) {
-    state = AppUser(id: 'demo-${role.name}', name: 'Demo ${role.label}', role: role, demo: true);
+    // The demo learner is Aisha from the sample family.
+    state = AppUser(id: 'demo-${role.name}', name: role == AppRole.learner ? 'Aisha' : 'Demo ${role.label}', role: role, demo: true);
   }
 
   /// After the account was deleted on the server: forget it locally.
@@ -121,6 +126,7 @@ class SessionController extends Notifier<AppUser?> {
 
   static bool _entryAllows(LoginEntry entry, AppRole role) => switch (entry) {
         LoginEntry.parent => role == AppRole.parent,
+        LoginEntry.learner => role == AppRole.learner,
         LoginEntry.staff => role == AppRole.teacher || role == AppRole.qc || role == AppRole.coordinator,
         LoginEntry.admin => role == AppRole.admin,
       };
