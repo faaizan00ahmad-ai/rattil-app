@@ -38,9 +38,12 @@ void main() {
     expect(find.text('Draft'), findsOneWidget);
     expect(find.text(r'$248.86'), findsOneWidget); // 250 less 250/220 for one absence not made up
 
+    // The QC has not submitted the attendance sheet yet.
+    expect(find.text('Attendance sheets: 0 of 1 submitted'), findsOneWidget);
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Approve').last);
+    expect(find.textContaining('Attendance not submitted yet: Team Bilal'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Approve anyway'));
     await tester.pumpAndSettle();
     expect(find.text('Approved'), findsOneWidget);
     expect(find.text('Rebuild'), findsNothing);
@@ -81,10 +84,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Coordinator'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Slots'));
+    await tester.tap(find.text('Requests'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Free slots'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 4 free'), findsOneWidget);
-    await tester.tap(find.text('Overdue'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Overdue families'));
     await tester.pumpAndSettle();
     expect(find.text('Ahmed family'), findsOneWidget);
   });
@@ -162,9 +169,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('£85.00'), findsOneWidget);
 
+    await tester.tap(find.text('Dashboard'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Allotment'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('waiting for a team'), findsOneWidget);
+    expect(find.textContaining('waiting for a team'), findsWidgets);
   });
 
   test('pay rule matches the database', () {

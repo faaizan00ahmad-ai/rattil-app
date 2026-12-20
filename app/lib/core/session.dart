@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/local/database_provider.dart';
@@ -37,9 +39,67 @@ class AppUser {
 /// Result of [SessionController.signUp].
 enum SignUpResult { signedIn, confirmEmail }
 
+/// Who was signed in when the app last ran, read in main() before the app
+/// starts. Android can close Rattil while someone is in another app (Google
+/// Meet, the browser); this brings them back where they were.
+final initialUserProvider = Provider<AppUser?>((ref) => null);
+
+const _savedSessionKey = 'session.v1';
+
+/// The saved user, if their sign-in is still valid on this phone.
+Future<AppUser?> restoreSavedUser() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_savedSessionKey);
+    if (raw == null) return null;
+    final m = jsonDecode(raw) as Map<String, dynamic>;
+    final demo = m['demo'] == true;
+    final id = m['id'] as String;
+    if (demo) {
+      if (AppConfig.hasBackend) return null;
+    } else {
+      if (!AppConfig.hasBackend) return null;
+      if (Supabase.instance.client.auth.currentUser?.id != id) return null;
+    }
+    return AppUser(
+      id: id,
+      name: m['name'] as String? ?? '',
+      role: AppRole.fromName(m['role'] as String),
+      demo: demo,
+      needsOnboarding: m['needs_onboarding'] == true,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _saveUser(AppUser? user) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    if (user == null) {
+      await prefs.remove(_savedSessionKey);
+    } else {
+      await prefs.setString(
+          _savedSessionKey,
+          jsonEncode({
+            'id': user.id,
+            'name': user.name,
+            'role': user.role.name,
+            'demo': user.demo,
+            'needs_onboarding': user.needsOnboarding,
+          }));
+    }
+  } catch (_) {
+    // Not saved: the person signs in again next time.
+  }
+}
+
 class SessionController extends Notifier<AppUser?> {
   @override
-  AppUser? build() => null;
+  AppUser? build() {
+    listenSelf((_, next) => unawaited(_saveUser(next)));
+    return ref.read(initialUserProvider);
+  }
 
   /// Signs in with Supabase, then reads the role from `profiles`.
   /// Throws [AuthException] or [StateError] on failure.

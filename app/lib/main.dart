@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config.dart';
 import 'core/push.dart';
+import 'core/session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,5 +20,9 @@ Future<void> main() async {
     await PushService.initFirebase();
   }
 
-  runApp(const ProviderScope(child: RattilApp()));
+  final user = await restoreSavedUser();
+  runApp(ProviderScope(
+    overrides: [initialUserProvider.overrideWithValue(user)],
+    child: const RattilApp(),
+  ));
 }

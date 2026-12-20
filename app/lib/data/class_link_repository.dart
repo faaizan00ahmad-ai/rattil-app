@@ -86,6 +86,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   @override
   Future<String?> lastLink(String sessionId) async => _last;
 
+  /// The link pasted for a demo class, for the office's class monitor.
+  static String? linkFor(String sessionId) => _links[sessionId];
+
   static void resetForTests() {
     _links.clear();
     _last = null;

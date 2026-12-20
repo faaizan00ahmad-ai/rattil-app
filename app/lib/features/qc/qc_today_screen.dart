@@ -244,13 +244,17 @@ class _UpNext extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text(live ? 'IN CLASS NOW' : 'UP NEXT · ${untilText(item.startsAt, now).toUpperCase()}',
-                style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, letterSpacing: 1)),
-            const Spacer(),
+            Expanded(
+              child: Text(live ? 'IN CLASS NOW' : 'UP NEXT · ${untilText(item.startsAt, now).toUpperCase()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, letterSpacing: 1)),
+            ),
             if (assessment) const Chip(label: Text('Assessment'), visualDensity: VisualDensity.compact),
           ]),
           const SizedBox(height: 4),
-          Text(item.studentName, style: text.headlineSmall?.copyWith(color: scheme.onPrimaryContainer)),
+          Text(item.studentName,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: text.headlineSmall?.copyWith(color: scheme.onPrimaryContainer)),
           Text('${courseLabel(item.course)} · ${time.format(item.startsAt.toLocal())} – ${time.format(item.endsAt.toLocal())}',
               style: TextStyle(color: scheme.onPrimaryContainer)),
           const SizedBox(height: 12),

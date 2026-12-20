@@ -166,7 +166,8 @@ void main() {
     for (final t in ['Timetable', 'Reports', 'Team', 'Complaints', 'Messages', 'Today']) {
       await tester.tap(tab(t));
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: t);
+      final ex = tester.takeException();
+      expect(ex, isNull, reason: t);
     }
     await tester.tap(tab('Reports'));
     await tester.pumpAndSettle();

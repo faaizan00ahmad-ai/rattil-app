@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/complaints_repository.dart';
 import 'package:rattil/data/demo_attendance.dart';
+import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
 
@@ -12,12 +14,14 @@ import 'package:rattil/data/reports_repository.dart';
 /// parent). Each test starts from the seed.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     DemoReportsRepository.resetForTests();
     DemoQcRepository.resetForTests();
     DemoComplaintsRepository.resetForTests();
     DemoAttendanceMonths.resetForTests();
     DemoChatRepository.resetForTests();
     DemoClassLinkRepository.resetForTests();
+    DemoOversightRepository.resetForTests();
   });
   await testMain();
 }

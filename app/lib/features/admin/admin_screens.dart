@@ -1,5 +1,8 @@
 import '../../shared/complaints_screen.dart';
 import '../qc/team_attendance_screen.dart';
+import '../coordinator/allotment_screen.dart';
+import '../office/oversight_screens.dart';
+import '../../data/qc_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -52,6 +55,21 @@ class AdminDashboardScreen extends ConsumerWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => Scaffold(appBar: AppBar(title: const Text('Complaints')), body: const ComplaintsScreen()))),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.assignment_ind_outlined),
+                    title: const Text('Allotment'),
+                    subtitle: const Text('New learners waiting for a team'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Allotment')), body: const AllotmentQueueScreen()))),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: const Text('Reports'),
+                    subtitle: const Text('Every daily, weekly and assessment report'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => OfficeReportsScreen.open(context),
                   ),
                   ListTile(
                     leading: const Icon(Icons.fact_check_outlined),
@@ -576,6 +594,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             final status = items.isEmpty ? 'none' : items.first.status;
             final total = items.fold<int>(0, (a, l) => a + l.amountCents);
             return ListView(padding: const EdgeInsets.all(12), children: [
+              if (status != 'approved') _SheetsReadiness(month: _month),
               Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Chip(label: Text(switch (status) { 'approved' => 'Approved', 'draft' => 'Draft', _ => 'Not built' })),
                 if (status != 'approved')
@@ -628,18 +647,33 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   Future<void> _build() => _run(() => ref.read(adminRepositoryProvider).buildPayroll(_month), 'Payroll built. Check it, then approve.');
 
   Future<void> _approve() async {
+    // Pay comes from attendance: each QC submits their team's sheet first.
+    List<AttendanceMonth> sheets;
+    try {
+      sheets = await ref.read(attendanceMonthProvider(_month).future);
+    } catch (_) {
+      sheets = const [];
+    }
+    final missing = [for (final s in sheets) if (!s.submitted && s.classes > 0) s.teamName];
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Approve payroll?'),
-        content: const Text('Staff will see these amounts. An approved month cannot be rebuilt.'),
+        content: Text(missing.isEmpty
+            ? 'Staff will see these amounts. An approved month cannot be rebuilt.'
+            : 'Attendance not submitted yet: ${missing.join(', ')}.\n\n'
+                'Pay is worked out from attendance, so it may change. Remind the QC, or approve anyway. '
+                'An approved month cannot be rebuilt.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Approve')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(missing.isEmpty ? 'Approve' : 'Approve anyway')),
         ],
       ),
     );
-    if (ok == true) await _run(() => ref.read(adminRepositoryProvider).approvePayroll(_month), 'Payroll approved.');
+    if (ok == true) {
+      await _run(() => ref.read(adminRepositoryProvider).approvePayroll(_month, force: missing.isNotEmpty), 'Payroll approved.');
+    }
   }
 
   Future<void> _copyCsv(List<PayLine> items) async {
@@ -649,6 +683,50 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 }
 
+
+/// Which teams' attendance sheets are in for the month: payroll uses them.
+class _SheetsReadiness extends ConsumerWidget {
+  const _SheetsReadiness({required this.month});
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sheets = ref.watch(attendanceMonthProvider(month));
+    return sheets.maybeWhen(
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+        final done = items.where((s) => s.submitted).length;
+        final scheme = Theme.of(context).colorScheme;
+        return Card(
+          color: done == items.length ? null : scheme.tertiaryContainer,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ListTile(
+              leading: Icon(done == items.length ? Icons.check_circle : Icons.pending_actions),
+              title: Text('Attendance sheets: $done of ${items.length} submitted'),
+              subtitle: const Text('Each QC submits their team\'s month before you approve pay.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => TeamAttendanceScreen.openForAdmin(context),
+            ),
+            for (final s in items)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(children: [
+                  Icon(s.submitted ? Icons.check : Icons.close, size: 18, color: s.submitted ? Colors.green.shade700 : scheme.error),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${s.teamName} · ${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${s.unmarked} classes unmarked' : ''}'}',
+                    ),
+                  ),
+                ]),
+              ),
+          ]),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
 
 /// One person's pay for the month: how it was worked out, and bonuses or
 /// deductions the admin added. Adding one rebuilds the draft payroll.
@@ -783,6 +861,8 @@ const settingLabels = {
   'complaint_ack_hours': 'Hours to acknowledge a complaint',
   'complaint_resolve_hours': 'Hours to resolve a complaint before it moves up a level',
   'complaint_reopen_days': 'Days a family can reopen a resolved complaint',
+  'report_due_hours': 'Hours after class for the QC to send the daily report',
+  'late_start_minutes': 'Minutes after start before a class counts as started late',
 };
 
 class SettingsScreen extends ConsumerWidget {

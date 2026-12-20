@@ -3,26 +3,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
 import '../../shared/join_class.dart';
+import '../../shared/meet_start.dart';
 import '../../shared/text_dialog.dart';
 
 /// The QC starts the class on Google Meet:
-/// 1. Open Google Meet in Chrome inside the app, signed in to their Google account, and start a meeting.
-/// 2. Copy the meeting link, come back and paste it here.
+/// 1. Open the Google Meet app (or Chrome on top of Rattil), signed in to
+///    their own Google account, and make a meeting.
+/// 2. Copy the meeting link and come back: Rattil pastes it.
 /// Everyone in the class then gets Join class.
+///
+/// The class being started is saved on the phone, so if Android closes
+/// Rattil while the QC is in Meet, the sheet opens again when they return.
 class StartClassSheet extends ConsumerStatefulWidget {
-  const StartClassSheet({super.key, required this.item});
+  const StartClassSheet({super.key, required this.item, this.resumed = false});
   final ClassItem item;
 
-  static Future<void> open(BuildContext context, ClassItem item) => showModalBottomSheet<void>(
+  /// Opened again after the QC came back from Google Meet.
+  final bool resumed;
+
+  /// True while a sheet is on screen, so it is not opened twice.
+  static bool isOpen = false;
+
+  static Future<void> open(BuildContext context, ClassItem item, {bool resumed = false}) async {
+    if (isOpen) return;
+    isOpen = true;
+    try {
+      await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => StartClassSheet(item: item),
+        builder: (_) => StartClassSheet(item: item, resumed: resumed),
       );
+    } finally {
+      isOpen = false;
+    }
+  }
+
+  /// If the QC left to Google Meet to start a class, opens its sheet again.
+  static Future<void> resumePending(BuildContext context) async {
+    if (isOpen) return;
+    final item = await PendingMeetStart.load();
+    if (item == null || !context.mounted || isOpen) return;
+    await open(context, item, resumed: true);
+  }
 
   @override
   ConsumerState<StartClassSheet> createState() => _StartClassSheetState();
@@ -42,13 +68,25 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _openedMeet = widget.resumed;
     _load();
+    if (widget.resumed) _pasteSoon();
   }
 
-  /// Back from Chrome: if a Meet link was copied, put it in the box.
+  /// Back from Google Meet: if a Meet link was copied, put it in the box.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _openedMeet && _link.text.isEmpty) _paste(quiet: true);
+    if (state == AppLifecycleState.resumed && _openedMeet && _link.text.isEmpty) _pasteSoon();
+  }
+
+  /// Android lets an app read the clipboard only once its window has focus,
+  /// which comes a moment after it resumes: try now and again shortly.
+  Future<void> _pasteSoon() async {
+    for (final wait in const [Duration(milliseconds: 300), Duration(milliseconds: 1200), Duration(milliseconds: 2500)]) {
+      await Future<void>.delayed(wait);
+      if (!mounted || _link.text.isNotEmpty) return;
+      await _paste(quiet: true);
+    }
   }
 
   Future<void> _load() async {
@@ -70,22 +108,37 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // Closed on purpose (or started): don't open it again on return.
+    // If Android closes the whole app instead, dispose does not run and the
+    // saved class reopens the sheet next time.
+    PendingMeetStart.clear();
     _link.dispose();
     super.dispose();
   }
 
-  Future<void> _openMeet() async {
-    _openedMeet = true;
-    // Chrome Custom Tab: Chrome inside the app, with the QC's own Google login.
-    final ok = await launchUrl(Uri.parse('https://meet.google.com/new'), mode: LaunchMode.inAppBrowserView);
-    if (!ok && mounted) setState(() => _error = 'Could not open the browser. Install Google Chrome.');
+  Future<void> _openMeet({required bool app}) async {
+    setState(() {
+      _openedMeet = true;
+      _error = null;
+    });
+    await PendingMeetStart.save(widget.item);
+    final ok = app ? await openMeetApp() : await openMeetInBrowser();
+    if (!ok && mounted) {
+      setState(() => _error = app
+          ? 'Could not open Google Meet. Try "Chrome in the app", or open the Meet app yourself.'
+          : 'Could not open a browser. Try the Google Meet app, or install Chrome.');
+    }
   }
 
   Future<void> _paste({bool quiet = false}) async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text ?? '';
+    String text;
+    try {
+      text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    } catch (_) {
+      text = '';
+    }
     // A copied Meet invite has more text around the link: pick the link out.
-    final found = RegExp(r'(https?://)?meet\.google\.com/[A-Za-z0-9_-]+').firstMatch(text)?.group(0);
+    final found = findMeetLink(text);
     if (!mounted || (quiet && found == null)) return;
     setState(() {
       _fromClipboard = quiet;
@@ -109,6 +162,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
       final saved = await ref.read(classLinkRepositoryProvider).setLink(widget.item.id, clean);
       if (!mounted) return;
       setState(() => _current = saved);
+      await PendingMeetStart.clear();
       ref.invalidate(classLinkProvider(widget.item.id));
       showMessage(messenger, 'Class started. The Teacher, learner and parent can join now.');
     } on PostgrestException catch (e) {
@@ -162,11 +216,43 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                   const Text('To use a different meeting, paste the new link below.'),
                   const SizedBox(height: 8),
                 ] else ...[
-                  Text('1. Open Google Meet', style: text.titleSmall),
-                  const Text('Chrome opens inside the app. Sign in with your Google account, tap New meeting, '
-                      'then copy the meeting link.'),
+                  Text('1. Make a Google Meet', style: text.titleSmall),
+                  const Text('In Meet tap New meeting, then "Get a meeting link to share" (or Create), and Copy the link.'),
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(onPressed: _openMeet, icon: const Icon(Icons.open_in_browser), label: const Text('Open Google Meet')),
+                  Row(children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _openMeet(app: true),
+                        icon: const Icon(Icons.video_call_outlined),
+                        label: const Text('Meet app', maxLines: 1),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openMeet(app: false),
+                        icon: const Icon(Icons.open_in_browser),
+                        label: const Text('Chrome in app', maxLines: 1),
+                      ),
+                    ),
+                  ]),
+                  if (_openedMeet && _link.text.isEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text('Waiting for your link. Copy it in Meet and come back to Rattil: '
+                          'it is pasted here for you. Rattil remembers this class even if the phone closes it.'),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('Nothing opens? Open the Google Meet app from your home screen, make a meeting, '
+                          'copy the link and come back here.', style: text.bodySmall),
+                    ),
                   const SizedBox(height: 16),
                   Text('2. Paste the link here', style: text.titleSmall),
                   const SizedBox(height: 8),

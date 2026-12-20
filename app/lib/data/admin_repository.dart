@@ -1,3 +1,4 @@
+import 'demo_attendance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -182,7 +183,9 @@ abstract class AdminRepository {
   Future<void> addAdjustment(DateTime month, String staffId, int amountCents, String note);
   Future<void> removeAdjustment(String id);
   Future<void> buildPayroll(DateTime month);
-  Future<void> approvePayroll(DateTime month);
+  /// Fails while a team's attendance sheet for the month is not submitted,
+  /// unless [force] is set.
+  Future<void> approvePayroll(DateTime month, {bool force = false});
   Future<List<SettingItem>> settings();
   Future<void> saveSetting(String key, Object value);
   Future<List<OverdueFamily>> overdue();
@@ -293,7 +296,8 @@ class SupabaseAdminRepository implements AdminRepository {
   Future<void> removeAdjustment(String id) => _db.rpc('remove_pay_adjustment', params: {'p_id': id});
 
   @override
-  Future<void> approvePayroll(DateTime month) => _db.rpc('approve_payroll', params: {'p_month': _monthIso(month)});
+  Future<void> approvePayroll(DateTime month, {bool force = false}) =>
+      _db.rpc('approve_payroll', params: {'p_month': _monthIso(month), 'p_force': force});
 
   @override
   Future<List<SettingItem>> settings() async =>
@@ -350,6 +354,8 @@ class DemoAdminRepository implements AdminRepository {
     'payroll_classes_per_month': 220,
     'video_provider': 'google_meet',
     'time_changes_per_month': 2,
+    'report_due_hours': 12,
+    'late_start_minutes': 5,
   };
   var _payrollStatus = 'none';
 
@@ -467,7 +473,11 @@ class DemoAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> approvePayroll(DateTime month) async {
+  Future<void> approvePayroll(DateTime month, {bool force = false}) async {
+    if (!force && DemoAttendanceMonths.submittedAt(DateTime.utc(month.year, month.month)) == null &&
+        DemoAttendanceMonths.submittedAt(month) == null) {
+      throw StateError('Attendance not submitted yet: Team Bilal');
+    }
     _payrollStatus = 'approved';
     _lines = [
       for (final l in _lines)

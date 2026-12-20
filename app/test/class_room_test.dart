@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,8 @@ import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/data/sample_data.dart';
+import 'package:rattil/features/qc/start_class_sheet.dart';
 import 'package:rattil/features/class_room/class_room_screen.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -15,6 +19,9 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 /// Records the links the app opens instead of opening a browser.
 class FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final opened = <(String, PreferredLaunchMode)>[];
+
+  /// Ways this "phone" cannot open, to test the fallbacks.
+  final refused = <PreferredLaunchMode>{};
 
   @override
   LinkDelegate? get linkDelegate => null;
@@ -24,6 +31,7 @@ class FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLa
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
+    if (refused.contains(options.mode)) return false;
     opened.add((url, options.mode));
     return true;
   }
@@ -80,13 +88,21 @@ void main() {
     await tester.pumpAndSettle();
     await signOut(tester);
 
-    // QC opens Google Meet in the in-app browser, then pastes the link.
+    // QC opens the Google Meet app, or Chrome on top of Rattil, then pastes
+    // the link.
     await signIn(tester, 'Staff', 'QC');
-    await tester.tap(find.text('Start class').first);
+    // Today's buttons depend on the time of day, so open the Start class
+    // sheet for Aisha's class (the learner's) the way the Today card does.
+    unawaited(StartClassSheet.open(tester.element(find.byType(NavigationBar)), SampleData.todayClasses().first));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open Google Meet'));
+    expect(find.textContaining('Aisha · '), findsOneWidget);
+    await tester.tap(find.text('Meet app'));
     await tester.pumpAndSettle();
-    expect(launcher.opened.single, ('https://meet.google.com/new', PreferredLaunchMode.inAppBrowserView));
+    expect(launcher.opened.single, ('https://meet.google.com/', PreferredLaunchMode.externalNonBrowserApplication));
+    expect(find.textContaining('Waiting for your link'), findsOneWidget);
+    await tester.tap(find.text('Chrome in app'));
+    await tester.pumpAndSettle();
+    expect(launcher.opened.last, ('https://meet.google.com/new', PreferredLaunchMode.inAppBrowserView));
 
     await tester.enterText(find.byType(TextField), 'not a link');
     await tester.tap(find.text('Start class with this link'));
@@ -113,7 +129,7 @@ void main() {
     await tester.tap(find.text('Join class').first);
     await tester.pumpAndSettle();
     expect(launcher.opened.last.$1, 'https://meet.google.com/abc-defg-hij');
-    expect(launcher.opened.length, 3);
+    expect(launcher.opened.length, 4);
   });
 
   testWidgets('in-app video room (when Settings choose In-app video)', (tester) async {

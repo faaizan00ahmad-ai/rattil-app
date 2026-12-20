@@ -834,7 +834,13 @@ begin
   v_adj := public.add_pay_adjustment(v_month, '00000000-0000-0000-0000-000000000022', 200, 'Eid gift');
   perform public.build_payroll(v_month);
 
-  perform public.approve_payroll(v_month);
+  -- Approval waits for every team's attendance sheet; the Admin can override.
+  begin
+    perform public.approve_payroll(v_month);
+    raise exception 'FAIL: approved without attendance sheets';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.approve_payroll(v_month, true);
   begin
     perform public.build_payroll(v_month);
     raise exception 'FAIL: rebuilt an approved payroll';
@@ -1140,6 +1146,50 @@ begin
   assert (select count(*) from public.request_events where request_id = v_req) = 4, 'raised, acknowledged, escalated, resolved';
   perform public.reopen_request(v_req, 'Still late this week.');
   assert (select level from public.request_inbox where id = v_req) = 3, 'reopened goes to the Admin';
+end $$;
+
+
+-- ---------------------------------------------------------------- office oversight of QCs
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
+do $$ begin
+  begin
+    perform * from public.class_monitor(now() - interval '30 days', now());
+    raise exception 'FAIL: QC used the office monitor';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.nudge_qc('00000000-0000-0000-0000-0000000000f2', 'hi');
+    raise exception 'FAIL: QC sent an office reminder';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0', true);  -- Coordinator
+do $$
+declare v_monday date := (select monday from wk);
+begin
+  assert (select count(*) from public.class_monitor(v_monday::timestamptz, v_monday + 7)
+          where team_name = 'Team 1') = 4, 'monitor lists last week''s classes';
+  assert (select report_sent_at from public.class_monitor(v_monday::timestamptz, v_monday + 7)
+          where session_id = '00000000-0000-0000-0000-0000000000e2') is not null, 'monitor shows the sent report';
+  assert (select classes from public.qc_scorecard(v_monday, v_monday + 6) where team_name = 'Team 1') = 4, 'scorecard classes';
+  assert (select attendance_marked from public.qc_scorecard(v_monday, v_monday + 6) where team_name = 'Team 1') = 4, 'all marked';
+  assert (select reports_sent from public.qc_scorecard(v_monday, v_monday + 6) where team_name = 'Team 1') = 1, 'one daily report';
+  assert (select reports_overdue from public.qc_scorecard(v_monday, v_monday + 6) where team_name = 'Team 1') = 2, 'two overdue';
+  assert (select weekly_sent from public.qc_scorecard(v_monday, v_monday + 6) where team_name = 'Team 1') = 1, 'weekly sent';
+  assert (select qc_name from public.qc_scorecard(v_monday, v_monday + 6) where team_name = 'Team 1') = 'QC 1', 'QC named';
+  perform public.nudge_qc('00000000-0000-0000-0000-0000000000f1', 'Two daily reports are overdue.');
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
+do $$ begin
+  assert exists (select 1 from public.notifications where kind = 'reminder' and body = 'Two daily reports are overdue.'), 'QC got the reminder';
 end $$;
 
 -- Overdue complaints move up by themselves.

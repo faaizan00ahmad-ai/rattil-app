@@ -26,6 +26,8 @@ void main() {
     await tester.tap(find.text('Continue as Coordinator'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Allotment'));
+    await tester.pumpAndSettle();
     expect(find.text('3 waiting for a team'), findsOneWidget);
     await tester.tap(find.text('Zara Ahmed'));
     await tester.pumpAndSettle();

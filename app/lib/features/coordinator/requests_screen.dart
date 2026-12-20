@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/account_repository.dart';
 import '../../shared/request_inbox.dart';
+import 'slots_overdue_screens.dart';
 
 /// Makeup classes to book, then every request.
 class CoordinatorRequestsScreen extends ConsumerWidget {
@@ -14,6 +15,21 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final credits = ref.watch(makeupCreditsProvider);
     return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          ActionChip(
+            avatar: const Icon(Icons.grid_view, size: 18),
+            label: const Text('Free slots'),
+            onPressed: () => _push(context, 'Free slots', const SlotsScreen()),
+          ),
+          ActionChip(
+            avatar: const Icon(Icons.warning_amber_outlined, size: 18),
+            label: const Text('Overdue families'),
+            onPressed: () => _push(context, 'Overdue families', const OverdueScreen()),
+          ),
+        ]),
+      ),
       credits.when(
         loading: () => const LinearProgressIndicator(),
         error: (e, _) => Padding(padding: const EdgeInsets.all(12), child: Text('Could not load makeups: $e')),
@@ -36,6 +52,9 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
       const Expanded(child: RequestInbox(excludeType: 'complaint')),
     ]);
   }
+
+  static void _push(BuildContext context, String title, Widget body) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
 
   Future<void> _book(BuildContext context, WidgetRef ref, MakeupCredit c) async {
     final messenger = ScaffoldMessenger.of(context);
