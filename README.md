@@ -87,10 +87,16 @@ The database itself enforces the spec's rules, whichever app is used:
 
 `supabase/tests/rls_check.sql` checks these rules. CI runs it on every push.
 
+## Build plan
+
+`docs/BUILD-PROMPT.md` is the master prompt for building the whole app, phase by phase.
+
+Done:
+- Phase 1, parent onboarding: sign-up, family details, learners, preferred times in local time, monthly price with female-teacher premium, recording add-on and sibling discount, consent, saved in one transaction by `submit_onboarding`.
+
 ## Next steps
 
-1. Parent onboarding: add learners, pick plan and preferred slot, see the price.
-2. Stripe Checkout and webhooks (Edge Function) to activate subscriptions.
+1. Stripe Checkout and webhooks (Edge Function) to activate subscriptions.
 3. Coordinator allotment screen, and a monthly job that creates class sessions from schedule patterns.
 4. LiveKit video rooms, with attendance from join and leave events.
 5. Teacher lesson log, QC daily report, parent reports screen.

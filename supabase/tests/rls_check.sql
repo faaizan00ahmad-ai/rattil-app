@@ -11,10 +11,11 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000012', 'q1@test', '{"full_name":"QC 1"}'),
   ('00000000-0000-0000-0000-000000000021', 't2@test', '{"full_name":"Teacher 2"}'),
   ('00000000-0000-0000-0000-000000000022', 'q2@test', '{"full_name":"QC 2"}'),
-  ('00000000-0000-0000-0000-0000000000c0', 'coord@test', '{"full_name":"Coord"}');
+  ('00000000-0000-0000-0000-0000000000c0', 'coord@test', '{"full_name":"Coord"}'),
+  ('00000000-0000-0000-0000-00000000000d', 'parent.d@test', '{"full_name":"Parent D"}');
 
 do $$ begin
-  assert (select count(*) from public.profiles where role = 'parent') = 7, 'sign-up trigger makes every new user a parent';
+  assert (select count(*) from public.profiles where role = 'parent') = 8, 'sign-up trigger makes every new user a parent';
 end $$;
 
 update public.profiles set role = 'teacher' where id in ('00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000021');
@@ -180,6 +181,64 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c0
 do $$ begin
   assert (select count(*) from public.students) = 2, 'coordinator sees all learners';
   assert (select count(*) from public.private_contacts) = 1, 'coordinator sees contacts';
+end $$;
+
+-- ---------------------------------------------------------------- onboarding (Parent D, new)
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+
+do $$
+declare v_slot uuid := (select id from public.slots order by start_time_utc limit 1);
+begin
+  begin
+    perform public.submit_onboarding('FR', 'Europe/Paris', null, '[{"full_name":"X"}]');
+    raise exception 'FAIL: unsupported country accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.submit_onboarding('GB', 'Europe/London', null, '[]');
+    raise exception 'FAIL: onboarding with no learners accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  perform public.submit_onboarding('GB', 'Europe/London', '+44 7000 000002', jsonb_build_array(
+    jsonb_build_object('full_name', 'Zara', 'category', 'child', 'age', 8, 'gender', 'female',
+      'course', 'noorani_qaida', 'level', 'Beginner', 'class_minutes', 30,
+      'teacher_gender', 'female', 'qc_gender', 'female', 'preferred_slot_id', v_slot, 'recording_addon', true),
+    jsonb_build_object('full_name', 'Omar', 'category', 'child', 'age', 11, 'gender', 'male',
+      'course', 'nazra', 'class_minutes', 45, 'teacher_gender', 'male', 'qc_gender', 'male')));
+
+  assert (select currency from public.families) = 'GBP', 'family currency follows country';
+  assert (select count(*) from public.students) = 2, 'onboarding created two learners';
+  assert (select count(*) from public.enrollments where status = 'awaiting_team' and team_id is null) = 2,
+    'enrollments wait for a team';
+  assert (select birth_year from public.students where full_name = 'Zara') = extract(year from now())::int - 8,
+    'age stored as birth year';
+  assert (select recording_addon from public.enrollments e join public.students s on s.id = e.student_id
+          where s.full_name = 'Zara'), 'recording add-on saved';
+  assert (select phone from public.private_contacts) = '+44 7000 000002', 'phone saved privately';
+  assert (select timezone from public.profiles where id = auth.uid()) = 'Europe/London', 'time zone saved';
+
+  -- Calling again adds learners to the same family.
+  perform public.submit_onboarding('GB', 'Europe/London', null, jsonb_build_array(
+    jsonb_build_object('full_name', 'Mum', 'category', 'adult', 'age', 38, 'gender', 'female',
+      'course', 'tajweed', 'class_minutes', 30, 'teacher_gender', 'female', 'qc_gender', 'female')));
+  assert (select count(*) from public.families) = 1, 'still one family';
+  assert (select count(*) from public.students) = 3, 'third learner added';
+end $$;
+
+-- Teacher 1 cannot see the new family or run onboarding.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
+do $$ begin
+  assert (select count(*) from public.students where full_name in ('Zara', 'Omar')) = 0, 'unallotted learners hidden from teachers';
+  begin
+    perform public.submit_onboarding('GB', 'Europe/London', null, '[{"full_name":"X"}]');
+    raise exception 'FAIL: teacher ran onboarding';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 reset role;

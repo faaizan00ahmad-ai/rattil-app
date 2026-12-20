@@ -7,12 +7,32 @@ import 'roles.dart';
 
 /// The signed-in user, as the app needs it.
 class AppUser {
-  const AppUser({required this.id, required this.name, required this.role, this.demo = false});
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.role,
+    this.demo = false,
+    this.needsOnboarding = false,
+  });
   final String id;
   final String name;
   final AppRole role;
   final bool demo;
+
+  /// A parent who has not added a family and learners yet.
+  final bool needsOnboarding;
+
+  AppUser copyWith({bool? needsOnboarding}) => AppUser(
+        id: id,
+        name: name,
+        role: role,
+        demo: demo,
+        needsOnboarding: needsOnboarding ?? this.needsOnboarding,
+      );
 }
+
+/// Result of [SessionController.signUp].
+enum SignUpResult { signedIn, confirmEmail }
 
 class SessionController extends Notifier<AppUser?> {
   @override
@@ -33,7 +53,41 @@ class SessionController extends Notifier<AppUser?> {
       await client.auth.signOut();
       throw StateError('This account cannot sign in as ${entry.name}.');
     }
-    state = AppUser(id: res.user!.id, name: profile['full_name'] as String? ?? '', role: role);
+    var needsOnboarding = false;
+    if (role == AppRole.parent) {
+      final family = await client.from('families').select('id').eq('parent_id', res.user!.id).maybeSingle();
+      needsOnboarding = family == null;
+    }
+    state = AppUser(
+      id: res.user!.id,
+      name: profile['full_name'] as String? ?? '',
+      role: role,
+      needsOnboarding: needsOnboarding,
+    );
+  }
+
+  /// Creates a parent account. Every new account is a parent; staff roles
+  /// are given by an Admin. If the Supabase project requires email
+  /// confirmation there is no session yet, and the parent signs in after
+  /// confirming.
+  Future<SignUpResult> signUp(String fullName, String email, String password) async {
+    final res = await Supabase.instance.client.auth.signUp(
+      email: email,
+      password: password,
+      data: {'full_name': fullName},
+    );
+    if (res.session == null || res.user == null) return SignUpResult.confirmEmail;
+    state = AppUser(id: res.user!.id, name: fullName, role: AppRole.parent, needsOnboarding: true);
+    return SignUpResult.signedIn;
+  }
+
+  void signUpDemo(String fullName) {
+    state = AppUser(id: 'demo-parent', name: fullName, role: AppRole.parent, demo: true, needsOnboarding: true);
+  }
+
+  void completeOnboarding() {
+    final user = state;
+    if (user != null) state = user.copyWith(needsOnboarding: false);
   }
 
   /// Demo mode: no backend configured, sign in as any role with sample data.

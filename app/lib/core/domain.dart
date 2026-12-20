@@ -1,0 +1,44 @@
+/// Shared value types. Names match the Postgres enums in supabase/migrations.
+library;
+
+enum LearnerCategory {
+  child('Child'),
+  adult('Adult');
+
+  const LearnerCategory(this.label);
+  final String label;
+}
+
+enum Gender {
+  male('Male'),
+  female('Female');
+
+  const Gender(this.label);
+  final String label;
+}
+
+enum Course {
+  nooraniQaida('noorani_qaida', 'Noorani Qaida'),
+  nazra('nazra', 'Nazra (reading)'),
+  tajweed('tajweed', 'Tajweed'),
+  hifz('hifz', 'Hifz (memorising)'),
+  islamicStudies('islamic_studies', 'Islamic Studies');
+
+  const Course(this.dbName, this.label);
+  final String dbName;
+  final String label;
+}
+
+enum Country {
+  gb('GB', 'United Kingdom', 'GBP'),
+  ie('IE', 'Ireland', 'EUR'),
+  us('US', 'United States', 'USD'),
+  ca('CA', 'Canada', 'CAD');
+
+  const Country(this.code, this.label, this.currency);
+  final String code;
+  final String label;
+  final String currency;
+}
+
+const learnerLevels = ['Complete beginner', 'Knows some letters', 'Reads slowly', 'Reads fluently'];

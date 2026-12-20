@@ -10,7 +10,9 @@ insert into public.app_settings (key, value) values
   ('absent_after_minutes', '20'),
   ('recording_retention_days', '30'),
   ('reminder_minutes_before', '15'),
-  ('max_learners_per_team_shift', '10')
+  ('max_learners_per_team_shift', '10'),
+  ('sibling_discount_pct', '10'),
+  ('recording_addon_prices', '{"GBP": 3000, "EUR": 3500, "USD": 3800, "CAD": 5200}')
 on conflict (key) do nothing;
 
 -- UK/Ireland evening shift (16:00-20:00 London in winter = UTC).

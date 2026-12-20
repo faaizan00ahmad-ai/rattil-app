@@ -5,12 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../features/admin/admin_home_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/role_picker_screen.dart';
+import '../features/auth/signup_screen.dart';
+import '../features/parent/onboarding/onboarding_screen.dart';
 import '../features/coordinator/coordinator_home_screen.dart';
 import '../features/parent/parent_home_screen.dart';
 import '../features/qc/qc_home_screen.dart';
 import '../features/teacher/teacher_home_screen.dart';
 import 'roles.dart';
 import 'session.dart';
+
+const onboardingPath = '/parent/onboarding';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -22,11 +26,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final user = ref.read(sessionProvider);
-      final atAuth = state.matchedLocation == '/' || state.matchedLocation.startsWith('/login');
+      final loc = state.matchedLocation;
+      final atAuth = loc == '/' || loc.startsWith('/login') || loc == '/signup';
       if (user == null) return atAuth ? null : '/';
+      if (user.needsOnboarding) return loc == onboardingPath ? null : onboardingPath;
       // Signed in: keep each role inside its own area.
       final home = user.role.homePath;
-      if (atAuth || !state.matchedLocation.startsWith(home)) return home;
+      if (atAuth || loc == onboardingPath || !loc.startsWith(home)) return home;
       return null;
     },
     routes: [
@@ -37,6 +43,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           entry: LoginEntry.values.byName(state.pathParameters['entry']!),
         ),
       ),
+      GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
+      GoRoute(path: onboardingPath, builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: AppRole.parent.homePath, builder: (_, _) => const ParentHomeScreen()),
       GoRoute(path: AppRole.teacher.homePath, builder: (_, _) => const TeacherHomeScreen()),
       GoRoute(path: AppRole.qc.homePath, builder: (_, _) => const QcHomeScreen()),
