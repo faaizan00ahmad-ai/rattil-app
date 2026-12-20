@@ -713,9 +713,50 @@ do $$ begin
     raise exception 'FAIL: accepted a non-Meet link';
   exception when invalid_parameter_value then null;
   end;
+  -- Prepared 50 minutes ahead, from a saved room.
+  insert into public.meeting_rooms (label, url) values ('Zara''s room', 'https://meet.google.com/abc-defg-hij');
   assert public.set_class_link('00000000-0000-0000-0000-0000000000d7', '  meet.google.com/abc-defg-hij ')
          = 'https://meet.google.com/abc-defg-hij', 'pasted link cleaned up';
+  assert (select last_used_at is not null from public.meeting_rooms), 'saved room marked used';
+  assert (select meet_url from public.upcoming_class_links(7) where session_id = '00000000-0000-0000-0000-0000000000d7')
+         = 'https://meet.google.com/abc-defg-hij', 'QC sees the prepared link';
+  assert (select meet_url from public.class_join_info('00000000-0000-0000-0000-0000000000d7')) is not null, 'QC can open it now';
 end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);  -- Parent D
+do $$ begin
+  assert not (select can_join from public.class_join_info('00000000-0000-0000-0000-0000000000d7')), 'prepared link waits for class time';
+  assert (select meet_url from public.class_join_info('00000000-0000-0000-0000-0000000000d7')) is null, 'link hidden until then';
+  assert not exists (select 1 from public.notifications where kind = 'class_link'), 'nobody told yet';
+  begin
+    insert into public.meeting_rooms (label, url) values ('mine', 'https://meet.google.com/xyz-abcd-efg');
+    raise exception 'FAIL: parent saved a meeting room';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.meeting_rooms) = 0, 'parent cannot see the QC''s rooms';
+end $$;
+
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
+set local role authenticated;
+do $$ begin
+  begin
+    perform public.clear_class_link('00000000-0000-0000-0000-0000000000d7');
+    raise exception 'FAIL: another teacher cleared the link';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Class time comes; the QC starts it with the same link.
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+update public.class_sessions set starts_at = now() + interval '10 minutes', ends_at = now() + interval '40 minutes'
+ where id = '00000000-0000-0000-0000-0000000000d7';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);  -- QC 2
+select public.set_class_link('00000000-0000-0000-0000-0000000000d7', 'https://meet.google.com/abc-defg-hij');
 
 reset role;
 set local role authenticated;
@@ -976,7 +1017,6 @@ begin
   perform public.check_in('00000000-0000-0000-0000-0000000000d5');
   assert (select joins from public.class_checkins where user_id = auth.uid()) = 2, 'second join counted';
   assert (select role from public.class_checkins where user_id = auth.uid()) = 'teacher', 'as the teacher';
-  assert public.check_in('00000000-0000-0000-0000-0000000000d7') is null, 'too early to count';
 end $$;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000022', true);  -- QC 2
@@ -1279,6 +1319,9 @@ end $$;
 -- ---------------------------------------------------------------- notifications and privacy
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
+-- (Zara's Meet class above is over by now.)
+update public.class_sessions set starts_at = now() - interval '3 hours', ends_at = now() - interval '150 minutes'
+ where id = '00000000-0000-0000-0000-0000000000d7';
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d6', e.id, e.team_id, now() + interval '12 minutes', now() + interval '42 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';

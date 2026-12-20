@@ -334,16 +334,15 @@ class SupabaseAdminRepository implements AdminRepository {
 /// Sample data for demo mode.
 class DemoAdminRepository implements AdminRepository {
   final _staff = <StaffMember>[
-    const StaffMember(id: 't1', name: 'Qari Hamza', role: 'teacher', gender: 'male', teamName: 'Team Bilal', payType: 'monthly', payRateCents: 25000),
-    const StaffMember(id: 't2', name: 'Ustadha Amina', role: 'teacher', gender: 'female', teamName: 'Team Khadija', payType: 'monthly', payRateCents: 25000),
-    const StaffMember(id: 'q1', name: 'Usman', role: 'qc', gender: 'male', teamName: 'Team Bilal', payType: 'monthly', payRateCents: 25000),
-    const StaffMember(id: 'q2', name: 'Sana', role: 'qc', gender: 'female', teamName: 'Team Khadija', payType: 'monthly', payRateCents: 25000),
-    const StaffMember(id: 't3', name: 'Hafiz Imran', role: 'teacher', gender: 'male', payType: 'per_class', payRateCents: 120),
-    const StaffMember(id: 'q3', name: 'Ali', role: 'qc', gender: 'male', payType: 'per_class', payRateCents: 120),
+    const StaffMember(id: 't1', name: 'Ustadha Amina', role: 'teacher', gender: 'female', teamName: 'Team Amina', payType: 'monthly', payRateCents: 25000),
+    const StaffMember(id: 't2', name: 'Ustadh Bilal', role: 'teacher', gender: 'male', teamName: 'Team Bilal', payType: 'monthly', payRateCents: 25000),
+    const StaffMember(id: 'q1', name: 'Sana', role: 'qc', gender: 'female', teamName: 'Team Amina', payType: 'monthly', payRateCents: 25000),
+    const StaffMember(id: 'q2', name: 'Usman', role: 'qc', gender: 'male', teamName: 'Team Bilal', payType: 'monthly', payRateCents: 25000),
+    const StaffMember(id: 'c1', name: 'Nadia', role: 'coordinator', gender: 'female'),
   ];
   final _teams = <TeamInfo>[
-    const TeamInfo(id: 'tm1', name: 'Team Bilal', teacherName: 'Qari Hamza', qcName: 'Usman', teacherGender: 'male', learners: 4, teacherId: 't1', qcId: 'q1'),
-    const TeamInfo(id: 'tm2', name: 'Team Khadija', teacherName: 'Ustadha Amina', qcName: 'Sana', teacherGender: 'female', learners: 6, teacherId: 't2', qcId: 'q2'),
+    const TeamInfo(id: 'tm1', name: 'Team Amina', teacherName: 'Ustadha Amina', qcName: 'Sana', teacherGender: 'female', learners: 3, teacherId: 't1', qcId: 'q1'),
+    const TeamInfo(id: 'tm2', name: 'Team Bilal', teacherName: 'Ustadh Bilal', qcName: 'Usman', teacherGender: 'male', learners: 1, teacherId: 't2', qcId: 'q2'),
   ];
   final _settings = <String, Object>{
     'cancel_notice_hours': 12,
@@ -361,14 +360,14 @@ class DemoAdminRepository implements AdminRepository {
 
   @override
   Future<Map<String, dynamic>> dashboard() async => {
-        'active_learners': 10,
-        'awaiting_team': 3,
-        'paused_learners': 1,
-        'classes_today': 9,
+        'active_learners': 4,
+        'awaiting_team': 1,
+        'paused_learners': 0,
+        'classes_today': 4,
         'attendance_pct_30d': 92.5,
         'overdue_families': 1,
         'open_complaints': 1,
-        'revenue_this_month': {'GBP': 81000, 'USD': 30000},
+        'revenue_this_month': {'GBP': 24400, 'USD': 9000},
         'free_capacity': [
           {'shift': 'UK/Ireland evening', 'teacher_gender': 'female', 'free_slots': 1, 'total_slots': 4},
           {'shift': 'UK/Ireland evening', 'teacher_gender': 'male', 'free_slots': 3, 'total_slots': 4},
@@ -421,7 +420,7 @@ class DemoAdminRepository implements AdminRepository {
   }
 
   // Sample attendance this month: Usman missed 2 classes and made up 1.
-  static const _activity = {'t1': (88, 0, 1), 't2': (88, 0, 1), 'q1': (86, 2, 1), 'q2': (88, 0, 1), 't3': (0, 0, 0), 'q3': (0, 0, 0)};
+  static const _activity = {'t1': (66, 0, 1), 't2': (22, 0, 0), 'q1': (66, 0, 1), 'q2': (20, 2, 1)};
   final _adjustments = <PayAdjustment>[];
   List<PayLine> _lines = const [];
 
@@ -476,7 +475,7 @@ class DemoAdminRepository implements AdminRepository {
   Future<void> approvePayroll(DateTime month, {bool force = false}) async {
     if (!force && DemoAttendanceMonths.submittedAt(DateTime.utc(month.year, month.month)) == null &&
         DemoAttendanceMonths.submittedAt(month) == null) {
-      throw StateError('Attendance not submitted yet: Team Bilal');
+      throw StateError('Attendance not submitted yet: Team Amina');
     }
     _payrollStatus = 'approved';
     _lines = [
@@ -495,7 +494,7 @@ class DemoAdminRepository implements AdminRepository {
 
   @override
   Future<List<OverdueFamily>> overdue() async =>
-      [OverdueFamily(parentName: 'Ahmed family', learners: 'Ibrahim', graceUntil: DateTime.now().add(const Duration(days: 3)))];
+      [OverdueFamily(parentName: 'Rahman family', learners: 'Ibrahim, Zaid', graceUntil: DateTime.now().add(const Duration(days: 3)))];
 
   @override
   Future<(List<PayLine>, Map<String, int>)> myPay() async {

@@ -52,7 +52,7 @@ void main() {
   testWidgets('coordinator watches classes and reminds a late QC', (tester) async {
     await start(tester, 'Staff', 'Coordinator');
     expect(find.text('Today'), findsOneWidget);
-    expect(find.textContaining('Team Ali'), findsWidgets);
+    expect(find.textContaining('Team Bilal'), findsWidgets);
     await tester.tap(find.textContaining('Needs attention'));
     await tester.pumpAndSettle();
     expect(find.text('Late start'), findsWidgets);
@@ -66,10 +66,9 @@ void main() {
 
     await tester.tap(tab('QCs'));
     await tester.pumpAndSettle();
-    expect(find.text('Hamza'), findsOneWidget);
+    expect(find.text('Usman'), findsOneWidget);
     expect(find.text('Sana'), findsOneWidget);
-    expect(find.text('Ayesha'), findsOneWidget);
-    await tester.tap(find.text('Hamza'));
+    await tester.tap(find.text('Usman'));
     await tester.pumpAndSettle();
     expect(find.text('Started late'), findsOneWidget);
     expect(find.text('Remind'), findsOneWidget);
@@ -86,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Last week'));
     await tester.pumpAndSettle();
-    expect(find.text('Team Bilal · 3 learners · 10 classes'), findsOneWidget);
+    expect(find.text('Team Amina · 3 learners · 10 classes'), findsOneWidget);
   });
 
   testWidgets('oversight screens fit a phone', (tester) async {
@@ -95,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(tab('QCs'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hamza'));
+    await tester.tap(find.text('Usman'));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, -800));
     await tester.pumpAndSettle();

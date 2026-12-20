@@ -64,7 +64,7 @@ class DemoNotificationsRepository implements NotificationsRepository {
     final now = DateTime.now();
     _items = [
       AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at ${_hm(now.add(const Duration(minutes: 15)))}',
-          body: 'Ibrahim\'s class starts in 15 minutes.', createdAt: now.subtract(const Duration(minutes: 1)), read: false),
+          body: 'Yusuf\'s class starts in 15 minutes.', createdAt: now.subtract(const Duration(minutes: 1)), read: false),
       AppNotification(id: 'n2', kind: 'report', title: 'Daily report for Aisha',
           body: 'Surah Al-Mulk, ayah 1 to 10. Read the report in the Reports tab.', createdAt: now.subtract(const Duration(hours: 20)), read: false),
       AppNotification(id: 'n3', kind: 'billing', title: 'Payment received',

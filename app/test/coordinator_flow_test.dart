@@ -28,16 +28,17 @@ void main() {
 
     await tester.tap(find.text('Allotment'));
     await tester.pumpAndSettle();
-    expect(find.text('3 waiting for a team'), findsOneWidget);
-    await tester.tap(find.text('Zara Ahmed'));
+    expect(find.text('1 waiting for a team'), findsOneWidget);
+    await tester.tap(find.text('Zaid Rahman'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Team Khadija'), findsOneWidget); // female team only
+    expect(find.text('Team Bilal · teaches a sibling'), findsOneWidget); // male team, Ibrahim's
+    expect(find.text('Team Amina'), findsNothing);
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Zara Ahmed joined Team Khadija'), findsOneWidget);
-    expect(find.text('2 waiting for a team'), findsOneWidget);
+    expect(find.textContaining('Zaid Rahman joined Team Bilal'), findsOneWidget);
+    expect(find.textContaining('Nobody is waiting'), findsOneWidget);
   });
 
   testWidgets('parent timetable lists classes by day', (tester) async {

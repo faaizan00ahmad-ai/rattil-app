@@ -253,59 +253,38 @@ class SupabaseOversightRepository implements OversightRepository {
       _db.rpc('nudge_qc', params: {'p_team_id': teamId, 'p_message': message});
 }
 
-/// Demo mode: Team Bilal (QC Sana) is the team the demo QC works in, so what
-/// you do as the QC shows here. Two more teams make the comparison useful.
+/// Demo mode: Team Amina (Ustadha Amina, QC Sana) is the team the demo QC
+/// works in, so what you do as the QC shows here. Team Bilal (Ustadh Bilal,
+/// QC Usman) teaches Ibrahim of the Rahman family.
 class DemoOversightRepository implements OversightRepository {
   static final nudges = <(String, String)>[];
   static void resetForTests() => nudges.clear();
 
-  static const _others = [
-    ('tm2', 'Team Ali', 'Ustadh Ali', 'Hamza', ['Ibrahim', 'Hana', 'Zaid']),
-    ('tm3', 'Team Fatima', 'Ustadha Fatima', 'Ayesha', ['Khadija', 'Musa']),
-  ];
-
-  /// Classes of the two other teams, placed around now so every stage shows.
+  /// Ibrahim's class today, 12 minutes in without a Meet link (a late
+  /// start), so the monitor has something to show.
   static List<MonitorClass> _otherClasses(DateTime now) {
-    final out = <MonitorClass>[];
-    final base = DateTime.utc(now.year, now.month, now.day, now.hour, now.minute);
-    for (final (team, name, teacher, qc, learners) in _others) {
-      for (var i = 0; i < learners.length; i++) {
-        final offset = team == 'tm2' ? [-12, -150, 90][i] : [-40, -400][i];
-        final start = base.add(Duration(minutes: offset));
-        final end = start.add(const Duration(minutes: 30));
-        final ended = !end.isAfter(now);
-        // Team Ali: Ibrahim's class has no link 12 minutes in (late start);
-        // Hana's ended without a report. Team Fatima runs to time.
-        final linked = team == 'tm3' || i == 1;
-        out.add(MonitorClass(
-          sessionId: '$team-${learners[i]}',
-          startsAt: start,
-          endsAt: end,
-          status: ended && team == 'tm3' ? 'done' : 'scheduled',
-          studentId: 'demo-${learners[i]}',
-          studentName: learners[i],
-          course: i.isEven ? 'Nazra' : 'Noorani Qaida',
-          teamId: team,
-          teamName: name,
-          teacherName: teacher,
-          qcId: 'demo-qc-$qc',
-          qcName: qc,
-          meetUrl: linked && !start.isAfter(now) ? 'https://meet.google.com/abc-defg-hij' : null,
-          meetUrlSetAt: linked && !start.isAfter(now) ? start.add(Duration(minutes: team == 'tm2' ? 9 : 1)) : null,
-          studentMark: ended ? 'present' : null,
-          teacherMark: ended ? 'present' : null,
-          reportSentAt: ended && team == 'tm3' ? end.add(const Duration(minutes: 15)) : null,
-          teacherAcceptedAt: start.subtract(const Duration(hours: 2)),
-          teacherCheckinAt: linked && !start.isAfter(now) ? start.add(const Duration(minutes: 2)) : null,
-          studentCheckinAt: linked && !start.isAfter(now) ? start.add(const Duration(minutes: 3)) : null,
-        ));
-      }
-    }
-    return out;
+    final start = DateTime.utc(now.year, now.month, now.day, now.hour, now.minute).subtract(const Duration(minutes: 12));
+    return [
+      MonitorClass(
+        sessionId: 'tm2-Ibrahim',
+        startsAt: start,
+        endsAt: start.add(const Duration(minutes: 30)),
+        status: 'scheduled',
+        studentId: 'demo-Ibrahim',
+        studentName: 'Ibrahim',
+        course: 'Nazra',
+        teamId: 'tm2',
+        teamName: 'Team Bilal',
+        teacherName: 'Ustadh Bilal',
+        qcId: 'demo-qc-Usman',
+        qcName: 'Usman',
+        teacherAcceptedAt: start.subtract(const Duration(hours: 2)),
+      ),
+    ];
   }
 
-  /// Team Bilal's classes from the demo timetable and the demo QC's work.
-  static List<MonitorClass> _bilalClasses() {
+  /// Team Amina's classes from the demo timetable and the demo QC's work.
+  static List<MonitorClass> _aminaClasses() {
     final reports = {for (final r in DemoReportsRepository.all()) r.sessionId: r};
     MonitorClass from(ClassItem c) {
       final r = reports[c.id];
@@ -321,8 +300,8 @@ class DemoOversightRepository implements OversightRepository {
         studentName: c.studentName,
         course: c.course,
         teamId: 'tm1',
-        teamName: 'Team Bilal',
-        teacherName: 'Ustadh Bilal',
+        teamName: 'Team Amina',
+        teacherName: 'Ustadha Amina',
         qcId: 'demo-qc',
         qcName: 'Sana',
         meetUrl: link ?? (past && r?.studentMark != null ? 'https://meet.google.com/abc-defg-hij' : null),
@@ -345,7 +324,7 @@ class DemoOversightRepository implements OversightRepository {
 
   @override
   Future<List<MonitorClass>> classes(DateTime from, DateTime to) async {
-    final all = [..._bilalClasses(), ..._otherClasses(DateTime.now().toUtc())];
+    final all = [..._aminaClasses(), ..._otherClasses(DateTime.now().toUtc())];
     return all.where((c) => !c.startsAt.isBefore(from.toUtc()) && c.startsAt.isBefore(to.toUtc())).toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
@@ -355,11 +334,11 @@ class DemoOversightRepository implements OversightRepository {
     final start = DateTime.utc(from.year, from.month, from.day);
     final end = DateTime.utc(to.year, to.month, to.day + 1);
     final now = DateTime.now().toUtc();
-    final bilal = _bilalClasses()
+    final amina = _aminaClasses()
         .where((c) => !c.startsAt.isBefore(start) && c.startsAt.isBefore(end) && c.startsAt.isBefore(now))
         .toList();
     var onTime = 0, late = 0, notStarted = 0, overdue = 0, onTimeReports = 0;
-    for (final c in bilal) {
+    for (final c in amina) {
       final delay = c.startDelayMinutes;
       if (delay == null) {
         if (!c.endsAt.isAfter(now)) notStarted++;
@@ -379,18 +358,18 @@ class DemoOversightRepository implements OversightRepository {
     return [
       QcScore(
         teamId: 'tm1',
-        teamName: 'Team Bilal',
+        teamName: 'Team Amina',
         qcId: 'demo-qc',
         qcName: 'Sana',
-        classes: bilal.length,
+        classes: amina.length,
         startedOnTime: onTime,
         startedLate: late,
         notStarted: notStarted,
-        attendanceMarked: bilal.where((c) => c.attendanceMarked).length,
-        reportsSent: bilal.where((c) => c.resultSentAt != null).length,
+        attendanceMarked: amina.where((c) => c.attendanceMarked).length,
+        reportsSent: amina.where((c) => c.resultSentAt != null).length,
         reportsOnTime: onTimeReports,
         reportsOverdue: overdue,
-        assessmentsPending: bilal.where((c) => c.isAssessment && c.assessmentSentAt == null && !c.endsAt.isAfter(now)).length,
+        assessmentsPending: amina.where((c) => c.isAssessment && c.assessmentSentAt == null && !c.endsAt.isAfter(now)).length,
         learners: 3,
         weeklySent: 0,
         complaintsOpen: 1,
@@ -398,34 +377,20 @@ class DemoOversightRepository implements OversightRepository {
       ),
       QcScore(
         teamId: 'tm2',
-        teamName: 'Team Ali',
-        qcId: 'demo-qc-Hamza',
-        qcName: 'Hamza',
-        classes: weekdays * 3,
-        startedOnTime: weekdays * 2,
-        startedLate: weekdays,
-        attendanceMarked: weekdays * 3 - 1,
-        reportsSent: weekdays * 2,
-        reportsOnTime: weekdays * 2 - 1,
-        reportsOverdue: weekdays,
-        learners: 3,
+        teamName: 'Team Bilal',
+        qcId: 'demo-qc-Usman',
+        qcName: 'Usman',
+        classes: weekdays,
+        startedOnTime: weekdays - 1,
+        startedLate: 1,
+        attendanceMarked: weekdays,
+        reportsSent: weekdays - 1,
+        reportsOnTime: weekdays - 1,
+        reportsOverdue: 1,
+        learners: 1,
         weeklySent: 1,
         complaintsOpen: 1,
         complaintsOverdue: 1,
-      ),
-      QcScore(
-        teamId: 'tm3',
-        teamName: 'Team Fatima',
-        qcId: 'demo-qc-Ayesha',
-        qcName: 'Ayesha',
-        classes: weekdays * 2,
-        startedOnTime: weekdays * 2,
-        attendanceMarked: weekdays * 2,
-        reportsSent: weekdays * 2,
-        reportsOnTime: weekdays * 2,
-        learners: 2,
-        weeklySent: 2,
-        sheetSubmittedAt: DateTime.utc(month.year, month.month, 1),
       ),
     ];
   }

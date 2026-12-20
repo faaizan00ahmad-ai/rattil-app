@@ -315,7 +315,7 @@ class DemoQcRepository implements QcRepository {
   }
 
   static const teamId = 'tm1';
-  static const teamName = 'Team Bilal';
+  static const teamName = 'Team Amina';
 
   @override
   Future<List<AttendanceMonth>> monthStatus(DateTime month) async {

@@ -17,6 +17,7 @@ import '../../shared/reports_list.dart';
 import 'assessment_screen.dart';
 import 'attendance_sheet.dart';
 import 'class_report_screen.dart';
+import 'meeting_links_screen.dart';
 import 'start_class_sheet.dart';
 
 /// Where a class stands on the QC's day.
@@ -135,7 +136,14 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
     final text = Theme.of(context).textTheme;
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-      Text(DateFormat('EEEE d MMMM').format(now), style: text.titleLarge),
+      Row(children: [
+        Expanded(child: Text(DateFormat('EEEE d MMMM').format(now), style: text.titleLarge)),
+        OutlinedButton.icon(
+          onPressed: () => MeetingLinksScreen.open(context),
+          icon: const Icon(Icons.link, size: 18),
+          label: const Text('Meet links'),
+        ),
+      ]),
       const SizedBox(height: 10),
       Row(children: [
         _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event),

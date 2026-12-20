@@ -226,7 +226,9 @@ class DemoAccountRepository implements AccountRepository {
     MyLearner(studentId: 'demo-Aisha', enrollmentId: 'demo-en-a', fullName: 'Aisha', course: 'noorani_qaida',
         status: 'active', nextSlotStart: nextWeekdayUtc(16, 0), timeChangesLeft: 2),
     MyLearner(studentId: 'demo-Yusuf', enrollmentId: 'demo-en-y', fullName: 'Yusuf', course: 'nazra',
-        status: 'awaiting_team', nextSlotStart: nextWeekdayUtc(17, 0), timeChangesLeft: 2),
+        status: 'active', nextSlotStart: nextWeekdayUtc(16, 45), timeChangesLeft: 2),
+    MyLearner(studentId: 'demo-Maryam', enrollmentId: 'demo-en-m', fullName: 'Maryam', course: 'tajweed',
+        status: 'active', nextSlotStart: nextWeekdayUtc(17, 30), timeChangesLeft: 2),
   ];
   final _requests = <RequestItem>[
     RequestItem(id: 'demo-r1', type: 'complaint', status: 'open', studentName: 'Maryam',

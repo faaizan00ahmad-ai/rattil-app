@@ -121,7 +121,7 @@ void main() {
     await tester.tap(tab('Team'));
     await tester.pumpAndSettle();
     expect(find.text('My pay'), findsOneWidget);
-    expect(find.text('Team Bilal'), findsOneWidget);
+    expect(find.text('Team Amina'), findsOneWidget);
     // Last month always has demo classes (whatever today's date).
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();

@@ -40,6 +40,18 @@ Live 1-on-1 Quran classes for families in the UK, Ireland, the USA and Canada. E
 
 Without the Supabase secrets (below) the APK runs in **demo mode**: every role can be tried with sample data, and nothing is saved.
 
+The demo has one small academy:
+
+| | Who |
+|---|---|
+| Khan family (parent Ahmed Khan) | Aisha, Yusuf and Maryam, on Team Amina |
+| Rahman family | Ibrahim on Team Bilal; his brother Zaid is waiting for a team |
+| Team Amina | Ustadha Amina (Quran Teacher) and Sana (QC) |
+| Team Bilal | Ustadh Bilal (Quran Teacher) and Usman (QC) |
+| Coordinator | Nadia |
+
+The parent signs in as Ahmed Khan, the learner as Aisha, the Teacher as Ustadha Amina and the QC as Sana. Real families and staff are added once Supabase is connected.
+
 ### On your own computer
 
 1. Install [Flutter](https://docs.flutter.dev/get-started/install) and Android Studio.
@@ -132,6 +144,7 @@ Done:
 - Parent and learners together: one parent account holds the family, up to 5 learners, with one subscription and one bill (the Billing card lists each learner's fee and sibling discount). Each learner has their own app: the parent opens it on their phone with **Learner view**, or gives the child a login of their own (Account → learner → Set up login: a username and PIN, no email needed) for the child's phone or tablet. A learner sees only their own classes (with Join), homework, timetable, lessons and their own chat with their Teacher and QC (which the parent also sees); billing, time changes and complaints stay with the parent. Learners with a login also get the class reminder.
 - Classes on Google Meet (the default): the QC taps **Start class**, then **Meet app** (the Google Meet app, already signed in to their Google account) or **Chrome in app** (Chrome on top of Rattil), makes a meeting, copies the link and comes back: Rattil pastes it from the clipboard. If one way cannot open on a phone, the next is tried (Meet app → browser app → system default). The class being started is saved on the phone, and so is who is signed in, so if Android closes Rattil while the QC is in Meet, Rattil reopens on that class and pastes the link. (Google does not allow signing in inside an app's own web view, so Meet itself cannot run in a Rattil popup.) Then the QC taps Start class with this link (a Paste button picks the link out of a copied invite, and "Use the last meeting again" reuses a room). The Teacher, learner, parent and Admin then see **Join class**, which opens the meeting in the Google Meet app or Chrome; before the link is there, Join says the class will start soon. Everyone is notified when the class starts. The QC marks attendance by hand. The Admin can switch to in-app video (LiveKit) in Settings.
 - QC workspace:
+  - **Meet links** (button on Today): make a **test meeting** any time to check Google Meet works (nothing changes for any class); **save links** made ahead in Meet ("Create a meeting for later") with a name; and attach a saved or pasted link to **upcoming classes** for the next 7 days, one class or all of a learner's classes at once. A link set more than 10 minutes before a class waits: the Teacher and family see Join class from 10 minutes before the start (their usual class reminder still comes 15 minutes before). Start class also offers each saved link. A wrong link can be removed before the class.
   - **Today**: the day's totals (classes, started, reports due, open complaints), an "Up next" card with one big Start class button, and every class with its stage (Upcoming, Start now, Started, Report due, Report sent). From each class: start it on Meet, mark attendance, write the report or assessment, message the family. Back from Chrome, a copied Meet link is filled in automatically.
   - **Attendance (the QC is the team's HR)**: the learner is Present, Late, Absent or Excused, with joining and leaving times. The Teacher gets a mark only. The **Team** tab shows the month's sheet: totals per learner (including average minutes late), the Teacher's record, and every class. **Submit** sends the month to the Admin and locks it for payroll; only the Admin can reopen it.
   - **Placement assessment** (a new learner's first class): each skill is scored 1 to 5 (letters, pronunciation, vowels and signs, fluency, tajweed, memorisation; any can be marked Not tested). The app suggests a course, level and starting point on the usual path (Noorani Qaida → Nazra → Tajweed → Hifz), and the QC can change them. Sending it updates the learner's level and tells the family.

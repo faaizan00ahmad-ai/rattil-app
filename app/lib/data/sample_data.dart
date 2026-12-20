@@ -55,6 +55,23 @@ class SampleData {
     ];
   }
 
+  /// A demo class by id (today's, upcoming or past), or null.
+  static ClassItem? find(String id) {
+    for (final c in todayClasses()) {
+      if (c.id == id) return c;
+    }
+    for (final c in recentClasses()) {
+      if (c.id == id) return c;
+    }
+    final dash = id.indexOf('-');
+    final start = dash < 0 ? null : DateTime.tryParse(id.substring(dash + 1));
+    if (start == null) return null;
+    for (final c in classesBetween(start.subtract(const Duration(minutes: 1)), start.add(const Duration(minutes: 1)))) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   /// Id of a past demo class.
   static String pastId(String name, DateTime day) =>
       'past-$name-${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';

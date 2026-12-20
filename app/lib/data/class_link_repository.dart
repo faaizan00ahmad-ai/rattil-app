@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'class_item.dart';
+import 'sample_data.dart';
 
 /// How a class is joined. With Google Meet (the default) the QC pastes the
 /// meeting link and everyone's Join class button opens it. With LiveKit the
@@ -16,15 +18,48 @@ class ClassLink {
   bool get isMeet => provider != 'livekit';
 }
 
+/// A Meet room the QC made and kept, to use for classes or a test.
+class MeetingRoom {
+  const MeetingRoom({required this.id, required this.label, required this.url, this.lastUsedAt});
+  final String id;
+  final String label;
+  final String url;
+  final DateTime? lastUsedAt;
+}
+
+/// An upcoming class and the link attached to it, if any.
+class UpcomingLink {
+  const UpcomingLink({required this.item, this.meetUrl});
+  final ClassItem item;
+  final String? meetUrl;
+}
+
 abstract class ClassLinkRepository {
   Future<ClassLink> info(String sessionId);
 
-  /// Saves the Meet link the QC pasted; returns it cleaned up.
+  /// Saves the Meet link the QC pasted; returns it cleaned up. Set more
+  /// than 10 minutes before the class, it waits: the family and Teacher see
+  /// Join class from 10 minutes before the start.
   Future<String> setLink(String sessionId, String url);
+
+  /// Removes a class's link (a wrong one prepared ahead).
+  Future<void> clearLink(String sessionId);
 
   /// The link this team used last, to reuse one Meet room.
   Future<String?> lastLink(String sessionId);
+
+  /// The QC's saved Meet rooms.
+  Future<List<MeetingRoom>> rooms();
+  Future<MeetingRoom> saveRoom(String label, String url);
+  Future<void> deleteRoom(String id);
+
+  /// The QC's classes in the next [days] days with their links.
+  Future<List<UpcomingLink>> upcoming({int days = 7});
 }
+
+/// Join opens 10 minutes before the start for the Teacher and family.
+bool linkOpenFor(String role, DateTime startsAt, [DateTime? now]) =>
+    role == 'qc' || role == 'observer' || !(now ?? DateTime.now()).toUtc().isBefore(startsAt.toUtc().subtract(const Duration(minutes: 10)));
 
 /// Accepts what people paste: the full link or `meet.google.com/abc-defg-hij`.
 /// Returns null if it is not a Google Meet link. Same rule as the server.
@@ -56,8 +91,60 @@ class SupabaseClassLinkRepository implements ClassLinkRepository {
       await _db.rpc('set_class_link', params: {'p_session_id': sessionId, 'p_url': url}) as String;
 
   @override
+  Future<void> clearLink(String sessionId) => _db.rpc('clear_class_link', params: {'p_session_id': sessionId});
+
+  @override
   Future<String?> lastLink(String sessionId) async =>
       await _db.rpc('last_class_link', params: {'p_session_id': sessionId}) as String?;
+
+  @override
+  Future<List<MeetingRoom>> rooms() async {
+    final rows = await _db.from('meeting_rooms').select().order('last_used_at', ascending: false, nullsFirst: false) as List;
+    return [for (final r in rows.cast<Map<String, dynamic>>()) _room(r)];
+  }
+
+  static MeetingRoom _room(Map<String, dynamic> r) => MeetingRoom(
+        id: r['id'] as String,
+        label: r['label'] as String,
+        url: r['url'] as String,
+        lastUsedAt: r['last_used_at'] == null ? null : DateTime.parse(r['last_used_at'] as String).toUtc(),
+      );
+
+  @override
+  Future<MeetingRoom> saveRoom(String label, String url) async {
+    final clean = cleanMeetLink(url);
+    if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
+    final row = await _db
+        .from('meeting_rooms')
+        .upsert({'label': label.trim().isEmpty ? 'Meeting' : label.trim(), 'url': clean, 'owner_id': _db.auth.currentUser!.id},
+            onConflict: 'owner_id,url')
+        .select()
+        .single();
+    return _room(row);
+  }
+
+  @override
+  Future<void> deleteRoom(String id) => _db.from('meeting_rooms').delete().eq('id', id);
+
+  @override
+  Future<List<UpcomingLink>> upcoming({int days = 7}) async {
+    final rows = await _db.rpc('upcoming_class_links', params: {'p_days': days}) as List;
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        UpcomingLink(
+          item: ClassItem(
+            id: r['session_id'] as String,
+            studentId: r['student_id'] as String? ?? '',
+            studentName: r['student_name'] as String,
+            course: r['course'] as String,
+            startsAt: DateTime.parse(r['starts_at'] as String).toUtc(),
+            endsAt: DateTime.parse(r['ends_at'] as String).toUtc(),
+            status: r['is_assessment'] == true ? 'assessment' : 'scheduled',
+          ),
+          meetUrl: r['meet_url'] as String?,
+        ),
+    ];
+  }
 }
 
 /// Demo mode: links live on this phone for the whole app run, so you can
@@ -70,14 +157,54 @@ class DemoClassLinkRepository implements ClassLinkRepository {
 
   /// Demo class ids change per role (today-Aisha etc. are shared), so links
   /// are keyed by the class id.
+  static final _rooms = <MeetingRoom>[];
+
   @override
-  Future<ClassLink> info(String sessionId) async =>
-      ClassLink(provider: 'google_meet', role: _role, meetUrl: _links[sessionId], canJoin: _links[sessionId] != null);
+  Future<ClassLink> info(String sessionId) async {
+    // Today's sample classes are at fixed times, so in the demo they open at
+    // once; links prepared for later days wait as on the server.
+    final start = sessionId.startsWith('today-') ? null : SampleData.find(sessionId)?.startsAt;
+    final url = start == null || linkOpenFor(_role, start) ? _links[sessionId] : null;
+    return ClassLink(provider: 'google_meet', role: _role, meetUrl: url, canJoin: url != null);
+  }
+
+  @override
+  Future<void> clearLink(String sessionId) async => _links.remove(sessionId);
+
+  @override
+  Future<List<MeetingRoom>> rooms() async => List.of(_rooms);
+
+  @override
+  Future<MeetingRoom> saveRoom(String label, String url) async {
+    final clean = cleanMeetLink(url);
+    if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
+    _rooms.removeWhere((r) => r.url == clean);
+    final room = MeetingRoom(id: 'room-${_rooms.length + 1}-${clean.hashCode}', label: label.trim().isEmpty ? 'Meeting' : label.trim(), url: clean);
+    _rooms.insert(0, room);
+    return room;
+  }
+
+  @override
+  Future<void> deleteRoom(String id) async => _rooms.removeWhere((r) => r.id == id);
+
+  @override
+  Future<List<UpcomingLink>> upcoming({int days = 7}) async {
+    final now = DateTime.now().toUtc();
+    final tomorrow = DateTime.utc(now.year, now.month, now.day + 1);
+    final items = [
+      ...SampleData.todayClasses().where((c) => c.endsAt.isAfter(now)),
+      ...SampleData.classesBetween(tomorrow, now.add(Duration(days: days))),
+    ];
+    return [for (final c in items) UpcomingLink(item: c, meetUrl: _links[c.id])];
+  }
 
   @override
   Future<String> setLink(String sessionId, String url) async {
     final clean = cleanMeetLink(url);
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
+    // Today's sample classes stay startable all day, so the demo works at any hour.
+    final item = sessionId.startsWith('today-') ? null : SampleData.find(sessionId);
+    if (item != null && DateTime.now().toUtc().isAfter(item.endsAt)) throw StateError('This class has ended');
     _links[sessionId] = clean;
     _last = clean;
     return clean;
@@ -90,6 +217,7 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   static String? linkFor(String sessionId) => _links[sessionId];
 
   static void resetForTests() {
+    _rooms.clear();
     _links.clear();
     _last = null;
   }
@@ -107,3 +235,7 @@ final classLinkRepositoryProvider = Provider<ClassLinkRepository>((ref) {
 /// A class's link, for status chips (Started / Not started).
 final classLinkProvider =
     FutureProvider.family<ClassLink, String>((ref, sessionId) => ref.watch(classLinkRepositoryProvider).info(sessionId));
+
+final meetingRoomsProvider = FutureProvider<List<MeetingRoom>>((ref) => ref.watch(classLinkRepositoryProvider).rooms());
+
+final upcomingLinksProvider = FutureProvider<List<UpcomingLink>>((ref) => ref.watch(classLinkRepositoryProvider).upcoming());

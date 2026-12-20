@@ -337,7 +337,7 @@ class DemoReportsRepository implements ReportsRepository {
         tajweed: done && mark != 'absent' ? 2 + i % 4 : null,
         focus: done && mark != 'absent' ? 3 + i % 3 : null,
         homeworkStatus: done && mark != 'absent' ? const ['done', 'partly', 'done', 'not_done'][i % 4] : null,
-        teacherName: 'Ustadh Bilal',
+        teacherName: 'Ustadha Amina',
         qcName: 'Sana',
       );
     }
@@ -386,7 +386,7 @@ class DemoReportsRepository implements ReportsRepository {
           studentName: item?.studentName ?? sessionId.replaceFirst('today-', ''),
           course: item?.course ?? 'nazra',
           isAssessment: item?.status == 'assessment',
-          teacherName: 'Ustadh Bilal',
+          teacherName: 'Ustadha Amina',
           qcName: 'Sana',
         );
       });

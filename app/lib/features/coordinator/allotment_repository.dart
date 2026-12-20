@@ -115,22 +115,12 @@ class SupabaseAllotmentRepository implements AllotmentRepository {
 
 /// In-memory queue for demo mode.
 class DemoAllotmentRepository implements AllotmentRepository {
+  // Zaid (Rahman family) has just joined; his brother Ibrahim is on Team Bilal.
   final _queue = <QueueItem>[
     QueueItem(
-      enrollmentId: 'demo-e1', fullName: 'Zara Ahmed', category: LearnerCategory.child, course: 'noorani_qaida',
-      level: 'Complete beginner', teacherGender: Gender.female, qcGender: Gender.female, classMinutes: 30,
-      country: 'GB', preferredSlotId: 'slot-uk-17', waitingSince: DateTime.now().subtract(const Duration(hours: 5)),
-    ),
-    QueueItem(
-      enrollmentId: 'demo-e2', fullName: 'Omar Ahmed', category: LearnerCategory.child, course: 'nazra',
-      level: 'Reads slowly', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 45,
-      country: 'GB', preferredSlotId: 'slot-uk-18', waitingSince: DateTime.now().subtract(const Duration(hours: 4)),
-    ),
-    QueueItem(
-      enrollmentId: 'demo-e3', fullName: 'Ibrahim Malik', category: LearnerCategory.adult, course: 'tajweed',
-      level: 'Reads fluently', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 30,
-      country: 'US', preferredSlotId: 'slot-na-22', waitingSince: DateTime.now().subtract(const Duration(hours: 1)),
-      paid: false,
+      enrollmentId: 'demo-e1', fullName: 'Zaid Rahman', category: LearnerCategory.child, course: 'noorani_qaida',
+      level: 'Complete beginner', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 30,
+      country: 'GB', preferredSlotId: 'slot-uk-18', waitingSince: DateTime.now().subtract(const Duration(hours: 5)),
     ),
   ];
 
@@ -141,17 +131,16 @@ class DemoAllotmentRepository implements AllotmentRepository {
   Future<List<TeamSuggestion>> suggest(String enrollmentId, String slotId) async {
     final item = _queue.firstWhere((q) => q.enrollmentId == enrollmentId);
     return item.teacherGender == Gender.female
-        ? const [TeamSuggestion(teamId: 'demo-t2', teamName: 'Team Khadija', teacherName: 'Ustadha Amina', qcName: 'Sana', learners: 6, capacity: 10, hasSibling: false)]
+        ? const [TeamSuggestion(teamId: 'demo-t1', teamName: 'Team Amina', teacherName: 'Ustadha Amina', qcName: 'Sana', learners: 3, capacity: 10, hasSibling: false)]
         : const [
-            TeamSuggestion(teamId: 'demo-t1', teamName: 'Team Bilal', teacherName: 'Qari Hamza', qcName: 'Usman', learners: 4, capacity: 10, hasSibling: true),
-            TeamSuggestion(teamId: 'demo-t3', teamName: 'Team Zaid', teacherName: 'Hafiz Imran', qcName: 'Ali', learners: 8, capacity: 10, hasSibling: false),
+            TeamSuggestion(teamId: 'demo-t2', teamName: 'Team Bilal', teacherName: 'Ustadh Bilal', qcName: 'Usman', learners: 1, capacity: 10, hasSibling: true),
           ];
   }
 
   @override
   Future<int> confirm(String enrollmentId, String teamId, String slotId) async {
     _queue.removeWhere((q) => q.enrollmentId == enrollmentId);
-    return 8;
+    return 20;
   }
 }
 

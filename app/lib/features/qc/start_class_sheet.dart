@@ -278,6 +278,14 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                   onPressed: _saving ? null : () => _save(_link.text),
                   child: Text(_current == null ? 'Start class with this link' : 'Use this link instead'),
                 ),
+                ...[
+                  for (final r in (ref.watch(meetingRoomsProvider).value ?? const <MeetingRoom>[]).where((r) => r.url != _current))
+                    TextButton.icon(
+                      onPressed: _saving ? null : () => _save(r.url),
+                      icon: const Icon(Icons.bookmark_outline, size: 18),
+                      label: Text('Use saved link: ${r.label}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
                 if (_current == null && _last != null) ...[
                   const SizedBox(height: 8),
                   TextButton(

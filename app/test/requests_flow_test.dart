@@ -30,16 +30,16 @@ void main() {
 
     expect(find.textContaining('Paid · £244.00 a month'), findsOneWidget);
     expect(find.text('Family total a month'), findsOneWidget);
-    expect(find.text('Change time (2 left)'), findsOneWidget);
-    expect(find.textContaining('Waiting for a coordinator'), findsOneWidget); // Yusuf
+    expect(find.text('Change time (2 left)'), findsNWidgets(3)); // Aisha, Yusuf and Maryam
+    expect(find.textContaining('Waiting for a coordinator'), findsNothing);
 
-    await tester.tap(find.text('Change time (2 left)'));
+    await tester.tap(find.text('Change time (2 left)').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Same teacher and QC').first);
     await tester.pumpAndSettle();
     expect(find.text('Change time (1 left)'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel a class'));
+    await tester.tap(find.text('Cancel a class').first);
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byType(ListTile)).first);
     await tester.pumpAndSettle();

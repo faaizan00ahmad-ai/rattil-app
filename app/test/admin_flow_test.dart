@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Attendance sheets: 0 of 1 submitted'), findsOneWidget);
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Attendance not submitted yet: Team Bilal'), findsOneWidget);
+    expect(find.textContaining('Attendance not submitted yet: Team Amina'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve anyway'));
     await tester.pumpAndSettle();
     expect(find.text('Approved'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Overdue families'));
     await tester.pumpAndSettle();
-    expect(find.text('Ahmed family'), findsOneWidget);
+    expect(find.text('Rahman family'), findsOneWidget);
   });
 
   testWidgets('admin sets one person\'s pay rule and adds a bonus', (tester) async {
@@ -115,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(r'$245.00'), findsOneWidget); // 250 less 5 for the one class not made up
 
-    await tester.tap(find.text('Qari Hamza'));
+    await tester.tap(find.text('Ustadh Bilal'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bonus'));
     await tester.pumpAndSettle();
@@ -133,13 +133,13 @@ void main() {
     await start(tester, 'Admin');
     await tester.tap(find.text('Staff').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Team Khadija'));
+    await tester.tap(find.text('Team Amina'));
     await tester.pumpAndSettle();
-    expect(find.text('Change Team Khadija'), findsOneWidget);
+    expect(find.text('Change Team Amina'), findsOneWidget);
     // Female-teacher learners cannot be moved to a male teacher.
     await tester.tap(find.text('Ustadha Amina').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Qari Hamza').last);
+    await tester.tap(find.text('Ustadh Bilal').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -149,11 +149,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Usman').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ali').last);
+    await tester.tap(find.text('Sana').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Qari Hamza (teacher) · Ali (QC)'), findsOneWidget);
+    expect(find.text('Ustadh Bilal (teacher) · Sana (QC)'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();

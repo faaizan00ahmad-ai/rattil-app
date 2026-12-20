@@ -94,6 +94,18 @@ Future<void> _saveUser(AppUser? user) async {
   }
 }
 
+/// Who each demo role signs in as: the Khan family (Aisha, Yusuf, Maryam)
+/// and Team Amina (Ustadha Amina and QC Sana). The Rahman family (Ibrahim,
+/// Zaid) is on Team Bilal (Ustadh Bilal and QC Usman); Nadia coordinates.
+const demoNames = {
+  AppRole.parent: 'Ahmed Khan',
+  AppRole.learner: 'Aisha',
+  AppRole.teacher: 'Ustadha Amina',
+  AppRole.qc: 'Sana',
+  AppRole.coordinator: 'Nadia',
+  AppRole.admin: 'Admin',
+};
+
 class SessionController extends Notifier<AppUser?> {
   @override
   AppUser? build() {
@@ -162,7 +174,7 @@ class SessionController extends Notifier<AppUser?> {
   /// Demo mode: no backend configured, sign in as any role with sample data.
   void signInDemo(AppRole role) {
     // The demo learner is Aisha from the sample family.
-    state = AppUser(id: 'demo-${role.name}', name: role == AppRole.learner ? 'Aisha' : 'Demo ${role.label}', role: role, demo: true);
+    state = AppUser(id: 'demo-${role.name}', name: demoNames[role] ?? role.label, role: role, demo: true);
   }
 
   /// After the account was deleted on the server: forget it locally.
