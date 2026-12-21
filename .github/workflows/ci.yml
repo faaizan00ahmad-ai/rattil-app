@@ -74,6 +74,11 @@ jobs:
           done
       - name: Check access rules
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_check.sql
+      - name: Load the demo people and check their logins
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/auth_full_stub.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/demo_people.sql > /dev/null
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/demo_people_check.sql
 
   functions:
     name: Edge Functions type check

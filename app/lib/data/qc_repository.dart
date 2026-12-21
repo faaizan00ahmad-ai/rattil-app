@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/demo_people.dart';
+
 import '../core/learner_focus.dart';
 import '../core/session.dart';
 import 'demo_attendance.dart';
@@ -314,8 +316,8 @@ class DemoQcRepository implements QcRepository {
     _weekly.clear();
   }
 
-  static const teamId = 'tm1';
-  static const teamName = 'Team Amina';
+  static String get teamId => DemoWorld.isBilal ? 'tm2' : 'tm1';
+  static String get teamName => DemoWorld.teamName;
 
   @override
   Future<List<AttendanceMonth>> monthStatus(DateTime month) async {
@@ -366,7 +368,7 @@ class DemoQcRepository implements QcRepository {
       strengths: a.strengths,
       focusAreas: a.focusAreas,
       notes: a.notes,
-      assessedBy: 'Sana',
+      assessedBy: DemoWorld.qcName,
       when: a.when ?? DateTime.now().toUtc(),
       sentAt: send ? DateTime.now().toUtc() : old?.sentAt,
     );
@@ -416,7 +418,7 @@ class DemoQcRepository implements QcRepository {
 
   @override
   Future<List<WeeklyReport>> weeklyReports() async =>
-      _weekly.values.toList()..sort((a, b) => b.weekStart.compareTo(a.weekStart));
+      _weekly.values.where((w) => SampleData.learnerNames.contains(w.studentName)).toList()..sort((a, b) => b.weekStart.compareTo(a.weekStart));
 
   @override
   Future<void> sendWeekly(String studentId, DateTime weekStart, String summary, String? nextTarget) async {
@@ -440,7 +442,7 @@ class DemoQcRepository implements QcRepository {
       avgFocus: stats.avgFocus,
       summary: summary.trim(),
       nextTarget: nextTarget?.trim().isEmpty ?? true ? null : nextTarget!.trim(),
-      sentBy: 'Sana',
+      sentBy: DemoWorld.qcName,
       sentAt: DateTime.now().toUtc(),
     );
   }

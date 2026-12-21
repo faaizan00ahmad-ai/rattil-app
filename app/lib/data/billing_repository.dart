@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/demo_people.dart';
 import '../core/session.dart';
 
 /// One learner's share of the family's monthly bill.
@@ -98,7 +99,19 @@ class SupabaseBillingRepository implements BillingRepository {
 
 class DemoBillingRepository implements BillingRepository {
   @override
-  Future<BillingOverview?> overview() async => BillingOverview(
+  Future<BillingOverview?> overview() async => DemoWorld.family == 'rahman'
+      ? BillingOverview(
+          currency: 'GBP',
+          status: 'active',
+          monthlyTotalCents: 14400,
+          lines: const [
+            BillingLine(learner: 'Ibrahim', description: 'Ibrahim: Nazra, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
+            BillingLine(learner: 'Zaid', description: 'Zaid: Noorani Qaida, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
+          ],
+          periodEnd: DateTime.now().add(const Duration(days: 20)),
+          lastPaidAt: DateTime.now().subtract(const Duration(days: 10)),
+        )
+      : BillingOverview(
         currency: 'GBP',
         status: 'active',
         monthlyTotalCents: 24400,

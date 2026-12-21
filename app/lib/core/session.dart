@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/local/database_provider.dart';
 import 'config.dart';
+import 'demo_people.dart';
 import 'push.dart';
 import 'roles.dart';
 
@@ -94,23 +95,16 @@ Future<void> _saveUser(AppUser? user) async {
   }
 }
 
-/// Who each demo role signs in as: the Khan family (Aisha, Yusuf, Maryam)
-/// and Team Amina (Ustadha Amina and QC Sana). The Rahman family (Ibrahim,
-/// Zaid) is on Team Bilal (Ustadh Bilal and QC Usman); Nadia coordinates.
-const demoNames = {
-  AppRole.parent: 'Ahmed Khan',
-  AppRole.learner: 'Aisha',
-  AppRole.teacher: 'Ustadha Amina',
-  AppRole.qc: 'Sana',
-  AppRole.coordinator: 'Nadia',
-  AppRole.admin: 'Admin',
-};
-
 class SessionController extends Notifier<AppUser?> {
   @override
   AppUser? build() {
-    listenSelf((_, next) => unawaited(_saveUser(next)));
-    return ref.read(initialUserProvider);
+    listenSelf((_, next) {
+      DemoWorld.useId(next?.demo == true ? next!.id : null);
+      unawaited(_saveUser(next));
+    });
+    final initial = ref.read(initialUserProvider);
+    DemoWorld.useId(initial?.demo == true ? initial!.id : null);
+    return initial;
   }
 
   /// Signs in with Supabase, then reads the role from `profiles`.
@@ -172,9 +166,22 @@ class SessionController extends Notifier<AppUser?> {
   }
 
   /// Demo mode: no backend configured, sign in as any role with sample data.
-  void signInDemo(AppRole role) {
-    // The demo learner is Aisha from the sample family.
-    state = AppUser(id: 'demo-${role.name}', name: demoNames[role] ?? role.label, role: role, demo: true);
+  void signInDemo(AppRole role) => _useDemo(demoPersonFor(role));
+
+  /// Demo mode with a demo account's email (or learner username) and
+  /// password (or PIN). Throws [StateError] if they do not match.
+  void signInDemoLogin(String login, String password, LoginEntry entry) {
+    final person = findDemoLogin(login, password);
+    if (person == null) {
+      throw StateError(entry == LoginEntry.learner ? 'Wrong username or PIN.' : 'Wrong email or password.');
+    }
+    if (!_entryAllows(entry, person.role)) throw StateError('This account cannot sign in as ${entry.name}.');
+    _useDemo(person);
+  }
+
+  void _useDemo(DemoPerson p) {
+    DemoWorld.useId(p.id);
+    state = AppUser(id: p.id, name: p.name, role: p.role, demo: true);
   }
 
   /// After the account was deleted on the server: forget it locally.

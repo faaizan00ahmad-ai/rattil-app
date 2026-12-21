@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/roles.dart';
+import '../data/sample_data.dart';
 import '../core/session.dart';
 
 /// Who works a complaint at each level.
@@ -242,7 +243,9 @@ class DemoComplaintsRepository implements ComplaintsRepository {
   bool get _family => _role == AppRole.parent || _role == AppRole.learner;
 
   @override
-  Future<List<Complaint>> complaints() async => List.of(_items);
+  Future<List<Complaint>> complaints() async => _role == AppRole.coordinator || _role == AppRole.admin
+      ? List.of(_items)
+      : _items.where((c) => SampleData.learnerNames.contains(c.studentName)).toList();
 
   @override
   Future<List<ComplaintEvent>> events(String id) async =>

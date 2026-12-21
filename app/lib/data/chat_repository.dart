@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/learner_focus.dart';
 import '../core/session.dart';
 import 'local/app_database.dart';
+import 'sample_data.dart';
 import 'local/database_provider.dart';
 
 class ChatInboxItem {
@@ -126,11 +127,16 @@ class SupabaseChatRepository implements ChatRepository {
 /// In-memory chat for demo mode. Unread counts clear when the chat is
 /// opened or answered, as on the server.
 class DemoChatRepository implements ChatRepository {
-  static final _unread = <String, int>{'demo-thread-Aisha': 1};
+  DemoChatRepository([this._meId = 'me', this._meName = 'You']);
+  final String _meId;
+  final String _meName;
+
+  static final _unread = <String, int>{'demo-thread-Aisha': 1, 'demo-thread-Ibrahim': 1};
   static void resetForTests() {
     _unread
       ..clear()
-      ..['demo-thread-Aisha'] = 1;
+      ..['demo-thread-Aisha'] = 1
+      ..['demo-thread-Ibrahim'] = 1;
   }
 
   static final _threads = <String, List<ChatMessage>>{
@@ -138,12 +144,16 @@ class DemoChatRepository implements ChatRepository {
       ChatMessage(id: 'm1', senderId: 'qc', senderName: 'Sana (QC)', body: 'Assalamu alaikum! Aisha did very well today. Please help her revise page 15.',
           createdAt: DateTime.now().subtract(const Duration(hours: 20))),
     ],
+    'demo-thread-Ibrahim': [
+      ChatMessage(id: 'm2', senderId: 'qc-usman', senderName: 'Usman (QC)', body: 'Assalamu alaikum! Ibrahim finished Surah Al-Mulk ayah 15 today. Please revise it with him.',
+          createdAt: DateTime.now().subtract(const Duration(hours: 18))),
+    ],
   };
   final _controllers = <String, StreamController<List<ChatMessage>>>{};
 
   @override
   Future<List<ChatInboxItem>> inbox() async => [
-        for (final name in const ['Aisha', 'Maryam', 'Yusuf'])
+        for (final name in [...SampleData.learnerNames]..sort())
           ChatInboxItem(
             studentId: 'demo-$name',
             studentName: name,
@@ -166,26 +176,33 @@ class DemoChatRepository implements ChatRepository {
 
   @override
   Stream<List<ChatMessage>> messages(String threadId) async* {
-    yield List.of(_threads[threadId] ?? const []);
-    yield* _controller(threadId).stream;
+    yield _asSeen(_threads[threadId] ?? const []);
+    yield* _controller(threadId).stream.map(_asSeen);
   }
 
   @override
   Future<void> send(String threadId, String body) async {
     final list = _threads.putIfAbsent(threadId, () => []);
     list.add(ChatMessage(
-        id: 'm${list.length + 100}', senderId: 'me', senderName: 'You', body: scrubContactDetails(body), createdAt: DateTime.now()));
+        id: 'm${list.length + 100}', senderId: _meId, senderName: _meName, body: scrubContactDetails(body), createdAt: DateTime.now()));
     _controller(threadId).add(List.of(list));
     _unread.remove(threadId);
   }
 
   @override
   Future<void> markRead(String threadId) async => _unread.remove(threadId);
+
+  /// The signed-in person's own messages show as "You".
+  List<ChatMessage> _asSeen(List<ChatMessage> list) => [
+        for (final m in list)
+          m.senderId == _meId ? ChatMessage(id: m.id, senderId: m.senderId, senderName: 'You', body: m.body, createdAt: m.createdAt) : m,
+      ];
 }
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) {
   final user = ref.watch(sessionProvider);
-  if (user == null || user.demo) return DemoChatRepository();
+  if (user == null) return DemoChatRepository();
+  if (user.demo) return DemoChatRepository(user.id, '${user.name} (${user.role.label})');
   return SupabaseChatRepository(ref.watch(appDatabaseProvider), user.id);
 });
 

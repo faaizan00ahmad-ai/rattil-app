@@ -302,11 +302,12 @@ class DemoReportsRepository implements ReportsRepository {
   /// Past classes: attendance marked and reports sent, except the last two
   /// school days, which the QC still has to do.
   static void _seed() {
-    final recent = SampleData.recentClasses();
+    final recent = SampleData.recentClasses(everyone: true);
     final cutoff = recent.isEmpty ? DateTime.now().toUtc() : recent.last.startsAt.subtract(const Duration(days: 2));
     const lessons = {
       'Aisha': ['Lesson 5: letters with fatha', 'Lesson 6: kasra and damma', 'Lesson 7: joined letters'],
       'Yusuf': ['Surah An-Naba', 'Surah An-Naziat', 'Surah Abasa'],
+      'Ibrahim': ['Surah Al-Mulk', 'Surah Al-Qalam', 'Surah Al-Haqqah'],
     };
     var i = 0;
     for (final c in recent) {
@@ -337,8 +338,8 @@ class DemoReportsRepository implements ReportsRepository {
         tajweed: done && mark != 'absent' ? 2 + i % 4 : null,
         focus: done && mark != 'absent' ? 3 + i % 3 : null,
         homeworkStatus: done && mark != 'absent' ? const ['done', 'partly', 'done', 'not_done'][i % 4] : null,
-        teacherName: 'Ustadha Amina',
-        qcName: 'Sana',
+        teacherName: _teacherOf(c.studentName),
+        qcName: _qcOf(c.studentName),
       );
     }
     // The newest sent report for Aisha is still unread by the parent.
@@ -386,17 +387,23 @@ class DemoReportsRepository implements ReportsRepository {
           studentName: item?.studentName ?? sessionId.replaceFirst('today-', ''),
           course: item?.course ?? 'nazra',
           isAssessment: item?.status == 'assessment',
-          teacherName: 'Ustadha Amina',
-          qcName: 'Sana',
+          teacherName: _teacherOf(item?.studentName ?? ''),
+          qcName: _qcOf(item?.studentName ?? ''),
         );
       });
 
+  static String _teacherOf(String learner) => SampleData.isBilalLearner(learner) ? 'Ustadh Bilal' : 'Ustadha Amina';
+  static String _qcOf(String learner) => SampleData.isBilalLearner(learner) ? 'Usman' : 'Sana';
+
+  /// Only the signed-in person's team's learners.
+  static bool _mine(ClassReport r) => SampleData.learnerNames.contains(r.studentName);
+
   /// Used by the other demo repositories (weekly reports).
-  static List<ClassReport> all() => _reports.values.toList();
+  static List<ClassReport> all() => _reports.values.where(_mine).toList();
 
   @override
   Future<List<ClassReport>> recent({bool sentOnly = false}) async {
-    final list = _reports.values.where((r) => !sentOnly || r.isSent).toList()
+    final list = _reports.values.where((r) => _mine(r) && (!sentOnly || r.isSent)).toList()
       ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
     return list;
   }
@@ -460,6 +467,7 @@ class DemoReportsRepository implements ReportsRepository {
       if (!c.startsAt.isBefore(from) && c.startsAt.isBefore(to)) _ensure(c.id);
     }
     return _reports.values
+        .where(_mine)
         .where((r) => !r.startsAt.isBefore(from) && r.startsAt.isBefore(to) && r.startsAt.isBefore(now.add(const Duration(days: 1))))
         .toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
@@ -471,7 +479,11 @@ class DemoReportsRepository implements ReportsRepository {
   }
 
   @override
-  Future<List<StudentProgress>> students() async => const [
+  Future<List<StudentProgress>> students() async => SampleData.learnerNames.contains('Ibrahim')
+      ? const [
+          StudentProgress(studentId: 'demo-Ibrahim', name: 'Ibrahim', course: 'nazra', level: 'Reads with some help', lesson: 'Surah Al-Mulk', toRef: 'ayah 15', homework: 'Revise ayahs 1 to 15'),
+        ]
+      : const [
         StudentProgress(studentId: 'demo-Aisha', name: 'Aisha', course: 'noorani_qaida', level: 'Knows some letters', lesson: 'Lesson 7: joined letters', toRef: 'page 15', homework: 'Read page 15 twice'),
         StudentProgress(studentId: 'demo-Maryam', name: 'Maryam', course: 'tajweed', level: 'Reads fluently', lesson: 'Rules of noon sakinah', toRef: 'Ikhfa'),
         StudentProgress(studentId: 'demo-Yusuf', name: 'Yusuf', course: 'nazra', level: 'Reads slowly'),

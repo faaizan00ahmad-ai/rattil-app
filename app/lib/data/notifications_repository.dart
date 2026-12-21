@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/sample_data.dart';
 import '../core/session.dart';
 
 class AppNotification {
@@ -62,10 +63,13 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
 class DemoNotificationsRepository implements NotificationsRepository {
   DemoNotificationsRepository() {
     final now = DateTime.now();
+    final names = SampleData.learnerNames;
+    final soon = names.length > 1 ? names[1] : names.first;
+    final first = names.first;
     _items = [
       AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at ${_hm(now.add(const Duration(minutes: 15)))}',
-          body: 'Yusuf\'s class starts in 15 minutes.', createdAt: now.subtract(const Duration(minutes: 1)), read: false),
-      AppNotification(id: 'n2', kind: 'report', title: 'Daily report for Aisha',
+          body: '$soon\'s class starts in 15 minutes.', createdAt: now.subtract(const Duration(minutes: 1)), read: false),
+      AppNotification(id: 'n2', kind: 'report', title: 'Daily report for $first',
           body: 'Surah Al-Mulk, ayah 1 to 10. Read the report in the Reports tab.', createdAt: now.subtract(const Duration(hours: 20)), read: false),
       AppNotification(id: 'n3', kind: 'billing', title: 'Payment received',
           body: 'Thank you. Classes continue as normal.', createdAt: now.subtract(const Duration(days: 3)), read: true),

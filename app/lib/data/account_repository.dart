@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/demo_people.dart';
 import '../core/session.dart';
 import 'catalog.dart';
 
@@ -222,7 +223,14 @@ class DemoAccountRepository implements AccountRepository {
     return _logins[studentId] ??= '${name}4821';
   }
 
-  final _learners = <MyLearner>[
+  final _learners = DemoWorld.family == 'rahman'
+      ? <MyLearner>[
+          MyLearner(studentId: 'demo-Ibrahim', enrollmentId: 'demo-en-i', fullName: 'Ibrahim', course: 'nazra',
+              status: 'active', nextSlotStart: nextWeekdayUtc(15, 15), timeChangesLeft: 2),
+          const MyLearner(studentId: 'demo-Zaid', enrollmentId: 'demo-e1', fullName: 'Zaid', course: 'noorani_qaida',
+              status: 'awaiting_team', timeChangesLeft: 2),
+        ]
+      : <MyLearner>[
     MyLearner(studentId: 'demo-Aisha', enrollmentId: 'demo-en-a', fullName: 'Aisha', course: 'noorani_qaida',
         status: 'active', nextSlotStart: nextWeekdayUtc(16, 0), timeChangesLeft: 2),
     MyLearner(studentId: 'demo-Yusuf', enrollmentId: 'demo-en-y', fullName: 'Yusuf', course: 'nazra',
@@ -230,11 +238,11 @@ class DemoAccountRepository implements AccountRepository {
     MyLearner(studentId: 'demo-Maryam', enrollmentId: 'demo-en-m', fullName: 'Maryam', course: 'tajweed',
         status: 'active', nextSlotStart: nextWeekdayUtc(17, 30), timeChangesLeft: 2),
   ];
-  final _requests = <RequestItem>[
+  final _requests = DemoWorld.family == 'rahman' ? <RequestItem>[] : <RequestItem>[
     RequestItem(id: 'demo-r1', type: 'complaint', status: 'open', studentName: 'Maryam',
         details: 'The class started 10 minutes late twice this week.', createdAt: DateTime.now().subtract(const Duration(hours: 3))),
   ];
-  final _credits = <MakeupCredit>[
+  final _credits = DemoWorld.family == 'rahman' ? <MakeupCredit>[] : <MakeupCredit>[
     MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: DateTime.now().add(const Duration(days: 9))),
   ];
   var _cancels = 0;

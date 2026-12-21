@@ -50,7 +50,21 @@ The demo has one small academy:
 | Team Bilal | Ustadh Bilal (Quran Teacher) and Usman (QC) |
 | Coordinator | Nadia |
 
-The parent signs in as Ahmed Khan, the learner as Aisha, the Teacher as Ustadha Amina and the QC as Sana. Real families and staff are added once Supabase is connected.
+Everyone has their own sign-in. Each person sees only their own family or team (Usman and Ustadh Bilal see Ibrahim; Sana and Ustadha Amina see the Khan children):
+
+| Person | Sign-in screen | Email or username | Password or PIN |
+|---|---|---|---|
+| Admin | Admin | admin@rattil.demo | Rattil@123 |
+| Nadia (Coordinator) | Staff | nadia@rattil.demo | Rattil@123 |
+| Ustadha Amina (Teacher) | Staff | amina@rattil.demo | Rattil@123 |
+| Sana (QC) | Staff | sana@rattil.demo | Rattil@123 |
+| Ustadh Bilal (Teacher) | Staff | bilal@rattil.demo | Rattil@123 |
+| Usman (QC) | Staff | usman@rattil.demo | Rattil@123 |
+| Ahmed Khan (parent) | Parent | ahmed@rattil.demo | Rattil@123 |
+| Fatima Rahman (parent) | Parent | fatima@rattil.demo | Rattil@123 |
+| Aisha, Yusuf, Maryam, Ibrahim, Zaid | Learner | aisha, yusuf, maryam, ibrahim, zaid | 123456 |
+
+The demo sign-in screens list these accounts (tap one to fill it in), and "Continue as" still signs in as the first person of each role. To have the same people on the real server, run `supabase/demo_people.sql` once in the SQL editor after the database; the end of that file shows how to remove them before real families join.
 
 ### On your own computer
 

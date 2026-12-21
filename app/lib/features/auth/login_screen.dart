@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config.dart';
+import '../../core/demo_people.dart';
 import '../../core/roles.dart';
 import '../../core/session.dart';
 
@@ -41,6 +42,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
+      if (!AppConfig.hasBackend) {
+        ref.read(sessionProvider.notifier).signInDemoLogin(_email.text, _password.text.trim(), widget.entry);
+        return;
+      }
       await ref.read(sessionProvider.notifier).signIn(_email.text.trim(), _password.text, widget.entry);
     } on AuthException catch (e) {
       setState(() => _error = e.message);
@@ -67,8 +72,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          if (AppConfig.hasBackend) ...[
-            if (learner)
+          ...[
+            if (!AppConfig.hasBackend)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text('Demo: no server is set up in this build, so the app runs with sample data and nothing is saved. '
+                    'Sign in with a demo account below, or tap one to fill it in.'),
+              ),
+            if (learner && AppConfig.hasBackend)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
                 child: Text('Ask your parent for your username and PIN. They set it up in their Account screen.'),
@@ -98,16 +109,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: _busy ? null : _signIn,
               child: _busy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Sign in'),
             ),
-          ] else ...[
-            const Text('No server is configured in this build, so the app runs with sample data. Pick a role to look around.'),
-            const SizedBox(height: 24),
+          ],
+          if (!AppConfig.hasBackend) ...[
+            const SizedBox(height: 16),
             for (final role in _demoRoles) ...[
-              FilledButton(
+              OutlinedButton(
                 onPressed: () => ref.read(sessionProvider.notifier).signInDemo(role),
                 child: Text('Continue as ${role.label}'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
             ],
+            const SizedBox(height: 16),
+            Text('Demo accounts', style: Theme.of(context).textTheme.titleMedium),
+            for (final p in demoPeople.where((p) => _demoRoles.contains(p.role)))
+              Card(
+                child: ListTile(
+                  key: ValueKey('demo-account-${p.id}'),
+                  title: Text('${p.name} · ${p.role.label}'),
+                  subtitle: Text('${p.note}\n${learner ? 'Username' : 'Email'}: ${p.login}\n${learner ? 'PIN' : 'Password'}: ${p.password}'),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.login),
+                  onTap: () => setState(() {
+                    _email.text = p.login;
+                    _password.text = p.password;
+                    _error = null;
+                  }),
+                ),
+              ),
           ],
           if (widget.entry == LoginEntry.parent) ...[
             const SizedBox(height: 16),

@@ -1,12 +1,26 @@
+import '../core/demo_people.dart';
 import 'class_item.dart';
 
-/// Sample data for demo mode (no backend configured).
+/// Sample data for demo mode (no backend configured). Team Amina teaches the
+/// Khan family; Team Bilal teaches Ibrahim Rahman (his brother Zaid is still
+/// waiting for a team). Each demo person sees their own team's classes.
 class SampleData {
-  static const _learners = [
+  static const _amina = [
     ('Aisha', 'Noorani Qaida', 16, 0, 30),
     ('Yusuf', 'Nazra', 16, 45, 30),
     ('Maryam', 'Tajweed', 17, 30, 45),
   ];
+  static const _bilal = [
+    ('Ibrahim', 'Nazra', 15, 15, 30),
+  ];
+
+  static List<(String, String, int, int, int)> get _learners => DemoWorld.isBilal ? _bilal : _amina;
+
+  /// Team Bilal teaches Ibrahim; Team Amina the Khan children.
+  static bool isBilalLearner(String name) => _bilal.any((l) => l.$1 == name);
+
+  /// The demo learners the signed-in person sees.
+  static List<String> get learnerNames => [for (final l in _learners) l.$1];
 
   /// Weekday classes for the sample learners, at fixed UTC times.
   static List<ClassItem> classesBetween(DateTime from, DateTime to) {
@@ -78,14 +92,14 @@ class SampleData {
 
   /// Weekday classes of the last 35 days (not today), for reports and the
   /// attendance sheet.
-  static List<ClassItem> recentClasses() {
+  static List<ClassItem> recentClasses({bool everyone = false}) {
     final now = DateTime.now().toUtc();
     final today = DateTime.utc(now.year, now.month, now.day);
     final items = <ClassItem>[];
     for (var back = 35; back >= 1; back--) {
       final day = today.subtract(Duration(days: back));
       if (day.weekday > DateTime.friday) continue;
-      for (final (name, course, h, m, minutes) in _learners) {
+      for (final (name, course, h, m, minutes) in everyone ? [..._amina, ..._bilal] : _learners) {
         if (name == 'Maryam') continue; // Maryam starts today.
         final start = day.add(Duration(hours: h, minutes: m));
         items.add(ClassItem(
