@@ -1,4 +1,5 @@
 import 'package:rattil/core/clock.dart';
+import '../reader/admin_read_side_card.dart';
 import '../../shared/complaints_screen.dart';
 import '../qc/team_attendance_screen.dart';
 import '../coordinator/allotment_screen.dart';
@@ -926,6 +927,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          const ReadSideSettingsCard(),
           const SizedBox(height: 16),
           Text('  Class and payment rules', style: text.titleMedium),
           for (final s in numbers)

@@ -76,8 +76,8 @@ void main() {
   }
 
   test('every person has a sign-in, and the logins are unique', () {
-    expect(demoPeople, hasLength(13));
-    expect({for (final p in demoPeople) p.login}, hasLength(13));
+    expect(demoPeople, hasLength(14));
+    expect({for (final p in demoPeople) p.login}, hasLength(14));
     expect(findDemoLogin(' Usman@Rattil.demo ', demoPassword)?.name, 'Usman');
     expect(findDemoLogin('usman@rattil.demo', 'wrong'), isNull);
     expect(findDemoLogin('ibrahim', demoPin)?.name, 'Ibrahim');

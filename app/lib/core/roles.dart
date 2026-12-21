@@ -5,7 +5,10 @@ enum AppRole {
   teacher('Quran Teacher'),
   qc('QC'),
   coordinator('Coordinator'),
-  admin('Admin');
+  admin('Admin'),
+
+  /// A free reading account: Quran and Adhkar only, no family or classes.
+  reader('Reader');
 
   const AppRole(this.label);
   final String label;
@@ -20,5 +23,5 @@ enum AppRole {
 /// The doors on the start screen. Staff is one door; the role stored on the
 /// account decides whether a staff member sees the Teacher, QC or
 /// Coordinator app. Learners sign in with the username and PIN their parent
-/// set up.
-enum LoginEntry { parent, learner, staff, admin }
+/// set up. Readers have a free account for the Quran and Adhkar.
+enum LoginEntry { parent, learner, staff, admin, reader }

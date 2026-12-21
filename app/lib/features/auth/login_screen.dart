@@ -34,6 +34,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         LoginEntry.learner => [AppRole.learner],
         LoginEntry.staff => [AppRole.teacher, AppRole.qc, AppRole.coordinator],
         LoginEntry.admin => [AppRole.admin],
+        LoginEntry.reader => [AppRole.reader],
       };
 
   Future<void> _signIn() async {
@@ -65,6 +66,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       LoginEntry.learner => 'Learner sign in',
       LoginEntry.staff => 'Staff sign in',
       LoginEntry.admin => 'Admin sign in',
+      LoginEntry.reader => 'Read Quran free',
     };
     final learner = widget.entry == LoginEntry.learner;
     return Scaffold(
@@ -109,6 +111,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: _busy ? null : _signIn,
               child: _busy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Sign in'),
             ),
+            if (widget.entry == LoginEntry.reader) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => context.push('/signup/reader'),
+                child: const Text('New here? Create a free reading account'),
+              ),
+            ],
           ],
           if (!AppConfig.hasBackend) ...[
             const SizedBox(height: 16),

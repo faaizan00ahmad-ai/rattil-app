@@ -63,6 +63,7 @@ Everyone has their own sign-in. Each person sees only their own family or team (
 | Ahmed Khan (parent) | Parent | ahmed@rattil.demo | Rattil@123 |
 | Fatima Rahman (parent) | Parent | fatima@rattil.demo | Rattil@123 |
 | Aisha, Yusuf, Maryam, Ibrahim, Zaid | Learner | aisha, yusuf, maryam, ibrahim, zaid | 123456 |
+| Hamza (free reading account) | Read Quran free | reader@rattil.demo | Rattil@123 |
 
 The demo sign-in screens list these accounts (tap one to fill it in), and "Continue as" still signs in as the first person of each role. To have the same people on the real server, run `supabase/demo_people.sql` once in the SQL editor after the database; the end of that file shows how to remove them before real families join.
 
@@ -137,6 +138,7 @@ The database itself enforces the spec's rules, whichever app is used:
 - A learner with their own login sees only themselves: their classes, lessons, reports and their Teacher's and QC's names. No family, billing, payments or chat, and they cannot change records. A family has at most 5 learners, and only the server can link a login to a learner.
 - Teachers and QCs see only learners allotted to their team. They never see a parent's phone number, and see billing status but not payments.
 - Recordings are visible to the QC, office staff and the family, not the Teacher.
+- A free reading account ("Read Quran free") sees no family, class or staff data: only plans and prices, and its own bookmarks and reading place. "Learn with a teacher" turns it into a parent account once (`become_parent`), keeping both. Reading, listening and Adhkar stay off on a real server until an Admin records which qualified Teacher reviewed the text (Settings, Read side); the Quran text, its source and checksums are in `app/assets/quran/SOURCE.md`, the Adhkar in `app/assets/adhkar/SOURCE.md`. `supabase/tests/reader_check.sql` checks this.
 - Coordinators and Admins see everything. Only Admins change roles, prices, settings and pay.
 - A team cannot be double-booked, and a learner can change class time twice a month before a Coordinator is needed.
 - Changes to schedules, subscriptions and roles are written to an audit log.
