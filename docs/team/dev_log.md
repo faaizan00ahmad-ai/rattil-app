@@ -79,3 +79,10 @@ Checks after the round: `flutter analyze` clean; `flutter test` 80 passed (also 
 - Tasbeeh history is on the phone only (no tasbeeh_log table).
 - The demo_people.sql guard stops it re-running on a server that already has the demo people, so the reader account must be added by hand there.
 - Pre-existing, not from this change: 4 tests that need a class "today" fail in the evening UTC (class_room_test, demo_accounts_test Meet test, learner_app_test, learner_flow_test); they fail the same on a9ed11a.
+
+## B-070 · Donations (merged from a parallel branch)
+- Migration 20261231000100_donations.sql (causes, donations, Zakat fund kept separate, Gift Aid only with a charity number; status changes only through service-role functions called by stripe-webhook).
+- Edge Function create-donation; stripe-webhook donation branch keyed by metadata kind=donation.
+- App: donations_repository (gate `donationsEnabledProvider` reads app_settings `donations_enabled`), Donate screen, Admin Donations screen, PDF receipts; Donate in the app bar (never for learners) and a card on the parent Account screen.
+- Checks: supabase/demo_donations.sql + supabase/tests/donations_check.sql in db_checks.sh and CI; app/test/donations_test.dart (6 tests at 360x780).
+- Not done: Gift Aid claims (HMRC), stopping a monthly gift in the app, new Stripe events must be ticked in the dashboard (see README).

@@ -6,6 +6,7 @@ import 'package:rattil/core/clock.dart';
 import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/complaints_repository.dart';
+import 'package:rattil/data/donations_repository.dart';
 import 'package:rattil/data/demo_attendance.dart';
 import 'package:rattil/data/homework_repository.dart';
 import 'package:rattil/data/notifications_repository.dart';
@@ -40,6 +41,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoClassCheckInRepository.resetForTests();
     DemoHomeworkRepository.resetForTests();
     DemoNotificationsRepository.resetForTests();
+    DemoDonationsRepository.resetForTests();
   });
   await testMain();
 }

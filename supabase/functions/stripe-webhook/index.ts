@@ -18,6 +18,12 @@ function subscriptionPeriod(sub: Loose) {
   };
 }
 
+// Gifts (create-donation) carry metadata kind=donation; on invoices it comes
+// from the subscription.
+const isDonation = (meta: Loose) => meta?.kind === "donation";
+const invoiceMeta = (invoice: Loose) =>
+  invoice.parent?.subscription_details?.metadata ?? invoice.subscription_details?.metadata;
+
 function invoiceSubscriptionId(invoice: Loose): string | null {
   const id = invoice.subscription ?? invoice.parent?.subscription_details?.subscription;
   return typeof id === "string" ? id : id?.id ?? null;
@@ -51,6 +57,20 @@ Deno.serve(async (req) => {
     const obj = event.data.object as Loose;
     switch (event.type) {
       case "checkout.session.completed": {
+        if (isDonation(obj.metadata)) {
+          if (obj.payment_status !== "paid" && obj.payment_status !== "no_payment_required") break;
+          const pi = obj.payment_intent;
+          const sub = obj.subscription;
+          await call("stripe_donation_completed", {
+            p_donation_id: obj.metadata.donation_id,
+            p_session_id: obj.id,
+            p_subscription_id: typeof sub === "string" ? sub : sub?.id ?? null,
+            p_payment_intent: typeof pi === "string" ? pi : pi?.id ?? null,
+            p_amount_cents: obj.amount_total,
+            p_currency: obj.currency,
+          });
+          break;
+        }
         if (obj.mode !== "subscription" || !obj.subscription) break;
         const sub: Loose = await s.subscriptions.retrieve(obj.subscription as string);
         const period = subscriptionPeriod(sub);
@@ -63,8 +83,39 @@ Deno.serve(async (req) => {
         });
         break;
       }
+      case "checkout.session.async_payment_succeeded": {
+        if (!isDonation(obj.metadata)) break;
+        const pi = obj.payment_intent;
+        await call("stripe_donation_completed", {
+          p_donation_id: obj.metadata.donation_id,
+          p_session_id: obj.id,
+          p_subscription_id: null,
+          p_payment_intent: typeof pi === "string" ? pi : pi?.id ?? null,
+          p_amount_cents: obj.amount_total,
+          p_currency: obj.currency,
+        });
+        break;
+      }
+      case "checkout.session.expired":
+      case "checkout.session.async_payment_failed": {
+        if (!isDonation(obj.metadata)) break;
+        await call("stripe_donation_failed", { p_donation_id: obj.metadata.donation_id });
+        break;
+      }
+      case "charge.refunded": {
+        if (!isDonation(obj.metadata) || !obj.refunded) break;
+        const pi = obj.payment_intent;
+        await call("stripe_donation_refunded", { p_payment_intent: typeof pi === "string" ? pi : pi?.id });
+        break;
+      }
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
+        if (isDonation(obj.metadata)) {
+          if (event.type === "customer.subscription.deleted") {
+            await call("stripe_donation_subscription_ended", { p_subscription_id: obj.id });
+          }
+          break;
+        }
         if (!obj.metadata?.family_id) break;
         const period = subscriptionPeriod(obj);
         await call("stripe_subscription_changed", {
@@ -79,6 +130,19 @@ Deno.serve(async (req) => {
       case "invoice.paid": {
         const subId = invoiceSubscriptionId(obj);
         if (!subId) break;
+        if (isDonation(invoiceMeta(obj))) {
+          const { data: known, error } = await db.rpc("stripe_donation_renewed", {
+            p_subscription_id: subId,
+            p_invoice_id: obj.id,
+            p_amount_cents: obj.amount_paid,
+            p_currency: obj.currency,
+            p_first: obj.billing_reason === "subscription_create",
+          });
+          if (error) throw new Error(`stripe_donation_renewed: ${error.message}`);
+          // Not recorded yet (checkout event still on its way): retry later.
+          if (known === false) throw new Error(`unknown donation subscription ${subId}`);
+          break;
+        }
         const line = obj.lines?.data?.[0];
         await call("stripe_invoice_paid", {
           p_stripe_subscription_id: subId,
@@ -92,7 +156,7 @@ Deno.serve(async (req) => {
       }
       case "invoice.payment_failed": {
         const subId = invoiceSubscriptionId(obj);
-        if (!subId) break;
+        if (!subId || isDonation(invoiceMeta(obj))) break;
         await call("stripe_invoice_failed", {
           p_stripe_subscription_id: subId,
           p_invoice_id: obj.id,

@@ -603,7 +603,7 @@ Acceptance:
 - [ ] Flutter tests: Admin turns "Messages" off for Learners → learner has no Messages tab; turns it on for one learner (person override) → that learner has it, another doesn't; Teacher "Pay" off for one Teacher only; a parent with "Requests" off sees no change-time buttons; locked module shows no switch.
 - [ ] Fits 360x780; README section "Modules & permissions"; dist SQL rebuilt; db_checks.sh and CI run the new check.
 
-### B-069 (R2-1) · P1 · L — Free "Read" side: Quran and Adhkar for anyone who signs up, with Enroll  ← OWNER REQUEST
+### B-069 (R2-1) · P1 · L · DONE (merged round 1) — Free "Read" side: Quran and Adhkar for anyone who signs up, with Enroll  ← OWNER REQUEST
 Source: owner request, round 1 ("a login side for Quran, Adhkar, so anyone can read Quran if they log in and wants to learn Quran; they can enroll also").
 - New role `reader` (free account, email + password, also Google sign-in if already supported). Sign-up from the login screen: "Read Quran free". No payment, no team.
 - Reader home tabs: **Quran**, **Adhkar**, **Learn with a teacher** (Enroll), **Account**. Existing roles (parent, learner, staff) also get Quran and Adhkar as tabs/screens, each a module in B-068 (`read_quran`, `read_adhkar`, `donations`).
@@ -617,7 +617,7 @@ Acceptance:
 - [ ] SQL: reader can read/write only own bookmarks/progress; sees nothing else; become_parent works once.
 - [ ] Flutter: sign up as reader → open Al-Fatiha → bookmark → reopen app continues; Adhkar counter; Enroll → onboarding → becomes parent and keeps bookmarks. 360x780.
 
-### B-070 (R2-2) · P1 · M — Donations module  ← OWNER REQUEST
+### B-070 (R2-2) · P1 · M · DONE (merged round 1) — Donations module  ← OWNER REQUEST
 Source: owner request, round 1 ("there should be a donation module also").
 - Module `donations` (B-068), off by default; Admin turns it on and manages **causes** (name, description, optional target and currency, active, sort) e.g. "Sponsor a learner", "General Sadaqah", "Zakat".
 - Anyone signed in (reader, parent, learner's parent, staff) sees **Donate**: pick a cause, amount presets + custom, currency per market (GBP/EUR/USD/CAD), one-off or monthly, optional anonymous and message. Payment through Stripe Checkout (new Edge Function `create-donation`, mode payment or subscription), confirmed by the existing `stripe-webhook` (new event branch) — never trust the client.

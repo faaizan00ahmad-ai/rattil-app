@@ -5,6 +5,7 @@ import '../qc/team_attendance_screen.dart';
 import '../coordinator/allotment_screen.dart';
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
+import '../donations/donations_admin_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -903,6 +904,14 @@ class SettingsScreen extends ConsumerWidget {
                 ? 'Classes run inside the app. Attendance is recorded automatically.'
                 : 'The QC starts each class on Google Meet and pastes the link; everyone else taps Join class. '
                     'The QC marks attendance.'),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.volunteer_activism_outlined),
+            title: const Text('Donations'),
+            subtitle: const Text('Turn on, causes, Zakat, receipts and totals'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => DonationsAdminScreen.open(context),
           ),
           const SizedBox(height: 16),
           Text('  Plans and prices', style: text.titleMedium),

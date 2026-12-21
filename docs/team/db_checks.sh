@@ -19,4 +19,6 @@ $P -d "$DB" -f supabase/tests/demo_people_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/learner_app_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/reader_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/qa_round1_probe.sql | grep -E "PASSED"
+$P -d "$DB" -f supabase/demo_donations.sql >/dev/null
+$P -d "$DB" -f supabase/tests/donations_check.sql | grep -E "PASSED"
 echo "DB CHECKS OK"
