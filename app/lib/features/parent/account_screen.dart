@@ -10,6 +10,7 @@ import '../../data/account_repository.dart';
 import '../../data/billing_repository.dart';
 import '../../data/classes_repository.dart';
 import '../../shared/complaints_screen.dart';
+import '../donations/donate_screen.dart';
 import '../../shared/text_dialog.dart';
 
 String _errorText(Object e) => switch (e) {
@@ -52,6 +53,7 @@ class AccountScreen extends ConsumerWidget {
             ],
           ),
           const MyComplaintsCard(),
+          const DonateCard(),
           const SizedBox(height: 16),
           const _PrivacyCard(),
         ],

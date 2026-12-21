@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/session.dart';
+import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
 import 'notifications_screen.dart';
 
@@ -51,6 +52,9 @@ class _RoleShellState extends ConsumerState<RoleShell> {
             onPressed: () => NotificationsScreen.open(context),
           ),
           ...widget.actions,
+          // Donate (when the Admin has turned donations on); not in a
+          // parent's Learner view.
+          if (widget.onExit == null) const DonateAction(),
           if (widget.onExit != null)
             TextButton.icon(
               onPressed: widget.onExit,

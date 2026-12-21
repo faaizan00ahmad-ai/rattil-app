@@ -104,6 +104,7 @@ The demo sign-in screens list these accounts (tap one to fill it in), and "Conti
      supabase secrets set STRIPE_SECRET_KEY=sk_test_... STRIPE_WEBHOOK_SECRET=whsec_...
      ```
    - Turn on the customer portal in Stripe (Settings → Billing → Customer portal).
+   - Donations use the same webhook endpoint. Also tick `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `charge.refunded` on it. Gifts carry `kind=donation` in their Stripe metadata; see "Donations" below.
    - Test with Stripe's test card 4242 4242 4242 4242 before switching to live keys.
 6. LiveKit (video): create a project at [livekit.io](https://livekit.io), then
    ```bash
@@ -128,6 +129,25 @@ The demo sign-in screens list these accounts (tap one to fill it in), and "Conti
    ```sql
    update profiles set role = 'admin' where id = '<user id>';
    ```
+
+## Donations
+
+Off until the Admin turns it on: Admin → Settings → Donations. There the Admin
+keeps the causes (name, description, optional target), and can tick "We can
+accept Zakat" (Zakat causes then show, but only once a policy text is written;
+Zakat gifts are a separate fund in every total) and enter a registered charity
+number (without one, Gift Aid is hidden and receipts say "Not tax deductible").
+
+Parents (Account tab) and staff (the heart button in the top bar) give one-off
+or monthly, in GBP, EUR, USD or CAD, through Stripe Checkout
+(`create-donation`). A gift is pending until `stripe-webhook` hears from
+Stripe; the app can never mark it paid. "My donations" lists each gift with a
+PDF receipt. Learners never see Donate.
+
+Demo mode has donations on, three causes and a fake checkout that marks the
+gift paid at once. For the same on a real test project, run
+`supabase/demo_donations.sql` after `supabase/demo_people.sql`.
+`supabase/tests/donations_check.sql` checks the rules.
 
 ## Who can see what
 

@@ -80,6 +80,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/demo_people.sql > /dev/null
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/demo_people_check.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/learner_app_check.sql
+      - name: Check donations
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/demo_donations.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/donations_check.sql
 
   functions:
     name: Edge Functions type check
