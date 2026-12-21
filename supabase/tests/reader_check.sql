@@ -69,7 +69,7 @@ do $$ begin
   assert (select value #>> '{}' from public.app_settings where key = 'content_reviewed_by') = 'Ustadha Amina', 'reviewer recorded';
   assert (select value #>> '{}' from public.app_settings where key = 'content_reviewed_at') <> '', 'review date recorded';
   update public.app_settings set value = 'true' where key in ('read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled');
-  assert (select count(*) from public.app_settings where key like '%_enabled' and value = 'true') = 4, 'all on after review';
+  assert (select count(*) from public.app_settings where key like '%_enabled' and key not like 'video_%' and value = 'true') = 4, 'all on after review';
 end $$;
 
 -- ---------------------------------------------------------------- own bookmarks and place

@@ -618,7 +618,8 @@ end $$;
 -- ---------------------------------------------------------------- video (a class for Zara starting now)
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
-update public.app_settings set value = '"livekit"' where key = 'video_provider';   -- in-app video first
+update public.app_settings set value = case key when 'video_default' then '"livekit"'::jsonb else 'true'::jsonb end
+ where key in ('video_livekit_enabled', 'video_default');   -- in-app video first (B-067 settings)
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d5', e.id, e.team_id, now() - interval '20 minutes', now() + interval '10 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
@@ -680,7 +681,8 @@ end $$;
 -- ---------------------------------------------------------------- Google Meet (the default)
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
-update public.app_settings set value = '"google_meet"' where key = 'video_provider';
+update public.app_settings set value = case key when 'video_default' then '"google_meet"'::jsonb else 'false'::jsonb end
+ where key in ('video_livekit_enabled', 'video_default');   -- back to Google Meet only
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d7', e.id, e.team_id, now() + interval '50 minutes', now() + interval '80 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';

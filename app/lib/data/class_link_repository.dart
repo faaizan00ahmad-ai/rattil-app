@@ -5,18 +5,24 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/session.dart';
 import 'class_item.dart';
 import 'sample_data.dart';
+import 'video_repository.dart';
 
-/// How a class is joined. With Google Meet (the default) the QC pastes the
-/// meeting link and everyone's Join class button opens it. With LiveKit the
-/// class runs inside the app.
+/// How a class is joined. With Google Meet the QC pastes the meeting link
+/// and everyone's Join class button opens it. With in-app video (LiveKit)
+/// the class runs inside the app. The Admin decides which are on; each
+/// class follows how its QC started it (or the default until then).
 class ClassLink {
-  const ClassLink({required this.provider, required this.role, this.meetUrl, this.canJoin = false});
+  const ClassLink({required this.provider, required this.role, this.meetUrl, this.canJoin = false, bool? started})
+      : started = started ?? meetUrl != null;
   final String provider; // google_meet | livekit
   final String role; // family | teacher | qc | observer
   final String? meetUrl;
   final bool canJoin;
 
-  bool get isMeet => provider != 'livekit';
+  /// The QC started the class: a Meet link is set, or the in-app room is live.
+  final bool started;
+
+  bool get isMeet => provider != inAppVideo;
 }
 
 /// A Meet room the QC made and kept, to use for classes or a test.
@@ -45,6 +51,10 @@ abstract class ClassLinkRepository {
 
   /// Removes a class's link (a wrong one prepared ahead).
   Future<void> clearLink(String sessionId);
+
+  /// The QC starts the class in the in-app room (when in-app video is on).
+  /// Everyone in the class gets Join class at once.
+  Future<void> startInApp(String sessionId);
 
   /// The link this team used last, to reuse one Meet room.
   Future<String?> lastLink(String sessionId);
@@ -80,12 +90,16 @@ class SupabaseClassLinkRepository implements ClassLinkRepository {
     final rows = await _db.rpc('class_join_info', params: {'p_session_id': sessionId}) as List;
     final r = rows.first as Map<String, dynamic>;
     return ClassLink(
-      provider: r['provider'] as String? ?? 'google_meet',
+      provider: r['provider'] as String? ?? googleMeet,
       role: r['role'] as String,
       meetUrl: r['meet_url'] as String?,
       canJoin: r['can_join'] == true,
+      started: r['started'] as bool?,
     );
   }
+
+  @override
+  Future<void> startInApp(String sessionId) => _db.rpc('start_in_app_class', params: {'p_session_id': sessionId});
 
   @override
   Future<String> setLink(String sessionId, String url) async =>
@@ -156,6 +170,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   static final _links = <String, String>{};
   static String? _last;
 
+  /// How the QC started each class (google_meet or livekit).
+  static final _providers = <String, String>{};
+
   /// Demo class ids change per role (today-Aisha etc. are shared), so links
   /// are keyed by the class id.
   static final _rooms = <MeetingRoom>[];
@@ -165,9 +182,33 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     // Today's sample classes are built around now, so in the demo they open
     // at once; links prepared for later days wait as on the server.
     final start = sessionId.startsWith('today-') ? null : SampleData.find(sessionId)?.startsAt;
-    final url = start == null || linkOpenFor(_role, start) ? _links[sessionId] : null;
-    return ClassLink(provider: 'google_meet', role: _role, meetUrl: url, canJoin: url != null);
+    final open = start == null || linkOpenFor(_role, start);
+    final provider = DemoVideoStore.options.effective(_providers[sessionId]);
+    if (provider == inAppVideo) {
+      final live = _providers[sessionId] == inAppVideo;
+      return ClassLink(provider: inAppVideo, role: _role, canJoin: live || open, started: live);
+    }
+    final url = open ? _links[sessionId] : null;
+    return ClassLink(provider: googleMeet, role: _role, meetUrl: url, canJoin: url != null);
   }
+
+  @override
+  Future<void> startInApp(String sessionId) async {
+    if (!DemoVideoStore.options.inAppEnabled) {
+      throw StateError('In-app video is switched off. Start the class on Google Meet instead.');
+    }
+    _checkNotEnded(sessionId);
+    _providers[sessionId] = inAppVideo;
+  }
+
+  /// Today's sample classes stay startable all day, so the demo works at any hour.
+  static void _checkNotEnded(String sessionId) {
+    final item = sessionId.startsWith('today-') ? null : SampleData.find(sessionId);
+    if (item != null && clock.now().toUtc().isAfter(item.endsAt)) throw StateError('This class has ended');
+  }
+
+  /// How a demo class was started, for the in-app room's attendance.
+  static String? providerFor(String sessionId) => _providers[sessionId];
 
   @override
   Future<void> clearLink(String sessionId) async => _links.remove(sessionId);
@@ -204,10 +245,12 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   Future<String> setLink(String sessionId, String url) async {
     final clean = cleanMeetLink(url);
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
-    // Today's sample classes stay startable all day, so the demo works at any hour.
-    final item = sessionId.startsWith('today-') ? null : SampleData.find(sessionId);
-    if (item != null && clock.now().toUtc().isAfter(item.endsAt)) throw StateError('This class has ended');
+    if (!DemoVideoStore.options.meetEnabled) {
+      throw StateError('Google Meet is switched off. Start the class in the app instead.');
+    }
+    _checkNotEnded(sessionId);
     _links[sessionId] = clean;
+    _providers[sessionId] = googleMeet;
     _last = clean;
     return clean;
   }
@@ -221,7 +264,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   static void resetForTests() {
     _rooms.clear();
     _links.clear();
+    _providers.clear();
     _last = null;
+    DemoVideoStore.resetForTests();
   }
 }
 

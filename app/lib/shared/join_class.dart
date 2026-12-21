@@ -37,6 +37,23 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
   }
 
   if (!link.isMeet) {
+    // In-app video: the room opens 10 minutes before the start, or as soon
+    // as the QC starts it.
+    if (!link.canJoin) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.hourglass_top),
+          title: const Text('Please wait'),
+          content: Text(
+            '${item.studentName}\'s class room opens 10 minutes before the start, '
+            'or as soon as the QC starts the class.',
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      );
+      return;
+    }
     await checkIn();
     if (!context.mounted) return;
     ClassRoomScreen.open(context, item);
@@ -49,8 +66,10 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.hourglass_top),
         title: const Text('Please wait'),
-        content: Text('${item.studentName}\'s class will be started soon. '
-            'The Join class button opens it as soon as the QC starts the meeting.'),
+        content: Text(
+          '${item.studentName}\'s class will be started soon. '
+          'The Join class button opens it as soon as the QC starts the meeting.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('OK')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Check again')),

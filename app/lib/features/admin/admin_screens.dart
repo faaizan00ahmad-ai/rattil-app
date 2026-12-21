@@ -6,6 +6,7 @@ import '../coordinator/allotment_screen.dart';
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
+import 'video_settings_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -879,32 +880,13 @@ class SettingsScreen extends ConsumerWidget {
       value: ref.watch(settingsProvider),
       onRetry: () => ref.invalidate(settingsProvider),
       builder: (items) {
-        final video = items.where((s) => s.key == 'video_provider').firstOrNull?.value ?? 'google_meet';
         final numbers = items.where((s) => s.value is num).toList();
         return ListView(padding: const EdgeInsets.all(12), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text('Everything here applies to everyone at once. Pay is set per person in Staff.'),
           ),
-          Text('  How classes run', style: text.titleMedium),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'google_meet', label: Text('Google Meet'), icon: Icon(Icons.link)),
-                ButtonSegment(value: 'livekit', label: Text('In-app video'), icon: Icon(Icons.videocam_outlined)),
-              ],
-              selected: {'$video'},
-              onSelectionChanged: (v) => _save(context, ref, 'video_provider', v.first),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(video == 'livekit'
-                ? 'Classes run inside the app. Attendance is recorded automatically.'
-                : 'The QC starts each class on Google Meet and pastes the link; everyone else taps Join class. '
-                    'The QC marks attendance.'),
-          ),
+          const VideoSettingsCard(),
           const SizedBox(height: 8),
           ListTile(
             leading: const Icon(Icons.volunteer_activism_outlined),

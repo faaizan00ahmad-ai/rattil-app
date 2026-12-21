@@ -352,7 +352,6 @@ class DemoAdminRepository implements AdminRepository {
     'makeup_credits_per_month': 2,
     'sibling_discount_pct': 10,
     'payroll_classes_per_month': 220,
-    'video_provider': 'google_meet',
     'time_changes_per_month': 2,
     'report_due_hours': 12,
     'late_start_minutes': 5,

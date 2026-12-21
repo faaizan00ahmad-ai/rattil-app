@@ -213,7 +213,7 @@ class NextClassCard extends ConsumerWidget {
     final now = clock.now().toUtc();
     final link = isToday ? ref.watch(classLinkProvider(item.id)).value : null;
     final mine = isToday ? ref.watch(checkInsProvider(item.id)).value?.where((c) => c.role == 'learner' || c.role == 'parent').firstOrNull : null;
-    final started = link?.meetUrl != null;
+    final started = link?.started ?? false;
     final mins = item.startsAt.difference(now).inMinutes;
     final when = !isToday
         ? DateFormat('EEEE, h:mm a').format(item.startsAt.toLocal())

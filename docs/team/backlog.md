@@ -560,7 +560,7 @@ Acceptance:
 - [ ] Admin Settings explains Meet vs in-app video and shows whether LiveKit secrets are set before allowing the switch.
 - [ ] Meet stays the default until the Admin switches.
 
-### B-067 (R1-67) · P1 · M — Google Meet and in-app video (LiveKit), each switchable by the Admin  ← OWNER REQUEST, this round
+### B-067 (R1-67) · P1 · M · DONE — Google Meet and in-app video (LiveKit), each switchable by the Admin  ← OWNER REQUEST, this round
 Source: owner request, round 1 ("both functionality should be there; Admin can turn on/off or select between both").
 Today: one global `video_provider` setting, Meet or LiveKit, nothing in between.
 Design:
@@ -572,10 +572,10 @@ Design:
 - Admin Settings "How classes run": two switches (Google Meet / In-app video), a "Default for new classes" choice shown when both are on, plain explanation of each (Meet: QC pastes link, attendance by hand; in-app: automatic attendance from join/leave). If in-app video is turned on, show a "Check in-app video" button that calls `livekit-token` with `{check: true}` → returns `{configured: bool}` (whether LIVEKIT_URL/KEY/SECRET are set; never returns secrets), and warn if not configured.
 - Demo mode: same switches stored in the demo admin settings; the in-app room in demo shows a working placeholder room (participants list, leave button) and records joins as attendance so the flow can be tried without a server.
 Acceptance:
-- [ ] SQL check: Admin can set each combination; turning both off and a disabled default are refused; non-office refused.
-- [ ] SQL check: with both on, a QC can start one class on Meet and another in-app; class_join_info returns the right provider for each; livekit-token rule (provider must be livekit) holds; mark_no_shows skips Meet classes.
-- [ ] Flutter test: Admin switches → QC Start sheet shows only Meet / only in-app / both; learner Join opens Meet URL vs in-app room accordingly.
-- [ ] README and docs/RELEASE.md updated; dist/rattil_database.sql rebuilt; db_checks.sh + CI run the new check.
+- [x] SQL check: Admin can set each combination; turning both off and a disabled default are refused; non-office refused.
+- [x] SQL check: with both on, a QC can start one class on Meet and another in-app; class_join_info returns the right provider for each; livekit-token rule (provider must be livekit) holds; mark_no_shows skips Meet classes.
+- [x] Flutter test: Admin switches → QC Start sheet shows only Meet / only in-app / both; learner Join opens Meet URL vs in-app room accordingly.
+- [x] README and docs/RELEASE.md updated; dist/rattil_database.sql rebuilt; db_checks.sh + CI run the new check.
 
 ### B-068 (R1-68) · P1 · L — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
 Source: owner request, round 1 ("Admin can fully customize every module with toggles for each staff member, learner, teacher or parent; everything customizable through Admin").
@@ -641,3 +641,13 @@ Source: owner request, round 1 ("schedule a call with scholar or ask scholar").
 Acceptance:
 - [ ] SQL: isolation, no double booking, under-18 rules, publish-only-after-approval.
 - [ ] Flutter: reader asks → scholar answers → reader notified and sees answer; reader books a slot in their time zone → scholar sees booking → Join works with Meet and with in-app per Admin setting; 360x780.
+
+## From QA verify, round 1 (docs/team/qa_verify_r1.md)
+### B-072 · P1 · S — Free reader accounts can be deleted (QV-01)
+Readers get "Delete my account" in Account; delete-account Edge Function accepts readers (deletes bookmarks/progress, keeps donation records as required for accounting, anonymised). GDPR erasure and store rules. Test + SQL check.
+### B-073 · P1 · S — dist/rattil_database.sql runs as one transaction (QV-11)
+Fix "unsafe use of new value" (enum value added and used in the same transaction): split enum additions so the one-file install works pasted into the Supabase SQL editor; CI runs the dist file with `psql --single-transaction`.
+### B-074 · P2 · S — Add supabase/tests/qa_verify_r1_probe.sql to db_checks.sh and CI (after donations).
+### B-075 · P2 · M — Donation refunds recorded for one-off and monthly gifts (QV-02); donors stop a monthly gift in-app (QV-04).
+### B-076 · P2 · S — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
+### B-077 · P3 · S — QV-05 currency default by market, QV-06 CSV formula escaping, QV-07 data export includes gifts and reading data, QV-08 use app clock, QV-09 parent can still open Read side, QV-10 receipt fonts for € and Arabic.

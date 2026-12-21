@@ -14,6 +14,7 @@ import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
 import 'package:rattil/data/teacher_repository.dart';
+import 'package:rattil/data/video_repository.dart';
 
 /// Run the whole suite at another time of day, to check nothing depends on
 /// it: `flutter test --dart-define=RATTIL_TEST_CLOCK=2026-12-21T20:00:00Z`.
@@ -42,6 +43,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoHomeworkRepository.resetForTests();
     DemoNotificationsRepository.resetForTests();
     DemoDonationsRepository.resetForTests();
+    DemoVideoStore.resetForTests();
   });
   await testMain();
 }

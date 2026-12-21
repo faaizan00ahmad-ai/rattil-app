@@ -402,6 +402,26 @@ class DemoReportsRepository implements ReportsRepository {
   /// Used by the other demo repositories (weekly reports).
   static List<ClassReport> all() => _reports.values.where(_mine).toList();
 
+  /// The demo in-app room records joins and leaves like the server's
+  /// record_video_presence: the first join marks the learner present (late
+  /// after 15 minutes) and the Teacher present; a mark already there (the
+  /// QC's) is kept. [attendee] is student, teacher or qc.
+  static void recordVideoPresence(String sessionId, String attendee, {required bool joined}) {
+    final r = _ensure(sessionId);
+    if (DemoAttendanceMonths.isLocked(r.startsAt)) return;
+    final now = clock.now().toUtc();
+    if (attendee == 'student') {
+      if (joined) {
+        final late = now.isAfter(r.startsAt.add(const Duration(minutes: 15)));
+        _reports[sessionId] = r.copyWith(studentMark: r.studentMark ?? (late ? 'late' : 'present'), joinedAt: r.joinedAt ?? now);
+      } else if (r.joinedAt != null) {
+        _reports[sessionId] = r.copyWith(leftAt: now);
+      }
+    } else if (attendee == 'teacher' && joined) {
+      _reports[sessionId] = r.copyWith(teacherMark: r.teacherMark ?? 'present');
+    }
+  }
+
   @override
   Future<List<ClassReport>> recent({bool sentOnly = false}) async {
     final list = _reports.values.where((r) => _mine(r) && (!sentOnly || r.isSent)).toList()

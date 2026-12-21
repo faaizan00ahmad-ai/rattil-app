@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:rattil/app.dart';
+import 'package:rattil/core/clock.dart';
+import 'package:rattil/data/local/app_database.dart';
+import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/data/reports_repository.dart';
+import 'package:rattil/data/sample_data.dart';
+import 'package:rattil/data/video_repository.dart';
+import 'package:rattil/features/class_room/class_room_screen.dart';
+import 'package:rattil/features/qc/start_class_sheet.dart';
+import 'package:rattil/shared/join_class.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+/// Records the links the app opens instead of opening a browser.
+class _FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
+  final opened = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    return true;
+  }
+
+  @override
+  Future<bool> supportsMode(PreferredLaunchMode mode) async => true;
+
+  @override
+  Future<bool> supportsCloseForMode(PreferredLaunchMode mode) async => false;
+}
+
+/// B-067: Google Meet and in-app video, each switched by the Admin. Runs on
+/// a 360 x 780 phone; today's demo classes are built around the current
+/// time, and the sheets are opened directly, so the time of day does not
+/// matter.
+void main() {
+  late _FakeLauncher launcher;
+  setUp(() {
+    launcher = _FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    StartClassSheet.isOpen = false;
+  });
+
+  Future<void> start(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      child: const RattilApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> signIn(WidgetTester tester, String entry, String role) async {
+    await tester.tap(find.text(entry));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as $role'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> signOut(WidgetTester tester) async {
+    // A message left from the last step would cover the next screen's buttons.
+    ScaffoldMessenger.of(tester.element(find.byTooltip('Sign out'))).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> adminSettings(WidgetTester tester) async {
+    await signIn(tester, 'Admin', 'Admin');
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openStartSheet(WidgetTester tester) async {
+    unawaited(StartClassSheet.open(tester.element(find.byType(NavigationBar)), SampleData.todayClasses().first));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Aisha · '), findsOneWidget);
+  }
+
+  Future<void> closeSheet(WidgetTester tester) async {
+    Navigator.of(tester.element(find.textContaining('Aisha · '))).pop();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the Admin\'s switches decide what the QC Start sheet offers', (tester) async {
+    await start(tester);
+
+    // Google Meet only (as a new server starts).
+    await adminSettings(tester);
+    expect(find.text('Every class runs on Google Meet.'), findsOneWidget);
+    expect(find.text('Default for new classes'), findsNothing);
+    expect(find.text('Check in-app video'), findsNothing);
+    await signOut(tester);
+    await signIn(tester, 'Staff', 'QC');
+    expect(find.text('Meet links'), findsOneWidget);
+    await openStartSheet(tester);
+    expect(find.text('Meet app'), findsOneWidget);
+    expect(find.text('Start on Google Meet'), findsNothing);
+    expect(find.text('Start in-app video'), findsNothing);
+    expect(find.text('Start in-app video instead'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await closeSheet(tester);
+    await signOut(tester);
+
+    // Both on: the QC picks.
+    await adminSettings(tester);
+    await tester.tap(find.byKey(const Key('video-inapp-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('Default for new classes'), findsOneWidget);
+    expect(DemoVideoStore.options.both, isTrue);
+    // In-app video on: the Admin can check the server set-up.
+    await tester.ensureVisible(find.text('Check in-app video'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check in-app video'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Demo mode: the in-app room is a stand-in'), findsOneWidget);
+    await signOut(tester);
+    await signIn(tester, 'Staff', 'QC');
+    await openStartSheet(tester);
+    expect(find.text('Start on Google Meet'), findsOneWidget);
+    expect(find.text('Start in-app video'), findsOneWidget);
+    expect(find.text('Meet app'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Start on Google Meet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meet app'), findsOneWidget);
+    expect(find.text('Start in-app video instead'), findsOneWidget);
+    await closeSheet(tester);
+    await signOut(tester);
+
+    // In-app video only: Meet is off; the last one can't be switched off.
+    await adminSettings(tester);
+    await tester.tap(find.byKey(const Key('video-meet-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('Every class runs in the app.'), findsOneWidget);
+    expect(DemoVideoStore.options.defaultProvider, inAppVideo);
+    await tester.tap(find.byKey(const Key('video-inapp-switch')));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep Google Meet or in-app video switched on.'), findsOneWidget);
+    expect(DemoVideoStore.options.inAppEnabled, isTrue);
+    await signOut(tester);
+    await signIn(tester, 'Staff', 'QC');
+    expect(find.text('Meet links'), findsNothing);
+    await openStartSheet(tester);
+    expect(find.text('Start in-app video'), findsOneWidget);
+    expect(find.text('Start on Google Meet'), findsNothing);
+    expect(find.text('Meet app'), findsNothing);
+    expect(find.text('Google Meet link'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await closeSheet(tester);
+  });
+
+  testWidgets('with both on, the learner\'s Join opens the in-app room or Google Meet, as the QC started it', (tester) async {
+    DemoVideoStore.options = const VideoOptions(meetEnabled: true, inAppEnabled: true);
+    final aisha = SampleData.todayClasses().first;
+    await start(tester);
+
+    // The QC starts Aisha's class in the app.
+    await signIn(tester, 'Staff', 'QC');
+    await openStartSheet(tester);
+    await tester.tap(find.text('Start in-app video'));
+    await tester.pumpAndSettle();
+    expect(find.text('Class started in the app'), findsOneWidget);
+    expect(find.text('Use Google Meet instead'), findsOneWidget);
+    await closeSheet(tester);
+    await signOut(tester);
+
+    // The learner joins: the in-app room, and the join counts as attendance.
+    await signIn(tester, 'I am a Learner', 'Learner');
+    unawaited(joinClass(tester.element(find.byType(NavigationBar)), aisha));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoRoom), findsOneWidget);
+    expect(find.textContaining('In the room: You'), findsOneWidget);
+    expect(find.byTooltip('Leave class'), findsOneWidget);
+    expect(launcher.opened, isEmpty);
+    expect(tester.takeException(), isNull);
+    final report = DemoReportsRepository.all().firstWhere((r) => r.sessionId == aisha.id);
+    expect(report.studentMark, anyOf('present', 'late'));
+    expect(report.joinedAt, isNotNull);
+    await tester.tap(find.byTooltip('Leave class'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoRoom), findsNothing);
+    expect(DemoReportsRepository.all().firstWhere((r) => r.sessionId == aisha.id).leftAt, isNotNull);
+    await signOut(tester);
+
+    // The Teacher joins too and sees the learner in the room.
+    await signIn(tester, 'Staff', 'Quran Teacher');
+    unawaited(joinClass(tester.element(find.byType(NavigationBar)), aisha));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('In the room: You, Aisha'), findsOneWidget);
+    await tester.tap(find.byTooltip('Leave class'));
+    await tester.pumpAndSettle();
+    await signOut(tester);
+
+    // The QC moves the class to Google Meet.
+    await signIn(tester, 'Staff', 'QC');
+    await openStartSheet(tester);
+    await tester.tap(find.text('Use Google Meet instead'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'meet.google.com/abc-defg-hij');
+    await tester.tap(find.text('Start class with this link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Class started'), findsOneWidget);
+    expect(find.text('Move to in-app video'), findsOneWidget);
+    await closeSheet(tester);
+    await signOut(tester);
+
+    // Now the learner's Join opens Google Meet.
+    await signIn(tester, 'I am a Learner', 'Learner');
+    unawaited(joinClass(tester.element(find.byType(NavigationBar)), aisha));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoRoom), findsNothing);
+    expect(launcher.opened.last, 'https://meet.google.com/abc-defg-hij');
+  });
+
+  testWidgets('in-app video only: a class that is not open yet waits', (tester) async {
+    DemoVideoStore.options = const VideoOptions(meetEnabled: false, inAppEnabled: true, defaultProvider: inAppVideo);
+    await start(tester);
+    await signIn(tester, 'I am a Learner', 'Learner');
+    // A class tomorrow or later is not open yet.
+    final now = clock.now();
+    final later = SampleData.classesBetween(now.add(const Duration(days: 1)), now.add(const Duration(days: 8))).first;
+    unawaited(joinClass(tester.element(find.byType(NavigationBar)), later));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('class room opens 10 minutes before the start'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DemoRoom), findsNothing);
+  });
+}

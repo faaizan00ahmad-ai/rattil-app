@@ -6,14 +6,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
+import '../../data/video_repository.dart';
 import '../../shared/join_class.dart';
 import '../../shared/meet_start.dart';
 import '../../shared/text_dialog.dart';
 
-/// The QC starts the class on Google Meet:
+/// The QC starts the class, the ways the Admin switched on (Settings, "How
+/// classes run"): with both on, "Start on Google Meet" or "Start in-app
+/// video"; with one on, only that one.
+///
+/// On Google Meet:
 /// 1. Open the Google Meet app (or Chrome on top of Rattil), signed in to
 ///    their own Google account, and make a meeting.
 /// 2. Copy the meeting link and come back: Rattil pastes it.
+/// In the app: one tap opens the class room for everyone.
 /// Everyone in the class then gets Join class.
 ///
 /// The class being started is saved on the phone, so if Android closes
@@ -64,11 +70,20 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
   bool _fromClipboard = false;
   String? _error;
 
+  /// How the class runs now (its own way, or the default) and whether the
+  /// QC started it.
+  String _provider = googleMeet;
+  bool _started = false;
+
+  /// With both ways on, the QC picked Google Meet.
+  bool _meetChosen = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _openedMeet = widget.resumed;
+    _meetChosen = widget.resumed;
     _load();
     if (widget.resumed) _pasteSoon();
   }
@@ -94,9 +109,12 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     try {
       final info = await repo.info(widget.item.id);
       final last = await repo.lastLink(widget.item.id);
+      await ref.read(videoOptionsProvider.future);
       if (!mounted) return;
       setState(() {
         _current = info.meetUrl;
+        _provider = info.provider;
+        _started = info.started;
         _last = last;
         _loading = false;
       });
@@ -124,9 +142,11 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     await PendingMeetStart.save(widget.item);
     final ok = app ? await openMeetApp() : await openMeetInBrowser();
     if (!ok && mounted) {
-      setState(() => _error = app
-          ? 'Could not open Google Meet. Try "Chrome in the app", or open the Meet app yourself.'
-          : 'Could not open a browser. Try the Google Meet app, or install Chrome.');
+      setState(
+        () => _error = app
+            ? 'Could not open Google Meet. Try "Chrome in the app", or open the Meet app yourself.'
+            : 'Could not open a browser. Try the Google Meet app, or install Chrome.',
+      );
     }
   }
 
@@ -161,7 +181,12 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     try {
       final saved = await ref.read(classLinkRepositoryProvider).setLink(widget.item.id, clean);
       if (!mounted) return;
-      setState(() => _current = saved);
+      setState(() {
+        _current = saved;
+        _provider = googleMeet;
+        _started = true;
+        _meetChosen = false;
+      });
       await PendingMeetStart.clear();
       ref.invalidate(classLinkProvider(widget.item.id));
       showMessage(messenger, 'Class started. The Teacher, learner and parent can join now.');
@@ -174,126 +199,248 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     }
   }
 
+  Future<void> _startInApp() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(classLinkRepositoryProvider).startInApp(widget.item.id);
+      if (!mounted) return;
+      setState(() {
+        _provider = inAppVideo;
+        _started = true;
+        _current = null;
+        _meetChosen = false;
+      });
+      await PendingMeetStart.clear();
+      ref.invalidate(classLinkProvider(widget.item.id));
+      showMessage(messenger, 'Class started in the app. The Teacher, learner and parent can join now.');
+    } on PostgrestException catch (e) {
+      setState(() => _error = e.message);
+    } on StateError catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _startInAppButton({bool primary = true}) {
+    const icon = Icon(Icons.videocam_outlined);
+    const label = Text('Start in-app video', maxLines: 1);
+    return primary
+        ? FilledButton.icon(onPressed: _saving ? null : _startInApp, icon: icon, label: label)
+        : FilledButton.tonalIcon(onPressed: _saving ? null : _startInApp, icon: icon, label: label);
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final item = widget.item;
+    final options = ref.watch(videoOptionsProvider).value ?? const VideoOptions();
+    final inAppLive = _started && _provider == inAppVideo;
+    final meetStarted = _current != null;
+    // Show the Google Meet steps: Meet is on, and either it is the only
+    // way, the QC picked it, or the class already runs on Meet.
+    final showMeet = options.meetEnabled && (_meetChosen || (!inAppLive && (meetStarted || !options.inAppEnabled)));
+    final chooseWay = options.both && !inAppLive && !meetStarted && !_meetChosen;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: _loading
             ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
-            : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('${item.studentName} · ${DateFormat.jm().format(item.startsAt.toLocal())}', style: text.titleLarge),
-                const SizedBox(height: 12),
-                if (_current != null) ...[
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.check_circle, color: Colors.green),
-                    title: const Text('Class started'),
-                    subtitle: Text(_current!),
-                  ),
-                  Row(children: [
-                    Expanded(
-                      child: FilledButton.icon(
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('${item.studentName} · ${DateFormat.jm().format(item.startsAt.toLocal())}', style: text.titleLarge),
+                    const SizedBox(height: 12),
+                    if (inAppLive) ...[
+                      const ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.check_circle, color: Colors.green),
+                        title: Text('Class started in the app'),
+                        subtitle: Text('The Teacher, learner and parent can join now. Attendance is recorded automatically.'),
+                      ),
+                      FilledButton.icon(
                         onPressed: () => joinClass(context, item),
                         icon: const Icon(Icons.video_call),
                         label: const Text('Join class'),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        await Clipboard.setData(ClipboardData(text: _current!));
-                        showMessage(messenger, 'Link copied');
-                      },
-                      icon: const Icon(Icons.copy),
-                      label: const Text('Copy link'),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  const Text('To use a different meeting, paste the new link below.'),
-                  const SizedBox(height: 8),
-                ] else ...[
-                  Text('1. Make a Google Meet', style: text.titleSmall),
-                  const Text('In Meet tap New meeting, then "Get a meeting link to share" (or Create), and Copy the link.'),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () => _openMeet(app: true),
-                        icon: const Icon(Icons.video_call_outlined),
-                        label: const Text('Meet app', maxLines: 1),
+                      if (options.meetEnabled && !_meetChosen)
+                        TextButton(onPressed: () => setState(() => _meetChosen = true), child: const Text('Use Google Meet instead')),
+                      if (_meetChosen) const SizedBox(height: 8),
+                    ],
+                    if (chooseWay) ...[
+                      Text('How do you want to run this class?', style: text.titleSmall),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _saving ? null : () => setState(() => _meetChosen = true),
+                        icon: const Icon(Icons.link),
+                        label: const Text('Start on Google Meet', maxLines: 1),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _openMeet(app: false),
-                        icon: const Icon(Icons.open_in_browser),
-                        label: const Text('Chrome in app', maxLines: 1),
+                      const SizedBox(height: 8),
+                      _startInAppButton(primary: false),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Default: ${options.defaultProvider == inAppVideo ? 'in-app video' : 'Google Meet'}. '
+                        'In-app video records attendance automatically; on Google Meet you mark it.',
+                        style: text.bodySmall,
                       ),
-                    ),
-                  ]),
-                  if (_openedMeet && _link.text.isEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(top: 8),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        ),
+                    ],
+                    if (!options.meetEnabled && !inAppLive) ...[
+                      const Text(
+                        'Classes run in the app. Start the class room and everyone in the class can join. '
+                        'Attendance is recorded automatically.',
                       ),
-                      child: const Text('Waiting for your link. Copy it in Meet and come back to Rattil: '
-                          'it is pasted here for you. Rattil remembers this class even if the phone closes it.'),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text('Nothing opens? Open the Google Meet app from your home screen, make a meeting, '
-                          'copy the link and come back here.', style: text.bodySmall),
-                    ),
-                  const SizedBox(height: 16),
-                  Text('2. Paste the link here', style: text.titleSmall),
-                  const SizedBox(height: 8),
-                ],
-                TextField(
-                  controller: _link,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: 'Google Meet link',
-                    hintText: 'https://meet.google.com/abc-defg-hij',
-                    errorText: _error,
-                    suffixIcon: IconButton(tooltip: 'Paste', icon: const Icon(Icons.content_paste), onPressed: _paste),
-                  ),
+                      const SizedBox(height: 12),
+                      _startInAppButton(),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        ),
+                    ],
+                    if (showMeet && _current != null) ...[
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.check_circle, color: Colors.green),
+                        title: const Text('Class started'),
+                        subtitle: Text(_current!),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => joinClass(context, item),
+                              icon: const Icon(Icons.video_call),
+                              label: const Text('Join class'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              await Clipboard.setData(ClipboardData(text: _current!));
+                              showMessage(messenger, 'Link copied');
+                            },
+                            icon: const Icon(Icons.copy),
+                            label: const Text('Copy link'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text('To use a different meeting, paste the new link below.'),
+                      if (options.inAppEnabled)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _saving ? null : _startInApp,
+                            icon: const Icon(Icons.videocam_outlined, size: 18),
+                            label: const Text('Move to in-app video'),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                    ] else if (showMeet) ...[
+                      Text('1. Make a Google Meet', style: text.titleSmall),
+                      const Text('In Meet tap New meeting, then "Get a meeting link to share" (or Create), and Copy the link.'),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => _openMeet(app: true),
+                              icon: const Icon(Icons.video_call_outlined),
+                              label: const Text('Meet app', maxLines: 1),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openMeet(app: false),
+                              icon: const Icon(Icons.open_in_browser),
+                              label: const Text('Chrome in app', maxLines: 1),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_openedMeet && _link.text.isEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'Waiting for your link. Copy it in Meet and come back to Rattil: '
+                            'it is pasted here for you. Rattil remembers this class even if the phone closes it.',
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Nothing opens? Open the Google Meet app from your home screen, make a meeting, '
+                            'copy the link and come back here.',
+                            style: text.bodySmall,
+                          ),
+                        ),
+                      const SizedBox(height: 16),
+                      Text('2. Paste the link here', style: text.titleSmall),
+                      const SizedBox(height: 8),
+                    ],
+                    if (showMeet) ...[
+                      TextField(
+                        controller: _link,
+                        keyboardType: TextInputType.url,
+                        autocorrect: false,
+                        decoration: InputDecoration(
+                          labelText: 'Google Meet link',
+                          hintText: 'https://meet.google.com/abc-defg-hij',
+                          errorText: _error,
+                          suffixIcon: IconButton(tooltip: 'Paste', icon: const Icon(Icons.content_paste), onPressed: _paste),
+                        ),
+                      ),
+                      if (_fromClipboard)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Text('Link found from what you copied. Check it and start the class.'),
+                        ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: _saving ? null : () => _save(_link.text),
+                        child: Text(_current == null ? 'Start class with this link' : 'Use this link instead'),
+                      ),
+                      ...[
+                        for (final r in (ref.watch(meetingRoomsProvider).value ?? const <MeetingRoom>[]).where((r) => r.url != _current))
+                          TextButton.icon(
+                            onPressed: _saving ? null : () => _save(r.url),
+                            icon: const Icon(Icons.bookmark_outline, size: 18),
+                            label: Text('Use saved link: ${r.label}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      if (_current == null && _last != null) ...[
+                        const SizedBox(height: 8),
+                        TextButton(onPressed: _saving ? null : () => _save(_last!), child: Text('Use the last meeting again ($_last)')),
+                      ],
+                      if (options.inAppEnabled && !inAppLive && !meetStarted)
+                        TextButton.icon(
+                          onPressed: _saving ? null : _startInApp,
+                          icon: const Icon(Icons.videocam_outlined, size: 18),
+                          label: const Text('Start in-app video instead'),
+                        ),
+                    ],
+                  ],
                 ),
-                if (_fromClipboard)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4),
-                    child: Text('Link found from what you copied. Check it and start the class.'),
-                  ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: _saving ? null : () => _save(_link.text),
-                  child: Text(_current == null ? 'Start class with this link' : 'Use this link instead'),
-                ),
-                ...[
-                  for (final r in (ref.watch(meetingRoomsProvider).value ?? const <MeetingRoom>[]).where((r) => r.url != _current))
-                    TextButton.icon(
-                      onPressed: _saving ? null : () => _save(r.url),
-                      icon: const Icon(Icons.bookmark_outline, size: 18),
-                      label: Text('Use saved link: ${r.label}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                if (_current == null && _last != null) ...[
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: _saving ? null : () => _save(_last!),
-                    child: Text('Use the last meeting again ($_last)'),
-                  ),
-                ],
-              ]),
+              ),
       ),
     );
   }

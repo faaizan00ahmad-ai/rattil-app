@@ -12,6 +12,7 @@ import '../../data/class_link_repository.dart';
 import '../../data/classes_repository.dart';
 import '../../data/complaints_repository.dart';
 import '../../data/reports_repository.dart';
+import '../../data/video_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
@@ -118,7 +119,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       for (final c in items)
         c.id: stageOf(
           c,
-          hasLink: ref.watch(classLinkProvider(c.id)).value?.meetUrl != null,
+          hasLink: ref.watch(classLinkProvider(c.id)).value?.started ?? false,
           reportSent: ref.watch(reportProvider(c.id)).value?.isSent ?? false,
           now: now,
         ),
@@ -139,11 +140,13 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
       Row(children: [
         Expanded(child: Text(DateFormat('EEEE d MMMM').format(now), style: text.titleLarge)),
-        OutlinedButton.icon(
-          onPressed: () => MeetingLinksScreen.open(context),
-          icon: const Icon(Icons.link, size: 18),
-          label: const Text('Meet links'),
-        ),
+        // Meet links (rooms prepared ahead) only while Google Meet is on.
+        if (ref.watch(videoOptionsProvider).value?.meetEnabled ?? true)
+          OutlinedButton.icon(
+            onPressed: () => MeetingLinksScreen.open(context),
+            icon: const Icon(Icons.link, size: 18),
+            label: const Text('Meet links'),
+          ),
       ]),
       const SizedBox(height: 10),
       Row(children: [
@@ -246,6 +249,7 @@ class _UpNext extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final time = DateFormat.jm();
     final live = stage == ClassStage.live;
+    final inApp = !(ref.watch(classLinkProvider(item.id)).value?.isMeet ?? true);
     final assessment = item.status == 'assessment';
     return Card(
       color: scheme.primaryContainer,
@@ -272,8 +276,8 @@ class _UpNext extends ConsumerWidget {
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => StartClassSheet.open(context, item),
-                icon: Icon(live ? Icons.link : Icons.video_call),
-                label: Text(live ? 'Class link' : 'Start class'),
+                icon: Icon(live ? (inApp ? Icons.videocam : Icons.link) : Icons.video_call),
+                label: Text(live ? (inApp ? 'Class room' : 'Class link') : 'Start class'),
               ),
             ),
             const SizedBox(width: 8),
@@ -321,9 +325,12 @@ class _ClassCard extends ConsumerWidget {
     final color = stageColor(context, stage);
     final report = ref.watch(reportProvider(item.id)).value;
     final assessment = item.status == 'assessment';
+    final inApp = !(ref.watch(classLinkProvider(item.id)).value?.isMeet ?? true);
     final (label, icon, action) = switch (stage) {
       ClassStage.upcoming || ClassStage.startNow => ('Start class', Icons.video_call, () => StartClassSheet.open(context, item)),
-      ClassStage.live => ('Class link', Icons.link, () => StartClassSheet.open(context, item)),
+      ClassStage.live => inApp
+          ? ('Class room', Icons.videocam, () => StartClassSheet.open(context, item))
+          : ('Class link', Icons.link, () => StartClassSheet.open(context, item)),
       ClassStage.reportDue => (assessment ? 'Assessment' : 'Write report', Icons.edit_note, () => _report(context)),
       ClassStage.done => (assessment ? 'Assessment' : 'View report', Icons.description_outlined, () => _report(context)),
     };

@@ -163,7 +163,7 @@ class TeacherClassCard extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final accepted = ref.watch(acceptedAtProvider(item.id)).value;
-    final started = ref.watch(classLinkProvider(item.id)).value?.meetUrl != null;
+    final started = ref.watch(classLinkProvider(item.id)).value?.started ?? false;
     final (joined, learnerJoined) = joinTimes(ref.watch(checkInsProvider(item.id)).value ?? const []);
     final report = ref.watch(reportProvider(item.id)).value;
     final remarks = (report?.lesson ?? '').isNotEmpty;

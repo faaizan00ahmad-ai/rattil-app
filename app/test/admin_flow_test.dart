@@ -170,10 +170,10 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('The QC starts each class on Google Meet'), findsOneWidget);
-    await tester.tap(find.text('In-app video'));
+    expect(find.text('Every class runs on Google Meet.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('video-inapp-switch')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Classes run inside the app'), findsOneWidget);
+    expect(find.text('Default for new classes'), findsOneWidget);
 
     await tester.tap(find.textContaining('30 min').first);
     await tester.pumpAndSettle();

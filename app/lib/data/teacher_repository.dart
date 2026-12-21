@@ -72,6 +72,9 @@ class DemoClassCheckInRepository implements ClassCheckInRepository {
   static DateTime? acceptedFor(String sessionId) => _accepted[sessionId];
   static DateTime? joinedFor(String sessionId, String role) => _checkIns[sessionId]?[role]?.firstJoinedAt;
 
+  /// Everyone who joined a demo class, for the demo in-app room.
+  static List<CheckIn> checkInsFor(String sessionId) => (_checkIns[sessionId] ?? const {}).values.toList();
+
   @override
   Future<DateTime> accept(String sessionId) async {
     if (_role != 'teacher') throw StateError('Only the class\'s Teacher accepts it');
