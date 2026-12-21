@@ -61,6 +61,8 @@ const demoPeople = <DemoPerson>[
       note: 'Coordinator'),
   DemoPerson(id: 'demo-admin', name: 'Admin', role: AppRole.admin, login: 'admin@rattil.demo', password: demoPassword,
       note: 'Admin'),
+  DemoPerson(id: 'demo-reader', name: 'Hamza', role: AppRole.reader, login: 'reader@rattil.demo', password: demoPassword,
+      note: 'Free reading account: Quran and Adhkar'),
 ];
 
 /// The demo person with this id, or null.

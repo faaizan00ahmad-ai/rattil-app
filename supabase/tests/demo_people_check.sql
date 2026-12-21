@@ -2,8 +2,8 @@
 -- one can see. Runs in a transaction and rolls back.
 begin;
 do $$ begin
-  assert (select count(*) from auth.users where id::text like 'd0000000-%') = 13, '13 demo logins';
-  assert (select count(*) from auth.identities where user_id::text like 'd0000000-%') = 13, 'each has an email identity';
+  assert (select count(*) from auth.users where id::text like 'd0000000-%') = 14, '14 demo logins';
+  assert (select count(*) from auth.identities where user_id::text like 'd0000000-%') = 14, 'each has an email identity';
   assert (select encrypted_password = extensions.crypt('Rattil@123', encrypted_password) from auth.users where email = 'sana@rattil.demo'),
     'staff password works';
   assert (select encrypted_password = extensions.crypt('123456', encrypted_password) from auth.users where email = 'yusuf@learners.rattil.app'),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/session.dart';
 import '../data/notifications_repository.dart';
+import '../features/reader/reader_home_screen.dart';
 import 'notifications_screen.dart';
 
 class ShellTab {
@@ -14,7 +15,15 @@ class ShellTab {
 
 /// Common frame for every role's app: title bar, sign-out, bottom tabs.
 class RoleShell extends ConsumerStatefulWidget {
-  const RoleShell({super.key, required this.title, required this.tabs, this.actions = const [], this.onExit, this.exitLabel});
+  const RoleShell({
+    super.key,
+    required this.title,
+    required this.tabs,
+    this.actions = const [],
+    this.onExit,
+    this.exitLabel,
+    this.showNotifications = true,
+  });
   final String title;
   final List<ShellTab> tabs;
 
@@ -25,6 +34,9 @@ class RoleShell extends ConsumerStatefulWidget {
   /// instead of signing out.
   final VoidCallback? onExit;
   final String? exitLabel;
+
+  /// Free reading accounts get no notices, so no bell.
+  final bool showNotifications;
 
   @override
   ConsumerState<RoleShell> createState() => _RoleShellState();
@@ -41,15 +53,18 @@ class _RoleShellState extends ConsumerState<RoleShell> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            icon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text('$unread'),
-              child: const Icon(Icons.notifications_none),
+          // Quran, Adhkar and Tasbeeh, when the Admin has them on.
+          const ReadShortcutButton(),
+          if (widget.showNotifications)
+            IconButton(
+              tooltip: 'Notifications',
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text('$unread'),
+                child: const Icon(Icons.notifications_none),
+              ),
+              onPressed: () => NotificationsScreen.open(context),
             ),
-            onPressed: () => NotificationsScreen.open(context),
-          ),
           ...widget.actions,
           if (widget.onExit != null)
             TextButton.icon(

@@ -1,0 +1,224 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../data/reader_repository.dart';
+import 'quran_data.dart';
+
+/// Plays one ayah's recitation at a time. The real one streams with
+/// just_audio; tests use a fake (no network in tests).
+abstract class AyahAudioPlayer {
+  Future<void> play(String url);
+  Future<void> pause();
+  Future<void> resume();
+  Future<void> stop();
+
+  /// Fires when the ayah finished playing.
+  Stream<void> get completed;
+  Future<void> dispose();
+}
+
+class JustAudioAyahPlayer implements AyahAudioPlayer {
+  final _player = AudioPlayer();
+  final _done = StreamController<void>.broadcast();
+  StreamSubscription<PlayerState>? _sub;
+
+  JustAudioAyahPlayer() {
+    _sub = _player.playerStateStream.listen((s) {
+      if (s.processingState == ProcessingState.completed) _done.add(null);
+    });
+  }
+
+  @override
+  Stream<void> get completed => _done.stream;
+
+  @override
+  Future<void> play(String url) async {
+    await _player.setUrl(url);
+    unawaited(_player.play());
+  }
+
+  @override
+  Future<void> pause() => _player.pause();
+  @override
+  Future<void> resume() async => unawaited(_player.play());
+  @override
+  Future<void> stop() => _player.stop();
+
+  @override
+  Future<void> dispose() async {
+    await _sub?.cancel();
+    await _done.close();
+    await _player.dispose();
+  }
+}
+
+/// Makes the player. Tests override this with a fake.
+final ayahAudioPlayerFactoryProvider = Provider<AyahAudioPlayer Function()>((ref) => JustAudioAyahPlayer.new);
+
+class QuranAudioState {
+  const QuranAudioState({
+    this.surah,
+    this.ayah,
+    this.lastAyah = 0,
+    this.playing = false,
+    this.repeat = 1,
+    this.played = 0,
+    this.reciterId,
+    this.error,
+  });
+
+  /// The ayah playing (or paused); null when stopped.
+  final int? surah;
+  final int? ayah;
+  final int lastAyah;
+  final bool playing;
+
+  /// Times to play each ayah (for memorising), and how many times this one has played.
+  final int repeat;
+  final int played;
+  final String? reciterId;
+  final String? error;
+
+  bool get active => surah != null && ayah != null;
+  bool isPlaying(int s, int a) => surah == s && ayah == a;
+
+  QuranAudioState copyWith({int? ayah, bool? playing, int? repeat, int? played, String? reciterId, String? error}) =>
+      QuranAudioState(
+        surah: surah,
+        ayah: ayah ?? this.ayah,
+        lastAyah: lastAyah,
+        playing: playing ?? this.playing,
+        repeat: repeat ?? this.repeat,
+        played: played ?? this.played,
+        reciterId: reciterId ?? this.reciterId,
+        error: error,
+      );
+}
+
+const _reciterKey = 'reader.reciter';
+
+/// Listening: plays a surah ayah by ayah from any ayah, repeats each ayah
+/// N times if asked, and moves on by itself. The reader highlights
+/// [QuranAudioState.ayah].
+class QuranAudioController extends Notifier<QuranAudioState> {
+  AyahAudioPlayer? _player;
+  StreamSubscription<void>? _sub;
+
+  @override
+  QuranAudioState build() {
+    ref.onDispose(() {
+      _sub?.cancel();
+      _player?.dispose();
+    });
+    unawaited(_loadReciter());
+    return const QuranAudioState();
+  }
+
+  Future<void> _loadReciter() async {
+    final id = (await SharedPreferences.getInstance()).getString(_reciterKey);
+    if (id != null && ref.mounted) state = state.copyWith(reciterId: id);
+  }
+
+  AyahAudioPlayer get _p {
+    if (_player == null) {
+      _player = ref.read(ayahAudioPlayerFactoryProvider)();
+      _sub = _player!.completed.listen((_) => _finished());
+    }
+    return _player!;
+  }
+
+  Reciter? _reciter(List<Reciter> reciters) {
+    for (final r in reciters) {
+      if (r.id == state.reciterId) return r;
+    }
+    return reciters.isEmpty ? null : reciters.first;
+  }
+
+  Future<void> chooseReciter(String id) async {
+    state = state.copyWith(reciterId: id);
+    await (await SharedPreferences.getInstance()).setString(_reciterKey, id);
+    if (state.active) await _playCurrent();
+  }
+
+  void setRepeat(int times) => state = state.copyWith(repeat: times.clamp(1, 50), played: 0);
+
+  /// Starts playing [surah] from [ayah].
+  Future<void> start(int surah, int ayah) async {
+    final quran = await ref.read(quranProvider.future);
+    state = QuranAudioState(
+      surah: surah,
+      ayah: ayah,
+      lastAyah: quran.surah(surah).ayahCount,
+      playing: true,
+      repeat: state.repeat,
+      reciterId: state.reciterId,
+    );
+    await _playCurrent();
+  }
+
+  Future<void> _playCurrent() async {
+    final s = state.surah, a = state.ayah;
+    if (s == null || a == null) return;
+    final side = await ref.read(readSideProvider.future);
+    final reciter = _reciter(side.reciters);
+    if (!side.audio || reciter == null) {
+      state = state.copyWith(playing: false, error: 'Listening is turned off.');
+      return;
+    }
+    final quran = await ref.read(quranProvider.future);
+    final n = quran.surah(s).firstIndex + a;
+    state = state.copyWith(playing: true, reciterId: reciter.id);
+    try {
+      await _p.play(reciter.urlFor(s, a, n));
+    } catch (_) {
+      state = state.copyWith(playing: false, error: 'Could not play. Check your connection and try again.');
+    }
+  }
+
+  Future<void> _finished() async {
+    if (!state.active || !state.playing) return;
+    final played = state.played + 1;
+    if (played < state.repeat) {
+      state = state.copyWith(played: played);
+      await _playCurrent();
+    } else if (state.ayah! < state.lastAyah) {
+      state = state.copyWith(ayah: state.ayah! + 1, played: 0);
+      await _playCurrent();
+    } else {
+      await stop();
+    }
+  }
+
+  Future<void> togglePause() async {
+    if (!state.active) return;
+    if (state.playing) {
+      state = state.copyWith(playing: false);
+      await _p.pause();
+    } else {
+      state = state.copyWith(playing: true);
+      await _p.resume();
+    }
+  }
+
+  Future<void> next() async {
+    if (!state.active || state.ayah! >= state.lastAyah) return;
+    state = state.copyWith(ayah: state.ayah! + 1, played: 0);
+    await _playCurrent();
+  }
+
+  Future<void> previous() async {
+    if (!state.active || state.ayah! <= 1) return;
+    state = state.copyWith(ayah: state.ayah! - 1, played: 0);
+    await _playCurrent();
+  }
+
+  Future<void> stop() async {
+    state = QuranAudioState(repeat: state.repeat, reciterId: state.reciterId);
+    await _player?.stop();
+  }
+}
+
+final quranAudioProvider = NotifierProvider<QuranAudioController, QuranAudioState>(QuranAudioController.new);

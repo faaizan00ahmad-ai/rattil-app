@@ -11,6 +11,8 @@ import '../features/coordinator/coordinator_home_screen.dart';
 import '../features/learner/learner_home_screen.dart';
 import '../features/parent/parent_home_screen.dart';
 import '../features/qc/qc_home_screen.dart';
+import '../features/reader/reader_home_screen.dart';
+import '../features/reader/reader_signup_screen.dart';
 import '../features/teacher/teacher_home_screen.dart';
 import 'roles.dart';
 import 'session.dart';
@@ -28,7 +30,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final user = ref.read(sessionProvider);
       final loc = state.matchedLocation;
-      final atAuth = loc == '/' || loc.startsWith('/login') || loc == '/signup';
+      final atAuth = loc == '/' || loc.startsWith('/login') || loc.startsWith('/signup');
       if (user == null) return atAuth ? null : '/';
       if (user.needsOnboarding) return loc == onboardingPath ? null : onboardingPath;
       // Signed in: keep each role inside its own area.
@@ -45,6 +47,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
+      GoRoute(path: '/signup/reader', builder: (_, _) => const ReaderSignUpScreen()),
       GoRoute(path: onboardingPath, builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: AppRole.parent.homePath, builder: (_, _) => const ParentHomeScreen()),
       // A parent's view of one child's learner app (the child is chosen first).
@@ -54,6 +57,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRole.qc.homePath, builder: (_, _) => const QcHomeScreen()),
       GoRoute(path: AppRole.coordinator.homePath, builder: (_, _) => const CoordinatorHomeScreen()),
       GoRoute(path: AppRole.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
+      GoRoute(path: AppRole.reader.homePath, builder: (_, _) => const ReaderHomeScreen()),
     ],
   );
 });

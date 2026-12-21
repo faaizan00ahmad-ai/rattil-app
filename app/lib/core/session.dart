@@ -28,10 +28,10 @@ class AppUser {
   /// A parent who has not added a family and learners yet.
   final bool needsOnboarding;
 
-  AppUser copyWith({bool? needsOnboarding}) => AppUser(
+  AppUser copyWith({bool? needsOnboarding, AppRole? role}) => AppUser(
         id: id,
         name: name,
-        role: role,
+        role: role ?? this.role,
         demo: demo,
         needsOnboarding: needsOnboarding ?? this.needsOnboarding,
       );
@@ -160,6 +160,33 @@ class SessionController extends Notifier<AppUser?> {
     state = AppUser(id: 'demo-parent', name: fullName, role: AppRole.parent, demo: true, needsOnboarding: true);
   }
 
+  /// Creates a free reading account (Quran and Adhkar). The server makes it
+  /// a `reader` because of `account_type` in the sign-up data.
+  Future<SignUpResult> signUpReader(String fullName, String email, String password) async {
+    final res = await Supabase.instance.client.auth.signUp(
+      email: email,
+      password: password,
+      data: {'full_name': fullName, 'account_type': 'reader'},
+    );
+    if (res.session == null || res.user == null) return SignUpResult.confirmEmail;
+    state = AppUser(id: res.user!.id, name: fullName, role: AppRole.reader);
+    unawaited(ref.read(pushServiceProvider).register());
+    return SignUpResult.signedIn;
+  }
+
+  void signUpDemoReader(String fullName) {
+    state = AppUser(id: 'demo-reader', name: fullName, role: AppRole.reader, demo: true);
+  }
+
+  /// "Learn with a teacher": the reading account becomes a parent account
+  /// (same login, so bookmarks and the reading place stay), then onboarding.
+  Future<void> becomeParent() async {
+    final user = state;
+    if (user == null || user.role != AppRole.reader) throw StateError('Only a reading account can do this.');
+    if (!user.demo) await Supabase.instance.client.rpc('become_parent');
+    state = user.copyWith(role: AppRole.parent, needsOnboarding: true);
+  }
+
   void completeOnboarding() {
     final user = state;
     if (user != null) state = user.copyWith(needsOnboarding: false);
@@ -208,6 +235,7 @@ class SessionController extends Notifier<AppUser?> {
         LoginEntry.learner => role == AppRole.learner,
         LoginEntry.staff => role == AppRole.teacher || role == AppRole.qc || role == AppRole.coordinator,
         LoginEntry.admin => role == AppRole.admin,
+        LoginEntry.reader => role == AppRole.reader,
       };
 }
 

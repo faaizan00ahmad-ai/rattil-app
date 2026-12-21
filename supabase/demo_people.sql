@@ -15,6 +15,7 @@
 --   Fatima Rahman (parent)           fatima@rattil.demo        Rattil@123
 --   Aisha, Yusuf, Maryam (Khan)      username aisha / yusuf / maryam   PIN 123456
 --   Ibrahim, Zaid (Rahman)           username ibrahim / zaid           PIN 123456
+--   Hamza (free reading account)     reader@rattil.demo        Rattil@123
 --
 -- Team Amina (Ustadha Amina + Sana) teaches the Khan children, who asked for a
 -- female teacher. Team Bilal (Ustadh Bilal + Usman) teaches Ibrahim. Zaid has
@@ -64,6 +65,8 @@ select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000a2', 'yusuf@learner
 select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000a3', 'maryam@learners.rattil.app', '123456', 'Maryam');
 select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000b1', 'ibrahim@learners.rattil.app', '123456', 'Ibrahim');
 select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000b2', 'zaid@learners.rattil.app', '123456', 'Zaid');
+-- A free reading account (Quran and Adhkar only, no family or classes).
+select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000e1', 'reader@rattil.demo', 'Rattil@123', 'Hamza');
 
 -- Every sign-up starts as a parent; give the others their roles.
 update public.profiles set role = 'admin' where id = 'd0000000-0000-4000-8000-0000000000ad';
@@ -75,6 +78,8 @@ update public.profiles set role = 'qc'
 update public.profiles set role = 'learner'
  where id in ('d0000000-0000-4000-8000-0000000000a1', 'd0000000-0000-4000-8000-0000000000a2', 'd0000000-0000-4000-8000-0000000000a3',
               'd0000000-0000-4000-8000-0000000000b1', 'd0000000-0000-4000-8000-0000000000b2');
+
+update public.profiles set role = 'reader' where id = 'd0000000-0000-4000-8000-0000000000e1';
 
 -- Staff: gender (families choose), monthly pay of $250.
 insert into public.staff_profiles (user_id, gender, languages, pay_type, pay_rate_cents) values

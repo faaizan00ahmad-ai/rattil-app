@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "categories": [
+    {"id": "morning", "title": "Morning", "subtitle": "After Fajr until sunrise", "dataset": "morning_evening_en.json", "types": [0, 1]},
+    {"id": "evening", "title": "Evening", "subtitle": "After Asr until sunset", "dataset": "morning_evening_en.json", "types": [0, 2]},
+    {"id": "after_prayer", "title": "After prayer", "subtitle": "After each obligatory prayer", "dataset": null, "types": []},
+    {"id": "before_sleep", "title": "Before sleep", "subtitle": "When going to bed", "dataset": null, "types": []},
+    {"id": "waking", "title": "On waking", "subtitle": "When waking up", "dataset": null, "types": []},
+    {"id": "home", "title": "Entering and leaving home", "subtitle": "At the door", "dataset": null, "types": []},
+    {"id": "travel", "title": "Travel", "subtitle": "Setting out and returning", "dataset": null, "types": []}
+  ]
+}
