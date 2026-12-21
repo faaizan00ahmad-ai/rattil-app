@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,10 +52,10 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
   }
 
   Future<void> _pickTime(bool joined) async {
-    final base = (joined ? _joined : _left) ?? _start ?? DateTime.now();
+    final base = (joined ? _joined : _left) ?? _start ?? clock.now();
     final picked = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
     if (picked == null) return;
-    final day = _start ?? DateTime.now();
+    final day = _start ?? clock.now();
     final value = DateTime(day.year, day.month, day.day, picked.hour, picked.minute);
     setState(() => joined ? _joined = value : _left = value);
   }
@@ -155,8 +156,8 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
                   ),
                 ]),
                 Row(children: [
-                  TextButton(onPressed: () => setState(() => _joined = DateTime.now()), child: const Text('Joined now')),
-                  TextButton(onPressed: () => setState(() => _left = DateTime.now()), child: const Text('Left now')),
+                  TextButton(onPressed: () => setState(() => _joined = clock.now()), child: const Text('Joined now')),
+                  TextButton(onPressed: () => setState(() => _left = clock.now()), child: const Text('Left now')),
                   const Spacer(),
                   if (late != null && late > 0) Text('$late min late', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ]),

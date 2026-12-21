@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/data/sample_data.dart';
 
 void main() {
   Future<void> start(WidgetTester tester) async {
@@ -49,16 +51,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Timetable'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('This week: 15 classes'), findsOneWidget);
+    // This week (Monday to Sunday, local): weekday classes plus today's.
+    final now = clock.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1));
+    final week = SampleData.classesBetween(monday, DateTime(monday.year, monday.month, monday.day + 7));
+    expect(week.length, greaterThanOrEqualTo(15));
+    expect(find.textContaining('This week: ${week.length} classes'), findsOneWidget);
 
-    // Monday: everyone's first class this week; Maryam's is her assessment.
-    await tester.tap(find.byKey(const ValueKey('day-1')));
+    // Today: everyone's class; Maryam's is her assessment.
+    await tester.tap(find.byKey(ValueKey('day-${today.weekday}')));
     await tester.pumpAndSettle();
     expect(find.text('Aisha'), findsWidgets);
     expect(find.text('Assessment'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('day-6')));
+    // A weekend day that is not today has no classes.
+    final saturday = today.weekday != DateTime.saturday;
+    await tester.tap(find.byKey(ValueKey('day-${saturday ? DateTime.saturday : DateTime.sunday}')));
     await tester.pumpAndSettle();
-    expect(find.text('No classes on Saturday'), findsOneWidget);
+    expect(find.text('No classes on ${saturday ? 'Saturday' : 'Sunday'}'), findsOneWidget);
   });
 }

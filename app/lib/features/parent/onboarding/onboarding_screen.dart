@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +35,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       tz = (await FlutterTimezone.getLocalTimezone()).identifier;
     } catch (_) {
-      tz = DateTime.now().timeZoneName; // tests and unsupported platforms
+      tz = clock.now().timeZoneName; // tests and unsupported platforms
     }
     if (mounted) ref.read(onboardingProvider.notifier).setTimezone(tz);
   }

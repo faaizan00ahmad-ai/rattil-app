@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,10 +22,10 @@ class WeeklyReportsQc extends ConsumerStatefulWidget {
 
 class _WeeklyReportsQcState extends ConsumerState<WeeklyReportsQc> {
   // Before Thursday, last week's report is the one still to write.
-  var _lastWeek = DateTime.now().weekday < DateTime.thursday;
+  var _lastWeek = clock.now().weekday < DateTime.thursday;
 
   DateTime get _week {
-    final m = mondayOf(DateTime.now());
+    final m = mondayOf(clock.now());
     return _lastWeek ? m.subtract(const Duration(days: 7)) : m;
   }
 

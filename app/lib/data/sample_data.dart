@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import '../core/demo_people.dart';
 import 'class_item.dart';
 
@@ -22,47 +23,76 @@ class SampleData {
   /// The demo learners the signed-in person sees.
   static List<String> get learnerNames => [for (final l in _learners) l.$1];
 
-  /// Weekday classes for the sample learners, at fixed UTC times.
-  static List<ClassItem> classesBetween(DateTime from, DateTime to) {
-    final items = <ClassItem>[];
-    var day = DateTime.utc(from.toUtc().year, from.toUtc().month, from.toUtc().day);
-    var first = true;
-    while (day.isBefore(to.toUtc())) {
-      if (day.weekday <= DateTime.friday) {
-        for (final (name, course, h, m, minutes) in _learners) {
-          final start = day.add(Duration(hours: h, minutes: m));
-          if (!start.isBefore(from.toUtc()) && start.isBefore(to.toUtc())) {
-            items.add(ClassItem(
-              id: '$name-${start.toIso8601String()}',
-              studentId: 'demo-$name',
-          studentName: name,
-              course: course,
-              startsAt: start,
-              endsAt: start.add(Duration(minutes: minutes)),
-              status: first && name == 'Maryam' ? 'assessment' : 'scheduled',
-            ));
-          }
-        }
-        first = false;
-      }
-      day = day.add(const Duration(days: 1));
-    }
-    return items;
+  /// The phone's local calendar day of [t].
+  static DateTime _localDay(DateTime t) {
+    final l = t.toLocal();
+    return DateTime(l.year, l.month, l.day);
   }
 
+  /// Classes starting in [from, to). Other days have weekday classes at
+  /// fixed local times; today (the phone's local day) has [todayClasses],
+  /// which are built around the current time.
+  static List<ClassItem> classesBetween(DateTime from, DateTime to) {
+    final items = <ClassItem>[];
+    final f = from.toUtc(), t = to.toUtc();
+    final today = _localDay(clock.now());
+    for (var day = _localDay(from); day.isBefore(t); day = DateTime(day.year, day.month, day.day + 1)) {
+      if (day == today) {
+        items.addAll(todayClasses().where((c) => !c.startsAt.isBefore(f) && c.startsAt.isBefore(t)));
+        continue;
+      }
+      if (day.weekday > DateTime.friday) continue;
+      for (final (name, course, h, m, minutes) in _learners) {
+        final start = DateTime(day.year, day.month, day.day, h, m).toUtc();
+        if (!start.isBefore(f) && start.isBefore(t)) {
+          items.add(ClassItem(
+            id: '$name-${start.toIso8601String()}',
+            studentId: 'demo-$name',
+            studentName: name,
+            course: course,
+            startsAt: start,
+            endsAt: start.add(Duration(minutes: minutes)),
+            status: 'scheduled',
+          ));
+        }
+      }
+    }
+    return items..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
+  /// Minutes from "now" (rounded down to 5 minutes) to the start of each
+  /// learner's class today: the first learner's class is under way and can be
+  /// joined, the second opens within 10 minutes, the third is later. So the
+  /// demo works the same at any time of day.
+  static const _todayOffsets = {'Aisha': -5, 'Yusuf': 5, 'Maryam': 60, 'Ibrahim': -5};
+
+  /// Latest start (minutes after local midnight) of each class, so today's
+  /// classes stay on today's date late in the evening.
+  static const _latestStart = {'Aisha': 23 * 60 + 50, 'Yusuf': 23 * 60 + 58, 'Maryam': 23 * 60 + 59, 'Ibrahim': 23 * 60 + 50};
+
+  /// Today's classes (every day in demo mode, weekend included), built
+  /// relative to the clock, all starting on the phone's local today.
   static List<ClassItem> todayClasses() {
-    final now = DateTime.now().toUtc();
-    final day = DateTime.utc(now.year, now.month, now.day);
-    // Show the sample classes every day in demo mode, weekend included.
+    final now = clock.now();
+    final ms = now.millisecondsSinceEpoch;
+    final base = DateTime.fromMillisecondsSinceEpoch(ms - ms % 300000, isUtc: true);
+    final midnight = _localDay(now).toUtc();
+    DateTime startOf(String name) {
+      var start = base.add(Duration(minutes: _todayOffsets[name] ?? 0));
+      final latest = midnight.add(Duration(minutes: _latestStart[name] ?? 0));
+      if (start.isAfter(latest)) start = latest;
+      return start.isBefore(midnight) ? midnight : start;
+    }
+
     return [
-      for (final (name, course, h, m, minutes) in _learners)
+      for (final (name, course, _, _, minutes) in _learners)
         ClassItem(
           id: 'today-$name',
           studentId: 'demo-$name',
           studentName: name,
           course: course,
-          startsAt: day.add(Duration(hours: h, minutes: m)),
-          endsAt: day.add(Duration(hours: h, minutes: m + minutes)),
+          startsAt: startOf(name),
+          endsAt: startOf(name).add(Duration(minutes: minutes)),
           // Maryam is new: today's class is her placement assessment.
           status: name == 'Maryam' ? 'assessment' : 'scheduled',
         ),
@@ -93,15 +123,14 @@ class SampleData {
   /// Weekday classes of the last 35 days (not today), for reports and the
   /// attendance sheet.
   static List<ClassItem> recentClasses({bool everyone = false}) {
-    final now = DateTime.now().toUtc();
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final today = _localDay(clock.now());
     final items = <ClassItem>[];
     for (var back = 35; back >= 1; back--) {
-      final day = today.subtract(Duration(days: back));
+      final day = DateTime(today.year, today.month, today.day - back);
       if (day.weekday > DateTime.friday) continue;
       for (final (name, course, h, m, minutes) in everyone ? [..._amina, ..._bilal] : _learners) {
         if (name == 'Maryam') continue; // Maryam starts today.
-        final start = day.add(Duration(hours: h, minutes: m));
+        final start = DateTime(day.year, day.month, day.day, h, m).toUtc();
         items.add(ClassItem(
           id: pastId(name, day),
           studentId: 'demo-$name',

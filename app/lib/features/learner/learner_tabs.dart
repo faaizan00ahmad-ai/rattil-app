@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,7 +93,7 @@ class LearnerHomeTab extends ConsumerWidget {
           value: today,
           onRetry: () => ref.invalidate(todayClassesProvider),
           builder: (items) {
-            final now = DateTime.now().toUtc();
+            final now = clock.now().toUtc();
             final next = items.where((c) => c.endsAt.isAfter(now)).firstOrNull ??
                 (upcoming.value ?? const <ClassItem>[]).where((c) => c.startsAt.isAfter(now)).firstOrNull;
             return next == null
@@ -114,7 +115,7 @@ class LearnerHomeTab extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final withHomework = sent.where((r) => (r.homework ?? '').trim().isNotEmpty).firstOrNull;
     final last = sent.firstOrNull;
-    final now = DateTime.now();
+    final now = clock.now();
     final month = sent.where((r) => r.startsAt.toLocal().year == now.year && r.startsAt.toLocal().month == now.month).toList();
     final attended = month.where((r) => r.studentMark == 'present' || r.studentMark == 'late').length;
     final onTime = month.where((r) => r.studentMark == 'present').length;
@@ -209,7 +210,7 @@ class NextClassCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final link = isToday ? ref.watch(classLinkProvider(item.id)).value : null;
     final mine = isToday ? ref.watch(checkInsProvider(item.id)).value?.where((c) => c.role == 'learner' || c.role == 'parent').firstOrNull : null;
     final started = link?.meetUrl != null;

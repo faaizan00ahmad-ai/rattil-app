@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,7 +59,7 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
 
   Future<void> _book(BuildContext context, WidgetRef ref, MakeupCredit c) async {
     final messenger = ScaffoldMessenger.of(context);
-    final now = DateTime.now();
+    final now = clock.now();
     final day = await showDatePicker(context: context, firstDate: now, lastDate: c.expiresAt.toLocal(), initialDate: now);
     if (day == null || !context.mounted) return;
     final time = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 17, minute: 0));

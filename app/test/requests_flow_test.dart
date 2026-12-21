@@ -117,6 +117,41 @@ void main() {
     expect(find.text('Reopened by the family'), findsOneWidget);
   });
 
+  testWidgets('a complaint about the QC goes to the Coordinator; the QC does not see it', (tester) async {
+    Finder nav(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
+    await signIn(tester, 'Staff', 'QC');
+    await tester.tap(nav('Complaints'));
+    await tester.pumpAndSettle();
+    for (final box in ['To handle', 'Escalated', 'Closed']) {
+      await tester.tap(find.text(box));
+      await tester.pumpAndSettle();
+      expect(find.text('Aisha · The QC'), findsNothing);
+    }
+    // On Yusuf's level-2 complaint the QC sees only what the family sees and cannot write.
+    await tester.tap(find.text('Escalated'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yusuf · Connection or app'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('headset is faulty'), findsNothing);
+    expect(find.textContaining('The office handles it from here'), findsOneWidget);
+    expect(find.text('Note'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Staff'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as Coordinator'));
+    await tester.pumpAndSettle();
+    await tester.tap(nav('Complaints'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aisha · The QC'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Second complaint about the QC'), findsOneWidget);
+    expect(find.text('Resolve'), findsOneWidget);
+  });
+
   testWidgets('coordinator sees makeups to book', (tester) async {
     await signIn(tester, 'Staff', 'Coordinator');
     await tester.tap(find.text('Requests'));

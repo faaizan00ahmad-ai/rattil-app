@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -71,7 +72,7 @@ class DemoHomeworkRepository implements HomeworkRepository {
       return;
     }
     _checks[sessionId] = HomeworkCheck(
-        sessionId: sessionId, doneAt: DateTime.now().toUtc(), byLearner: _role == AppRole.learner, note: note);
+        sessionId: sessionId, doneAt: clock.now().toUtc(), byLearner: _role == AppRole.learner, note: note);
     DemoNotificationsRepository.addForEveryone(
         kind: 'homework', title: '$_name did the homework', body: '${_role == AppRole.learner ? _name : 'The parent'} marked the homework as done.');
   }

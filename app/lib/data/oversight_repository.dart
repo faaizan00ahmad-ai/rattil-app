@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -324,7 +325,7 @@ class DemoOversightRepository implements OversightRepository {
 
   @override
   Future<List<MonitorClass>> classes(DateTime from, DateTime to) async {
-    final all = [..._aminaClasses(), ..._otherClasses(DateTime.now().toUtc())];
+    final all = [..._aminaClasses(), ..._otherClasses(clock.now().toUtc())];
     return all.where((c) => !c.startsAt.isBefore(from.toUtc()) && c.startsAt.isBefore(to.toUtc())).toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
@@ -333,7 +334,7 @@ class DemoOversightRepository implements OversightRepository {
   Future<List<QcScore>> scorecard(DateTime from, DateTime to) async {
     final start = DateTime.utc(from.year, from.month, from.day);
     final end = DateTime.utc(to.year, to.month, to.day + 1);
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final amina = _aminaClasses()
         .where((c) => !c.startsAt.isBefore(start) && c.startsAt.isBefore(end) && c.startsAt.isBefore(now))
         .toList();

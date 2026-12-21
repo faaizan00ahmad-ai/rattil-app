@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -74,7 +75,7 @@ class DemoClassCheckInRepository implements ClassCheckInRepository {
   @override
   Future<DateTime> accept(String sessionId) async {
     if (_role != 'teacher') throw StateError('Only the class\'s Teacher accepts it');
-    return _accepted.putIfAbsent(sessionId, () => DateTime.now().toUtc());
+    return _accepted.putIfAbsent(sessionId, () => clock.now().toUtc());
   }
 
   @override
@@ -84,7 +85,7 @@ class DemoClassCheckInRepository implements ClassCheckInRepository {
   Future<void> checkIn(String sessionId) async {
     final byRole = _checkIns.putIfAbsent(sessionId, () => {});
     final old = byRole[_role];
-    byRole[_role] = CheckIn(role: _role, firstJoinedAt: old?.firstJoinedAt ?? DateTime.now().toUtc(), joins: (old?.joins ?? 0) + 1);
+    byRole[_role] = CheckIn(role: _role, firstJoinedAt: old?.firstJoinedAt ?? clock.now().toUtc(), joins: (old?.joins ?? 0) + 1);
   }
 
   @override

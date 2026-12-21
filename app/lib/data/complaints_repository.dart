@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -60,13 +61,28 @@ class Complaint {
   final int reopenedCount;
 
   bool get isClosed => status == 'resolved' || status == 'rejected';
-  bool get isOverdue => !isClosed && dueAt != null && dueAt!.isBefore(DateTime.now());
+  bool get isOverdue => !isClosed && dueAt != null && dueAt!.isBefore(clock.now());
 
   /// Whether someone in [role] can act on it (the level it is at, or above).
   bool canAct(AppRole role) {
     final rank = switch (role) { AppRole.qc => 1, AppRole.coordinator => 2, AppRole.admin => 3, _ => 0 };
-    return !isClosed && rank >= level;
+    return !isClosed && rank >= level && canWrite(role);
   }
+
+  /// Whether someone in [role] may reply or add a note. A QC works only
+  /// level-1 complaints that are not about the QC; the office works all.
+  bool canWrite(AppRole role) => switch (role) {
+        AppRole.coordinator || AppRole.admin => !isClosed,
+        AppRole.qc => !isClosed && level == 1 && category != 'qc',
+        _ => false,
+      };
+
+  /// Whether someone in [role] sees the staff-only notes (as on the server).
+  bool showsStaffNotes(AppRole role) => switch (role) {
+        AppRole.coordinator || AppRole.admin => true,
+        AppRole.qc => level == 1 && category != 'qc',
+        _ => false,
+      };
 
   factory Complaint.fromJson(Map<String, dynamic> j) {
     DateTime? t(String k) => j[k] == null ? null : DateTime.parse(j[k] as String);
@@ -198,11 +214,11 @@ class DemoComplaintsRepository implements ComplaintsRepository {
   }
 
   static const resolveHours = 48;
-  static DateTime _due(String priority) => DateTime.now().add(Duration(
+  static DateTime _due(String priority) => clock.now().add(Duration(
       minutes: (resolveHours * 60 * switch (priority) { 'urgent' => 0.25, 'high' => 0.5, 'low' => 2.0, _ => 1.0 }).round()));
 
   static void _seed() {
-    final now = DateTime.now();
+    final now = clock.now();
     _items.addAll([
       Complaint(
         id: 'demo-c1',
@@ -213,6 +229,19 @@ class DemoComplaintsRepository implements ComplaintsRepository {
         details: 'The class started 10 minutes late twice this week.',
         category: 'timing',
         dueAt: now.add(const Duration(hours: 45)),
+      ),
+      // Ahmed's complaint about the QC goes straight to the Coordinator;
+      // Sana (the QC) does not see it.
+      Complaint(
+        id: 'demo-c3',
+        status: 'escalated',
+        createdAt: now.subtract(const Duration(hours: 5)),
+        studentId: 'demo-Aisha',
+        studentName: 'Aisha',
+        details: 'The QC started Aisha\'s class late three times this week.',
+        category: 'qc',
+        level: 2,
+        dueAt: now.add(const Duration(hours: 43)),
       ),
       Complaint(
         id: 'demo-c2',
@@ -231,8 +260,12 @@ class DemoComplaintsRepository implements ComplaintsRepository {
     _events['demo-c1'] = [
       ComplaintEvent(action: 'raised', at: now.subtract(const Duration(hours: 3)), note: _items[0].details, by: 'Parent'),
     ];
+    _events['demo-c3'] = [
+      ComplaintEvent(action: 'raised', at: now.subtract(const Duration(hours: 5)), note: _items[1].details, by: 'Parent'),
+      ComplaintEvent(action: 'note', at: now.subtract(const Duration(hours: 4)), note: 'Second complaint about the QC this month.', isPublic: false, by: 'Nadia'),
+    ];
     _events['demo-c2'] = [
-      ComplaintEvent(action: 'raised', at: now.subtract(const Duration(days: 2)), note: _items[1].details, by: 'Parent'),
+      ComplaintEvent(action: 'raised', at: now.subtract(const Duration(days: 2)), note: _items[2].details, by: 'Parent'),
       ComplaintEvent(action: 'acknowledged', at: now.subtract(const Duration(days: 2)), note: 'We have received your complaint and are looking into it.', by: 'Sana'),
       ComplaintEvent(action: 'note', at: now.subtract(const Duration(hours: 30)), note: 'Teacher\'s headset is faulty. Needs a new one from the office.', isPublic: false, by: 'Sana'),
       ComplaintEvent(action: 'escalated', at: now.subtract(const Duration(hours: 28)), note: 'Needs equipment from the office.', isPublic: false, by: 'Sana'),
@@ -245,25 +278,32 @@ class DemoComplaintsRepository implements ComplaintsRepository {
   @override
   Future<List<Complaint>> complaints() async => _role == AppRole.coordinator || _role == AppRole.admin
       ? List.of(_items)
-      : _items.where((c) => SampleData.learnerNames.contains(c.studentName)).toList();
+      : _items
+          // A QC never sees a complaint about the QC (as on the server).
+          .where((c) => SampleData.learnerNames.contains(c.studentName) && !(_role == AppRole.qc && c.category == 'qc'))
+          .toList();
 
   @override
-  Future<List<ComplaintEvent>> events(String id) async =>
-      [for (final e in _events[id] ?? const <ComplaintEvent>[]) if (!_family || e.isPublic) e];
+  Future<List<ComplaintEvent>> events(String id) async {
+    final c = _items.where((x) => x.id == id).firstOrNull;
+    if (c == null || (_role == AppRole.qc && c.category == 'qc')) return const [];
+    final staffNotes = !_family && c.showsStaffNotes(_role);
+    return [for (final e in _events[id] ?? const <ComplaintEvent>[]) if (staffNotes || e.isPublic) e];
+  }
 
   void _log(String id, String action, String? note, {bool isPublic = true}) =>
-      (_events[id] ??= []).add(ComplaintEvent(action: action, at: DateTime.now(), note: note, isPublic: isPublic, by: _name));
+      (_events[id] ??= []).add(ComplaintEvent(action: action, at: clock.now(), note: note, isPublic: isPublic, by: _name));
 
   @override
   Future<void> raise(String studentId, String details, String category) async {
     if (details.trim().isEmpty) throw StateError('Describe the problem');
-    final id = 'demo-c${_items.length + 1}-${DateTime.now().microsecondsSinceEpoch}';
+    final id = 'demo-c${_items.length + 1}-${clock.now().microsecondsSinceEpoch}';
     _items.insert(
         0,
         Complaint(
           id: id,
           status: 'open',
-          createdAt: DateTime.now(),
+          createdAt: clock.now(),
           studentId: studentId,
           studentName: studentId.replaceFirst('demo-', ''),
           details: details.trim(),
@@ -279,17 +319,20 @@ class DemoComplaintsRepository implements ComplaintsRepository {
     final i = _items.indexWhere((c) => c.id == id);
     final c = _items[i];
     final text = note?.trim().isEmpty ?? true ? null : note!.trim();
+    if (_role == AppRole.qc && !c.canWrite(_role) && !c.isClosed) {
+      throw StateError('This complaint is with the ${complaintLevels[c.level < 2 ? 2 : c.level]} now');
+    }
     if (c.isClosed) throw StateError('This complaint is closed');
     if (const {'acknowledge', 'resolve', 'reject', 'escalate', 'priority'}.contains(action) && !c.canAct(_role)) {
       throw StateError('This complaint is with the ${complaintLevels[c.level]} now');
     }
     switch (action) {
       case 'acknowledge':
-        _items[i] = c.copyWith(status: 'in_progress', acknowledgedAt: DateTime.now());
+        _items[i] = c.copyWith(status: 'in_progress', acknowledgedAt: clock.now());
         _log(id, 'acknowledged', text ?? 'We have received your complaint and are looking into it.');
       case 'reply':
         if (text == null) throw StateError('Write a reply');
-        _items[i] = c.copyWith(status: c.status == 'open' ? 'in_progress' : null, acknowledgedAt: c.acknowledgedAt ?? DateTime.now());
+        _items[i] = c.copyWith(status: c.status == 'open' ? 'in_progress' : null, acknowledgedAt: c.acknowledgedAt ?? clock.now());
         _log(id, 'replied', text);
       case 'note':
         if (text == null) throw StateError('Write a note');
@@ -306,7 +349,7 @@ class DemoComplaintsRepository implements ComplaintsRepository {
       case 'resolve' || 'reject':
         if (text == null) throw StateError('Write the answer for the family');
         _items[i] = c.copyWith(
-            status: action == 'resolve' ? 'resolved' : 'rejected', resolution: text, resolvedAt: DateTime.now());
+            status: action == 'resolve' ? 'resolved' : 'rejected', resolution: text, resolvedAt: clock.now());
         _log(id, action == 'resolve' ? 'resolved' : 'rejected', text);
       default:
         throw StateError('Unknown action $action');

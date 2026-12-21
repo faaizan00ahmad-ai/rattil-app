@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +26,7 @@ class TeamAttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
-  late DateTime _month = DateTime.utc(DateTime.now().year, DateTime.now().month);
+  late DateTime _month = DateTime.utc(clock.now().year, clock.now().month);
 
   void _shift(int by) => setState(() => _month = DateTime.utc(_month.year, _month.month + by));
 
@@ -70,7 +71,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
     final status = ref.watch(attendanceMonthProvider(_month));
     final sheet = ref.watch(monthSheetProvider(_month));
     final text = Theme.of(context).textTheme;
-    final now = DateTime.now();
+    final now = clock.now();
     final isCurrent = _month.year == now.year && _month.month == now.month;
     return RefreshIndicator(
       onRefresh: () async {
@@ -118,7 +119,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
         ...sheet.when(
           loading: () => [const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
           error: (e, _) => [Text('Could not load the sheet: $e')],
-          data: (rows) => _sheet(context, rows.where((r) => r.startsAt.isBefore(DateTime.now().toUtc())).toList()),
+          data: (rows) => _sheet(context, rows.where((r) => r.startsAt.isBefore(clock.now().toUtc())).toList()),
         ),
       ]),
     );

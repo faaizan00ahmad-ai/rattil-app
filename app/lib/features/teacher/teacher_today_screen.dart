@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,14 +79,14 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
         error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
         data: (items) {
           final open = items.where((c) => c.status != 'cancelled').toList();
-          final now = DateTime.now().toUtc();
+          final now = clock.now().toUtc();
           final toAccept = [
             for (final c in open)
               if (ref.watch(acceptedAtProvider(c.id)).value == null && c.endsAt.isAfter(now)) c,
           ];
           final remarksDone = open.where((c) => (ref.watch(reportProvider(c.id)).value?.lesson ?? '').isNotEmpty).length;
           return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 24), children: [
-            Text(DateFormat('EEEE d MMMM').format(DateTime.now()), style: text.titleLarge),
+            Text(DateFormat('EEEE d MMMM').format(clock.now()), style: text.titleLarge),
             const SizedBox(height: 4),
             Text('Accept your classes, join when the QC starts them, teach, then write your remarks.', style: text.bodySmall),
             const SizedBox(height: 10),

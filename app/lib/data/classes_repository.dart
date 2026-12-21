@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,7 +19,7 @@ class ClassesRepository {
 
   Future<List<ClassItem>> today() async {
     if (_user.demo) return SampleData.todayClasses();
-    final now = DateTime.now();
+    final now = clock.now();
     final from = DateTime(now.year, now.month, now.day).toUtc();
     return between(from, from.add(const Duration(days: 1)));
   }
@@ -90,7 +91,7 @@ final upcomingClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);
   final learner = ref.watch(focusedLearnerProvider);
   if (repo == null) return const [];
-  final now = DateTime.now();
+  final now = clock.now();
   final from = DateTime(now.year, now.month, now.day);
   return _forLearner(await repo.between(from, from.add(const Duration(days: 28))), learner);
 });

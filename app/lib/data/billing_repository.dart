@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -108,8 +109,8 @@ class DemoBillingRepository implements BillingRepository {
             BillingLine(learner: 'Ibrahim', description: 'Ibrahim: Nazra, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
             BillingLine(learner: 'Zaid', description: 'Zaid: Noorani Qaida, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
           ],
-          periodEnd: DateTime.now().add(const Duration(days: 20)),
-          lastPaidAt: DateTime.now().subtract(const Duration(days: 10)),
+          periodEnd: clock.now().add(const Duration(days: 20)),
+          lastPaidAt: clock.now().subtract(const Duration(days: 10)),
         )
       : BillingOverview(
         currency: 'GBP',
@@ -120,8 +121,8 @@ class DemoBillingRepository implements BillingRepository {
           BillingLine(learner: 'Aisha', description: 'Aisha: Noorani Qaida, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
           BillingLine(learner: 'Yusuf', description: 'Yusuf: Nazra, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
         ],
-        periodEnd: DateTime.now().add(const Duration(days: 12)),
-        lastPaidAt: DateTime.now().subtract(const Duration(days: 18)),
+        periodEnd: clock.now().add(const Duration(days: 12)),
+        lastPaidAt: clock.now().subtract(const Duration(days: 18)),
       );
 
   @override

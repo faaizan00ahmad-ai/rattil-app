@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'demo_attendance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -305,7 +306,7 @@ class SupabaseAdminRepository implements AdminRepository {
 
   @override
   Future<void> saveSetting(String key, Object value) =>
-      _db.from('app_settings').update({'value': value, 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('key', key);
+      _db.from('app_settings').update({'value': value, 'updated_at': clock.now().toUtc().toIso8601String()}).eq('key', key);
 
   @override
   Future<List<OverdueFamily>> overdue() async => (await _db.from('overdue_families').select().order('grace_until'))
@@ -319,7 +320,7 @@ class SupabaseAdminRepository implements AdminRepository {
   @override
   Future<(List<PayLine>, Map<String, int>)> myPay() async {
     final lines = (await _db.from('payroll_sheet').select().order('month', ascending: false).limit(12)).map(PayLine.fromJson).toList();
-    final now = await _db.from('staff_month_activity').select().eq('month', _monthIso(DateTime.now())).maybeSingle();
+    final now = await _db.from('staff_month_activity').select().eq('month', _monthIso(clock.now())).maybeSingle();
     return (
       lines,
       {
@@ -357,6 +358,10 @@ class DemoAdminRepository implements AdminRepository {
     'late_start_minutes': 5,
   };
   var _payrollStatus = 'none';
+
+  /// Teams with a learner who asked for a female Teacher or QC (the Khan
+  /// children on Team Amina asked for both).
+  static const _femaleAsked = {'tm1': (teacher: true, qc: true)};
 
   @override
   Future<Map<String, dynamic>> dashboard() async => {
@@ -400,8 +405,13 @@ class DemoAdminRepository implements AdminRepository {
     if (t.role != 'teacher' || q.role != 'qc') throw StateError('Pick a Quran Teacher and a QC');
     final i = _teams.indexWhere((x) => x.id == teamId);
     final old = _teams[i];
-    if (old.teacherGender == 'female' && t.gender == 'male') {
-      throw StateError('A learner on this team asked for a female teacher');
+    // Same rule as the server: a learner who asked for female staff keeps them.
+    final asked = _femaleAsked[teamId];
+    if ((asked?.teacher ?? false) && t.gender != 'female') {
+      throw StateError('A learner on this team asked for a female Teacher.');
+    }
+    if ((asked?.qc ?? false) && q.gender != 'female') {
+      throw StateError('A learner on this team asked for a female QC.');
     }
     _teams[i] = TeamInfo(id: old.id, name: name.trim().isEmpty ? old.name : name.trim(), teacherName: t.name, qcName: q.name,
         teacherGender: t.gender, learners: old.learners, teacherId: t.id, qcId: q.id);
@@ -494,11 +504,11 @@ class DemoAdminRepository implements AdminRepository {
 
   @override
   Future<List<OverdueFamily>> overdue() async =>
-      [OverdueFamily(parentName: 'Rahman family', learners: 'Ibrahim, Zaid', graceUntil: DateTime.now().add(const Duration(days: 3)))];
+      [OverdueFamily(parentName: 'Rahman family', learners: 'Ibrahim, Zaid', graceUntil: clock.now().add(const Duration(days: 3)))];
 
   @override
   Future<(List<PayLine>, Map<String, int>)> myPay() async {
-    final last = DateTime(DateTime.now().year, DateTime.now().month - 1);
+    final last = DateTime(clock.now().year, clock.now().month - 1);
     return (
       [PayLine(month: last, status: 'approved', name: 'You', role: 'teacher', classesTaken: 90, absences: 1, makeups: 1, amountCents: 25000)],
       {'classes_taken': 42, 'absences': 0, 'makeups': 1}

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/demo_people.dart';
 import 'package:rattil/data/class_link_repository.dart';
@@ -157,7 +158,7 @@ void main() {
     expect(find.text('Yusuf room'), findsOneWidget);
 
     // Pick the saved link for all of Yusuf's upcoming classes.
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final later = SampleData.classesBetween(now.add(const Duration(days: 1)), now.add(const Duration(days: 8)))
         .firstWhere((c) => c.studentName == 'Yusuf');
     final tile = find.textContaining('· Yusuf');

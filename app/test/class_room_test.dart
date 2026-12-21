@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/class_link_repository.dart';
@@ -149,7 +150,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final now = DateTime.now();
+    final now = clock.now();
     await tester.pumpWidget(ProviderScope(
       child: MaterialApp(
         home: Builder(

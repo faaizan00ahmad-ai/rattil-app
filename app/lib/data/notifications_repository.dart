@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,7 +55,7 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
 
   @override
   Future<void> markRead(String id) =>
-      _db.from('notifications').update({'read_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+      _db.from('notifications').update({'read_at': clock.now().toUtc().toIso8601String()}).eq('id', id);
 
   @override
   Future<void> markAllRead() => _db.rpc('mark_all_notifications_read');
@@ -62,7 +63,7 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
 
 class DemoNotificationsRepository implements NotificationsRepository {
   DemoNotificationsRepository() {
-    final now = DateTime.now();
+    final now = clock.now();
     final names = SampleData.learnerNames;
     final soon = names.length > 1 ? names[1] : names.first;
     final first = names.first;
@@ -86,7 +87,7 @@ class DemoNotificationsRepository implements NotificationsRepository {
   }
 
   static void addForEveryone({required String kind, required String title, required String body}) => _sent.insert(
-      0, AppNotification(id: 'sent-${_sent.length}', kind: kind, title: title, body: body, createdAt: DateTime.now(), read: false));
+      0, AppNotification(id: 'sent-${_sent.length}', kind: kind, title: title, body: body, createdAt: clock.now(), read: false));
 
   static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 

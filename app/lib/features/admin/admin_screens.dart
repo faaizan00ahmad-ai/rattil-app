@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import '../../shared/complaints_screen.dart';
 import '../qc/team_attendance_screen.dart';
 import '../coordinator/allotment_screen.dart';
@@ -563,7 +564,7 @@ class FinanceScreen extends ConsumerStatefulWidget {
 }
 
 class _FinanceScreenState extends ConsumerState<FinanceScreen> {
-  late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _month = DateTime(clock.now().year, clock.now().month);
   var _busy = false;
 
   @override

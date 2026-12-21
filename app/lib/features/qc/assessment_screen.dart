@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -330,7 +331,7 @@ class _AssessmentResultScreenState extends ConsumerState<AssessmentResultScreen>
         IconButton(
           tooltip: 'Share PDF',
           icon: const Icon(Icons.picture_as_pdf_outlined),
-          onPressed: () => sharePdf(context, () => assessmentPdf(a), pdfName('Assessment', a.studentName, a.when ?? DateTime.now())),
+          onPressed: () => sharePdf(context, () => assessmentPdf(a), pdfName('Assessment', a.studentName, a.when ?? clock.now())),
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(20), children: [

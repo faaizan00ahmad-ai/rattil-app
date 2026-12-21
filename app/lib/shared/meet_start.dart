@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,7 +28,7 @@ class PendingMeetStart {
             'starts_at': item.startsAt.toUtc().toIso8601String(),
             'ends_at': item.endsAt.toUtc().toIso8601String(),
             'status': item.status,
-            'saved_at': DateTime.now().toUtc().toIso8601String(),
+            'saved_at': clock.now().toUtc().toIso8601String(),
           }));
     } catch (_) {
       // Nothing to do: the sheet still works while the app stays open.
@@ -41,7 +42,7 @@ class PendingMeetStart {
       if (raw == null) return null;
       final m = jsonDecode(raw) as Map<String, dynamic>;
       final saved = DateTime.parse(m['saved_at'] as String);
-      if (DateTime.now().toUtc().difference(saved) > maxAge) {
+      if (clock.now().toUtc().difference(saved) > maxAge) {
         await prefs.remove(_key);
         return null;
       }

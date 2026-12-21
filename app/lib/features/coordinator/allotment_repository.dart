@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -120,7 +121,7 @@ class DemoAllotmentRepository implements AllotmentRepository {
     QueueItem(
       enrollmentId: 'demo-e1', fullName: 'Zaid Rahman', category: LearnerCategory.child, course: 'noorani_qaida',
       level: 'Complete beginner', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 30,
-      country: 'GB', preferredSlotId: 'slot-uk-18', waitingSince: DateTime.now().subtract(const Duration(hours: 5)),
+      country: 'GB', preferredSlotId: 'slot-uk-18', waitingSince: clock.now().subtract(const Duration(hours: 5)),
     ),
   ];
 

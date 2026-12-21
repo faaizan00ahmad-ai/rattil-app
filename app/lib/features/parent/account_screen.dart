@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -167,7 +168,7 @@ class _LearnerCard extends ConsumerWidget {
   Future<void> _cancelClass(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final upcoming = (await ref.read(upcomingClassesProvider.future))
-        .where((c) => c.studentId == learner.studentId && c.startsAt.isAfter(DateTime.now()))
+        .where((c) => c.studentId == learner.studentId && c.startsAt.isAfter(clock.now()))
         .take(10)
         .toList();
     if (!context.mounted) return;

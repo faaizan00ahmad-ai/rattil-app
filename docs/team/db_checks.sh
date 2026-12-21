@@ -15,4 +15,5 @@ $P -d ci -f supabase/tests/auth_full_stub.sql
 $P -d ci -f supabase/demo_people.sql >/dev/null
 $P -d ci -f supabase/tests/demo_people_check.sql | grep -E "PASSED"
 $P -d ci -f supabase/tests/learner_app_check.sql | grep -E "PASSED"
+$P -d ci -f supabase/tests/qa_round1_probe.sql | grep -E "PASSED"
 echo "DB CHECKS OK"

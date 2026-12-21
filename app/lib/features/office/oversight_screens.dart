@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,11 +85,11 @@ class ClassMonitorScreen extends ConsumerStatefulWidget {
 class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
   late DateTime _day = _today();
   var _attentionOnly = false;
-  late DateTime _now = DateTime.now().toUtc();
+  late DateTime _now = clock.now().toUtc();
   Timer? _tick;
 
   static DateTime _today() {
-    final n = DateTime.now();
+    final n = clock.now();
     return DateTime(n.year, n.month, n.day);
   }
 
@@ -96,7 +97,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() => _now = DateTime.now().toUtc());
+      if (mounted) setState(() => _now = clock.now().toUtc());
     });
   }
 
@@ -145,7 +146,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
             final shown = _attentionOnly ? all.where((c) => needsAttention(stages[c.sessionId]!)).toList() : all;
             return RefreshIndicator(
               onRefresh: () async {
-                setState(() => _now = DateTime.now().toUtc());
+                setState(() => _now = clock.now().toUtc());
                 final _ = await ref.refresh(monitorProvider(_day).future);
               },
               child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 24), children: [
@@ -302,7 +303,7 @@ class _AssessmentLoader extends ConsumerWidget {
 enum ScorePeriod { thisWeek, lastWeek, thisMonth }
 
 (DateTime, DateTime) periodRange(ScorePeriod p, [DateTime? today]) {
-  final t = today ?? DateTime.now();
+  final t = today ?? clock.now();
   final day = DateTime(t.year, t.month, t.day);
   final monday = day.subtract(Duration(days: day.weekday - 1));
   return switch (p) {
@@ -468,7 +469,7 @@ class QcDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = score;
     final classes = ref.watch(teamClassesProvider((s.teamId, range.$1, range.$2)));
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final month = DateTime(range.$2.year, range.$2.month);
     final sheets = ref.watch(attendanceMonthProvider(month));
     final sheet = sheets.value?.where((m) => m.teamId == s.teamId).firstOrNull;

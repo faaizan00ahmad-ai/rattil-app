@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +34,7 @@ enum ClassStage {
 }
 
 ClassStage stageOf(ClassItem c, {required bool hasLink, required bool reportSent, DateTime? now}) {
-  final t = now ?? DateTime.now();
+  final t = now ?? clock.now();
   if (reportSent) return ClassStage.done;
   if (t.isAfter(c.endsAt)) return ClassStage.reportDue;
   if (hasLink) return ClassStage.live;
@@ -112,7 +113,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   }
 
   Widget _body(BuildContext context, List<ClassItem> items) {
-    final now = DateTime.now();
+    final now = clock.now();
     final stages = {
       for (final c in items)
         c.id: stageOf(

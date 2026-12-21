@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -321,7 +322,7 @@ class DemoQcRepository implements QcRepository {
 
   @override
   Future<List<AttendanceMonth>> monthStatus(DateTime month) async {
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final classes = (await DemoReportsRepository().month(month)).where((r) => r.startsAt.isBefore(now)).toList();
     return [
       AttendanceMonth(
@@ -369,8 +370,8 @@ class DemoQcRepository implements QcRepository {
       focusAreas: a.focusAreas,
       notes: a.notes,
       assessedBy: DemoWorld.qcName,
-      when: a.when ?? DateTime.now().toUtc(),
-      sentAt: send ? DateTime.now().toUtc() : old?.sentAt,
+      when: a.when ?? clock.now().toUtc(),
+      sentAt: send ? clock.now().toUtc() : old?.sentAt,
     );
   }
 
@@ -380,7 +381,7 @@ class DemoQcRepository implements QcRepository {
   @override
   Future<WeeklyReport> weekly(String studentId, String studentName, DateTime weekStart) async {
     final end = weekStart.add(const Duration(days: 7));
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final classes = DemoReportsRepository.all()
         .where((r) => r.studentName == studentName && !r.startsAt.isBefore(weekStart) && r.startsAt.isBefore(end) && r.startsAt.isBefore(now))
         .toList()
@@ -443,7 +444,7 @@ class DemoQcRepository implements QcRepository {
       summary: summary.trim(),
       nextTarget: nextTarget?.trim().isEmpty ?? true ? null : nextTarget!.trim(),
       sentBy: DemoWorld.qcName,
-      sentAt: DateTime.now().toUtc(),
+      sentAt: clock.now().toUtc(),
     );
   }
 

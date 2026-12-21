@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
@@ -43,7 +44,7 @@ void main() {
 
   // Aisha's class, on now, whatever the time of day.
   ClassItem aisha() {
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     return ClassItem(
       id: 'today-Aisha',
       studentId: 'demo-Aisha',

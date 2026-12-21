@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,7 @@ class TimetableList extends ConsumerStatefulWidget {
 }
 
 class _TimetableListState extends ConsumerState<TimetableList> {
-  late DateTime _day = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  late DateTime _day = DateTime(clock.now().year, clock.now().month, clock.now().day);
   DateTime get _monday => _mondayLocal(_day);
 
   void _go(DateTime d) => setState(() => _day = DateTime(d.year, d.month, d.day));
@@ -42,7 +43,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
     final week = ref.watch(weekClassesProvider(_monday));
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final today = DateTime.now();
+    final today = clock.now();
     final items = week.value ?? const <ClassItem>[];
     final minutes = items.fold<int>(0, (s, c) => s + c.endsAt.difference(c.startsAt).inMinutes);
     final dayItems = items.where((c) => _sameDay(c.startsAt.toLocal(), _day)).toList()
@@ -167,7 +168,7 @@ class _ClassRow extends StatelessWidget {
     final time = DateFormat.jm();
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final now = DateTime.now();
+    final now = clock.now();
     final start = item.startsAt.toLocal();
     final end = item.endsAt.toLocal();
     final live = now.isAfter(start) && now.isBefore(end);

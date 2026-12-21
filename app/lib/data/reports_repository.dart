@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -215,8 +216,8 @@ class SupabaseReportsRepository implements ReportsRepository {
 
   @override
   Future<List<ClassReport>> recent({bool sentOnly = false}) async {
-    final since = DateTime.now().toUtc().subtract(const Duration(days: 30)).toIso8601String();
-    var q = _db.from('class_reports').select().gte('starts_at', since).lte('starts_at', DateTime.now().toUtc().toIso8601String());
+    final since = clock.now().toUtc().subtract(const Duration(days: 30)).toIso8601String();
+    var q = _db.from('class_reports').select().gte('starts_at', since).lte('starts_at', clock.now().toUtc().toIso8601String());
     if (sentOnly) q = q.not('sent_at', 'is', null);
     final rows = await q.order('starts_at', ascending: false).limit(100);
     return rows.map(ClassReport.fromJson).toList();
@@ -303,7 +304,7 @@ class DemoReportsRepository implements ReportsRepository {
   /// school days, which the QC still has to do.
   static void _seed() {
     final recent = SampleData.recentClasses(everyone: true);
-    final cutoff = recent.isEmpty ? DateTime.now().toUtc() : recent.last.startsAt.subtract(const Duration(days: 2));
+    final cutoff = recent.isEmpty ? clock.now().toUtc() : recent.last.startsAt.subtract(const Duration(days: 2));
     const lessons = {
       'Aisha': ['Lesson 5: letters with fatha', 'Lesson 6: kasra and damma', 'Lesson 7: joined letters'],
       'Yusuf': ['Surah An-Naba', 'Surah An-Naziat', 'Surah Abasa'],
@@ -382,7 +383,7 @@ class DemoReportsRepository implements ReportsRepository {
             .firstOrNull;
         return ClassReport(
           sessionId: sessionId,
-          startsAt: item?.startsAt ?? DateTime.now().toUtc(),
+          startsAt: item?.startsAt ?? clock.now().toUtc(),
           endsAt: item?.endsAt,
           studentName: item?.studentName ?? sessionId.replaceFirst('today-', ''),
           course: item?.course ?? 'nazra',
@@ -434,7 +435,7 @@ class DemoReportsRepository implements ReportsRepository {
     _reports[sessionId] = r.copyWith(
         qcNotes: qcNotes,
         minutesTaught: minutesTaught,
-        sentAt: DateTime.now().toUtc(),
+        sentAt: clock.now().toUtc(),
         recitation: recitation,
         tajweed: tajweed,
         focus: focus,
@@ -462,7 +463,7 @@ class DemoReportsRepository implements ReportsRepository {
   Future<List<ClassReport>> month(DateTime month) async {
     final from = DateTime.utc(month.year, month.month);
     final to = DateTime.utc(month.year, month.month + 1);
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     for (final c in [...SampleData.recentClasses(), ...SampleData.todayClasses()]) {
       if (!c.startsAt.isBefore(from) && c.startsAt.isBefore(to)) _ensure(c.id);
     }
@@ -475,7 +476,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> markRead(String sessionId) async {
-    _reports[sessionId] = _ensure(sessionId).copyWith(readAt: DateTime.now().toUtc());
+    _reports[sessionId] = _ensure(sessionId).copyWith(readAt: clock.now().toUtc());
   }
 
   @override

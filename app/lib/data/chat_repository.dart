@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'dart:async';
 
 import 'package:drift/drift.dart' show InsertMode, OrderingTerm;
@@ -142,11 +143,11 @@ class DemoChatRepository implements ChatRepository {
   static final _threads = <String, List<ChatMessage>>{
     'demo-thread-Aisha': [
       ChatMessage(id: 'm1', senderId: 'qc', senderName: 'Sana (QC)', body: 'Assalamu alaikum! Aisha did very well today. Please help her revise page 15.',
-          createdAt: DateTime.now().subtract(const Duration(hours: 20))),
+          createdAt: clock.now().subtract(const Duration(hours: 20))),
     ],
     'demo-thread-Ibrahim': [
       ChatMessage(id: 'm2', senderId: 'qc-usman', senderName: 'Usman (QC)', body: 'Assalamu alaikum! Ibrahim finished Surah Al-Mulk ayah 15 today. Please revise it with him.',
-          createdAt: DateTime.now().subtract(const Duration(hours: 18))),
+          createdAt: clock.now().subtract(const Duration(hours: 18))),
     ],
   };
   final _controllers = <String, StreamController<List<ChatMessage>>>{};
@@ -184,7 +185,7 @@ class DemoChatRepository implements ChatRepository {
   Future<void> send(String threadId, String body) async {
     final list = _threads.putIfAbsent(threadId, () => []);
     list.add(ChatMessage(
-        id: 'm${list.length + 100}', senderId: _meId, senderName: _meName, body: scrubContactDetails(body), createdAt: DateTime.now()));
+        id: 'm${list.length + 100}', senderId: _meId, senderName: _meName, body: scrubContactDetails(body), createdAt: clock.now()));
     _controller(threadId).add(List.of(list));
     _unread.remove(threadId);
   }

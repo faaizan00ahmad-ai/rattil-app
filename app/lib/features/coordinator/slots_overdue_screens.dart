@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,7 +81,7 @@ class OverdueScreen extends ConsumerWidget {
                         subtitle: Text(f.learners),
                         trailing: Text(f.graceUntil == null
                             ? 'Paused'
-                            : f.graceUntil!.isBefore(DateTime.now())
+                            : f.graceUntil!.isBefore(clock.now())
                                 ? 'Paused'
                                 : 'Pauses ${DateFormat('d MMM').format(f.graceUntil!.toLocal())}'),
                       ),

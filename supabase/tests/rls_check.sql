@@ -162,7 +162,12 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012
 
 do $$ begin
   assert (select count(*) from public.recordings) = 1, 'QC sees team recordings';
+  -- The QC writes reports only through send_daily_report (tested below).
+  update public.daily_reports set sent_at = now() where session_id = '00000000-0000-0000-0000-0000000000a5';
+  assert not found, 'QC cannot send a report by a direct update';
 end $$;
+-- The report as the QC sends it (send_daily_report is tested in "class day").
+reset role;
 update public.daily_reports set sent_at = now(), minutes_taught = 30
 where session_id = '00000000-0000-0000-0000-0000000000a5';
 
@@ -787,9 +792,16 @@ do $$ begin
     raise exception 'FAIL: QC set as teacher';
   exception when invalid_parameter_value then null;
   end;
+  -- Zara asked for a female QC too: a male QC is refused (B-005).
+  begin
+    perform public.admin_update_team((select team_id from public.class_sessions where id = '00000000-0000-0000-0000-0000000000d7'),
+                                     'Team Two', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000012');
+    raise exception 'FAIL: moved a female-QC learner to a male QC';
+  exception when invalid_parameter_value then null;
+  end;
   perform public.admin_update_team((select team_id from public.class_sessions where id = '00000000-0000-0000-0000-0000000000d7'),
-                                   'Team Two', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000012');
-  assert (select qc_id from public.team_overview where name = 'Team Two') = '00000000-0000-0000-0000-000000000012', 'QC reassigned';
+                                   'Team Two', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
+  assert (select qc_id from public.team_overview where name = 'Team Two') = '00000000-0000-0000-0000-000000000022', 'team renamed, same female staff';
   perform public.admin_update_team((select id from public.teams where name = 'Team Two'),
                                    'Team 2', '00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
 end $$;

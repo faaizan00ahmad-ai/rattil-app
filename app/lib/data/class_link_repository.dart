@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -59,7 +60,7 @@ abstract class ClassLinkRepository {
 
 /// Join opens 10 minutes before the start for the Teacher and family.
 bool linkOpenFor(String role, DateTime startsAt, [DateTime? now]) =>
-    role == 'qc' || role == 'observer' || !(now ?? DateTime.now()).toUtc().isBefore(startsAt.toUtc().subtract(const Duration(minutes: 10)));
+    role == 'qc' || role == 'observer' || !(now ?? clock.now()).toUtc().isBefore(startsAt.toUtc().subtract(const Duration(minutes: 10)));
 
 /// Accepts what people paste: the full link or `meet.google.com/abc-defg-hij`.
 /// Returns null if it is not a Google Meet link. Same rule as the server.
@@ -161,8 +162,8 @@ class DemoClassLinkRepository implements ClassLinkRepository {
 
   @override
   Future<ClassLink> info(String sessionId) async {
-    // Today's sample classes are at fixed times, so in the demo they open at
-    // once; links prepared for later days wait as on the server.
+    // Today's sample classes are built around now, so in the demo they open
+    // at once; links prepared for later days wait as on the server.
     final start = sessionId.startsWith('today-') ? null : SampleData.find(sessionId)?.startsAt;
     final url = start == null || linkOpenFor(_role, start) ? _links[sessionId] : null;
     return ClassLink(provider: 'google_meet', role: _role, meetUrl: url, canJoin: url != null);
@@ -189,8 +190,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
 
   @override
   Future<List<UpcomingLink>> upcoming({int days = 7}) async {
-    final now = DateTime.now().toUtc();
-    final tomorrow = DateTime.utc(now.year, now.month, now.day + 1);
+    final now = clock.now().toUtc();
+    final local = now.toLocal();
+    final tomorrow = DateTime(local.year, local.month, local.day + 1);
     final items = [
       ...SampleData.todayClasses().where((c) => c.endsAt.isAfter(now)),
       ...SampleData.classesBetween(tomorrow, now.add(Duration(days: days))),
@@ -204,7 +206,7 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
     // Today's sample classes stay startable all day, so the demo works at any hour.
     final item = sessionId.startsWith('today-') ? null : SampleData.find(sessionId);
-    if (item != null && DateTime.now().toUtc().isAfter(item.endsAt)) throw StateError('This class has ended');
+    if (item != null && clock.now().toUtc().isAfter(item.endsAt)) throw StateError('This class has ended');
     _links[sessionId] = clean;
     _last = clean;
     return clean;

@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -60,7 +61,7 @@ class Slot {
 
 /// Next weekday at [hour]:[minute] UTC. Demo data only.
 DateTime nextWeekdayUtc(int hour, int minute, [DateTime? now]) {
-  final n = (now ?? DateTime.now()).toUtc();
+  final n = (now ?? clock.now()).toUtc();
   var d = DateTime.utc(n.year, n.month, n.day, hour, minute);
   while (d.isBefore(n) || d.weekday > DateTime.friday) {
     d = d.add(const Duration(days: 1));

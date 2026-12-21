@@ -4150,6 +4150,542 @@ end $$;
 revoke execute on function public.set_homework_done(uuid, boolean, text) from public, anon;
 grant execute on function public.set_homework_done(uuid, boolean, text) to authenticated, service_role;
 
+-- ===== supabase/migrations/20261223000000_learner_record_guard.sql =====
+-- B-002: staff and parents can't change who a learner is or which family
+-- they belong to.
+--
+-- The update policy on students lets the parent, the team and the office
+-- edit a learner row, with no column limit. This trigger limits the columns
+-- for direct writes from the app:
+-- * Teacher or QC: only level and course.
+-- * Parent: not family_id, gender, category or status (name and age are fine).
+-- * Coordinator and Admin: everything.
+-- Server functions (security definer, for example save_assessment), the
+-- service role and SQL run as the database owner are not limited: the check
+-- runs only when the current role is "authenticated".
+
+create or replace function private.guard_learner_fields()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if current_user <> 'authenticated' or private.is_office() then
+    return new;
+  end if;
+  if old.family_id = private.my_family_id() then
+    if (new.family_id, new.gender, new.category, new.status)
+       is distinct from (old.family_id, old.gender, old.category, old.status) then
+      raise exception 'Only the office can change a learner''s family, gender, category or status'
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (to_jsonb(new) - 'level' - 'course') is distinct from (to_jsonb(old) - 'level' - 'course') then
+    raise exception 'Teachers and QCs can change only a learner''s level and course' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+create trigger students_guard_fields before update on public.students
+  for each row execute function private.guard_learner_fields();
+
+-- ===== supabase/migrations/20261223000100_attendance_qc_only.sql =====
+-- B-003: only the class's QC or the office writes attendance.
+--
+-- Payroll reads attendance, so the Teacher must not write their own mark.
+-- The team policies allowed any team member to insert or update attendance
+-- directly; now the QC marks it through record_attendance / mark_attendance
+-- (security definer, checked below) and only the office writes the table.
+
+drop policy "team marks attendance" on public.attendance;
+drop policy "team edits attendance" on public.attendance;
+create policy "office marks attendance" on public.attendance for insert to authenticated
+  with check (private.is_office());
+create policy "office edits attendance" on public.attendance for update to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+-- The QC of this class, or the office.
+create or replace function private.is_class_qc(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs join public.teams t on t.id = cs.team_id
+                 where cs.id = p_session_id and t.qc_id = auth.uid())
+$$;
+
+create or replace function public.mark_attendance(p_session_id uuid, p_attendee public.attendee_type, p_mark public.attendance_mark)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_class_qc(p_session_id) then
+    raise exception 'only this class''s QC marks attendance' using errcode = '42501';
+  end if;
+  insert into public.attendance (session_id, attendee, mark, marked_by)
+  values (p_session_id, p_attendee, p_mark, auth.uid())
+  on conflict (session_id, attendee) do update set mark = excluded.mark, marked_by = excluded.marked_by;
+end $$;
+
+create or replace function public.record_attendance(
+  p_session_id uuid, p_attendee public.attendee_type, p_mark public.attendance_mark,
+  p_joined_at timestamptz default null, p_left_at timestamptz default null
+) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_class_qc(p_session_id) then
+    raise exception 'only this class''s QC marks attendance' using errcode = '42501';
+  end if;
+  if p_mark in ('absent', 'excused') then
+    p_joined_at := null;
+    p_left_at := null;
+  end if;
+  if p_joined_at is not null and p_left_at is not null and p_left_at < p_joined_at then
+    raise exception 'left before joining' using errcode = '22023';
+  end if;
+  insert into public.attendance (session_id, attendee, mark, joined_at, left_at, marked_by)
+  values (p_session_id, p_attendee, p_mark, p_joined_at, p_left_at, auth.uid())
+  on conflict (session_id, attendee) do update set
+    mark = excluded.mark, joined_at = excluded.joined_at, left_at = excluded.left_at, marked_by = excluded.marked_by;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.mark_attendance(uuid, public.attendee_type, public.attendance_mark)',
+    'public.record_attendance(uuid, public.attendee_type, public.attendance_mark, timestamptz, timestamptz)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+
+-- ===== supabase/migrations/20261223000200_class_and_report_writes.sql =====
+-- B-004: no direct writes to classes and daily reports by the team.
+--
+-- The Teacher and QC could update any column of their classes (cancel, move,
+-- re-link them) and write daily reports straight into the table, skipping
+-- the rules in the RPCs (attendance before the report, notifications). Now
+-- only the office writes these tables directly. The team uses the RPCs:
+-- accept_class, check_in, set_class_link, clear_class_link (already security
+-- definer) and send_daily_report / send_class_report (security definer from
+-- here, with the same checks as before).
+
+drop policy "team or office updates session" on public.class_sessions;
+create policy "office updates session" on public.class_sessions for update to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+drop policy "team writes report" on public.daily_reports;
+drop policy "team edits report" on public.daily_reports;
+create policy "office writes report" on public.daily_reports for insert to authenticated
+  with check (private.is_office());
+create policy "office edits report" on public.daily_reports for update to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+-- QC sends the daily report. Needs the learner's attendance; closes the class
+-- (done, or missed when the learner was absent) and tells the parent.
+create or replace function public.send_daily_report(p_session_id uuid, p_qc_notes text, p_minutes_taught int)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_mark public.attendance_mark;
+  v_parent uuid;
+  v_student text;
+begin
+  if not (private.is_office() or (private.my_role() = 'qc' and private.works_session(p_session_id))) then
+    raise exception 'only this class''s QC can send the report' using errcode = '42501';
+  end if;
+  select mark into v_mark from public.attendance where session_id = p_session_id and attendee = 'student';
+  if v_mark is null then
+    raise exception 'mark the learner''s attendance first' using errcode = '22023';
+  end if;
+
+  insert into public.daily_reports (session_id, qc_notes, minutes_taught, sent_at)
+  values (p_session_id, nullif(trim(p_qc_notes), ''), p_minutes_taught, now())
+  on conflict (session_id) do update set
+    qc_notes = excluded.qc_notes, minutes_taught = excluded.minutes_taught, sent_at = now();
+
+  update public.class_sessions
+     set status = case when v_mark = 'absent' then 'missed'::public.session_status else 'done'::public.session_status end
+   where id = p_session_id;
+
+  select f.parent_id, s.full_name into v_parent, v_student
+  from public.class_sessions cs
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  where cs.id = p_session_id;
+  perform private.notify(v_parent, 'daily_report', 'Daily report for ' || v_student,
+                         'Today''s class report is ready.', jsonb_build_object('session_id', p_session_id));
+end $$;
+
+create or replace function public.send_class_report(
+  p_session_id uuid, p_qc_notes text, p_minutes_taught int,
+  p_recitation int default null, p_tajweed int default null, p_focus int default null,
+  p_homework_status text default null
+) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.send_daily_report(p_session_id, p_qc_notes, p_minutes_taught);
+  update public.daily_reports
+     set recitation = p_recitation, tajweed = p_tajweed, focus = p_focus, homework_status = p_homework_status
+   where session_id = p_session_id;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.send_daily_report(uuid, text, int)',
+    'public.send_class_report(uuid, text, int, int, int, int, text)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+
+-- ===== supabase/migrations/20261223000300_team_gender_guard.sql =====
+-- B-005: a learner who asked for a female Teacher or QC never gets a male
+-- one, whoever changes the team and however.
+--
+-- admin_update_team checked the Teacher only, and a Coordinator could update
+-- teams directly with no check at all. This trigger checks every change of a
+-- team's Teacher or QC against each learner on the team (active, paused or
+-- held for the team), so the RPC and direct updates are both covered.
+
+create or replace function private.guard_team_genders()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.teacher_id is distinct from old.teacher_id
+     and (select gender from public.staff_profiles where user_id = new.teacher_id) is distinct from 'female'
+     and exists (select 1 from public.enrollments e
+                 where e.team_id = new.id and e.status in ('awaiting_team', 'active', 'paused')
+                   and e.teacher_gender = 'female') then
+    raise exception 'A learner on this team asked for a female Teacher.' using errcode = '22023';
+  end if;
+  if new.qc_id is distinct from old.qc_id
+     and (select gender from public.staff_profiles where user_id = new.qc_id) is distinct from 'female'
+     and exists (select 1 from public.enrollments e
+                 where e.team_id = new.id and e.status in ('awaiting_team', 'active', 'paused')
+                   and e.qc_gender = 'female') then
+    raise exception 'A learner on this team asked for a female QC.' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+
+create trigger teams_guard_genders before update of teacher_id, qc_id on public.teams
+  for each row execute function private.guard_team_genders();
+
+-- Change who teaches a team. Classes follow the team, so every learner on it
+-- gets the new Teacher or QC from the next class. The female-staff check is
+-- the trigger above (same message for the app).
+create or replace function public.admin_update_team(p_team_id uuid, p_name text, p_teacher_id uuid, p_qc_id uuid)
+returns void language plpgsql security invoker set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'admin only' using errcode = '42501';
+  end if;
+  if p_teacher_id = p_qc_id then
+    raise exception 'the Teacher and the QC must be two different people' using errcode = '22023';
+  end if;
+  if (select role from public.profiles where id = p_teacher_id) is distinct from 'teacher' then
+    raise exception 'pick a Quran Teacher as the teacher' using errcode = '22023';
+  end if;
+  if (select role from public.profiles where id = p_qc_id) is distinct from 'qc' then
+    raise exception 'pick a QC as the QC' using errcode = '22023';
+  end if;
+  update public.teams set name = coalesce(nullif(trim(p_name), ''), name), teacher_id = p_teacher_id, qc_id = p_qc_id
+   where id = p_team_id;
+  if not found then
+    raise exception 'no such team' using errcode = 'P0002';
+  end if;
+end $$;
+
+revoke execute on function public.admin_update_team(uuid, text, uuid, uuid) from public, anon;
+grant execute on function public.admin_update_team(uuid, text, uuid, uuid) to authenticated, service_role;
+
+-- ===== supabase/migrations/20261223000400_complaint_access.sql =====
+-- B-006: complaints go only through the RPCs; a QC can't see or close
+-- complaints about herself.
+--
+-- * Parents and staff no longer insert requests directly (raise_complaint,
+--   cancel_class and the other RPCs do it, with the level, deadline and
+--   notifications). Only the office inserts or updates requests directly.
+-- * A QC never sees a complaint about the QC (category 'qc'), nor its
+--   timeline. On complaints she can see, staff-only notes are shown to her
+--   only while the complaint is at level 1 (hers); from level 2 they are for
+--   the office. The Teacher and the family see public events only.
+-- * request_action and handle_request refuse a QC on a complaint about the QC
+--   or above level 1.
+
+drop policy "parent or staff raises request" on public.requests;
+create policy "office raises request" on public.requests for insert to authenticated
+  with check (private.is_office());
+
+drop policy "staff handles request" on public.requests;
+create policy "office handles request" on public.requests for update to authenticated
+  using (private.is_office()) with check (private.is_office());
+
+drop policy "see requests" on public.requests;
+create policy "see requests" on public.requests for select to authenticated
+  using (private.can_see_family(family_id)
+         and not (category = 'qc' and private.my_role() = 'qc'));
+
+drop policy "see request timeline" on public.request_events;
+create policy "see request timeline" on public.request_events for select to authenticated
+  using (exists (select 1 from public.requests r
+                 where r.id = request_id and private.can_see_family(r.family_id)
+                   and not (r.category = 'qc' and private.my_role() = 'qc')
+                   and (public or private.is_office()
+                        or (private.my_role() = 'qc' and r.level = 1))));
+
+-- Whether the caller (QC or office) may work this request.
+create or replace function private.can_handle_request(r public.requests)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or (private.my_role() = 'qc' and private.can_see_family(r.family_id)
+          and r.category <> 'qc' and r.level = 1)
+$$;
+
+-- One action on a complaint by QC, Coordinator or Admin:
+--   acknowledge, reply (family sees it), note (staff only), priority,
+--   escalate (reason needed), resolve or reject (answer needed).
+-- A QC acts only on level-1 complaints that are not about the QC.
+create or replace function public.request_action(p_request_id uuid, p_action text, p_note text default null,
+                                                 p_priority text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  r public.requests;
+  v_rank int := case private.my_role() when 'qc' then 1 when 'coordinator' then 2 when 'admin' then 3 else 0 end;
+  v_note text := nullif(trim(p_note), '');
+begin
+  select * into r from public.requests where id = p_request_id for update;
+  if not found or v_rank = 0 or not private.can_see_family(r.family_id) then
+    raise exception 'only QC or office staff handle complaints' using errcode = '42501';
+  end if;
+  if not private.can_handle_request(r) then
+    raise exception 'this complaint is with the % now', case when r.level = 3 then 'Admin' else 'Coordinator' end
+      using errcode = '42501';
+  end if;
+  if r.status in ('resolved', 'rejected') then
+    raise exception 'this complaint is closed' using errcode = '22023';
+  end if;
+  if p_action in ('resolve', 'reject', 'escalate', 'priority', 'acknowledge') and v_rank < r.level then
+    raise exception 'this complaint is with the % now', case r.level when 2 then 'Coordinator' else 'Admin' end
+      using errcode = '42501';
+  end if;
+
+  case p_action
+  when 'acknowledge' then
+    update public.requests set status = 'in_progress', acknowledged_at = coalesce(acknowledged_at, now()), handled_by = auth.uid()
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note, public)
+    values (r.id, auth.uid(), 'acknowledged', coalesce(v_note, 'We have received your complaint and are looking into it.'), true);
+    perform private.notify_family(r.id, 'We are looking into it', coalesce(v_note, 'We have received your complaint.'));
+  when 'reply' then
+    if v_note is null then raise exception 'write a reply' using errcode = '22023'; end if;
+    update public.requests set status = case when status = 'open' then 'in_progress' else status end,
+                               acknowledged_at = coalesce(acknowledged_at, now())
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note, public) values (r.id, auth.uid(), 'replied', v_note, true);
+    perform private.notify_family(r.id, 'Reply about your complaint', v_note);
+  when 'note' then
+    if v_note is null then raise exception 'write a note' using errcode = '22023'; end if;
+    insert into public.request_events (request_id, actor_id, action, note) values (r.id, auth.uid(), 'note', v_note);
+  when 'priority' then
+    if p_priority not in ('low', 'normal', 'high', 'urgent') then
+      raise exception 'priority is low, normal, high or urgent' using errcode = '22023';
+    end if;
+    update public.requests set priority = p_priority, due_at = private.complaint_due(p_priority) where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note) values (r.id, auth.uid(), 'priority', p_priority);
+  when 'escalate' then
+    if v_note is null then raise exception 'say why it needs escalating' using errcode = '22023'; end if;
+    if r.level >= 3 then raise exception 'already with the Admin' using errcode = '22023'; end if;
+    update public.requests set level = r.level + 1, status = 'escalated', due_at = private.complaint_due(r.priority)
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note) values (r.id, auth.uid(), 'escalated', v_note);
+    insert into public.request_events (request_id, actor_id, action, note, public)
+    values (r.id, auth.uid(), 'escalated', 'Passed to our senior team.', true);
+    perform private.notify_level(r.id, r.level + 1, 'Complaint escalated to you', v_note);
+  when 'resolve', 'reject' then
+    if v_note is null then raise exception 'write the answer for the family' using errcode = '22023'; end if;
+    update public.requests
+       set status = case when p_action = 'resolve' then 'resolved'::public.request_status else 'rejected'::public.request_status end,
+           resolution = v_note, resolved_at = now(), handled_by = auth.uid(),
+           acknowledged_at = coalesce(acknowledged_at, now())
+     where id = r.id;
+    insert into public.request_events (request_id, actor_id, action, note, public)
+    values (r.id, auth.uid(), case when p_action = 'resolve' then 'resolved' else 'rejected' end, v_note, true);
+    perform private.notify_family(r.id, case when p_action = 'resolve' then 'Complaint resolved' else 'About your complaint' end, v_note);
+  else
+    raise exception 'unknown action %', p_action using errcode = '22023';
+  end case;
+end $$;
+
+-- QC, Coordinator or Admin resolves, rejects or escalates a request. Now
+-- security definer (the QC no longer updates requests directly), with the
+-- same rule as request_action.
+create or replace function public.handle_request(p_request_id uuid, p_status public.request_status, p_resolution text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r public.requests; v_parent uuid;
+begin
+  if private.my_role() is null or private.my_role() not in ('qc', 'coordinator', 'admin') then
+    raise exception 'only QC or office staff handle requests' using errcode = '42501';
+  end if;
+  select * into r from public.requests where id = p_request_id for update;
+  if not found then
+    raise exception 'request not found' using errcode = 'P0002';
+  end if;
+  if not private.can_handle_request(r) then
+    raise exception 'only the office handles this request' using errcode = '42501';
+  end if;
+  update public.requests
+     set status = p_status, resolution = nullif(trim(p_resolution), ''), handled_by = auth.uid(),
+         resolved_at = case when p_status in ('resolved', 'rejected') then now() end
+   where id = p_request_id;
+  select f.parent_id into v_parent from public.families f where f.id = r.family_id;
+  perform private.notify(v_parent, 'request_update', 'Update on your request', coalesce(p_resolution, p_status::text),
+                         jsonb_build_object('request_id', p_request_id));
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.request_action(uuid, text, text, text)',
+    'public.handle_request(uuid, public.request_status, text)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+revoke execute on function private.can_handle_request(public.requests) from public, anon;
+grant execute on function private.can_handle_request(public.requests) to authenticated, service_role;
+
+-- ===== supabase/migrations/20261223000500_report_and_link_reads.sql =====
+-- B-007: families and learners can't read unsent reports or early Meet links.
+--
+-- * lesson_logs (the Teacher's remarks and mistakes) reach the family and
+--   the learner only once the QC has sent that class's daily report. The
+--   class_reports view shows them a class only once its report is sent.
+-- * Draft monthly reports are hidden from learners too (the old rule only
+--   named parents).
+-- * class_sessions.meet_url is no longer readable from the table by anyone
+--   signed in. Everyone gets the link through class_join_info, which keeps
+--   the Join class rule: the QC and the office at once, the Teacher and the
+--   family from 10 minutes before the start, and never for a paused family.
+--   The QC also reads it through upcoming_class_links and last_class_link,
+--   the office through class_monitor. A new column on class_sessions must be
+--   granted to authenticated explicitly (see the grant below).
+
+-- ---------------------------------------------------------------- lesson logs
+drop policy "see lesson log" on public.lesson_logs;
+create policy "see lesson log" on public.lesson_logs for select to authenticated
+  using (private.works_session(session_id)
+         or (private.can_see_session(session_id)
+             and exists (select 1 from public.daily_reports d
+                         where d.session_id = lesson_logs.session_id and d.sent_at is not null)));
+
+create or replace view public.class_reports with (security_invoker = true) as
+select cs.id as session_id, cs.starts_at, cs.ends_at, cs.status, cs.is_assessment,
+       s.id as student_id, s.full_name as student_name, s.course,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_mark,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'teacher') as teacher_mark,
+       ll.lesson, ll.from_ref, ll.to_ref, ll.mistakes, ll.homework, ll.teacher_notes,
+       dr.qc_notes, dr.minutes_taught, dr.sent_at, dr.read_at,
+       (select a.joined_at from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_joined_at,
+       (select a.left_at from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_left_at,
+       dr.recitation, dr.tajweed, dr.focus, dr.homework_status,
+       cs.team_id,
+       (select p.full_name from public.teams t join public.profiles p on p.id = t.teacher_id where t.id = cs.team_id) as teacher_name,
+       (select p.full_name from public.teams t join public.profiles p on p.id = t.qc_id where t.id = cs.team_id) as qc_name
+from public.class_sessions cs
+join public.enrollments e on e.id = cs.enrollment_id
+join public.students s on s.id = e.student_id
+left join public.lesson_logs ll on ll.session_id = cs.id
+left join public.daily_reports dr on dr.session_id = cs.id
+-- The team and the office see every class; the family only sent reports.
+where dr.sent_at is not null or private.works_session(cs.id);
+
+-- ---------------------------------------------------------------- monthly reports
+drop policy "see sent monthly report" on public.monthly_reports;
+create policy "see sent monthly report" on public.monthly_reports for select to authenticated
+  using (private.can_see_student(student_id)
+         and (sent_at is not null or private.my_role() not in ('parent', 'learner')));
+
+-- ---------------------------------------------------------------- Meet links
+revoke select on public.class_sessions from anon, authenticated;
+do $$
+declare c text;
+begin
+  for c in select column_name from information_schema.columns
+           where table_schema = 'public' and table_name = 'class_sessions' and column_name <> 'meet_url' loop
+    execute format('grant select (%I) on public.class_sessions to authenticated', c);
+  end loop;
+end $$;
+
+-- Join info: a prepared link reaches the Teacher and family from 10 minutes
+-- before the start; the QC and office see it straight away. Security definer
+-- now (the link is not readable from the table), so it checks who may see
+-- the class itself.
+create or replace function public.class_join_info(p_session_id uuid)
+returns table (session_id uuid, room text, role text, display_name text, opens_at timestamptz, closes_at timestamptz,
+               can_join boolean, provider text, meet_url text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_cs public.class_sessions;
+  v_team public.teams;
+  v_role text;
+  v_name text;
+  v_paused boolean;
+  v_provider text := private.video_provider();
+  v_open boolean;
+  v_url text;
+begin
+  if not private.can_see_session(p_session_id) then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  select * into v_cs from public.class_sessions where id = p_session_id;
+  if v_cs.id is null then
+    raise exception 'not your class' using errcode = '42501';
+  end if;
+  select * into v_team from public.teams where id = v_cs.team_id;
+  v_role := case
+    when auth.uid() = v_team.qc_id then 'qc'
+    when auth.uid() = v_team.teacher_id then 'teacher'
+    when private.is_office() then 'observer'
+    else 'family' end;
+  select case when v_role = 'family' then s.full_name else p.full_name end into v_name
+  from public.enrollments e join public.students s on s.id = e.student_id, public.profiles p
+  where e.id = v_cs.enrollment_id and p.id = auth.uid();
+  select e.status = 'paused' into v_paused from public.enrollments e where e.id = v_cs.enrollment_id;
+
+  v_open := v_cs.status in ('scheduled', 'live') and not coalesce(v_paused, false);
+  v_url := case when v_open and (v_role in ('qc', 'observer') or now() >= v_cs.starts_at - interval '10 minutes')
+                then v_cs.meet_url end;
+
+  return query select v_cs.id, 'session-' || v_cs.id::text, v_role, v_name,
+    v_cs.starts_at - interval '10 minutes', v_cs.ends_at,
+    v_open and now() <= v_cs.ends_at
+      and case when v_provider = 'google_meet' then v_url is not null
+               else now() >= v_cs.starts_at - interval '10 minutes' end,
+    v_provider,
+    v_url;
+end $$;
+
+-- The link this team used last, so the QC can reuse one Meet room. For the
+-- class's QC and the office only.
+create or replace function public.last_class_link(p_session_id uuid)
+returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_class_qc(p_session_id) then
+    return null;
+  end if;
+  return (select cs.meet_url from public.class_sessions cs
+          where cs.team_id = (select team_id from public.class_sessions where id = p_session_id)
+            and cs.meet_url is not null and cs.id <> p_session_id
+          order by cs.meet_url_set_at desc nulls last
+          limit 1);
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['public.class_join_info(uuid)', 'public.last_class_link(uuid)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+
 -- ===== supabase/seed.sql =====
 -- Starter data for a local or new Supabase project. Prices are placeholders
 -- (in cents) until the real prices are decided.

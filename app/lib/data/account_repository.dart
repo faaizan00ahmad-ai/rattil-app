@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -240,10 +241,10 @@ class DemoAccountRepository implements AccountRepository {
   ];
   final _requests = DemoWorld.family == 'rahman' ? <RequestItem>[] : <RequestItem>[
     RequestItem(id: 'demo-r1', type: 'complaint', status: 'open', studentName: 'Maryam',
-        details: 'The class started 10 minutes late twice this week.', createdAt: DateTime.now().subtract(const Duration(hours: 3))),
+        details: 'The class started 10 minutes late twice this week.', createdAt: clock.now().subtract(const Duration(hours: 3))),
   ];
   final _credits = DemoWorld.family == 'rahman' ? <MakeupCredit>[] : <MakeupCredit>[
-    MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: DateTime.now().add(const Duration(days: 9))),
+    MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: clock.now().add(const Duration(days: 9))),
   ];
   var _cancels = 0;
 
@@ -270,7 +271,7 @@ class DemoAccountRepository implements AccountRepository {
   @override
   Future<void> raiseComplaint(String studentId, String details) async {
     _requests.insert(0, RequestItem(id: 'demo-r${_requests.length + 1}', type: 'complaint', status: 'open',
-        studentName: studentId.replaceFirst('demo-', ''), details: details, createdAt: DateTime.now()));
+        studentName: studentId.replaceFirst('demo-', ''), details: details, createdAt: clock.now()));
   }
 
   @override

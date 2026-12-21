@@ -143,7 +143,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('asked for a female teacher'), findsOneWidget);
+    expect(find.textContaining('asked for a female Teacher'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    // The same for the QC: Usman is refused and Sana stays.
+    await tester.tap(find.text('Team Amina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sana').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usman').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not change the team: A learner on this team asked for a female QC.'), findsOneWidget);
+    expect(find.text('Ustadha Amina (teacher) · Sana (QC)'), findsOneWidget);
 
     await tester.tap(find.text('Team Bilal'));
     await tester.pumpAndSettle();

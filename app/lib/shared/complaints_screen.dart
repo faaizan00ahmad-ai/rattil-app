@@ -1,3 +1,4 @@
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,7 @@ import 'text_dialog.dart';
 
 String dueText(Complaint c, {DateTime? now}) {
   if (c.isClosed || c.dueAt == null) return '';
-  final d = c.dueAt!.difference(now ?? DateTime.now());
+  final d = c.dueAt!.difference(now ?? clock.now());
   String span(Duration x) => x.inHours >= 24 ? '${x.inDays}d ${x.inHours % 24}h' : x.inHours >= 1 ? '${x.inHours}h' : '${x.inMinutes}m';
   return d.isNegative ? 'Overdue ${span(-d)}' : 'Due in ${span(d)}';
 }
@@ -216,7 +217,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
     final when = DateFormat('d MMM, h:mm a');
     if (c == null) return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
     final canAct = !forFamily && c.canAct(role);
-    final canWrite = !forFamily && !c.isClosed;
+    final canWrite = !forFamily && c.canWrite(role);
     return Scaffold(
       appBar: AppBar(
         title: Text('Complaint · ${c.studentName ?? 'Family'}'),
@@ -238,7 +239,9 @@ class ComplaintDetailScreen extends ConsumerWidget {
             child: ListTile(
               leading: const Icon(Icons.info_outline),
               title: Text('With the ${complaintLevels[c.level]} now'),
-              subtitle: const Text('You can still add a staff note or reply to the family.'),
+              subtitle: Text(c.canWrite(role)
+                  ? 'You can still add a staff note or reply to the family.'
+                  : 'The office handles it from here. You see what the family sees.'),
             ),
           ),
         const SizedBox(height: 10),
