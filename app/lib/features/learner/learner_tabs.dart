@@ -1,0 +1,426 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/domain.dart';
+import '../../core/learner_focus.dart';
+import '../../core/session.dart';
+import '../../data/class_item.dart';
+import '../../data/class_link_repository.dart';
+import '../../data/classes_repository.dart';
+import '../../data/homework_repository.dart';
+import '../../data/qc_repository.dart';
+import '../../data/reports_repository.dart';
+import '../../data/teacher_repository.dart';
+import '../../shared/async_view.dart';
+import '../../shared/join_class.dart';
+import '../../shared/reports_list.dart';
+import '../../shared/text_dialog.dart';
+
+String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : '$e';
+
+/// The course a class or report is for, from its stored or shown name.
+Course? courseOf(String value) {
+  final v = value.toLowerCase();
+  for (final c in Course.values) {
+    if (c.dbName == v || c.label.toLowerCase().startsWith(v)) return c;
+  }
+  return null;
+}
+
+/// The learner's sent reports, newest first.
+List<ClassReport> _sent(List<ClassReport> all) => all.where((r) => r.isSent).toList()..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+
+Future<void> _markHomework(BuildContext context, WidgetRef ref, ClassReport r, bool done) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(homeworkRepositoryProvider).setDone(r.sessionId, done);
+    ref.invalidate(homeworkChecksProvider);
+    showMessage(messenger, done ? 'Well done! Your Teacher and QC can see it.' : 'Marked as not done yet.');
+  } catch (e) {
+    showMessage(messenger, _err(e));
+  }
+}
+
+/// Done / not done for one homework, for the learner and their parent.
+class HomeworkDoneButton extends ConsumerWidget {
+  const HomeworkDoneButton({super.key, required this.report});
+  final ClassReport report;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final check = ref.watch(homeworkChecksProvider).value?[report.sessionId];
+    if (check == null) {
+      return FilledButton.tonalIcon(
+        onPressed: () => _markHomework(context, ref, report, true),
+        icon: const Icon(Icons.check),
+        label: const Text('I\'ve done it'),
+      );
+    }
+    return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
+      Chip(
+        avatar: Icon(Icons.check_circle, color: Colors.green.shade700),
+        label: Text('Done ${DateFormat('EEE h:mm a').format(check.doneAt.toLocal())}'),
+      ),
+      TextButton(onPressed: () => _markHomework(context, ref, report, false), child: const Text('Undo')),
+    ]);
+  }
+}
+
+// ======================================================================= Home
+
+/// The learner's first screen: the next class to join, today's homework,
+/// what the Teacher said last time and this month's attendance.
+class LearnerHomeTab extends ConsumerWidget {
+  const LearnerHomeTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayClassesProvider);
+    final upcoming = ref.watch(upcomingClassesProvider);
+    final reports = ref.watch(recentReportsProvider(true));
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(homeworkChecksProvider);
+        ref.invalidate(upcomingClassesProvider);
+        ref.invalidate(recentReportsProvider(true));
+        final _ = await ref.refresh(todayClassesProvider.future);
+      },
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        AsyncView(
+          value: today,
+          onRetry: () => ref.invalidate(todayClassesProvider),
+          builder: (items) {
+            final now = DateTime.now().toUtc();
+            final next = items.where((c) => c.endsAt.isAfter(now)).firstOrNull ??
+                (upcoming.value ?? const <ClassItem>[]).where((c) => c.startsAt.isAfter(now)).firstOrNull;
+            return next == null
+                ? const Card(child: ListTile(leading: Icon(Icons.event_available), title: Text('No class coming up')))
+                : NextClassCard(item: next, isToday: items.any((c) => c.id == next.id));
+          },
+        ),
+        const SizedBox(height: 12),
+        ...switch (reports) {
+          AsyncData(:final value) => _fromReports(context, _sent(value)),
+          AsyncError() => [const Text('Could not load your lessons. Pull down to try again.')],
+          _ => [const LinearProgressIndicator()],
+        },
+      ]),
+    );
+  }
+
+  List<Widget> _fromReports(BuildContext context, List<ClassReport> sent) {
+    final text = Theme.of(context).textTheme;
+    final withHomework = sent.where((r) => (r.homework ?? '').trim().isNotEmpty).firstOrNull;
+    final last = sent.firstOrNull;
+    final now = DateTime.now();
+    final month = sent.where((r) => r.startsAt.toLocal().year == now.year && r.startsAt.toLocal().month == now.month).toList();
+    final attended = month.where((r) => r.studentMark == 'present' || r.studentMark == 'late').length;
+    final onTime = month.where((r) => r.studentMark == 'present').length;
+    var streak = 0;
+    for (final r in sent) {
+      if (r.studentMark == 'present' || r.studentMark == 'late') {
+        streak++;
+      } else if (r.studentMark != null) {
+        break;
+      }
+    }
+    return [
+      if (withHomework != null)
+        Card(
+          color: Theme.of(context).colorScheme.secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [const Icon(Icons.menu_book_outlined), const SizedBox(width: 8), Text('My homework', style: text.titleMedium)]),
+              const SizedBox(height: 6),
+              Text(withHomework.homework!, style: text.bodyLarge),
+              Text('From ${DateFormat('EEEE d MMM').format(withHomework.startsAt.toLocal())}', style: text.bodySmall),
+              const SizedBox(height: 8),
+              HomeworkDoneButton(report: withHomework),
+            ]),
+          ),
+        ),
+      if (last != null) ...[
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Last class · ${DateFormat('EEE d MMM').format(last.startsAt.toLocal())}', style: text.titleMedium),
+              if ((last.lesson ?? '').isNotEmpty) Text('Lesson: ${last.lesson}'),
+              if ((last.teacherNotes ?? '').isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('From the Teacher', style: text.labelLarge),
+                Text(last.teacherNotes!),
+              ],
+              if ((last.qcNotes ?? '').isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('From the QC', style: text.labelLarge),
+                Text(last.qcNotes!),
+              ],
+              if (last.recitation != null || last.focus != null) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 12, children: [
+                  if (last.recitation != null) StarRow(label: 'Reading', stars: last.recitation!),
+                  if (last.tajweed != null) StarRow(label: 'Tajweed', stars: last.tajweed!),
+                  if (last.focus != null) StarRow(label: 'Focus', stars: last.focus!),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.emoji_events_outlined),
+          title: Text('This month: $attended of ${month.length} classes'),
+          subtitle: Text([
+            '$onTime on time',
+            if (streak > 1) '$streak classes in a row',
+          ].join(' · ')),
+        ),
+      ),
+    ];
+  }
+}
+
+/// Stars out of 5, e.g. for reading in the last class.
+class StarRow extends StatelessWidget {
+  const StarRow({super.key, required this.label, required this.stars});
+  final String label;
+  final int stars;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('$label '),
+        for (var i = 1; i <= 5; i++) Icon(i <= stars ? Icons.star : Icons.star_border, size: 16, color: Colors.amber.shade700),
+      ]);
+}
+
+/// The next class: when, whether the QC has started it, and Join.
+class NextClassCard extends ConsumerWidget {
+  const NextClassCard({super.key, required this.item, required this.isToday});
+  final ClassItem item;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final now = DateTime.now().toUtc();
+    final link = isToday ? ref.watch(classLinkProvider(item.id)).value : null;
+    final mine = isToday ? ref.watch(checkInsProvider(item.id)).value?.where((c) => c.role == 'learner' || c.role == 'parent').firstOrNull : null;
+    final started = link?.meetUrl != null;
+    final mins = item.startsAt.difference(now).inMinutes;
+    final when = !isToday
+        ? DateFormat('EEEE, h:mm a').format(item.startsAt.toLocal())
+        : 'Today, ${DateFormat.jm().format(item.startsAt.toLocal())}';
+    final status = started
+        ? 'Your class has started. Join now!'
+        : !isToday
+            ? 'Your next class'
+            : mins > 60
+                ? 'Starts in ${mins ~/ 60} h ${mins % 60} min'
+                : mins > 0
+                    ? 'Starts in $mins min. Your QC will start it.'
+                    : 'Waiting for your QC to start the class';
+    return Card(
+      color: started ? Colors.green.shade50 : null,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(started ? Icons.videocam : Icons.schedule, color: started ? Colors.green.shade700 : null),
+            const SizedBox(width: 8),
+            Expanded(child: Text(status, style: text.titleMedium)),
+          ]),
+          const SizedBox(height: 6),
+          Text(when, style: text.headlineSmall),
+          Text(courseOf(item.course)?.label ?? courseLabel(item.course)),
+          if (mine != null) Text('You joined at ${DateFormat.jm().format(mine.firstJoinedAt.toLocal())}'),
+          if (isToday) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => joinClass(context, item),
+              icon: const Icon(Icons.video_call),
+              label: const Text('Join class'),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+// =================================================================== Homework
+
+/// Every homework from the lessons, newest first, each with done / not done.
+class HomeworkList extends ConsumerWidget {
+  const HomeworkList({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+        value: ref.watch(recentReportsProvider(true)),
+        onRetry: () => ref.invalidate(recentReportsProvider(true)),
+        builder: (reports) {
+          final withHomework = _sent(reports).where((r) => (r.homework ?? '').trim().isNotEmpty).toList();
+          final checks = ref.watch(homeworkChecksProvider).value ?? const {};
+          final done = withHomework.where((r) => checks.containsKey(r.sessionId)).length;
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(homeworkChecksProvider);
+              final _ = await ref.refresh(recentReportsProvider(true).future);
+            },
+            child: withHomework.isEmpty
+                ? ListView(children: const [
+                    Padding(padding: EdgeInsets.all(24), child: Text('No homework yet. Your teacher writes it after each class.')),
+                  ])
+                : ListView(padding: const EdgeInsets.all(16), children: [
+                    Text('$done of ${withHomework.length} done', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    for (final (i, r) in withHomework.indexed)
+                      Card(
+                        color: i == 0 ? Theme.of(context).colorScheme.secondaryContainer : null,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(r.homework!, style: Theme.of(context).textTheme.bodyLarge),
+                            Text([
+                              DateFormat('EEEE d MMM').format(r.startsAt.toLocal()),
+                              if ((r.lesson ?? '').isNotEmpty) 'Lesson: ${r.lesson}',
+                            ].join(' · ')),
+                            Align(alignment: Alignment.centerRight, child: HomeworkDoneButton(report: r)),
+                          ]),
+                        ),
+                      ),
+                  ]),
+          );
+        },
+      );
+}
+
+// =================================================================== Progress
+
+/// The learner's journey: course and level, where they are, stars, the
+/// placement assessment, the QC's weekly reports and every lesson.
+class LearnerProgressTab extends ConsumerWidget {
+  const LearnerProgressTab({super.key});
+
+  static const path = [Course.nooraniQaida, Course.nazra, Course.tajweed, Course.hifz];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final name = ref.watch(focusedLearnerProvider) ?? ref.watch(sessionProvider)?.name ?? '';
+    final reports = _sent(ref.watch(recentReportsProvider(true)).value ?? const []);
+    final progress = (ref.watch(studentProgressProvider).value ?? const <StudentProgress>[]).where((s) => s.name == name).firstOrNull;
+    final assessment = ref.watch(assessmentsProvider).value?.firstOrNull;
+    final weekly = ref.watch(weeklyReportsProvider).value?.firstOrNull;
+    final upcoming = ref.watch(upcomingClassesProvider).value;
+    final course = courseOf(progress?.course ?? reports.firstOrNull?.course ?? upcoming?.firstOrNull?.course ?? '');
+    final level = progress?.level ?? assessment?.level;
+    final latest = reports.where((r) => (r.lesson ?? '').isNotEmpty).firstOrNull;
+
+    double? avg(Iterable<int?> xs) {
+      final v = xs.whereType<int>().toList();
+      return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+    }
+
+    final last10 = reports.take(10);
+    final reading = avg(last10.map((r) => r.recitation));
+    final tajweed = avg(last10.map((r) => r.tajweed));
+    final focus = avg(last10.map((r) => r.focus));
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(studentProgressProvider);
+        ref.invalidate(assessmentsProvider);
+        ref.invalidate(weeklyReportsProvider);
+        final _ = await ref.refresh(recentReportsProvider(true).future);
+      },
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('My Quran journey', style: text.titleMedium),
+              const SizedBox(height: 10),
+              for (final (i, c) in path.indexed)
+                Row(children: [
+                  Icon(
+                    course == null
+                        ? Icons.circle_outlined
+                        : c == course
+                            ? Icons.radio_button_checked
+                            : path.indexOf(course) > i
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                    color: c == course || (course != null && path.indexOf(course) > i) ? Colors.green.shade700 : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(c.label,
+                        style: c == course ? text.titleSmall?.copyWith(fontWeight: FontWeight.bold) : text.bodyMedium),
+                  ),
+                  if (c == course) const Text('Now'),
+                ]),
+              if (level != null) ...[const SizedBox(height: 8), Text('Level: $level')],
+              if (latest != null)
+                Text('Up to: ${latest.lesson}${(latest.toRef ?? '').isEmpty ? '' : ', ${latest.toRef}'}'),
+            ]),
+          ),
+        ),
+        if (reading != null || focus != null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('My stars (last ${last10.length} classes)', style: text.titleMedium),
+                const SizedBox(height: 6),
+                if (reading != null) StarRow(label: 'Reading ${reading.toStringAsFixed(1)}', stars: reading.round()),
+                if (tajweed != null) StarRow(label: 'Tajweed ${tajweed.toStringAsFixed(1)}', stars: tajweed.round()),
+                if (focus != null) StarRow(label: 'Focus ${focus.toStringAsFixed(1)}', stars: focus.round()),
+              ]),
+            ),
+          ),
+        if (weekly != null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.date_range),
+              title: Text('This week from the QC · ${DateFormat('d MMM').format(weekly.weekStart)}'),
+              subtitle: Text([
+                '${weekly.attended} of ${weekly.classesHeld} classes',
+                if ((weekly.summary ?? '').isNotEmpty) weekly.summary!,
+                if ((weekly.nextTarget ?? '').isNotEmpty) 'Next target: ${weekly.nextTarget}',
+              ].join('\n')),
+            ),
+          ),
+        if (assessment != null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.assignment_ind_outlined),
+              title: const Text('My placement assessment'),
+              subtitle: Text([
+                if (assessment.course != null) 'Course: ${courseLabel(assessment.course!)}',
+                if ((assessment.strengths ?? '').isNotEmpty) 'Strengths: ${assessment.strengths}',
+                if ((assessment.focusAreas ?? '').isNotEmpty) 'To work on: ${assessment.focusAreas}',
+              ].join('\n')),
+            ),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('My lessons and reports')),
+              body: const ReportsList(forParent: true),
+            ),
+          )),
+          icon: const Icon(Icons.description_outlined),
+          label: const Text('All my lessons and reports'),
+        ),
+      ]),
+    );
+  }
+}

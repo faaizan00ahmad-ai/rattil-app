@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/domain.dart';
 import '../../data/chat_repository.dart';
+import '../../data/homework_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/reports_list.dart';
@@ -58,6 +59,7 @@ class StudentHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reports = ref.watch(recentReportsProvider(false));
+    final checks = ref.watch(homeworkChecksProvider).value ?? const {};
     return Scaffold(
       appBar: AppBar(title: Text(student.name), actions: [
         IconButton(
@@ -95,6 +97,7 @@ class StudentHistoryScreen extends ConsumerWidget {
                   DateFormat('EEE d MMM').format(r.startsAt.toLocal()),
                   if (r.studentMark != null) r.studentMark!,
                   if (r.homework != null) 'Homework: ${r.homework}',
+                  if (checks.containsKey(r.sessionId)) 'homework done ✓',
                 ].join(' · ')),
                 trailing: r.isSent ? const Icon(Icons.chevron_right) : null,
                 onTap: r.isSent

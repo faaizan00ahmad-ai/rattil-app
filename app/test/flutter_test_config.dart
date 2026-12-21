@@ -6,6 +6,8 @@ import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/complaints_repository.dart';
 import 'package:rattil/data/demo_attendance.dart';
+import 'package:rattil/data/homework_repository.dart';
+import 'package:rattil/data/notifications_repository.dart';
 import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
@@ -24,6 +26,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoClassLinkRepository.resetForTests();
     DemoOversightRepository.resetForTests();
     DemoClassCheckInRepository.resetForTests();
+    DemoHomeworkRepository.resetForTests();
+    DemoNotificationsRepository.resetForTests();
   });
   await testMain();
 }

@@ -77,16 +77,34 @@ class DemoNotificationsRepository implements NotificationsRepository {
   }
   late List<AppNotification> _items;
 
+  /// Notices sent during the demo (homework done...), shown to everyone.
+  static final _sent = <AppNotification>[];
+  static final _readSent = <String>{};
+  static void resetForTests() {
+    _sent.clear();
+    _readSent.clear();
+  }
+
+  static void addForEveryone({required String kind, required String title, required String body}) => _sent.insert(
+      0, AppNotification(id: 'sent-${_sent.length}', kind: kind, title: title, body: body, createdAt: DateTime.now(), read: false));
+
   static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   @override
-  Future<List<AppNotification>> recent() async => List.of(_items);
+  Future<List<AppNotification>> recent() async =>
+      [for (final n in _sent) _readSent.contains(n.id) ? n.markedRead() : n, ..._items];
 
   @override
-  Future<void> markRead(String id) async => _items = [for (final n in _items) n.id == id ? n.markedRead() : n];
+  Future<void> markRead(String id) async {
+    if (id.startsWith('sent-')) _readSent.add(id);
+    _items = [for (final n in _items) n.id == id ? n.markedRead() : n];
+  }
 
   @override
-  Future<void> markAllRead() async => _items = [for (final n in _items) n.markedRead()];
+  Future<void> markAllRead() async {
+    _readSent.addAll(_sent.map((n) => n.id));
+    _items = [for (final n in _items) n.markedRead()];
+  }
 }
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {

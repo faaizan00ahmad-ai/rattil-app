@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/class_item.dart';
+import '../../data/homework_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/report_pdf.dart';
@@ -33,6 +34,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   int? _tajweed;
   int? _focus;
   String? _homework;
+  bool _homeworkPrefilled = false;
   bool _loaded = false;
   bool _busy = false;
   String? _error;
@@ -121,6 +123,14 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     final report = ref.watch(reportProvider(widget.item.id));
     final text = Theme.of(context).textTheme;
     final time = DateFormat.jm();
+    // The homework from the learner's previous class, and whether the family
+    // marked it done (then "Done" is picked for the QC, who can change it).
+    final prev = ref.watch(previousHomeworkProvider((widget.item.studentName, widget.item.startsAt))).value;
+    if (report.value case final r?) _load(r);
+    if (prev?.check != null && _loaded && _homework == null && !_homeworkPrefilled) {
+      _homeworkPrefilled = true;
+      _homework = 'done';
+    }
     return Scaffold(
       appBar: AppBar(title: Text('Daily report · ${widget.item.studentName}')),
       body: report.when(
@@ -163,6 +173,18 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
             _rating('Tajweed', 'Pronunciation and rules', _tajweed, (v) => setState(() => _tajweed = v)),
             _rating('Focus', 'Attention and behaviour in class', _focus, (v) => setState(() => _focus = v)),
             Text('Last homework', style: text.titleSmall),
+            Builder(builder: (context) {
+              if (prev == null) return const SizedBox.shrink();
+              final check = prev.check;
+              return Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '"${prev.report.homework}" (${DateFormat('EEE d MMM').format(prev.report.startsAt.toLocal())}): '
+                  '${check == null ? 'not marked done by the family' : '${check.byLearner ? widget.item.studentName : 'the parent'} marked it done ${DateFormat('EEE h:mm a').format(check.doneAt.toLocal())}'}',
+                  style: TextStyle(color: check == null ? null : Colors.green.shade800),
+                ),
+              );
+            }),
             const SizedBox(height: 4),
             Wrap(spacing: 8, children: [
               for (final h in homeworkLabels.entries)

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/domain.dart';
 import '../data/qc_repository.dart';
+import '../data/homework_repository.dart';
 import '../data/reports_repository.dart';
 import '../features/qc/assessment_screen.dart';
 import '../features/qc/weekly_report_screen.dart';
@@ -265,6 +266,23 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             section('What was covered', r.covered),
             section('To revise', r.mistakes),
             section('Homework', r.homework),
+            if ((r.homework ?? '').isNotEmpty)
+              Builder(builder: (context) {
+                final check = ref.watch(homeworkChecksProvider).value?[r.sessionId];
+                return check == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Row(children: [
+                          Icon(Icons.check_circle, color: Colors.green.shade700, size: 18),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text('Done · marked by ${check.byLearner ? r.studentName : 'the parent'} '
+                                '${DateFormat('EEE d MMM, h:mm a').format(check.doneAt.toLocal())}'),
+                          ),
+                        ]),
+                      );
+              }),
             section('Last homework', _homeworkLabels[r.homeworkStatus]),
             section('From the Teacher', r.teacherNotes),
             section('From the QC', r.qcNotes),
