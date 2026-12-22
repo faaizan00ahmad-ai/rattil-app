@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/roles.dart';
 import '../../core/theme.dart';
+import '../../data/companion/companion_repository.dart';
 
 class RolePickerScreen extends StatelessWidget {
   const RolePickerScreen({super.key});
@@ -42,11 +44,29 @@ class RolePickerScreen extends StatelessWidget {
                 icon: const Icon(Icons.menu_book_outlined),
                 label: const Text('Read Quran free'),
               ),
+              const _ExploreButton(),
               const SizedBox(height: 12),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Explore Islam free": the Islamic companion without an account (B-078),
+/// while the Admin has it on.
+class _ExploreButton extends ConsumerWidget {
+  const _ExploreButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(companionProvider).value?.guest != true) return const SizedBox.shrink();
+    return TextButton.icon(
+      style: TextButton.styleFrom(foregroundColor: RattilColors.gold),
+      onPressed: () => context.push('/explore'),
+      icon: const Icon(Icons.explore_outlined),
+      label: const Text('Explore Islam free'),
     );
   }
 }

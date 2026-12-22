@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/companion/notes_repository.dart';
 import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
+import '../companion/quran_extras.dart';
 import 'quran_audio.dart';
 import 'quran_data.dart';
 
@@ -145,6 +147,22 @@ class _QuranTabState extends ConsumerState<QuranTab> {
               icon: const Icon(Icons.info_outline),
               label: const Text('About the text'),
             ),
+            // B-078: search the text, read by page, notes.
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const QuranSearchScreen())),
+              icon: const Icon(Icons.manage_search),
+              label: const Text('Search'),
+            ),
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const QuranPagesScreen())),
+              icon: const Icon(Icons.auto_stories_outlined),
+              label: const Text('Pages'),
+            ),
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())),
+              icon: const Icon(Icons.sticky_note_2_outlined),
+              label: const Text('Notes'),
+            ),
           ]),
         ),
         if (!_juz) ...[
@@ -253,6 +271,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     final showTranslation = ref.watch(showTranslationProvider) && translation != null;
     final audio = ref.watch(quranAudioProvider);
     final marks = {...?ref.watch(bookmarksProvider).value};
+    final notes = ref.watch(ayahNotesProvider).value ?? const <AyahRef, String>{};
     final fontSize = ref.watch(readerFontSizeProvider);
     final surah = quran.value?.surah(widget.surah);
     return Scaffold(
@@ -271,10 +290,11 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
               icon: Icon(showTranslation ? Icons.translate : Icons.translate_outlined),
               onPressed: () => ref.read(showTranslationProvider.notifier).toggle(),
             ),
-          IconButton(tooltip: 'Text size', icon: const Icon(Icons.format_size), onPressed: _fontSheet),
+          // Text size, theme and translations (B-078).
+          IconButton(tooltip: 'Reading options', icon: const Icon(Icons.format_size), onPressed: () => showReadingOptions(context)),
         ],
       ),
-      body: AsyncView(
+      body: ReadingThemeBox(child: AsyncView(
         value: quran,
         onRetry: () => ref.invalidate(quranProvider),
         builder: (quran) {
@@ -299,6 +319,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                   bookmarked: marks.contains(AyahRef(a.surah, a.number)),
                   playing: audio.isPlaying(a.surah, a.number),
                   translation: showTranslation ? translation.of(a.surah, a.number) : null,
+                  note: notes[AyahRef(a.surah, a.number)],
                   onBuilt: (c) => _built[a.number] = c,
                   onGone: () => _built.remove(a.number),
                   onBookmark: () => _toggleBookmark(a, marks),
@@ -308,7 +329,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
             ),
           );
         },
-      ),
+      )),
       bottomNavigationBar: audio.active && audio.surah == widget.surah ? AudioBar(surah: surah) : null,
     );
   }
@@ -355,6 +376,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
             onTap: () => Navigator.pop(c, 'bookmark'),
           ),
           ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Keep my place here'), onTap: () => Navigator.pop(c, 'place')),
+          ListTile(leading: const Icon(Icons.sticky_note_2_outlined), title: const Text('Add a note'), onTap: () => Navigator.pop(c, 'note')),
         ]),
       ),
     );
@@ -364,37 +386,14 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
         await ref.read(quranAudioProvider.notifier).start(a.surah, a.number);
       case 'bookmark':
         await _toggleBookmark(a, marks);
+      case 'note':
+        await editAyahNote(context, ref, key);
       case 'place':
         _saved = null;
         await _savePlace(key);
         if (mounted) showMessage(ScaffoldMessenger.of(context), 'Your place is saved.');
     }
   }
-
-  Future<void> _fontSheet() => showModalBottomSheet<void>(
-        context: context,
-        builder: (c) => Consumer(
-          builder: (c, ref, _) {
-            final size = ref.watch(readerFontSizeProvider);
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Text size', style: Theme.of(c).textTheme.titleMedium),
-                  Slider(
-                    value: size,
-                    min: ReaderFontSize.min,
-                    max: ReaderFontSize.max,
-                    divisions: 12,
-                    label: size.round().toString(),
-                    onChanged: (v) => ref.read(readerFontSizeProvider.notifier).set(v),
-                  ),
-                ]),
-              ),
-            );
-          },
-        ),
-      );
 }
 
 class _AyahTile extends StatefulWidget {
@@ -405,6 +404,7 @@ class _AyahTile extends StatefulWidget {
     required this.bookmarked,
     required this.playing,
     required this.translation,
+    this.note,
     required this.onBuilt,
     required this.onGone,
     required this.onBookmark,
@@ -415,6 +415,7 @@ class _AyahTile extends StatefulWidget {
   final bool bookmarked;
   final bool playing;
   final String? translation;
+  final String? note;
   final void Function(BuildContext) onBuilt;
   final VoidCallback onGone;
   final VoidCallback onBookmark;
@@ -466,6 +467,14 @@ class _AyahTileState extends State<_AyahTile> {
               const SizedBox(height: 4),
               Text(widget.translation!),
             ],
+            if (widget.note != null) ...[
+              const SizedBox(height: 4),
+              Row(children: [
+                const Icon(Icons.sticky_note_2_outlined, size: 16),
+                const SizedBox(width: 6),
+                Expanded(child: Text(widget.note!, style: const TextStyle(fontStyle: FontStyle.italic))),
+              ]),
+            ],
           ]),
         ),
       ),
@@ -499,6 +508,7 @@ class AudioBar extends ConsumerWidget {
                   [
                     'Ayah ${audio.surah}:${audio.ayah}',
                     if (audio.repeat > 1) 'play ${audio.played + 1} of ${audio.repeat}',
+                    if (audio.range case (final f, final t)?) 'range $f-$t, ${audio.rangeDone + 1} of ${audio.rangeLoops}',
                     ?reciter?.name,
                   ].join(' · '),
                   maxLines: 1,
@@ -535,6 +545,14 @@ class AudioBar extends ConsumerWidget {
                 itemBuilder: (_) => [
                   for (final r in reciters) CheckedPopupMenuItem(value: r.id, checked: r.id == reciter?.id, child: Text(r.name)),
                 ],
+              ),
+              IconButton(
+                tooltip: 'Repeat range and sleep timer',
+                icon: Badge(
+                  isLabelVisible: audio.range != null || audio.sleepAt != null || audio.sleepAtEnd,
+                  child: const Icon(Icons.timer_outlined),
+                ),
+                onPressed: () => showListenOptions(context),
               ),
               IconButton(tooltip: 'Stop', icon: const Icon(Icons.stop), onPressed: ctrl.stop),
             ]),

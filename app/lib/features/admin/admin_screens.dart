@@ -1,5 +1,7 @@
 import 'package:rattil/core/clock.dart';
 import '../reader/admin_read_side_card.dart';
+import '../companion/admin_companion_card.dart';
+import '../../data/companion/companion_repository.dart' show hijriAdjustKey;
 import '../../shared/complaints_screen.dart';
 import '../qc/team_attendance_screen.dart';
 import '../coordinator/allotment_screen.dart';
@@ -880,7 +882,7 @@ class SettingsScreen extends ConsumerWidget {
       value: ref.watch(settingsProvider),
       onRetry: () => ref.invalidate(settingsProvider),
       builder: (items) {
-        final numbers = items.where((s) => s.value is num).toList();
+        final numbers = items.where((s) => s.value is num && s.key != hijriAdjustKey).toList();
         return ListView(padding: const EdgeInsets.all(12), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -920,6 +922,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           const ReadSideSettingsCard(),
+          const SizedBox(height: 16),
+          const CompanionSettingsCard(),
           const SizedBox(height: 16),
           Text('  Class and payment rules', style: text.titleMedium),
           for (final s in numbers)

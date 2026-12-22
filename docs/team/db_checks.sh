@@ -20,6 +20,7 @@ $P -d "$DB" -f supabase/tests/learner_app_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/reader_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/qa_round1_probe.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/video_check.sql | grep -E "PASSED"
+$P -d "$DB" -f supabase/tests/companion_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/demo_donations.sql >/dev/null
 $P -d "$DB" -f supabase/tests/donations_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/qa_verify_r1_probe.sql | grep -E "PASSED"

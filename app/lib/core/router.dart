@@ -7,6 +7,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/role_picker_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/parent/onboarding/onboarding_screen.dart';
+import '../features/companion/companion_home_screen.dart';
 import '../features/coordinator/coordinator_home_screen.dart';
 import '../features/learner/learner_home_screen.dart';
 import '../features/parent/parent_home_screen.dart';
@@ -30,7 +31,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final user = ref.read(sessionProvider);
       final loc = state.matchedLocation;
-      final atAuth = loc == '/' || loc.startsWith('/login') || loc.startsWith('/signup');
+      final atAuth = loc == '/' || loc.startsWith('/login') || loc.startsWith('/signup') || loc == '/explore';
       if (user == null) return atAuth ? null : '/';
       if (user.needsOnboarding) return loc == onboardingPath ? null : onboardingPath;
       // Signed in: keep each role inside its own area.
@@ -46,6 +47,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           entry: LoginEntry.values.byName(state.pathParameters['entry']!),
         ),
       ),
+      // The Islamic companion without an account (B-078).
+      GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: '/signup/reader', builder: (_, _) => const ReaderSignUpScreen()),
       GoRoute(path: onboardingPath, builder: (_, _) => const OnboardingScreen()),

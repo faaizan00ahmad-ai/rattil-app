@@ -1,0 +1,530 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/theme.dart';
+import '../../data/companion/content_formats.dart';
+import '../../data/companion/notes_repository.dart';
+import '../../data/companion/quran_tools.dart';
+import '../../data/reader_repository.dart';
+import '../../shared/async_view.dart';
+import '../../shared/text_dialog.dart';
+import '../reader/quran_audio.dart';
+import '../reader/quran_data.dart';
+import '../reader/quran_screens.dart';
+
+// ------------------------------------------------------------------ themes
+enum ReadingTheme {
+  light('Light'),
+  sepia('Sepia'),
+  dark('Dark');
+
+  const ReadingTheme(this.label);
+  final String label;
+}
+
+const _themeKey = 'reader.theme';
+
+class ReadingThemeController extends Notifier<ReadingTheme> {
+  @override
+  ReadingTheme build() {
+    unawaited(
+      SharedPreferences.getInstance().then((p) {
+        final v = ReadingTheme.values.where((t) => t.name == p.getString(_themeKey)).firstOrNull;
+        if (v != null && ref.mounted) state = v;
+      }),
+    );
+    return ReadingTheme.light;
+  }
+
+  Future<void> set(ReadingTheme t) async {
+    state = t;
+    await (await SharedPreferences.getInstance()).setString(_themeKey, t.name);
+  }
+}
+
+final readingThemeProvider = NotifierProvider<ReadingThemeController, ReadingTheme>(ReadingThemeController.new);
+
+/// Wraps the reading area in the chosen theme (light, sepia, dark).
+class ReadingThemeBox extends ConsumerWidget {
+  const ReadingThemeBox({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(readingThemeProvider);
+    if (t == ReadingTheme.light) return child;
+    final dark = t == ReadingTheme.dark;
+    final base = dark ? RattilTheme.dark() : RattilTheme.light();
+    final bg = dark ? const Color(0xFF15191A) : const Color(0xFFF4ECD8);
+    final fg = dark ? const Color(0xFFE8E6E1) : const Color(0xFF3B2F1E);
+    return Theme(
+      data: base.copyWith(
+        scaffoldBackgroundColor: bg,
+        textTheme: base.textTheme.apply(bodyColor: fg, displayColor: fg),
+        colorScheme: base.colorScheme.copyWith(surface: bg, onSurface: fg),
+      ),
+      child: ColoredBox(
+        color: bg,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: fg),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ reading options
+/// Text size, theme and translations, from the reader's app bar.
+Future<void> showReadingOptions(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (c) => Consumer(
+    builder: (c, ref, _) {
+      final size = ref.watch(readerFontSizeProvider);
+      final theme = ref.watch(readingThemeProvider);
+      final translation = ref.watch(translationProvider).value;
+      final showing = ref.watch(showTranslationProvider);
+      final text = Theme.of(c).textTheme;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Text size', style: text.titleMedium),
+              Slider(
+                value: size,
+                min: ReaderFontSize.min,
+                max: ReaderFontSize.max,
+                divisions: 12,
+                label: size.round().toString(),
+                onChanged: (v) => ref.read(readerFontSizeProvider.notifier).set(v),
+              ),
+              Text('Theme', style: text.titleMedium),
+              const SizedBox(height: 8),
+              SegmentedButton<ReadingTheme>(
+                segments: [for (final t in ReadingTheme.values) ButtonSegment(value: t, label: Text(t.label))],
+                selected: {theme},
+                onSelectionChanged: (v) => ref.read(readingThemeProvider.notifier).set(v.first),
+              ),
+              const SizedBox(height: 16),
+              Text('Translations', style: text.titleMedium),
+              if (translation != null)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(translation.name),
+                  value: showing,
+                  onChanged: (_) => ref.read(showTranslationProvider.notifier).toggle(),
+                ),
+              for (final o in translationOptions)
+                if (translation == null || o.id != 'en')
+                  ListTile(
+                    key: ValueKey('translation-${o.id}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.translate),
+                    title: Text(o.title),
+                    subtitle: Text(o.status),
+                    enabled: false,
+                  ),
+            ],
+          ),
+        ),
+      );
+    },
+  ),
+);
+
+// ------------------------------------------------------------------ notes
+/// Add, change or remove the note on an ayah.
+Future<void> editAyahNote(BuildContext context, WidgetRef ref, AyahRef at) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final notes = await ref.read(ayahNotesProvider.future);
+  if (!context.mounted) return;
+  final text = await showDialog<String>(
+    context: context,
+    builder: (_) => _EditTextDialog(
+      title: 'Note on ${at.surah}:${at.ayah}',
+      initial: notes[at] ?? '',
+      fieldKey: const ValueKey('note-field'),
+      hint: 'Only you can see your notes',
+      saveLabel: 'Save note',
+      canRemove: (notes[at] ?? '').isNotEmpty,
+    ),
+  );
+  if (text == null) return;
+  try {
+    await ref.read(notesRepositoryProvider).save(at, text);
+    ref.invalidate(ayahNotesProvider);
+    showMessage(messenger, text.trim().isEmpty ? 'Note removed.' : 'Note saved.');
+  } catch (_) {
+    showMessage(messenger, 'Could not save the note. Check your connection and try again.');
+  }
+}
+
+class NotesScreen extends ConsumerWidget {
+  const NotesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final quran = ref.watch(quranProvider).value;
+    return Scaffold(
+      appBar: AppBar(title: const Text('My notes')),
+      body: AsyncView(
+        value: ref.watch(ayahNotesProvider),
+        onRetry: () => ref.invalidate(ayahNotesProvider),
+        builder: (notes) => notes.isEmpty
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No notes yet. Tap an ayah and choose "Add a note".', textAlign: TextAlign.center),
+                ),
+              )
+            : ListView(
+                children: [
+                  for (final e in notes.entries)
+                    ListTile(
+                      leading: const Icon(Icons.sticky_note_2_outlined),
+                      title: Text(quran == null ? '${e.key}' : '${quran.surah(e.key.surah).name} ${e.key}'),
+                      subtitle: Text(e.value, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      onTap: () => openSurah(context, e.key.surah, ayah: e.key.ayah),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ search
+/// Search the Arabic text, or go to an ayah by number ("2:255").
+class QuranSearchScreen extends ConsumerStatefulWidget {
+  const QuranSearchScreen({super.key});
+
+  @override
+  ConsumerState<QuranSearchScreen> createState() => _QuranSearchScreenState();
+}
+
+class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
+  final _q = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Search the Quran')),
+    body: AsyncView(
+      value: ref.watch(quranProvider),
+      onRetry: () => ref.invalidate(quranProvider),
+      builder: (quran) {
+        final results = searchAyahs(quran, _query);
+        final surahs = _query.isEmpty ? const <Surah>[] : quran.search(_query).take(5).toList();
+        return ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                key: const ValueKey('quran-search'),
+                controller: _q,
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Arabic words, a surah, or 2:255'),
+                onSubmitted: (v) => setState(() => _query = v),
+                onChanged: (v) {
+                  if (v.isEmpty) setState(() => _query = '');
+                },
+              ),
+            ),
+            if (_query.isNotEmpty && results.isEmpty && surahs.isEmpty) const ListTile(title: Text('Nothing found.')),
+            for (final s in surahs)
+              ListTile(
+                leading: CircleAvatar(child: Text('${s.number}')),
+                title: Text('${s.name} · ${s.meaning}'),
+                onTap: () => openSurah(context, s.number),
+              ),
+            for (final a in results)
+              ListTile(
+                key: ValueKey('result-${a.surah}-${a.number}'),
+                title: Text('${quran.surah(a.surah).name} ${a.surah}:${a.number}'),
+                subtitle: Text(
+                  a.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(fontFamily: quranFontFamily, fontSize: 18),
+                ),
+                onTap: () => openSurah(context, a.surah, ayah: a.number),
+              ),
+            if (results.length >= 50)
+              const Padding(padding: EdgeInsets.all(16), child: Text('Showing the first 50. Add more words to narrow it.')),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+// ------------------------------------------------------------------ pages
+/// The Quran page by page (1 to 604), with a page jump.
+class QuranPagesScreen extends ConsumerStatefulWidget {
+  const QuranPagesScreen({super.key, this.page = 1});
+  final int page;
+
+  @override
+  ConsumerState<QuranPagesScreen> createState() => _QuranPagesScreenState();
+}
+
+class _QuranPagesScreenState extends ConsumerState<QuranPagesScreen> {
+  late final _pages = PageController(initialPage: widget.page - 1);
+  late int _page = widget.page;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Future<void> _jump() async {
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditTextDialog(title: 'Go to page', initial: '$_page', label: 'Page (1 to 604)', saveLabel: 'Go', number: true),
+    );
+    final v = int.tryParse(raw ?? '');
+    if (v != null && v >= 1 && v <= quranPages) _pages.jumpToPage(v - 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = ref.watch(readerFontSizeProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Page $_page'),
+        actions: [
+          IconButton(tooltip: 'Go to page', icon: const Icon(Icons.pin_outlined), onPressed: _jump),
+          IconButton(tooltip: 'Reading options', icon: const Icon(Icons.format_size), onPressed: () => showReadingOptions(context)),
+        ],
+      ),
+      body: ReadingThemeBox(
+        child: AsyncView(
+          value: ref.watch(quranProvider),
+          onRetry: () => ref.invalidate(quranProvider),
+          builder: (quran) => PageView.builder(
+            controller: _pages,
+            reverse: true, // right to left, like a mushaf
+            itemCount: quranPages,
+            onPageChanged: (i) => setState(() => _page = i + 1),
+            itemBuilder: (context, i) {
+              final ayahs = ayahsOnPage(quran, i + 1);
+              final first = ayahs.first;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  Text(
+                    '${quran.surah(first.surah).name} · Juz ${first.juz}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  for (final a in ayahs)
+                    InkWell(
+                      key: ValueKey('page-ayah-${a.surah}-${a.number}'),
+                      onTap: () => openSurah(context, a.surah, ayah: a.number),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '${a.text} \u06DD${arabicNumber(a.number)}',
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontFamily: quranFontFamily, fontSize: size, height: 1.9),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ listening
+/// Repeat a range of ayahs and set a sleep timer, from the audio bar.
+Future<void> showListenOptions(BuildContext context) =>
+    showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (c) => const _ListenOptions());
+
+class _ListenOptions extends ConsumerStatefulWidget {
+  const _ListenOptions();
+
+  @override
+  ConsumerState<_ListenOptions> createState() => _ListenOptionsState();
+}
+
+class _ListenOptionsState extends ConsumerState<_ListenOptions> {
+  late final QuranAudioState _a = ref.read(quranAudioProvider);
+  late int _from = _a.range?.$1 ?? _a.ayah ?? 1;
+  late int _to = _a.range?.$2 ?? _a.lastAyah;
+  int _loops = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final audio = ref.watch(quranAudioProvider);
+    final ctrl = ref.read(quranAudioProvider.notifier);
+    final last = audio.lastAyah < 1 ? 1 : audio.lastAyah;
+    final text = Theme.of(context).textTheme;
+    Widget num(String label, int value, int min, int max, ValueChanged<int> set) => Row(
+      children: [
+        Expanded(child: Text(label)),
+        IconButton(tooltip: 'Less', icon: const Icon(Icons.remove), onPressed: value > min ? () => set(value - 1) : null),
+        SizedBox(width: 36, child: Text('$value', textAlign: TextAlign.center)),
+        IconButton(tooltip: 'More', icon: const Icon(Icons.add), onPressed: value < max ? () => set(value + 1) : null),
+      ],
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Repeat a range', style: text.titleMedium),
+            num('From ayah', _from, 1, last, (v) => setState(() => _from = v.clamp(1, _to))),
+            num('To ayah', _to, _from, last, (v) => setState(() => _to = v)),
+            num('Times', _loops, 1, 50, (v) => setState(() => _loops = v)),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(
+                  key: const ValueKey('play-range'),
+                  onPressed: audio.active
+                      ? () {
+                          ctrl.setRange(_from, _to, _loops);
+                          Navigator.pop(context);
+                        }
+                      : null,
+                  child: const Text('Play range'),
+                ),
+                if (audio.range != null) OutlinedButton(onPressed: ctrl.clearRange, child: const Text('Play to the end')),
+              ],
+            ),
+            const Divider(height: 32),
+            Text('Sleep timer', style: text.titleMedium),
+            if (audio.sleepAt != null || audio.sleepAtEnd)
+              Text(audio.sleepAtEnd ? 'Stops at the end' : 'Stops at ${TimeOfDay.fromDateTime(audio.sleepAt!.toLocal()).format(context)}'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final m in const [15, 30, 60])
+                  OutlinedButton(
+                    onPressed: () => ctrl.setSleep(after: Duration(minutes: m)),
+                    child: Text('$m min'),
+                  ),
+                OutlinedButton(onPressed: () => ctrl.setSleep(atEnd: true), child: const Text('At the end')),
+                TextButton(onPressed: () => ctrl.setSleep(), child: const Text('Off')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Every surah with a play button: whole-surah listening.
+class ListenScreen extends ConsumerWidget {
+  const ListenScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Listen')),
+    body: AsyncView(
+      value: ref.watch(readSideProvider),
+      onRetry: () => ref.invalidate(readSideProvider),
+      builder: (side) => !side.audio
+          ? const ReadOffNotice('Listening')
+          : AsyncView(
+              value: ref.watch(quranProvider),
+              onRetry: () => ref.invalidate(quranProvider),
+              builder: (quran) => ListView(
+                children: [
+                  for (final s in quran.surahs)
+                    ListTile(
+                      key: ValueKey('listen-${s.number}'),
+                      leading: CircleAvatar(child: Text('${s.number}')),
+                      title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${s.ayahCount} ayahs'),
+                      trailing: const Icon(Icons.play_circle_outline),
+                      onTap: () {
+                        unawaited(ref.read(quranAudioProvider.notifier).start(s.number, 1));
+                        unawaited(openSurah(context, s.number));
+                      },
+                    ),
+                ],
+              ),
+            ),
+    ),
+  );
+}
+
+/// A one-field dialog that owns its controller (so it stays valid while the
+/// dialog animates closed). Returns the text, '' for Remove, null for Cancel.
+class _EditTextDialog extends StatefulWidget {
+  const _EditTextDialog({
+    required this.title,
+    required this.initial,
+    required this.saveLabel,
+    this.fieldKey,
+    this.hint,
+    this.label,
+    this.canRemove = false,
+    this.number = false,
+  });
+  final String title;
+  final String initial;
+  final String saveLabel;
+  final Key? fieldKey;
+  final String? hint;
+  final String? label;
+  final bool canRemove;
+  final bool number;
+
+  @override
+  State<_EditTextDialog> createState() => _EditTextDialogState();
+}
+
+class _EditTextDialogState extends State<_EditTextDialog> {
+  late final _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: widget.fieldKey,
+      controller: _c,
+      keyboardType: widget.number ? TextInputType.number : TextInputType.multiline,
+      maxLines: widget.number ? 1 : 5,
+      minLines: widget.number ? 1 : 2,
+      maxLength: widget.number ? null : 2000,
+      decoration: InputDecoration(hintText: widget.hint, labelText: widget.label),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      if (widget.canRemove) TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Remove')),
+      FilledButton(onPressed: () => Navigator.pop(context, _c.text), child: Text(widget.saveLabel)),
+    ],
+  );
+}
