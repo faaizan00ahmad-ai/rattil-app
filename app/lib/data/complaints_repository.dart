@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/roles.dart';
 import '../data/sample_data.dart';
 import '../core/session.dart';
+import 'modules_repository.dart';
 
 /// Who works a complaint at each level.
 const complaintLevels = {1: 'QC', 2: 'Coordinator', 3: 'Admin'};
@@ -296,6 +297,7 @@ class DemoComplaintsRepository implements ComplaintsRepository {
 
   @override
   Future<void> raise(String studentId, String details, String category) async {
+    DemoModuleStore.requireCurrent('parent_complaints');
     if (details.trim().isEmpty) throw StateError('Describe the problem');
     final id = 'demo-c${_items.length + 1}-${clock.now().microsecondsSinceEpoch}';
     _items.insert(

@@ -5,11 +5,14 @@ import 'package:drift/drift.dart' show InsertMode, OrderingTerm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/demo_people.dart';
 import '../core/learner_focus.dart';
+import '../core/roles.dart';
 import '../core/session.dart';
 import 'local/app_database.dart';
 import 'sample_data.dart';
 import 'local/database_provider.dart';
+import 'modules_repository.dart';
 
 class ChatInboxItem {
   const ChatInboxItem({required this.studentId, required this.studentName, this.threadId, this.lastBody, this.lastAt, this.unread = 0});
@@ -183,6 +186,13 @@ class DemoChatRepository implements ChatRepository {
 
   @override
   Future<void> send(String threadId, String body) async {
+    DemoModuleStore.requireCurrent(switch (demoPersonById(_meId)?.role) {
+      AppRole.parent => 'parent_messages',
+      AppRole.learner => 'learner_messages',
+      AppRole.teacher => 'teacher_messages',
+      AppRole.qc => 'qc_messages',
+      _ => '',
+    });
     final list = _threads.putIfAbsent(threadId, () => []);
     list.add(ChatMessage(
         id: 'm${list.length + 100}', senderId: _meId, senderName: _meName, body: scrubContactDetails(body), createdAt: clock.now()));

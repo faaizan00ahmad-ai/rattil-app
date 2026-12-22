@@ -6,6 +6,7 @@ import '../core/learner_focus.dart';
 import '../core/session.dart';
 import 'demo_attendance.dart';
 import 'sample_data.dart';
+import 'modules_repository.dart';
 
 /// One class with its attendance, lesson log and QC report
 /// (the `class_reports` view).
@@ -434,6 +435,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes}) async {
+    DemoModuleStore.requireCurrent('teacher_remarks');
     _reports[sessionId] = _ensure(sessionId).copyWith(
         lesson: lesson, fromRef: fromRef, toRef: toRef, mistakes: mistakes, homework: homework, teacherNotes: notes);
   }

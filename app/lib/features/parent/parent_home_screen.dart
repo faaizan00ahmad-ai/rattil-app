@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/learner_focus.dart';
 import '../../data/account_repository.dart';
+import '../../data/modules_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
@@ -22,17 +23,18 @@ class ParentHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => RoleShell(
         title: 'Rattil',
         actions: [
-          IconButton(
-            tooltip: 'Learner view',
-            icon: const Icon(Icons.child_care),
-            onPressed: () => _chooseLearner(context, ref),
-          ),
+          if (ref.watch(moduleAccessProvider).on('parent_learner_view'))
+            IconButton(
+              tooltip: 'Learner view',
+              icon: const Icon(Icons.child_care),
+              onPressed: () => _chooseLearner(context, ref),
+            ),
         ],
         tabs: const [
-          ShellTab(label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass)),
-          ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
-          ShellTab(label: 'Reports', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
-          ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
+          ShellTab(modules: ['parent_today'], label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass)),
+          ShellTab(modules: ['parent_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
+          ShellTab(modules: ['parent_reports'], label: 'Reports', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
+          ShellTab(modules: ['parent_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
           ShellTab(label: 'Account', icon: Icons.person_outline, body: AccountScreen()),
         ],
       );

@@ -11,11 +11,13 @@ import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
 import '../../data/classes_repository.dart';
 import '../../data/complaints_repository.dart';
+import '../../data/modules_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../data/video_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
+import '../../shared/text_dialog.dart';
 import 'assessment_screen.dart';
 import 'attendance_sheet.dart';
 import 'class_report_screen.dart';
@@ -141,7 +143,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       Row(children: [
         Expanded(child: Text(DateFormat('EEEE d MMMM').format(now), style: text.titleLarge)),
         // Meet links (rooms prepared ahead) only while Google Meet is on.
-        if (ref.watch(videoOptionsProvider).value?.meetEnabled ?? true)
+        if ((ref.watch(videoOptionsProvider).value?.meetEnabled ?? true) && ref.watch(moduleAccessProvider).on('qc_meet_links'))
           OutlinedButton.icon(
             onPressed: () => MeetingLinksScreen.open(context),
             icon: const Icon(Icons.link, size: 18),
@@ -309,6 +311,13 @@ class _ClassCard extends ConsumerWidget {
   }
 
   void _report(BuildContext context) {
+    // The Admin may have switched this off for the QC (B-068).
+    final access = ProviderScope.containerOf(context).read(moduleAccessProvider);
+    final needed = item.status == 'assessment' ? 'qc_assessments' : (stage == ClassStage.done ? null : 'qc_daily_reports');
+    if (needed != null && !access.on(needed)) {
+      showMessage(ScaffoldMessenger.of(context), moduleOffMessage);
+      return;
+    }
     if (item.status == 'assessment') {
       AssessmentScreen.open(context, item);
     } else if (stage == ClassStage.done) {
@@ -396,7 +405,13 @@ class _ClassCard extends ConsumerWidget {
                       onPressed: () => _report(context),
                       icon: const Icon(Icons.edit_note),
                     ),
-                  IconButton(visualDensity: VisualDensity.compact, tooltip: 'Message family', onPressed: () => _message(context, ref), icon: const Icon(Icons.chat_bubble_outline)),
+                  if (ref.watch(moduleAccessProvider).on('qc_messages'))
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Message family',
+                      onPressed: () => _message(context, ref),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                    ),
                 ]),
               ]),
             ),

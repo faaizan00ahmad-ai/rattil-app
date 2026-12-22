@@ -577,7 +577,7 @@ Acceptance:
 - [x] Flutter test: Admin switches → QC Start sheet shows only Meet / only in-app / both; learner Join opens Meet URL vs in-app room accordingly.
 - [x] README and docs/RELEASE.md updated; dist/rattil_database.sql rebuilt; db_checks.sh + CI run the new check.
 
-### B-068 (R1-68) · P1 · L — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
+### B-068 (R1-68) · P1 · L · DONE — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
 Source: owner request, round 1 ("Admin can fully customize every module with toggles for each staff member, learner, teacher or parent; everything customizable through Admin").
 Model:
 - `public.modules` catalogue (key, name, description, roles it applies to, default_on, locked boolean). Locked = safety-critical and cannot be turned off (e.g. sign-in, safeguarding "Report a concern", consent, account deletion/data export, billing records). Seed it.

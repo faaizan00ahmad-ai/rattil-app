@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/domain.dart';
 import '../data/qc_repository.dart';
 import '../data/homework_repository.dart';
+import '../data/modules_repository.dart';
 import '../data/reports_repository.dart';
 import '../features/qc/assessment_screen.dart';
 import '../features/qc/weekly_report_screen.dart';
@@ -29,29 +30,44 @@ class ReportsList extends ConsumerStatefulWidget {
 class _ReportsListState extends ConsumerState<ReportsList> {
   var _kind = _Kind.daily;
 
+  /// The QC sees only the kinds the Admin left on (B-068).
+  bool _on(ModuleAccess access, _Kind k) =>
+      widget.forParent ||
+      access.on(switch (k) { _Kind.daily => 'qc_daily_reports', _Kind.weekly => 'qc_weekly_reports', _Kind.assessment => 'qc_assessments' });
+
   @override
-  Widget build(BuildContext context) => Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
-          child: SegmentedButton<_Kind>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _Kind.daily, label: Text('Daily'), icon: Icon(Icons.today)),
-              ButtonSegment(value: _Kind.weekly, label: Text('Weekly'), icon: Icon(Icons.date_range)),
-              ButtonSegment(value: _Kind.assessment, label: Text('Assessment'), icon: Icon(Icons.assignment_ind_outlined)),
-            ],
-            selected: {_kind},
-            onSelectionChanged: (s) => setState(() => _kind = s.first),
+  Widget build(BuildContext context) {
+    final access = ref.watch(moduleAccessProvider);
+    final kinds = [for (final k in _Kind.values) if (_on(access, k)) k];
+    final kind = kinds.contains(_kind) || kinds.isEmpty ? _kind : kinds.first;
+    return Column(children: [
+        if (kinds.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+            child: SegmentedButton<_Kind>(
+              showSelectedIcon: false,
+              segments: [
+                for (final k in kinds)
+                  switch (k) {
+                    _Kind.daily => const ButtonSegment(value: _Kind.daily, label: Text('Daily'), icon: Icon(Icons.today)),
+                    _Kind.weekly => const ButtonSegment(value: _Kind.weekly, label: Text('Weekly'), icon: Icon(Icons.date_range)),
+                    _Kind.assessment =>
+                      const ButtonSegment(value: _Kind.assessment, label: Text('Assessment'), icon: Icon(Icons.assignment_ind_outlined)),
+                  },
+              ],
+              selected: {kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
           ),
-        ),
         Expanded(
-          child: switch (_kind) {
+          child: switch (kind) {
             _Kind.daily => _DailyList(forParent: widget.forParent),
             _Kind.weekly => widget.forParent ? const _FamilyWeeklyList() : const WeeklyReportsQc(),
             _Kind.assessment => _AssessmentList(forParent: widget.forParent),
           },
         ),
       ]);
+  }
 }
 
 class _DailyList extends ConsumerWidget {

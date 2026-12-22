@@ -144,7 +144,8 @@ begin
   for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
            where s.nspname = 'public' and c.relkind in ('r', 'v', 'm') order by 1 loop
     n := pg_temp.reader_sees(r.relname);
-    if r.relname in ('plans', 'shifts', 'slots', 'slot_options', 'academy_holidays', 'app_settings') then
+    -- modules and the global/role module settings are reference data (B-068).
+    if r.relname in ('plans', 'shifts', 'slots', 'slot_options', 'academy_holidays', 'app_settings', 'modules', 'module_settings') then
       continue;
     elsif r.relname = 'profiles' then
       assert n = 1, 'a reader sees only their own profile';

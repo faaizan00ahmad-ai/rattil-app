@@ -33,11 +33,11 @@ class LearnerHomeScreen extends ConsumerWidget {
           : null,
       exitLabel: 'Parent',
       tabs: const [
-        ShellTab(label: 'Home', icon: Icons.home_outlined, body: LearnerHomeTab()),
-        ShellTab(label: 'Homework', icon: Icons.menu_book_outlined, body: HomeworkList()),
-        ShellTab(label: 'Progress', icon: Icons.insights_outlined, body: LearnerProgressTab()),
-        ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
-        ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen(forLearner: true)),
+        ShellTab(modules: ['learner_home'], label: 'Home', icon: Icons.home_outlined, body: LearnerHomeTab()),
+        ShellTab(modules: ['learner_homework'], label: 'Homework', icon: Icons.menu_book_outlined, body: HomeworkList()),
+        ShellTab(modules: ['learner_progress'], label: 'Progress', icon: Icons.insights_outlined, body: LearnerProgressTab()),
+        ShellTab(modules: ['learner_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
+        ShellTab(modules: ['learner_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen(forLearner: true)),
       ],
     );
   }

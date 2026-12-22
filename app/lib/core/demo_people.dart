@@ -95,6 +95,9 @@ class DemoWorld {
   static String team = 'amina';
   static String family = 'khan';
 
+  /// The signed-in demo person (for the Admin's module switches, B-068).
+  static String? userId;
+
   static bool get isBilal => team == 'bilal';
 
   /// Team Bilal is Ustadh Bilal and QC Usman; Team Amina is Ustadha Amina and QC Sana.
@@ -104,6 +107,7 @@ class DemoWorld {
 
   static void useId(String? userId) {
     final p = userId == null ? null : demoPersonById(userId);
+    DemoWorld.userId = p?.id;
     team = p?.team ?? 'amina';
     family = p?.family ?? (team == 'bilal' ? 'rahman' : 'khan');
   }

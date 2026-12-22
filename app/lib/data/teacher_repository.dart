@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'modules_repository.dart';
 
 /// Someone who tapped Join class for a class.
 class CheckIn {
@@ -77,6 +78,7 @@ class DemoClassCheckInRepository implements ClassCheckInRepository {
 
   @override
   Future<DateTime> accept(String sessionId) async {
+    DemoModuleStore.requireCurrent('teacher_accept');
     if (_role != 'teacher') throw StateError('Only the class\'s Teacher accepts it');
     return _accepted.putIfAbsent(sessionId, () => clock.now().toUtc());
   }

@@ -17,11 +17,11 @@ class TeacherHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => const RoleShell(
         title: 'Teacher',
         tabs: [
-          ShellTab(label: 'Today', icon: Icons.today, body: TeacherTodayScreen()),
-          ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
-          ShellTab(label: 'Students', icon: Icons.groups_outlined, body: StudentsScreen()),
-          ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
-          ShellTab(label: 'Pay', icon: Icons.payments_outlined, body: MyPayScreen()),
+          ShellTab(modules: ['teacher_today'], label: 'Today', icon: Icons.today, body: TeacherTodayScreen()),
+          ShellTab(modules: ['teacher_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
+          ShellTab(modules: ['teacher_students'], label: 'Students', icon: Icons.groups_outlined, body: StudentsScreen()),
+          ShellTab(modules: ['teacher_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
+          ShellTab(modules: ['teacher_pay'], label: 'Pay', icon: Icons.payments_outlined, body: MyPayScreen()),
         ],
       );
 }

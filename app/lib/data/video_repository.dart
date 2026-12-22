@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'modules_repository.dart';
 
 const googleMeet = 'google_meet';
 const inAppVideo = 'livekit';
@@ -31,6 +32,17 @@ class VideoOptions {
     if (defaultProvider != googleMeet && defaultProvider != inAppVideo) return 'Pick Google Meet or in-app video as the default.';
     if (!(defaultProvider == inAppVideo ? inApp : meet)) return 'The default must be one that is switched on.';
     return null;
+  }
+
+  /// Narrowed by the person's (or class's) modules, on top of these global
+  /// switches. If nothing would be left, the global switches stand (a class
+  /// always has a way to run; the server does the same).
+  VideoOptions narrow({required bool meet, required bool inApp}) {
+    final m = meetEnabled && meet;
+    final l = inAppEnabled && inApp;
+    if (!m && !l) return this;
+    final d = (defaultProvider == inAppVideo ? l : m) ? defaultProvider : (m ? googleMeet : inAppVideo);
+    return VideoOptions(meetEnabled: m, inAppEnabled: l, defaultProvider: d);
   }
 
   factory VideoOptions.fromJson(Map<String, dynamic> j) => VideoOptions(
@@ -69,6 +81,9 @@ abstract class VideoRepository {
   /// and pick the default.
   Future<VideoOptions> saveOptions({required bool meet, required bool inApp, required String defaultProvider});
 
+  /// How this class can run, for its family and team (B-068 per-person video).
+  Future<VideoOptions> optionsForClass(String sessionId);
+
   /// Whether the server has the LiveKit settings (never their values). Null
   /// in demo mode, where there is no video server.
   Future<bool?> checkInApp();
@@ -96,6 +111,10 @@ class SupabaseVideoRepository implements VideoRepository {
 
   @override
   Future<VideoOptions> options() async => VideoOptions.fromJson(Map<String, dynamic>.from(await _db.rpc('video_options') as Map));
+
+  @override
+  Future<VideoOptions> optionsForClass(String sessionId) async => VideoOptions.fromJson(
+      Map<String, dynamic>.from(await _db.rpc('class_video_options', params: {'p_session_id': sessionId}) as Map));
 
   @override
   Future<VideoOptions> saveOptions({required bool meet, required bool inApp, required String defaultProvider}) async =>
@@ -126,6 +145,11 @@ class DemoVideoStore {
   static VideoOptions options = const VideoOptions();
 
   static void resetForTests() => options = const VideoOptions();
+
+  /// A demo class's options with the Admin's per-person and per-role video
+  /// choices for its family and team.
+  static VideoOptions forClass(String sessionId) => classVideoOptions(
+      options, DemoModuleStore.book, [for (final p in demoClassPeople(sessionId)) (p.id, p.role.name)]);
 }
 
 class DemoVideoRepository implements VideoRepository {
@@ -137,6 +161,9 @@ class DemoVideoRepository implements VideoRepository {
 
   @override
   Future<VideoOptions> options() async => DemoVideoStore.options;
+
+  @override
+  Future<VideoOptions> optionsForClass(String sessionId) async => DemoVideoStore.forClass(sessionId);
 
   @override
   Future<VideoOptions> saveOptions({required bool meet, required bool inApp, required String defaultProvider}) async {
@@ -154,6 +181,20 @@ final videoRepositoryProvider = Provider<VideoRepository>((ref) {
   return (user?.demo ?? true) ? DemoVideoRepository() : SupabaseVideoRepository();
 });
 
-/// The one place the app reads how classes run (Google Meet, in-app video
-/// or both). When the Modules system (B-068) arrives, this reads it instead.
-final videoOptionsProvider = FutureProvider<VideoOptions>((ref) => ref.watch(videoRepositoryProvider).options());
+/// The Admin's global switches (Settings, "How classes run"; Modules, Video).
+final videoSettingsProvider = FutureProvider<VideoOptions>((ref) => ref.watch(videoRepositoryProvider).options());
+
+/// How classes run for the signed-in person: the global switches narrowed by
+/// their `video_meet` / `video_livekit` modules (B-068).
+final videoOptionsProvider = FutureProvider<VideoOptions>((ref) async {
+  final global = await ref.watch(videoSettingsProvider.future);
+  final m = await ref.watch(myModulesProvider.future);
+  return global.narrow(meet: m.on('video_meet'), inApp: m.on('video_livekit'));
+});
+
+/// How one class can run (its family's and team's video choices). The QC's
+/// Start sheet uses it.
+final classVideoOptionsProvider = FutureProvider.family<VideoOptions, String>((ref, sessionId) {
+  ref.watch(videoSettingsProvider);
+  return ref.watch(videoRepositoryProvider).optionsForClass(sessionId);
+});

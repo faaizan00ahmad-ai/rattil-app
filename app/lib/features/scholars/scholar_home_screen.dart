@@ -21,8 +21,8 @@ class ScholarHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => const RoleShell(
         title: 'Rattil Scholar',
         tabs: [
-          ShellTab(label: 'Questions', icon: Icons.question_answer_outlined, body: ScholarQuestionsTab()),
-          ShellTab(label: 'Calls', icon: Icons.video_call_outlined, body: ScholarCallsTab()),
+          ShellTab(modules: ['scholar_questions'], label: 'Questions', icon: Icons.question_answer_outlined, body: ScholarQuestionsTab()),
+          ShellTab(modules: ['scholar_calls'], label: 'Calls', icon: Icons.video_call_outlined, body: ScholarCallsTab()),
           ShellTab(label: 'Profile', icon: Icons.person_outline, body: ScholarProfileTab()),
         ],
       );

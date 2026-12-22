@@ -2,16 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/session.dart';
+import '../data/modules_repository.dart';
 import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
 import '../features/reader/reader_home_screen.dart';
 import 'notifications_screen.dart';
 
 class ShellTab {
-  const ShellTab({required this.label, required this.icon, required this.body});
+  const ShellTab({required this.label, required this.icon, required this.body, this.modules = const []});
   final String label;
   final IconData icon;
   final Widget body;
+
+  /// The modules (B-068) behind this tab: shown while any of them is on for
+  /// the signed-in person. Empty: always shown.
+  final List<String> modules;
 }
 
 /// Common frame for every role's app: title bar, sign-out, bottom tabs.
@@ -50,6 +55,9 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider);
     final unread = ref.watch(unreadNotificationsProvider);
+    final access = ref.watch(moduleAccessProvider);
+    final tabs = [for (final t in widget.tabs) if (t.modules.isEmpty || access.any(t.modules)) t];
+    final index = tabs.isEmpty ? 0 : _index.clamp(0, tabs.length - 1);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -93,20 +101,33 @@ class _RoleShellState extends ConsumerState<RoleShell> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: const Text('Demo mode: sample data, nothing is saved'),
             ),
-          Expanded(child: widget.tabs[_index].body),
+          Expanded(child: tabs.isEmpty ? const NothingSwitchedOn() : tabs[index].body),
         ],
       ),
-      bottomNavigationBar: widget.tabs.length < 2
+      bottomNavigationBar: tabs.length < 2
           ? null
           : NavigationBar(
-              selectedIndex: _index,
+              selectedIndex: index,
               onDestinationSelected: (i) => setState(() => _index = i),
               destinations: [
-                for (final t in widget.tabs) NavigationDestination(icon: Icon(t.icon), label: t.label),
+                for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.label),
               ],
             ),
     );
   }
+}
+
+/// Shown when the Admin has switched off every tab for this person.
+class NothingSwitchedOn extends StatelessWidget {
+  const NothingSwitchedOn({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Nothing is switched on for your account yet.\nPlease contact the academy.', textAlign: TextAlign.center),
+        ),
+      );
 }
 
 /// Placeholder body for a screen that is planned but not built yet.

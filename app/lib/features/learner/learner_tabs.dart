@@ -11,6 +11,7 @@ import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
 import '../../data/classes_repository.dart';
 import '../../data/homework_repository.dart';
+import '../../data/modules_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../data/teacher_repository.dart';
@@ -52,6 +53,7 @@ class HomeworkDoneButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final check = ref.watch(homeworkChecksProvider).value?[report.sessionId];
+    if (!ref.watch(moduleAccessProvider).on('learner_homework')) return const SizedBox.shrink();
     if (check == null) {
       return FilledButton.tonalIcon(
         onPressed: () => _markHomework(context, ref, report, true),

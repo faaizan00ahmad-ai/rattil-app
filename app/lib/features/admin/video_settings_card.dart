@@ -44,7 +44,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
     setState(() => _saving = true);
     try {
       await ref.read(videoRepositoryProvider).saveOptions(meet: m, inApp: a, defaultProvider: d);
-      ref.invalidate(videoOptionsProvider);
+      ref.invalidate(videoSettingsProvider);
       if (!a) _check = null;
       showMessage(messenger, 'Saved.');
     } catch (e) {
@@ -73,7 +73,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final options = ref.watch(videoOptionsProvider);
+    final options = ref.watch(videoSettingsProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -83,7 +83,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
           error: (e, _) => [
             ListTile(
               title: Text('Could not load: ${_error(e)}'),
-              trailing: TextButton(onPressed: () => ref.invalidate(videoOptionsProvider), child: const Text('Retry')),
+              trailing: TextButton(onPressed: () => ref.invalidate(videoSettingsProvider), child: const Text('Retry')),
             ),
           ],
           data: (o) => [

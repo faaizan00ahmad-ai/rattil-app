@@ -173,6 +173,54 @@ double booking is impossible (exclusion constraint). Demo: scholar
 `scholar@rattil.demo` (Shaykh Hamza) with open times and two answered
 questions. `supabase/tests/scholars_check.sql` checks the rules.
 
+## Modules & permissions
+
+Admin → Settings → **Modules & permissions** switches every part of the app
+on or off: for **everyone**, for a **role** (Parents, Learners, Teachers,
+QCs, Coordinators, Admins, Readers, Scholars) or for **one person** ("Set for
+one person": any staff member, parent, learner or reader). A person's setting
+beats their role's, a role's beats everyone's, and everyone's beats the
+default (on). Each control is Inherit / On / Off; the person screen shows
+each module's value and where it comes from (Set for this person, From role,
+From everyone, Default). Search and the role chips narrow the list.
+
+- **Locked** (lock icon, no switch, always on): sign in; delete account and
+  copy my data; safeguarding and consent; the parent's billing records.
+- **Tabs and buttons**: each role's tabs come from the modules (a hidden tab's
+  buttons go too: Change time, Cancel a class, Raise a complaint, Set up
+  login, Learner view, Accept, Remarks, Message buttons, Meet links, report
+  kinds, "I've done it"). If everything is off the person sees "Nothing is
+  switched on for your account yet".
+- **Older switches are the switch for everyone**: Quran, listening, Adhkar,
+  Tasbeeh (Settings, Read side), Donate (Settings, Donations), Google Meet and
+  In-app video (Settings, How classes run). They keep their rules: reading
+  and listening need the content review; video keeps at least one way on
+  (turning the default off moves the default to the other). Role and person
+  settings then narrow them.
+- **Video per family or team**: set Google Meet or In-app video for one
+  person. For a class, the first person setting among its parent, learner,
+  QC and Teacher decides (so a family's choice beats its team's); without one,
+  every participant's role must allow it. If that leaves no way, the global
+  switches decide. The QC's Start sheet, Join class and the in-app room
+  follow (`class_video_options`, `private.class_provider`).
+- **Scholars**: `ask_scholar`, `book_scholar`, `qa_library`,
+  `scholar_questions`, `scholar_calls` are in the catalogue already, with the
+  role stored as text, so they work once the Scholar role exists.
+- **Server**: `public.modules` (catalogue), `public.module_settings`
+  (choices; RLS, no direct writes; every change in `audit_log`).
+  `admin_set_module(key, scope, role, person_id, enabled)` and
+  `admin_clear_module_override(...)` are for the Admin only (the Coordinator
+  can read: `person_modules`, `module_people`). `my_modules()` gives the
+  signed-in person's map. Triggers refuse with "This feature is turned off for
+  your account" (42501) when the person doing it has the module off: messages,
+  change time, cancel a class, complaints, "I've done it", accept, remarks,
+  daily and weekly reports, assessments, Meet rooms, learner logins,
+  bookmarks, donations, and Meet/in-app per class. The office acting for a
+  family is not blocked by a family module. Push tokens and class reminders
+  are skipped quietly. `supabase/tests/modules_check.sql` checks all of this.
+- **Demo mode**: the same rules in `DemoModuleStore`; the demo repositories
+  refuse the same actions.
+
 ## Who can see what
 
 The database itself enforces the spec's rules, whichever app is used:
@@ -212,7 +260,7 @@ Done:
   - **Timetable** and **Messages** (the learner's own chat with their Teacher and QC).
   - Homework sync: when the learner (or parent, in Learner view) marks homework done (`set_homework_done`), the Teacher and QC are notified, and so is the parent when the learner taps it. The QC's next daily report shows the homework and who marked it, with "Done" picked for "Last homework" (the QC can change it). The family's report shows "Done · marked by ...", and the Teacher's student history shows "homework done ✓".
 - Classes on Google Meet (the default): the QC taps **Start class**, then **Meet app** (the Google Meet app, already signed in to their Google account) or **Chrome in app** (Chrome on top of Rattil), makes a meeting, copies the link and comes back: Rattil pastes it from the clipboard. If one way cannot open on a phone, the next is tried (Meet app → browser app → system default). The class being started is saved on the phone, and so is who is signed in, so if Android closes Rattil while the QC is in Meet, Rattil reopens on that class and pastes the link. (Google does not allow signing in inside an app's own web view, so Meet itself cannot run in a Rattil popup.) Then the QC taps Start class with this link (a Paste button picks the link out of a copied invite, and "Use the last meeting again" reuses a room). The Teacher, learner, parent and Admin then see **Join class**, which opens the meeting in the Google Meet app or Chrome; before the link is there, Join says the class will start soon. Everyone is notified when the class starts. The QC marks attendance by hand.
-- How classes run (Admin → Settings): **Google Meet** and **In-app video** (LiveKit) each have a switch; at least one stays on. With both on, the Admin picks the **default for new classes**, and the QC's Start class sheet offers **Start on Google Meet** (the steps above) or **Start in-app video** (one tap: the class goes live, and the Teacher, learner and parent are told and get Join class). With one on, the sheet shows only that one, and the Meet links button is hidden while Meet is off. Each class remembers how its QC started it, so Join class opens Google Meet for one class and the in-app room for another; a class that was not started, or whose way was switched off, follows the default. In-app: Join opens 10 minutes before the start, or as soon as the QC starts it; attendance is recorded automatically from joins and leaves, and the ten-minute "absent" job only touches in-app classes (Meet classes are marked by the QC). Server: `video_options()`, `admin_set_video_options()` (office only; refuses both off or a switched-off default, and direct writes to the settings are checked too), `start_in_app_class()`, `class_sessions.video_provider`, and `class_join_info` gives each class's provider. The `livekit-token` function refuses a class that is not in-app, and `{"check": true}` (office only) answers `{"configured": true|false}`. Demo mode: the same switches, starting with Google Meet only; the in-app room is a stand-in that lists who joined, has Leave, and records the join as attendance. These switches move into the Modules system (B-068) later; the app reads them through `videoOptionsProvider`.
+- How classes run (Admin → Settings): **Google Meet** and **In-app video** (LiveKit) each have a switch; at least one stays on. With both on, the Admin picks the **default for new classes**, and the QC's Start class sheet offers **Start on Google Meet** (the steps above) or **Start in-app video** (one tap: the class goes live, and the Teacher, learner and parent are told and get Join class). With one on, the sheet shows only that one, and the Meet links button is hidden while Meet is off. Each class remembers how its QC started it, so Join class opens Google Meet for one class and the in-app room for another; a class that was not started, or whose way was switched off, follows the default. In-app: Join opens 10 minutes before the start, or as soon as the QC starts it; attendance is recorded automatically from joins and leaves, and the ten-minute "absent" job only touches in-app classes (Meet classes are marked by the QC). Server: `video_options()`, `admin_set_video_options()` (office only; refuses both off or a switched-off default, and direct writes to the settings are checked too), `start_in_app_class()`, `class_sessions.video_provider`, and `class_join_info` gives each class's provider. The `livekit-token` function refuses a class that is not in-app, and `{"check": true}` (office only) answers `{"configured": true|false}`. Demo mode: the same switches, starting with Google Meet only; the in-app room is a stand-in that lists who joined, has Leave, and records the join as attendance. They are also the Video modules' switch for everyone (see Modules & permissions), where one family or team can be put on the other way; the app reads them through `videoOptionsProvider` (per person) and `classVideoOptionsProvider` (per class).
 - QC workspace:
   - **Meet links** (button on Today): make a **test meeting** any time to check Google Meet works (nothing changes for any class); **save links** made ahead in Meet ("Create a meeting for later") with a name; and attach a saved or pasted link to **upcoming classes** for the next 7 days, one class or all of a learner's classes at once. A link set more than 10 minutes before a class waits: the Teacher and family see Join class from 10 minutes before the start (their usual class reminder still comes 15 minutes before). Start class also offers each saved link. A wrong link can be removed before the class.
   - **Today**: the day's totals (classes, started, reports due, open complaints), an "Up next" card with one big Start class button, and every class with its stage (Upcoming, Start now, Started, Report due, Report sent). From each class: start it on Meet, mark attendance, write the report or assessment, message the family. Back from Chrome, a copied Meet link is filled in automatically.
