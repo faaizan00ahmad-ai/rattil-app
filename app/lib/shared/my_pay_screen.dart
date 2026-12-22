@@ -42,7 +42,7 @@ class MyPayScreen extends ConsumerWidget {
                   child: ListTile(
                     title: Text(DateFormat('MMMM y').format(l.month)),
                     subtitle: Text([
-                      '${l.classesTaken} classes · ${l.absences} absences · ${l.makeups} makeups',
+                      '${plural(l.classesTaken, 'class', 'classes')} · ${plural(l.absences, 'absence')} · ${plural(l.makeups, 'makeup')}',
                       if (l.deductionCents > 0) 'Missed classes −${money(l.deductionCents, payCurrency)}',
                       if (l.adjustmentCents != 0)
                         '${l.adjustmentCents > 0 ? 'Bonus +' : 'Deduction −'}${money(l.adjustmentCents.abs(), payCurrency)}',

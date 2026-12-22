@@ -142,8 +142,13 @@ class RattilTheme {
         selectedColor: ink,
         disabledColor: const Color(0x26FFFFFF),
         checkmarkColor: Colors.white,
-        labelStyle: WidgetStateTextStyle.resolveWith(
-          (s) => TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w500, color: onWhen(s, Colors.white, ink)),
+        secondaryLabelStyle: const TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w500, color: Colors.white),
+        // The chip resolves a state colour, not a state text style: white on
+        // a selected (black) chip, ink otherwise.
+        labelStyle: TextStyle(
+          fontFamily: rattilFont,
+          fontWeight: FontWeight.w500,
+          color: WidgetStateColor.resolveWith((s) => onWhen(s, Colors.white, ink)),
         ),
         side: WidgetStateBorderSide.resolveWith((s) => BorderSide(color: onWhen(s, ink, RattilColors.glassEdge))),
         shape: stadium,
@@ -242,19 +247,19 @@ class RattilTheme {
       ),
       badgeTheme: const BadgeThemeData(backgroundColor: ink, textColor: Colors.white),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xF5F7F5F2),
+        backgroundColor: const Color(0xFFF7F5F2), // solid: no list shows through the text
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         titleTextStyle: text.titleLarge,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xF7F7F5F2),
+        backgroundColor: Color(0xFFF7F5F2),
         surfaceTintColor: Colors.transparent,
         dragHandleColor: Color(0x33000000),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: const Color(0xF7F7F5F2),
+        color: const Color(0xFFF7F5F2),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),

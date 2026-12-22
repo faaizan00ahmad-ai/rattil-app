@@ -4,9 +4,11 @@ import 'demo_attendance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/domain.dart' show lateAfterMinutes;
 import '../core/session.dart';
 import 'billing_repository.dart';
 import 'catalog.dart';
+import 'complaints_repository.dart' show DemoComplaintsRepository;
 
 class StaffMember {
   const StaffMember({
@@ -409,7 +411,7 @@ class DemoAdminRepository implements AdminRepository {
   final _settings = <String, Object>{
     'cancel_notice_hours': 12,
     'grace_days': 5,
-    'late_after_minutes': 15,
+    'late_after_minutes': lateAfterMinutes, // business rules: Late at 10+ minutes
     'makeup_credits_per_month': 2,
     'sibling_discount_pct': 10,
     'payroll_classes_per_month': 220,
@@ -433,7 +435,7 @@ class DemoAdminRepository implements AdminRepository {
         'classes_today': 4,
         'attendance_pct_30d': 92.5,
         'overdue_families': 1,
-        'open_complaints': 1,
+        'open_complaints': DemoComplaintsRepository.openCount,
         // Net of refunds made this month (B-021).
         'revenue_this_month': {
           'GBP': 24400 -

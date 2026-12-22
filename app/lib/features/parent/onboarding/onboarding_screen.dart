@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config.dart';
 import '../../../core/domain.dart';
 import '../../../core/session.dart';
 import '../../../data/catalog.dart';
@@ -11,6 +13,7 @@ import 'learner_draft.dart';
 import 'learner_form_screen.dart';
 import 'onboarding_controller.dart';
 import 'pricing.dart';
+import '../../../shared/async_view.dart';
 
 /// Three steps: family details → learners → review and price.
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -68,7 +71,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('Could not load plans and class times.\n$e', textAlign: TextAlign.center),
+                Text('Could not load plans and class times.\n${friendlyError(e)}', textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 OutlinedButton(onPressed: () => ref.invalidate(catalogProvider), child: const Text('Try again')),
               ]),
@@ -291,6 +294,10 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
           title: const Text('I agree to the terms and privacy policy, and I give consent for my children\'s details to be used for their classes.'),
           subtitle: Text('Privacy policy version ${widget.catalog.policyVersion}. You can withdraw consent later in Account.'),
         ),
+        Wrap(spacing: 4, children: [
+          TextButton(onPressed: () => _readPolicy(context, terms: true), child: const Text('Read the terms')),
+          TextButton(onPressed: () => _readPolicy(context, terms: false), child: const Text('Read the privacy policy')),
+        ]),
         if (state.anyRecording)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -313,4 +320,43 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
       ],
     );
   }
+}
+
+/// The terms or privacy policy before agreeing: the website's full text when
+/// the build has its link, else the key points the app itself enforces.
+Future<void> _readPolicy(BuildContext context, {required bool terms}) async {
+  final url = terms ? AppConfig.termsUrl : AppConfig.privacyUrl;
+  if (url.isNotEmpty && await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) return;
+  if (!context.mounted) return;
+  final points = terms
+      ? const [
+          'Classes are paid monthly in advance and renew on the 1st. You get a reminder 7 days before.',
+          'Cancel a class 12 or more hours ahead for a makeup class (up to 2 a month). Later, it counts as taken.',
+          'If we cancel, or a Teacher or QC is absent, you get a makeup within 7 days or a credit.',
+          'Cancel the subscription in Account at any time; it ends at the end of the paid month.',
+          'UK and Ireland: 14 days to change your mind from sign-up.',
+          'Price changes come with 30 days\' notice and the option to cancel.',
+        ]
+      : const [
+          'We keep only what classes need: your contact details and each learner\'s name, age, level and goals.',
+          'A Teacher and a QC are in every class; the QC sends you a report after each one.',
+          'Classes are recorded only if you add recording and agree; recordings are deleted after 30 days.',
+          'Learners see only their own classes, homework and reports, and message only their Teacher and QC.',
+          'You can withdraw consent, download your data or delete the account in Account.',
+        ];
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
+          Text(terms ? 'Terms: the key points' : 'Privacy: the key points', style: Theme.of(c).textTheme.titleLarge),
+          for (final p in points) Text('• $p'),
+          Text('The full text is on the academy\'s website.', style: Theme.of(c).textTheme.bodySmall),
+        ]),
+      ),
+    ),
+  );
 }

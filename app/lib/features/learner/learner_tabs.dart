@@ -22,7 +22,7 @@ import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/text_dialog.dart';
 
-String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : '$e';
+String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
 /// The course a class or report is for, from its stored or shown name.
 Course? courseOf(String value) {
@@ -255,11 +255,20 @@ class NextClassCard extends ConsumerWidget {
           if (mine != null) Text('You joined at ${DateFormat.jm().format(mine.firstJoinedAt.toLocal())}'),
           if (isToday) ...[
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => joinClass(context, item),
-              icon: const Icon(Icons.video_call),
-              label: const Text('Join class'),
-            ),
+            // The main black button once the class can be joined; before
+            // that a lighter one (tapping it says when the class opens).
+            if (started || (link != null && !link.isMeet && link.canJoin))
+              FilledButton.icon(
+                onPressed: () => joinClass(context, item),
+                icon: const Icon(Icons.video_call),
+                label: const Text('Join class'),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: () => joinClass(context, item),
+                icon: const Icon(Icons.video_call_outlined),
+                label: const Text('Join class'),
+              ),
           ],
         ]),
       ),

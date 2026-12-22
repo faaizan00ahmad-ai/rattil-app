@@ -9,6 +9,7 @@ import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
+import '../../shared/async_view.dart';
 
 /// The QC's weekly reports: one per learner, built from the week's
 /// attendance, lesson logs and ratings, plus a short summary and next
@@ -54,7 +55,7 @@ class _WeeklyReportsQcState extends ConsumerState<WeeklyReportsQc> {
         const SizedBox(height: 8),
         ...learners.when(
           loading: () => [const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
-          error: (e, _) => [Text('Could not load learners: $e')],
+          error: (e, _) => [Text('Could not load learners. ${friendlyError(e)}')],
           data: (list) => list.isEmpty
               ? [const Padding(padding: EdgeInsets.all(24), child: Text('No learners on your team yet.'))]
               : [for (final l in list) _LearnerWeek(studentId: l.studentId, name: l.name, week: _week)],
@@ -76,7 +77,7 @@ class _LearnerWeek extends ConsumerWidget {
     return Card(
       child: w.when(
         loading: () => ListTile(title: Text(name), subtitle: const LinearProgressIndicator()),
-        error: (e, _) => ListTile(title: Text(name), subtitle: Text('Could not load: $e')),
+        error: (e, _) => ListTile(title: Text(name), subtitle: Text('Could not load. ${friendlyError(e)}')),
         data: (r) => ListTile(
           leading: CircleAvatar(child: Text(r.classesHeld == 0 ? '-' : '${r.attendancePct}%', style: const TextStyle(fontSize: 11))),
           title: Text(name),
@@ -165,7 +166,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
     } on StateError catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Could not send: $e');
+      setState(() => _error = 'Could not send. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

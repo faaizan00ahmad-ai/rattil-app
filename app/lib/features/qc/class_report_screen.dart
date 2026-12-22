@@ -11,6 +11,7 @@ import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/report_pdf.dart';
 import 'attendance_sheet.dart';
+import '../../shared/async_view.dart';
 
 const homeworkLabels = {'done': 'Done', 'partly': 'Partly', 'not_done': 'Not done', 'none': 'None set'};
 
@@ -92,7 +93,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     } on StateError catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Could not send: $e');
+      setState(() => _error = 'Could not send. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -137,7 +138,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
       appBar: AppBar(title: Text('Daily report · ${widget.item.studentName}')),
       body: report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load: $e')),
+        error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
         data: (r) {
           _load(r);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [

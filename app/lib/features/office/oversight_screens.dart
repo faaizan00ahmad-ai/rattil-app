@@ -42,7 +42,7 @@ class MonitorChip extends StatelessWidget {
   }
 }
 
-String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : '$e';
+String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
 /// Asks the office for a reminder and sends it to the team's QC.
 Future<void> remindQc(BuildContext context, WidgetRef ref, {required String teamId, required String qcName, String? suggestion}) async {
@@ -101,7 +101,10 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() => _now = clock.now().toUtc());
+      if (!mounted) return;
+      setState(() => _now = clock.now().toUtc());
+      // Fetch again too, so a class a QC just started shows as live.
+      ref.invalidate(monitorProvider(_day));
     });
   }
 
@@ -154,14 +157,19 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
                 final _ = await ref.refresh(monitorProvider(_day).future);
               },
               child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 24), children: [
-                Wrap(spacing: 8, runSpacing: 8, children: [
+                // Four tiles in one row on any phone.
+                Row(children: [
                   _Count('Classes', all.length),
+                  const SizedBox(width: 8),
                   _Count('Live', count[MonitorStage.live] ?? 0, color: RattilColors.good),
-                  _Count('Need attention', attention, color: attention > 0 ? Theme.of(context).colorScheme.error : null),
+                  const SizedBox(width: 8),
+                  _Count('To check', attention, color: attention > 0 ? Theme.of(context).colorScheme.error : null),
+                  const SizedBox(width: 8),
                   _Count('Done', count[MonitorStage.done] ?? 0),
                 ]),
                 const SizedBox(height: 10),
                 SegmentedButton<bool>(
+                  showSelectedIcon: false,
                   segments: [
                     ButtonSegment(value: false, label: Text('All (${all.length})')),
                     ButtonSegment(value: true, label: Text('Needs attention ($attention)')),
@@ -193,8 +201,7 @@ class _Count extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 100,
+  Widget build(BuildContext context) => Expanded(
         child: Card(
           margin: EdgeInsets.zero,
           child: Padding(
@@ -338,6 +345,7 @@ class _QcScorecardScreenState extends ConsumerState<QcScorecardScreen> {
     final value = ref.watch(scorecardProvider(range));
     return ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: [
       SegmentedButton<ScorePeriod>(
+        showSelectedIcon: false,
         segments: const [
           ButtonSegment(value: ScorePeriod.thisWeek, label: Text('This week')),
           ButtonSegment(value: ScorePeriod.lastWeek, label: Text('Last week')),
@@ -400,7 +408,7 @@ class QcScoreCard extends ConsumerWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(s.qcName ?? 'No QC assigned', style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text('${s.teamName} · ${s.learners} learners · ${s.classes} classes', style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('${s.teamName} · ${plural(s.learners, 'learner')} · ${plural(s.classes, 'class', 'classes')}', style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ]),
               ),
               const Icon(Icons.chevron_right),
@@ -412,11 +420,11 @@ class QcScoreCard extends ConsumerWidget {
             if (s.issues > 0) ...[
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 6, children: [
-                if (s.startedLate > 0) _Issue('${s.startedLate} late starts'),
+                if (s.startedLate > 0) _Issue(plural(s.startedLate, 'late start')),
                 if (s.notStarted > 0) _Issue('${s.notStarted} not started'),
-                if (s.reportsOverdue > 0) _Issue('${s.reportsOverdue} reports overdue'),
-                if (s.assessmentsPending > 0) _Issue('${s.assessmentsPending} assessments pending'),
-                if (s.complaintsOverdue > 0) _Issue('${s.complaintsOverdue} complaints overdue'),
+                if (s.reportsOverdue > 0) _Issue('${plural(s.reportsOverdue, 'report')} overdue'),
+                if (s.assessmentsPending > 0) _Issue('${plural(s.assessmentsPending, 'assessment')} pending'),
+                if (s.complaintsOverdue > 0) _Issue('${plural(s.complaintsOverdue, 'complaint')} overdue'),
               ]),
             ],
           ]),
@@ -503,7 +511,7 @@ class QcDetailScreen extends ConsumerWidget {
             _Row('Reports sent', '${s.reportsSent} (${s.reportsOnTime} on time)'),
             _Row('Reports overdue', '${s.reportsOverdue}', warn: s.reportsOverdue > 0),
             _Row('Assessments pending', '${s.assessmentsPending}', warn: s.assessmentsPending > 0),
-            _Row('Weekly reports sent', '${s.weeklySent} for ${s.learners} learners'),
+            _Row('Weekly reports sent', '${s.weeklySent} for ${plural(s.learners, 'learner')}'),
             _Row('Open complaints', '${s.complaintsOpen}${s.complaintsOverdue > 0 ? ' (${s.complaintsOverdue} overdue)' : ''}',
                 warn: s.complaintsOverdue > 0),
             _Row('Attendance sheet, ${DateFormat('MMMM').format(month)}',

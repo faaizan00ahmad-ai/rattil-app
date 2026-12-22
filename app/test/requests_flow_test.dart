@@ -37,11 +37,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Same teacher and QC').first);
     await tester.pumpAndSettle();
+    // A change is limited, so the parent confirms it first.
+    expect(find.textContaining('1 change left after this'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Change time'));
+    await tester.pumpAndSettle();
     expect(find.text('Change time (1 left)'), findsOneWidget);
 
     await tester.tap(find.text('Cancel a class').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byType(ListTile)).first);
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byType(ListTile)).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancel class'));
     await tester.pumpAndSettle();
     expect(find.textContaining('makeup class'), findsOneWidget);
 

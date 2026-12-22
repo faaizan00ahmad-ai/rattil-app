@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/domain.dart';
 import '../../data/catalog.dart';
 import 'allotment_repository.dart';
+import '../../data/admin_repository.dart' show dashboardProvider, teamsProvider;
+import '../../shared/async_view.dart';
 
 /// Learners waiting for a team. Tap one to pick a time and a team.
 class AllotmentQueueScreen extends ConsumerWidget {
@@ -20,7 +22,7 @@ class AllotmentQueueScreen extends ConsumerWidget {
       onRefresh: () => ref.refresh(allotmentQueueProvider.future),
       child: queue.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load the queue: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load the queue. ${friendlyError(e)}'))]),
         data: (items) => items.isEmpty
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('Nobody is waiting. Every learner has a team.'))])
             : ListView.separated(
@@ -101,6 +103,9 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
     try {
       final n = await ref.read(allotmentRepositoryProvider).confirm(widget.item.enrollmentId, team.teamId, _slotId!);
       ref.invalidate(allotmentQueueProvider);
+      // Waiting-for-a-team counts and team sizes change too.
+      ref.invalidate(dashboardProvider);
+      ref.invalidate(teamsProvider);
       navigator.pop();
       messenger.showSnackBar(SnackBar(
           content: Text(widget.item.paid
@@ -110,7 +115,7 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Could not confirm: $e');
+      setState(() => _error = 'Could not confirm. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

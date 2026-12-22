@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../data/class_item.dart';
 import '../../data/video_repository.dart';
 import 'class_room_screen.dart';
+import '../../shared/async_view.dart';
 
 /// A connected LiveKit class room. Attendance is recorded by the server from
 /// LiveKit's join and leave events, so nothing is sent from here.
@@ -51,7 +52,7 @@ class _LiveRoomState extends State<LiveRoom> {
         await _room.localParticipant?.setMicrophoneEnabled(true);
       }
     } catch (e) {
-      _error = e is StateError ? e.message : 'Could not connect: $e';
+      _error = e is StateError ? e.message : 'Could not connect. ${friendlyError(e)}';
     } finally {
       if (mounted) setState(() => _connecting = false);
     }

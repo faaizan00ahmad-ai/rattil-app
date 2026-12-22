@@ -47,7 +47,7 @@ class SlotsScreen extends ConsumerWidget {
               child: ListTile(
                 title: Text(t.name),
                 subtitle: Text('${t.teacherName} · ${t.qcName} · ${t.teacherGender == 'female' ? 'female' : 'male'} teacher'),
-                trailing: Text('${t.learners} learners'),
+                trailing: Text(plural(t.learners, 'learner')),
               ),
             ),
         ]),

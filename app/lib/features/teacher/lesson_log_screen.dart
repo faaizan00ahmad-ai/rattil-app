@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/class_item.dart';
 import '../../data/reports_repository.dart';
+import '../../shared/async_view.dart';
 
 /// The Teacher's remarks on a class: what was taught, mistakes, homework
 /// and a note. The QC uses them for the daily report, and the family sees the
@@ -71,10 +72,11 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
           );
       ref.invalidate(reportProvider(widget.item.id));
       ref.invalidate(studentProgressProvider);
+      ref.invalidate(recentReportsProvider); // Students tab: last lesson and homework
       navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text('Remarks saved for ${widget.item.studentName}')));
     } catch (e) {
-      setState(() => _error = 'Could not save: $e');
+      setState(() => _error = 'Could not save. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -98,7 +100,7 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
       appBar: AppBar(title: Text('Class remarks · ${widget.item.studentName}')),
       body: report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load: $e')),
+        error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
         data: (r) {
           _fill(r);
           return ListView(

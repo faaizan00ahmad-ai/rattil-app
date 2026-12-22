@@ -53,3 +53,9 @@ String courseLabel(String value) {
 
 /// One parent account holds up to this many learners (server: max_learners_per_family).
 const maxLearnersPerFamily = 5;
+
+/// Attendance rules (docs/03): Late when someone joins 10 or more minutes
+/// after the start; Absent when they have not joined 20 minutes in. The
+/// Admin can change the server's values in Settings.
+const lateAfterMinutes = 10;
+const absentAfterMinutes = 20;

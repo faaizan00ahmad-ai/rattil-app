@@ -360,7 +360,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                             child: FilledButton.tonalIcon(
                               onPressed: () => _openMeet(app: true),
                               icon: const Icon(Icons.video_call_outlined),
-                              label: const Text('Meet app', maxLines: 1),
+                              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Meet app', maxLines: 1)),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -368,7 +368,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                             child: OutlinedButton.icon(
                               onPressed: () => _openMeet(app: false),
                               icon: const Icon(Icons.open_in_browser),
-                              label: const Text('Chrome in app', maxLines: 1),
+                              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Chrome in app', maxLines: 1)),
                             ),
                           ),
                         ],

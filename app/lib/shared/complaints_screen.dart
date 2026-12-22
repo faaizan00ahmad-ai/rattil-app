@@ -10,6 +10,8 @@ import '../core/roles.dart';
 import '../core/session.dart';
 import '../data/complaints_repository.dart';
 import 'text_dialog.dart';
+import 'async_view.dart';
+import '../data/admin_repository.dart' show dashboardProvider;
 
 /// Complaints, handled in three levels:
 ///   1. the team's QC acknowledges, replies and resolves;
@@ -84,7 +86,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
           onRefresh: () => ref.refresh(complaintsProvider.future),
           child: all.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
+            error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
             data: (items) {
               final shown = items.where((c) => switch (_box) {
                     _Box.mine => c.canAct(role),
@@ -173,6 +175,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
     try {
       await ref.read(complaintsRepositoryProvider).act(complaintId, action, note: note, priority: priority);
       ref.invalidate(complaintsProvider);
+      ref.invalidate(dashboardProvider); // the Admin's open complaints
       ref.invalidate(complaintEventsProvider(complaintId));
       showMessage(messenger, switch (action) {
         'acknowledge' => 'Acknowledged. The family is told.',
@@ -188,7 +191,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
     } on StateError catch (e) {
       showMessage(messenger, e.message);
     } catch (e) {
-      showMessage(messenger, 'Could not update: $e');
+      showMessage(messenger, 'Could not update. ${friendlyError(e)}');
     }
   }
 
@@ -201,6 +204,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
     try {
       await ref.read(complaintsRepositoryProvider).reopen(complaintId, reason);
       ref.invalidate(complaintsProvider);
+      ref.invalidate(dashboardProvider); // the Admin's open complaints
       ref.invalidate(complaintEventsProvider(complaintId));
       showMessage(messenger, 'Reopened. Our senior team will reply.');
     } on PostgrestException catch (e) {
@@ -251,7 +255,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
         const SizedBox(height: 6),
         ...events.when(
           loading: () => [const LinearProgressIndicator()],
-          error: (e, _) => [Text('Could not load: $e')],
+          error: (e, _) => [Text('Could not load. ${friendlyError(e)}')],
           data: (list) => [
             for (final e in list)
               ListTile(
@@ -328,13 +332,14 @@ Future<void> raiseComplaint(BuildContext context, WidgetRef ref, String studentI
   try {
     await ref.read(complaintsRepositoryProvider).raise(studentId, details, category);
     ref.invalidate(complaintsProvider);
+    ref.invalidate(dashboardProvider);
     showMessage(messenger, category == 'qc'
         ? 'Complaint sent to a Coordinator. You will get a reply within 48 hours.'
         : 'Complaint sent. The QC will reply within 48 hours.');
   } on PostgrestException catch (e) {
     showMessage(messenger, e.message);
   } catch (e) {
-    showMessage(messenger, 'Could not send: $e');
+    showMessage(messenger, 'Could not send. ${friendlyError(e)}');
   }
 }
 

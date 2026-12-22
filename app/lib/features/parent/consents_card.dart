@@ -7,6 +7,7 @@ import '../../data/account_repository.dart';
 import '../../data/billing_repository.dart';
 import '../../data/consents_repository.dart';
 import '../../shared/text_dialog.dart';
+import '../../shared/async_view.dart';
 
 /// The consents the parent gave at sign-up, with the policy version and the
 /// date, and a way to withdraw each one (B-010).
@@ -29,7 +30,7 @@ class ConsentsCard extends ConsumerWidget {
           const SizedBox(height: 4),
           ...consents.when(
             loading: () => [const LinearProgressIndicator()],
-            error: (e, _) => [Text('Could not load consents: $e')],
+            error: (e, _) => [Text('Could not load consents. ${friendlyError(e)}')],
             data: (items) => [
               if (items.isEmpty) const Text('No consents recorded yet.'),
               for (final c in items)

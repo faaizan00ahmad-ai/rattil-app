@@ -1,5 +1,6 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/sample_data.dart';
@@ -66,7 +67,9 @@ class DemoNotificationsRepository implements NotificationsRepository {
   /// [userId] sees the notices sent to them; [classNotices] adds the sample
   /// class, report and billing notices (not for readers and scholars, who
   /// have no classes).
-  DemoNotificationsRepository({this.userId, bool classNotices = true}) {
+  /// [role] picks the sample notices that person would get: a family's
+  /// payment and report notices never go to staff or to the child.
+  DemoNotificationsRepository({this.userId, bool classNotices = true, AppRole role = AppRole.parent}) {
     final now = clock.now();
     if (!classNotices) {
       _items = [];
@@ -75,14 +78,43 @@ class DemoNotificationsRepository implements NotificationsRepository {
     final names = SampleData.learnerNames;
     final soon = names.length > 1 ? names[1] : names.first;
     final first = names.first;
-    _items = [
-      AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at ${_hm(now.add(const Duration(minutes: 15)))}',
-          body: '$soon\'s class starts in 15 minutes.', createdAt: now.subtract(const Duration(minutes: 1)), read: false),
-      AppNotification(id: 'n2', kind: 'report', title: 'Daily report for $first',
-          body: 'Surah Al-Mulk, ayah 1 to 10. Read the report in the Reports tab.', createdAt: now.subtract(const Duration(hours: 20)), read: false),
-      AppNotification(id: 'n3', kind: 'billing', title: 'Payment received',
-          body: 'Thank you. Classes continue as normal.', createdAt: now.subtract(const Duration(days: 3)), read: true),
-    ];
+    final at = _hm(now.add(const Duration(minutes: 15)));
+    final minuteAgo = now.subtract(const Duration(minutes: 1));
+    final yesterday = now.subtract(const Duration(hours: 20));
+    _items = switch (role) {
+      AppRole.learner => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: 'Your class starts in 15 minutes.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'report', title: 'Your daily report',
+              body: 'Surah Al-Mulk, ayah 1 to 10. See it in Progress.', createdAt: yesterday, read: false),
+        ],
+      AppRole.teacher => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: '$soon\'s class starts in 15 minutes. Accept it on Today.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'class_reminder', title: 'Remarks to write',
+              body: 'Write your remarks for $first\'s last class.', createdAt: yesterday, read: false),
+        ],
+      AppRole.qc => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: 'Start $soon\'s class on Today.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'report', title: 'Report due for $first',
+              body: 'Send the daily report within 12 hours of the class.', createdAt: yesterday, read: false),
+        ],
+      AppRole.coordinator || AppRole.admin => [
+          AppNotification(id: 'n1', kind: 'complaint', title: 'Complaint escalated',
+              body: 'A complaint about $soon\'s classes needs you.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'class_reminder', title: 'Class started late',
+              body: '$first\'s class started late today.', createdAt: yesterday, read: false),
+        ],
+      _ => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: '$soon\'s class starts in 15 minutes.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'report', title: 'Daily report for $first',
+              body: 'Surah Al-Mulk, ayah 1 to 10. Read the report in the Reports tab.', createdAt: yesterday, read: false),
+          AppNotification(id: 'n3', kind: 'billing', title: 'Payment received',
+              body: 'Thank you. Classes continue as normal.', createdAt: now.subtract(const Duration(days: 3)), read: true),
+        ],
+    };
   }
   late List<AppNotification> _items;
   final String? userId;
@@ -108,7 +140,7 @@ class DemoNotificationsRepository implements NotificationsRepository {
   static void addForEveryone({required String kind, required String title, required String body}) => _sent.insert(
       0, AppNotification(id: 'sent-${_sent.length}', kind: kind, title: title, body: body, createdAt: clock.now(), read: false));
 
-  static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  static String _hm(DateTime t) => DateFormat.jm().format(t);
 
   @override
   Future<List<AppNotification>> recent() async => [
@@ -134,7 +166,7 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) 
   final user = ref.watch(sessionProvider);
   if (user?.demo ?? true) {
     final classes = user == null || (user.role != AppRole.reader && user.role != AppRole.scholar);
-    return DemoNotificationsRepository(userId: user?.id, classNotices: classes);
+    return DemoNotificationsRepository(userId: user?.id, classNotices: classes, role: user?.role ?? AppRole.parent);
   }
   return SupabaseNotificationsRepository();
 });
