@@ -1,0 +1,1186 @@
+# Rattil UX build backlog (from the four UX reviews)
+
+Prepared by the project manager on 22 Dec 2026. Inputs: UX review 1 Families (Parent and Learner), review 2 Teaching (Teacher and QC), review 3 Office (Coordinator and Admin), review 4 Public (Reader, Explore, Scholar). Context: `docs/team/backlog.md` (B-001 to B-098), `docs/team/CHARTER.md`, `docs/03-business-rules-and-compliance.md`.
+
+Owner questions are in `owner_questions.md` (Q-01 to Q-42). This file does not change `docs/team/backlog.md`; the lead copies these items in when the owner accepts them.
+
+## How to read this
+
+- **Ids.** New items are B-099 to B-245 (the old backlog ends at B-098). Where a finding is already an old item, the old id is kept and listed under "Existing items these reviews touch" instead of making a duplicate.
+- **Source.** R1 = review 1 Families, R2 = review 2 Teaching, R3 = review 3 Office, R4 = review 4 Public, then the section (R1 uses section numbers, R2 the finding ids such as X1 or DR1, R3 the page name, R4 the section letters).
+- **Priority.** The highest that any report gave. P0 broken, P1 business-critical, P2 important, P3 nice.
+- **Size.** S is half a day or less, M about a day. The only L is blocked and will be split once the owner decides.
+- **Status.** `todo`; `in progress (screen auditor)` or `in progress (companion dev)` for work already started; `blocked: Q-x` when an owner decision comes first.
+- **Proof.** Unless an item says otherwise, every item is tested in demo mode (no Supabase config, the demo people in `lib/core/demo_people.dart`) at 390 x 844 and 360 x 740 with no overflow, `flutter analyze && flutter test` stays green, and items that touch the database also pass `docs/team/db_checks.sh` (ends with `DB CHECKS OK`).
+- **Paths** are under `app/lib/` unless they start with `supabase/`.
+
+## Totals
+
+| Priority | New items | In progress (screen auditor) | In progress (companion dev) | Blocked on the owner | Open, no decision needed |
+|---|---|---|---|---|---|
+| P0 | 2 | 1 | 0 | 0 | 1 |
+| P1 | 40 | 9 | 5 | 1 | 25 |
+| P2 | 93 | 1 | 3 | 14 | 75 |
+| P3 | 12 | 0 | 0 | 5 | 7 |
+| **Total** | **147** (B-099 to B-245) | **11** | **8** | **20** | **108** |
+
+Existing items changed by these reviews: B-038 and B-051 raised from P2 to P1, B-086 raised from P2 to P1 (B-051 is in progress with the screen auditor, so the screen auditor has 12 items in all). Sizes of the new items: 90 S, 56 M, 1 L (blocked, split once decided).
+
+## Build batches
+
+Dev A and Dev B are the two developers who are now on the screen auditor and companion dev work; each finishes the in-progress items first. Estimates count S as half a day and M as one day.
+
+### Batch 1: P0 and P1 that need no decision (about 23 dev-days, about 11 to 12 each)
+
+**Dev A: class flow, night shift, time zones, live data.** Main files: `data/classes_repository.dart`, `data/class_item.dart`, `core/clock.dart`, `features/teacher/teacher_today_screen.dart`, `features/teacher/lesson_log_screen.dart`, `data/teacher_repository.dart`, `features/qc/qc_today_screen.dart`, `features/qc/start_class_sheet.dart`, `features/qc/class_report_screen.dart`, `features/qc/meeting_links_screen.dart`, `data/class_link_repository.dart`, `shared/chat_screens.dart` (header), a new live-data provider, `features/office/oversight_screens.dart` (time and live parts only).
+
+| Order | Id | Title | Pri | Size |
+|---|---|---|---|---|
+| 1 | B-122 | Teacher and QC "Today" is tonight's shift, with "Still to do" | P0 | M |
+| 2 | B-124 | Staff see the family's local time | P1 | M |
+| 3 | B-130 | Joining a class accepts it | P1 | S |
+| 4 | B-132 | QC card shows the Teacher's and learner's status | P1 | S |
+| 5 | B-038 | Teacher not joined: Start class warning and Coordinator alert (existing, now P1) | P1 | S |
+| 6 | B-172 | Rename the two "late" settings (labels only; B-133 reads the same key) | P1 | S |
+| 7 | B-133 | Late start state and Coordinator alert | P1 | M |
+| 8 | B-131 | A waiting Teacher can remind the QC; the class opens when it starts | P1 | M |
+| 9 | B-134 | Daily report only after the class, with remarks and ratings checked | P1 | M |
+| 10 | B-135 | Remarks start from "Last time" | P1 | M |
+| 11 | B-138 | Start with the Team room | P1 | M |
+| 12 | B-156 | Office screens update by themselves (builds the live layer B-157 reuses) | P1 | M |
+| 13 | B-125 | Office times show the family time and Pakistan time (uses B-124's helper) | P1 | M |
+
+About 11 days.
+
+**Dev B: accounts, office tools, payroll, scholars, donations, demo.** Main files: `features/auth/*`, `core/router.dart`, `core/session.dart`, `features/reader/enroll_screen.dart`, `features/parent/onboarding/onboarding_controller.dart`, `features/admin/admin_screens.dart`, `data/admin_repository.dart`, `data/oversight_repository.dart`, `features/coordinator/allotment_screen.dart`, `features/coordinator/requests_screen.dart`, `features/coordinator/slots_overdue_screens.dart`, `features/scholars/*`, `data/scholars_repository.dart`, `features/donations/*`, `data/donations_repository.dart`, `data/sample_data.dart`, `core/demo_people.dart`, new files in `supabase/migrations` and `supabase/functions`.
+
+| Order | Id | Title | Pri | Size |
+|---|---|---|---|---|
+| 1 | B-241 | Demo: a new family sees its own "waiting for a team" state | P1 | S |
+| 2 | B-114 | Forgot password for parents and readers | P1 | M |
+| 3 | B-118 | Enrol keeps the reader's tabs until onboarding is finished | P1 | M |
+| 4 | B-161 | Attendance-sheets card lists every team | P1 | S |
+| 5 | B-162 | Pay lines count the same classes as the attendance sheet | P1 | M |
+| 6 | B-163 | QC scores agree with their class lists | P1 | M |
+| 7 | B-170 | Settings split into groups (after the screen auditor's B-171 confirmations land in the same file) | P1 | M |
+| 8 | B-174 | Allot sheet shows payment trouble | P1 | S |
+| 9 | B-176 | Team editor offers only free staff and shows gender | P1 | S |
+| 10 | B-173 | Coordinator books makeups from the team's free slots | P1 | M |
+| 11 | B-233 | Full-screen answer composer for scholars | P1 | M |
+| 12 | B-234 | Scholar "About me" and call length are separate | P1 | S |
+| 13 | B-235 | A call with no Meet link is flagged | P1 | M |
+| 14 | B-086 | A donor can stop a monthly gift (existing, now P1) | P1 | M |
+| 15 | B-120 | Staff person page (needs B-030 from the R3 plan; if B-030 is not done, move to Batch 2) | P1 | M |
+
+About 12.5 days. B-023 (Add a learner) stays in the R3 plan where it already sits.
+
+Overlap to watch: `features/admin/admin_screens.dart` is touched by the screen auditor (B-100, B-171), Dev B (B-170, B-176, B-120) and Dev A (B-172 labels). Order: B-171 and B-100 first, then B-172 (small), then B-170 splits the file. `features/office/oversight_screens.dart`: Dev A only in Batch 1.
+
+### Batch 2: unblocked P1 items, then P2 items with the most value (about 36 dev-days, about 18 each)
+
+Blocked items join this batch as soon as their question is answered: B-148 (Q-25) and B-165 (Q-17) go to Dev A; B-115 (Q-28), B-195 (Q-33), B-203 (Q-30) go to Dev B.
+
+**Dev A: design system and staff screens.** Main files: `core/theme.dart`, `shared/role_shell.dart`, `shared/async_view.dart`, new `core/formats.dart`, `features/qc/qc_home_screen.dart`, `features/admin/admin_home_screen.dart` (tabs only), `shared/timetable_list.dart`, `shared/report_pdf.dart`, `shared/notice_pdf.dart`, `features/teacher/*`, `features/qc/*`.
+
+B-109 (first, so everyone uses the new formatter), B-108, B-101, B-102, B-103, B-104, B-105, B-107, B-113, B-123, B-157, B-136, B-137, B-139, B-143, B-144, B-145, B-146, B-152, B-158. About 16.5 days, plus B-148 and B-165 when unblocked.
+
+**Dev B: family, office, public and scholars.** Main files: `features/parent/account_screen.dart`, `shared/today_classes_list.dart`, `shared/reports_list.dart`, `features/learner/learner_tabs.dart`, `features/parent/onboarding/*`, `features/coordinator/*`, `features/office/oversight_screens.dart`, `shared/complaints_screen.dart`, `shared/my_pay_screen.dart`, `features/admin/*` (not `admin_home_screen.dart`), `features/reader/*`, `features/companion/prayer_screen.dart`, `features/scholars/*`, `data/sample_data.dart`.
+
+B-111, B-119, B-126, B-149, B-159, B-160, B-166, B-168, B-175, B-177, B-179, B-180, B-181, B-189, B-191, B-193, B-196, B-199, B-217, B-221, B-223, B-231, B-236, B-238, B-242, B-243. About 19.5 days, plus B-115, B-195, B-203 when unblocked.
+
+Overlap to watch: B-105 (Dev A, profile menu in `shared/role_shell.dart`) links to B-193 and B-221 (Dev B, the Account pages); Dev B keeps the old Account entry points until B-105 lands. B-104 (Dev A) touches `features/admin/admin_home_screen.dart` and `features/qc/qc_home_screen.dart`; Dev B does not edit those two files in this batch. B-143 (Dev A) and B-144 both live in `shared/timetable_list.dart`, so both stay with Dev A.
+
+### Batch 3: P2 polish and P3 (about 21 dev-days, about 10 to 11 each)
+
+**Dev A: staff, family and sign-in polish.** B-112, B-116, B-117, B-127, B-140, B-141, B-142, B-147, B-150, B-194, B-197, B-198, B-200, B-201, B-202, B-244. About 8.5 days, plus blocked items once answered: B-106, B-151, B-164, B-167, B-169, B-245.
+
+**Dev B: office and public polish.** B-121, B-178, B-182, B-184, B-185, B-211, B-212, B-214, B-215, B-216, B-218, B-219, B-222, B-225, B-226, B-227, B-228, B-230, B-232, B-237. About 12 days, plus blocked items once answered: B-183, B-186 (split first), B-187, B-213, B-220, B-224, B-229, B-239, B-240.
+
+---
+
+## Existing items these reviews touch
+
+No new id is made for these. The reviews add acceptance criteria or raise the priority.
+
+| Id | Title (old backlog) | What the reviews add | Change |
+|---|---|---|---|
+| B-023 | Add a learner after sign-up | R1 §10 P1: the "Add a learner" button under the learner cards, behind the `parent_add_learner` module, opens the same form and the price review. | Add that criterion. Stays in the R3 plan. |
+| B-025 | Stop classes for one learner at month end | R1 §12 asks "stop one learner" (owner question in R1). docs/03 already covers it via B-025; not a new question. | None. |
+| B-031 | Reason when attendance differs from the join record | R2 A3. | None (already P2, R3 plan). |
+| B-038 | Teacher not joined alerts | R2 Q1, SC2: warn on Start class "Ustadha Amina has not accepted / joined". | **P2 to P1** (R2 gave Q1 P1). Batch 1, Dev A. |
+| B-039 | Makeup credits expire sensibly and parents book them | R1 §11 (credits left shown), R3 Requests (book from free slots). Coordinator booking is the new B-173; the parent side stays B-039. | None. |
+| B-044 | Pause for travel | R1 §12 asks for "pause for holidays". docs/03 rule: pause up to 1 month a year. | None. |
+| B-046 | Allotment queue ageing and Offer another time | R3 Allotment: "Waiting 2 of 7 days", warn at 5, bad at 7, oldest first. | Add that criterion. |
+| B-048 | QC rates the Teacher in the weekly report | R2 RP3. | None. |
+| B-051 | Late means 10 minutes | R2 A1 P1: the attendance sheet suggests Late at 5 minutes; must use 10 (Late) and 20 (Absent) from the Admin setting and show the minutes. | **P2 to P1; in progress (screen auditor).** Criteria below. |
+| B-052 | Daily report overdue after 2 hours | R2 Q8: countdown on cards is B-137. | None. |
+| B-053 | Join class says why it can't open | R1 §5: early-join copy. Done inside B-129. | Close together with B-129. |
+| B-062 | Homework tab shows all homework | R1 §17 wants only this week actionable. B-199 replaces the display; all homework stays reachable under "Earlier". | Superseded by B-199. |
+| B-076 | Basmala display decision | R4 D. The display switch is B-210 (OFF by default); turning it on needs Q-05. | None. |
+| B-083 | Prayer-time notifications | R4 Q asks for prayer reminders: already this item. | None. |
+| B-086 | A donor can stop a monthly gift in the app | R4 J, O P1: the delete dialog says gifts stop but the donor cannot stop one. | **P2 to P1.** Batch 1, Dev B. |
+| B-089 | Demo billing numbers match the server | R3 demo dashboard numbers. B-243 covers the dashboard. | None. |
+
+### B-051 · P1 · S · in progress (screen auditor) — Late after 10 minutes, Absent after 20, shown with the minutes
+- Source: R2 A1 (P1); old B-051, D3. Roles: QC, Teacher (pay), Admin (payroll). Decision: none (docs/03 and D3).
+- Files: `features/qc/attendance_sheet.dart`, `data/qc_repository.dart`, settings read, new migration if the seed still says 15.
+- Acceptance:
+  - [ ] Demo, QC Sana, attendance sheet: Teacher joined 8 minutes after start shows "Joined 2:13 · 8 min after start → Present"; at 11 minutes it suggests Late; with no join by 20 minutes it suggests Absent.
+  - [ ] The values come from the Admin setting (Late 10, Absent 20 by default), not from constants; changing the setting in demo changes the suggestion.
+  - [ ] SQL: `late_after_minutes` is 10 in a fresh database; a check-in at +11 minutes counts as late (old B-051 criterion).
+  - [ ] Widget test covers 8, 11 and 21 minutes.
+
+---
+
+## Theme 1: Shared design system
+
+### B-099 · P0 · S · in progress (screen auditor) — Selected chips are readable
+- Source: R1 §3 Add a learner, §15 Donate (P0); R3 Across, Allotment (P1); R4 A, H, M, N, O (P1). Roles: all. Decision: none.
+- Files: `core/theme.dart`, a widget test.
+- Acceptance:
+  - [ ] A selected ChoiceChip shows a white label on the black pill (contrast at least 4.5:1) on: onboarding class time, Donate amount, Allotment time chips, Modules role filter, Tasbeeh target, Book a call day, Q&A Library topic.
+  - [ ] Unselected chips keep ink text on glass.
+  - [ ] A widget test pumps one selected ChoiceChip and checks its label colour is white.
+
+### B-100 · P1 · M · in progress (screen auditor) — Dialogs and sheets are solid; form fields do not collide
+- Source: R3 Across (dialogs, form fields), Staff (Pay, Invite, Change team), Settings (Plan prices). Roles: Coordinator, Admin; all roles see dialogs. Decision: none.
+- Files: `core/theme.dart` (dialog and bottom sheet themes), `features/admin/admin_screens.dart`, `shared/text_dialog.dart`.
+- Acceptance:
+  - [ ] Every dialog and bottom sheet uses a near-solid surface (white 92 to 96 percent, blur) with a darker scrim; text behind does not show through (check Remind QC, Pay, Invite staff, Change team, Plan prices, Bonus, pay-line sheet).
+  - [ ] Fields in dialogs have a 12 px gap and the label sits above the field; no label touches the field above; "Female teacher extra" is not cut.
+  - [ ] Plan prices opens as a small table: one row per currency, columns "Price" and "Female teacher extra".
+  - [ ] Cards elsewhere keep the clear glass.
+
+### B-101 · P2 · M · todo — One set of status colours
+- Source: R2 X4, TT2, C2, SC3; R3 Across (status pills), Complaints (due time), Payroll (mint warning); R1 §6 (purple Assessment). Roles: all staff, Parent. Decision: none.
+- Files: `core/theme.dart` (status pill styles), `features/teacher/teacher_today_screen.dart`, `shared/timetable_list.dart`, `shared/complaints_screen.dart`, `features/qc/start_class_sheet.dart`, `features/admin/admin_screens.dart`.
+- Acceptance:
+  - [ ] Four pill styles only: neutral (ink on white), warn, bad, good (good only for finished things).
+  - [ ] No mint, purple or blue fills remain: the "classes to accept" banner, the Meet "Admit only" notice, the Assessment chip, course stripes and the payroll "not submitted" note use glass with ink, or the warn style.
+  - [ ] Due chips use one rule everywhere (QC and office complaints, reports): neutral when more than 24 hours away, warn under 24 hours, bad when overdue.
+  - [ ] "With QC" is neutral, not green.
+
+### B-102 · P2 · S · todo — Theme polish: letter spacing, segmented buttons, one page gutter
+- Source: R2 X5, X6; R3 Across (card edges); R1 §3 (segmented ticks). Roles: all. Decision: none.
+- Files: `core/theme.dart`, list padding in shared list widgets.
+- Acceptance:
+  - [ ] bodyLarge, bodyMedium, bodySmall, labelLarge and labelMedium use letter spacing 0.
+  - [ ] Segmented buttons show no tick when selected (black fill only), on Male/Female, "A child", "30 minutes" and every other segmented control.
+  - [ ] Headings and cards line up on a 16 px page gutter on Teacher Today, QC Today, Staff, Teams and Account (cards have 0 horizontal margin inside padded lists).
+
+### B-103 · P2 · S · todo — Contrast and smallest text size
+- Source: R1 §4 (tab labels), §3 (disabled submit); R2 T5 (step row); R4 S (Hijri numbers). Roles: all. Decision: none.
+- Files: `shared/role_shell.dart`, `features/teacher/teacher_today_screen.dart`, `features/companion/hijri_screen.dart`, `core/theme.dart`.
+- Acceptance:
+  - [ ] Unselected tab labels are 12 px in a colour with at least 4.5:1 contrast on the bar.
+  - [ ] Teacher card steps not yet done ("You joined", "Learner joined") use ink2 at 13 px.
+  - [ ] Hijri calendar Gregorian numbers use ink2 at 11 px.
+  - [ ] No text in the app is smaller than 11 px (checked on QC and Admin tab bars after B-104).
+
+### B-104 · P2 · M · todo — Five tabs at most on QC and Admin
+- Source: R2 X12; R3 Across (Admin tabs, P3). Roles: QC, Admin. Decision: none.
+- Files: `features/qc/qc_home_screen.dart`, `features/admin/admin_home_screen.dart`, `shared/role_shell.dart`.
+- Acceptance:
+  - [ ] QC tabs: Today, Timetable, Reports, Team, Inbox; Inbox has two segments, Messages and Complaints, each with its unread count.
+  - [ ] Admin has at most five tabs; Settings opens from the profile menu (B-105).
+  - [ ] Tab labels are at least 11 px at 360 px wide.
+
+### B-105 · P2 · M · todo — App bar with a profile menu; sign out asks first
+- Source: R1 §4; R2 X8, TM4; R3 Across (app bar); R4 A, J, W. Roles: all. Decision: Donate for staff is Q-31 (separate item B-106).
+- Files: `shared/role_shell.dart`, `shared/my_pay_screen.dart` (link only).
+- Acceptance:
+  - [ ] The app bar shows at most the bell, one role shortcut (Quran for families and readers) and a profile button.
+  - [ ] The profile menu shows the person's name and team, and holds My pay (Teacher and QC), Settings (Admin), Learner view (Parent), Donate, Scholars (reader), Sign out.
+  - [ ] Sign out asks "Sign out of Rattil?" with Cancel and Sign out, for every role.
+  - [ ] Staff title reads "Ustadha Amina · Team Amina" (demo).
+
+### B-106 · P3 · S · blocked: Q-31 — Hide Donate for staff roles
+- Source: R2 X9; R4 O, W. Roles: Teacher, QC, Scholar, Coordinator, Admin. Decision: Q-31.
+- Acceptance:
+  - [ ] If the owner says no: Donate is not shown anywhere for staff roles in demo; families and readers still see it.
+
+### B-107 · P2 · S · todo — Friendly error messages everywhere
+- Source: R2 X11. Roles: all. Decision: none.
+- Files: `shared/async_view.dart` and the screens that print `$e`.
+- Acceptance:
+  - [ ] No screen shows a raw exception; a failed load says "Could not load your classes. Check your internet." with Retry (wording per screen).
+  - [ ] A test forces a repository error on Teacher Today and QC Today and finds the friendly text and Retry.
+
+### B-108 · P2 · S · todo — Correct plurals
+- Source: R2 P2; R3 Across. Roles: all. Decision: none.
+- Files: new helper in `core/formats.dart`; every count label.
+- Acceptance:
+  - [ ] "1 absence", "1 makeup", "1 learner", "1 late start", "1 report overdue", "1 complaint overdue"; plural for 0 and 2+.
+  - [ ] Unit test of the helper; grep finds no `'1 ' +` style hand plurals left in the changed screens.
+
+### B-109 · P2 · M · todo — One date and time format
+- Source: R1 §9, §12, §14; R2 X7, N3; R3 Across (formats, pickers), Payroll (no-join flag), Notifications; R4 A, H, W. Roles: all. Decision: Q-16 sets only the staff default (the formatter has one switch), so not blocked.
+- Files: new `core/formats.dart`, notifications, chat, payroll flag, Tasbeeh history, scholar profile, app locale en_GB.
+- Acceptance:
+  - [ ] Times are 12-hour ("9:00 PM") and dates "Tue 22 Dec" everywhere, including notifications, chat, the payroll no-join flag and the scholar profile; lists use "Today", "Yesterday", then "Mon 21 Dec".
+  - [ ] The app locale is en_GB, so any remaining date picker starts on Monday.
+  - [ ] A notification about a class shows the same time as the class card (demo: Yusuf's reminder matches Today).
+  - [ ] One switch for staff 24-hour time exists in code, default off until Q-16 is answered.
+
+### B-110 · P1 · S · in progress (companion dev) — One money format and friendly time zone names
+- Source: R4 A, O, T (money), A (time zone name); R1 §3 (recording price "+5 GBP"). Roles: Parent, Reader, Admin. Decision: none.
+- Acceptance:
+  - [ ] Money shows symbol, thousands separator and no pence for whole amounts: "£1,000", "£12,200", "CA$135", "£305"; pence kept when not whole ("£10.50").
+  - [ ] The recording add-on shows "£5 a month" like other prices.
+  - [ ] Time zones show a short name ("UK time (GMT)", "Ireland time", "New York time (EST)"), never "Coordinated Universal Time" or a raw code.
+  - [ ] Unit tests of both formatters.
+
+### B-111 · P2 · S · todo — Number inputs with units and limits
+- Source: R3 Across (number inputs), Settings (no units; sibling discount 500 percent accepted). Roles: Admin. Decision: none.
+- Files: `features/admin/admin_screens.dart`, `shared/text_dialog.dart`.
+- Acceptance:
+  - [ ] Setting edits and the bonus amount open a one-line field with a number keyboard, the current value filled in, the unit as suffix (hours, minutes, %, currency) and the allowed range under it.
+  - [ ] Percentages outside 0 to 100 and negative minutes are refused with a message; SQL check constraint or RPC refuses them too.
+
+### B-112 · P2 · S · todo — Tappable cards are announced as buttons
+- Source: R3 Across (QC score cards). Roles: all (screen readers). Decision: none.
+- Acceptance:
+  - [ ] QC score cards, dashboard tiles and timetable rows that open something have a button role and a label (a widget test finds them with `find.bySemanticsLabel`).
+
+### B-113 · P2 · S · todo — PDFs work offline and match Style A
+- Source: R1 §8 (fonts downloaded each time, old green); R2 DR5 (Arabic in notes, P3). Roles: Parent, QC. Decision: none.
+- Files: `shared/report_pdf.dart`, `shared/notice_pdf.dart`, `shared/donation_receipt_pdf.dart`, `pubspec.yaml` assets.
+- Acceptance:
+  - [ ] Noto Sans and an Arabic font are bundled and loaded with rootBundle; a PDF made with the network off shows Arabic letters.
+  - [ ] Headings use ink #1D1D1F with a thin grey rule; no green.
+  - [ ] Arabic letters in QC notes show in the Arabic font at about 1.2x in the app report view.
+
+## Theme 2: Auth and accounts
+
+### B-114 · P1 · M · todo — Forgot password for parents and readers
+- Source: R1 §2 (P1); R4 B (P1). Roles: Parent, Reader. Decision: none to build. Live sending at volume needs an email provider (Q-06); the Supabase built-in sender works for testing.
+- Files: `features/auth/login_screen.dart`, a new reset screen, `core/router.dart`.
+- Acceptance:
+  - [ ] "Forgot password?" under the password field on parent and reader sign in; it asks for the email and calls the Supabase reset.
+  - [ ] It always says "If this email has an account, we have sent a link to reset your password." (no account check leak).
+  - [ ] The link opens a "Set a new password" screen (8+ characters, shown twice) that signs the person in.
+  - [ ] Demo mode shows the same message without sending.
+
+### B-115 · P2 · S · blocked: Q-28 — Staff forgot password
+- Source: R2 L1. Roles: Teacher, QC, Coordinator, Admin, Scholar. Decision: Q-28.
+- Acceptance:
+  - [ ] Staff sign in has "Forgot password?": either the reset email (as B-114) or "Ask your Admin to reset it", per Q-28.
+  - [ ] If Admin reset: the person page (B-120) has "Send password reset".
+
+### B-116 · P2 · S · todo — Sign-in form polish
+- Source: R1 §2 (empty fields, eye); R2 L2, L3; R4 B (reader title, eye). Roles: all. Decision: none.
+- Files: `features/auth/login_screen.dart`.
+- Acceptance:
+  - [ ] Empty fields show "Enter your email" / "Enter your password" under each field, not "Wrong email or password".
+  - [ ] Every password field has a show/hide eye.
+  - [ ] Reader sign in is titled "Sign in" with "Your free Quran reading account" under it.
+  - [ ] Staff sign in shows the wordmark and a small "Staff" chip; demo cards line up with the fields.
+
+### B-117 · P2 · S · todo — Sign-up says what happens next and links the terms
+- Source: R1 §2; R4 B. Roles: Parent, Reader. Decision: the age statement waits on Q-34 (not part of this item).
+- Files: `features/auth/signup_screen.dart`, `features/reader/reader_signup_screen.dart`.
+- Acceptance:
+  - [ ] Parent sign up: "Next: tell us about your learners. You pay nothing until your Teacher and QC are ready."
+  - [ ] Reader sign up: "By creating an account you agree to our Terms and Privacy notice" with both links (same targets as B-192).
+
+### B-118 · P1 · M · todo — Enrol keeps the reader's tabs until onboarding is finished
+- Source: R4 I (P1). Roles: Reader, Parent. Decision: none (the role still changes; only when).
+- Files: `features/reader/enroll_screen.dart`, `features/parent/onboarding/onboarding_controller.dart`, `core/session.dart`, server role change RPC.
+- Acceptance:
+  - [ ] Demo reader taps Learn, then Continue: onboarding opens, and step 1 has "Back to reading"; the Quran, Adhkar and Tasbeeh tabs come back after it.
+  - [ ] The role becomes parent only when onboarding is submitted; a reader who stops keeps reading tabs, bookmarks and notes.
+  - [ ] SQL: before submit the profile role is still reader.
+
+### B-119 · P2 · M · todo — "Your details": edit name, email, phone, time zone, password
+- Source: R1 §10 (P3); R4 J (P2). Roles: Parent, Reader. Decision: none.
+- Files: `features/parent/account_screen.dart`, reader account, `data/account_repository.dart`.
+- Acceptance:
+  - [ ] Account has "Your details" with Edit for name, phone, time zone (parent) and name (reader).
+  - [ ] Email change sends a confirmation through Supabase; Change password asks for the new one twice.
+  - [ ] Demo: the edits show at once and survive a restart of the demo session.
+
+### B-120 · P1 · M · todo — Staff person page
+- Source: R3 Staff (P1, staff lifecycle). Roles: Admin. Depends on B-030 (deactivate). Decision: none.
+- Files: `features/admin/admin_screens.dart`, `data/admin_repository.dart`.
+- Acceptance:
+  - [ ] Tapping a staff row opens a page with status (Invited / Active / Ended), role, team, pay, and a link "Modules for this person".
+  - [ ] Actions: Resend invite (Invited only), Change role (confirm), End employment (confirm; calls B-030 so sign-in and data access stop; history stays).
+  - [ ] Demo: ending Ustadh Bilal shows him as Ended and he no longer appears in team pickers.
+
+### B-121 · P2 · S · todo — Staff list rows and the Invite dialog
+- Source: R3 Staff (rows, avatars, Invite button, invite amount). Roles: Admin. Decision: whether Coordinators have pay follows Q-18 (not blocking: pay stays optional for Coordinators until answered).
+- Acceptance:
+  - [ ] Rows have two lines: "Teacher · Team Amina" and "$250 / month"; the missed-class rule moves to the pay sheet.
+  - [ ] Initials skip honorifics (Ustadha Amina shows "A").
+  - [ ] "Invite" sits next to the Staff heading and covers nothing.
+  - [ ] Invite has an empty, required amount for Teacher and QC and a Team field.
+
+## Theme 3: Night shift and time zones
+
+### B-122 · P0 · M · todo — Teacher and QC "Today" is tonight's shift, with "Still to do"
+- Source: R2 X1 (P0). Roles: Teacher, QC. Decision: none (shift times are in docs/03).
+- Files: `data/classes_repository.dart` (`today()`), `features/teacher/teacher_today_screen.dart`, `features/qc/qc_today_screen.dart`, `core/clock.dart`.
+- Acceptance:
+  - [ ] Staff Today covers 12:00 noon Pakistan time to 11:59 the next day, whatever the phone's zone; title "Tonight · Tue 22 → Wed 23 Dec".
+  - [ ] Tests with the clock at 23:50 and 00:30 PKT show the same classes, remarks due, reports due, stats and Up next.
+  - [ ] A "Still to do" group lists any class from the last 24 hours with remarks, attendance or report missing.
+  - [ ] The tests do not depend on the time of day (charter rule).
+
+### B-123 · P2 · S · todo — Timetable keeps the night shift together
+- Source: R2 TT3. Roles: Teacher, QC. Depends on B-122. Decision: none.
+- Acceptance:
+  - [ ] In staff Timetable, classes from 00:00 to the shift end show under the previous evening with "after midnight".
+  - [ ] The week total does not change.
+
+### B-124 · P1 · M · todo — Staff see the family's local time
+- Source: R2 X2 (P1), M2, S1. Roles: Teacher, QC. Decision: none.
+- Files: `data/class_item.dart` (add the learner's home zone), `data/classes_repository.dart`, Teacher and QC Today, Timetable, Students, `shared/chat_screens.dart`.
+- Acceptance:
+  - [ ] Under each class time on Teacher Today, QC Today, Timetable and Students: "2:05 AM · 9:05 PM Toronto" (short place or country name).
+  - [ ] Chat header subtitle: "Family · Aisha · Sana (QC) · 9:14 PM in London".
+  - [ ] A test with a Toronto and a London learner shows both correctly, including in a clock-change week.
+
+### B-125 · P1 · M · todo — Office times show the family time and Pakistan time
+- Source: R3 Across (time zones, P1), Allotment, Requests. Roles: Coordinator, Admin. Uses B-124's helper. Decision: Q-15 sets which time is shown first; until then the device's time first, both always shown. Not blocked.
+- Files: `features/office/oversight_screens.dart`, `features/coordinator/allotment_screen.dart`, `features/coordinator/requests_screen.dart`.
+- Acceptance:
+  - [ ] Class monitor, allotment time chips and makeup booking show "9:00 PM UK · 2:00 AM PKT".
+  - [ ] A setting "Show office times in" (Pakistan / UK / this device) swaps the order.
+
+### B-126 · P2 · S · todo — Onboarding time zone in words, changeable, checked
+- Source: R1 §3. Roles: Parent. Uses B-110. Decision: none.
+- Acceptance:
+  - [ ] Step 1 shows "Your time zone: London (GMT)" with Change, which lists zones for the chosen country.
+  - [ ] Country UK with America/Toronto shows a warning before Next.
+  - [ ] Country is pre-selected from the phone locale (P3 part).
+
+### B-127 · P2 · S · todo — Prayer breaks shown in staff Today
+- Source: R2 T8. Roles: Teacher, QC. Depends on B-043 (prayer blocks). Decision: none (docs/03 prayer breaks).
+- Acceptance:
+  - [ ] A slim row "Fajr break 4:00 to 4:15 AM" appears in Today at the blocked time; same for Isha when inside the shift.
+
+## Theme 4: Class flow (start, join, accept, attendance, reports)
+
+### B-128 · P1 · S · in progress (screen auditor) — Nothing clipped on staff cards and headers
+- Source: R2 X3 (P1), Q3, Q4 (labels), Q6, ML1, T6 (label). Roles: Teacher, QC. Decision: none.
+- Acceptance:
+  - [ ] Teacher status chip sits on its own line with short labels: To accept, Accepted, Waiting for QC, Join now, In class, Remarks due, Done; none cut at 390 or 360 px.
+  - [ ] QC filter is a wrap of chips with counts ("All 3 · To start 2 · Live 0 · Report due 1 · Done 0"); nothing cut at 360 px.
+  - [ ] QC Today date stays on one line; the Meet links button does not squeeze it.
+  - [ ] Meet links buttons read "Chrome", not "Chrome in"; "Edit remarks" is not cut; stat tiles read "Live", "Due", "Complaints" at 360 px.
+
+### B-129 · P1 · M · in progress (screen auditor) — Parent Today shows each class's real status and refreshes itself
+- Source: R1 §5 (P1, P2), sync table. Roles: Parent. Closes B-053's early-join part. Decision: none.
+- Files: `shared/today_classes_list.dart`, `shared/join_class.dart`.
+- Acceptance:
+  - [ ] Each card shows "Live now · Join", "Starts in 8 min" or "Starts at 10:10 PM".
+  - [ ] Join (black) shows only from 10 minutes before the start; earlier, tapping says "Maryam's class starts at 10:10 PM. Join opens 10 minutes before."
+  - [ ] The list rebuilds every minute and on app resume (test with an injected clock).
+  - [ ] Bold name, time on its own line, course as a small chip.
+
+### B-130 · P1 · S · todo — Joining a class accepts it
+- Source: R2 T1 (P1). Roles: Teacher. Decision: the accept deadline is Q-24 (not needed for this item).
+- Files: `features/teacher/teacher_today_screen.dart`, `data/teacher_repository.dart`.
+- Acceptance:
+  - [ ] Join class on an unaccepted class accepts it and joins in one tap.
+  - [ ] The Accept button shows only for classes more than 30 minutes away; nearer classes show Join.
+  - [ ] SQL: after Join, the class has an accepted record for that Teacher.
+
+### B-131 · P1 · M · todo — A waiting Teacher can remind the QC; the class opens when it starts
+- Source: R2 T2 (P1), J1. Roles: Teacher, QC. Decision: none.
+- Acceptance:
+  - [ ] From start time, a class the QC has not started shows "Remind QC"; tapping sends the QC a notice "Ustadha Amina is waiting for Aisha's class" (once per 5 minutes).
+  - [ ] The join dialog reads "Sana hasn't started Aisha's class yet. We'll open it as soon as she does." with "Remind Sana" and "Close".
+  - [ ] While the dialog is open the app checks every 10 seconds and opens the meeting when the QC starts it (demo: start as QC in a second session or via a test hook).
+
+### B-132 · P1 · S · todo — QC card shows the Teacher's and learner's status
+- Source: R2 Q1 (P1), SC2. Roles: QC. Pairs with B-038. Decision: none.
+- Acceptance:
+  - [ ] Each QC Today card shows "Teacher: accepted · joined 2:06" (or "not accepted") and "Learner joined 2:07".
+  - [ ] The Start class sheet shows the same line under its title.
+
+### B-133 · P1 · M · todo — Late start state and Coordinator alert
+- Source: R2 Q2 (P1); R3 Classes monitor (late minutes). Roles: QC, Coordinator. Decision: none; uses the Admin setting "QC started the class late after" (B-172 label), not a new number.
+- Files: `features/qc/qc_today_screen.dart`, `features/office/oversight_screens.dart`, alert job in `supabase/`.
+- Acceptance:
+  - [ ] Past the setting, an unstarted class shows "Late start · 6 min" in the bad style on QC Today and the class monitor.
+  - [ ] At that point the Coordinator gets one notice for that class (SQL check of the job; no duplicate on re-run).
+  - [ ] Demo shows one late class with minutes.
+
+### B-134 · P1 · M · todo — Daily report only after the class, with remarks and ratings checked
+- Source: R2 DR1 (P1), DR2. Roles: QC, Teacher, Parent. Decision: none (docs/03: Teacher logs, QC sends within 2 hours).
+- Files: `features/qc/class_report_screen.dart`, server send RPC.
+- Acceptance:
+  - [ ] Send is disabled until the class end time, with the reason shown.
+  - [ ] If the Teacher has no remarks: "Ustadha Amina has not written remarks." with "Remind Teacher" (sends a notice) and "Send anyway".
+  - [ ] Each of the three ratings needs a score or "Not rated" before Send.
+  - [ ] SQL: the send RPC refuses a report for a class that has not ended.
+
+### B-135 · P1 · M · todo — Remarks start from "Last time"
+- Source: R2 R1 (P1). Roles: Teacher. Decision: none (the course-aware picker is B-151, blocked).
+- Files: `features/teacher/lesson_log_screen.dart`, `data/teacher_repository.dart`.
+- Acceptance:
+  - [ ] The form shows "Last time: Lesson 7, to page 15 · Homework: read page 15 twice" for that learner.
+  - [ ] "From" is prefilled with the last "To".
+  - [ ] Homework chips "Revise this page", "Read twice", "Learn next ayahs" fill the homework field.
+
+### B-136 · P2 · M · todo — Remarks form polish and drafts
+- Source: R2 R2, R3, R4, R6, T6. Roles: Teacher. Decision: none.
+- Acceptance:
+  - [ ] "Write what was taught" shows under the "Lesson or surah" field and the page scrolls to it.
+  - [ ] Labels "From (page or ayah)" and "To (page or ayah)".
+  - [ ] Leaving and coming back keeps a local draft per class.
+  - [ ] Save is pinned above the keyboard; Remarks is offered from the class start, not before.
+
+### B-137 · P2 · M · todo — Daily report drafts, Edit and resend, and the 2-hour countdown
+- Source: R2 DR3, DR4, Q8. Roles: QC, Parent. Related B-052. Decision: none.
+- Acceptance:
+  - [ ] Ratings and notes survive leaving the screen (local draft).
+  - [ ] A sent report has "Edit and resend"; the parent sees the latest and the history keeps both.
+  - [ ] Report-due cards show "Report due · 1 h 20 m left", warn under 30 minutes.
+
+### B-138 · P1 · M · todo — Start with the Team room
+- Source: R2 SC1 (P1), ML2, ML3. Roles: QC. Decision: none.
+- Files: `features/qc/start_class_sheet.dart`, `features/qc/meeting_links_screen.dart`, `data/class_link_repository.dart`.
+- Acceptance:
+  - [ ] When a team room is saved, the first button on Start class is "Start with Team room".
+  - [ ] Once per shift the QC can "Use for all tonight's classes"; all tonight's classes of that team get the link (SQL: rows for each class; B-009 one-family rule still holds).
+  - [ ] Meet links order: Upcoming classes, Saved links, Test meeting (collapsed).
+
+### B-139 · P2 · S · todo — Late learner: ask the join time
+- Source: R2 A2. Roles: QC. Decision: none.
+- Acceptance:
+  - [ ] Choosing Late for a learner asks for the join time (default now) and shows "12 min late".
+
+### B-140 · P2 · S · todo — Learner not joined: message the family
+- Source: R2 T7. Roles: Teacher, Parent. Decision: none.
+- Acceptance:
+  - [ ] 5 minutes after start with no learner join, the card shows "Aisha hasn't joined · Message family"; tapping opens the chat with "Assalamu alaikum, we are waiting for Aisha in class." ready to send.
+
+### B-141 · P2 · M · todo — Teacher Today layout
+- Source: R2 T3, T4, T9, M1. Roles: Teacher. Decision: none.
+- Acceptance:
+  - [ ] Accept banner is a glass card: one-line title "3 classes to accept", full-width "Accept all 3".
+  - [ ] Stats row replaced by a "Next: Yusuf in 8 min · Join" hero; "Remarks due 2" opens the filtered list.
+  - [ ] The intro line and the Messages rules paragraph are one-time dismissible tips.
+
+### B-142 · P2 · S · todo — QC Today tiles and card actions
+- Source: R2 Q4, Q5, Q7. Roles: QC. Decision: none.
+- Acceptance:
+  - [ ] Each stat tile sets the filter.
+  - [ ] The complaints tile counts "To handle" only, or says "2 open".
+  - [ ] Card actions show labelled done states: "✓ Attendance", "✓ Report sent".
+
+### B-143 · P2 · M · todo — Timetable rows open their actions
+- Source: R1 §6; R2 TT1. Roles: Parent, Learner, Teacher, QC. Decision: none (12-hour rule from docs/03).
+- Files: `shared/timetable_list.dart`.
+- Acceptance:
+  - [ ] Parent: tapping a class opens a sheet with Join (when open), "Cancel this class" (12-hour rule stated) and "See report" (when sent).
+  - [ ] Teacher: Join / Remarks. QC: Start / Attendance.
+  - [ ] The time is not shown twice; the space shows the family time for staff (B-124).
+
+### B-144 · P2 · S · todo — Cancelled classes and makeups show in the Timetable
+- Source: R1 §11, sync table. Roles: Parent, Teacher, QC. Related B-037, B-039. Decision: none.
+- Acceptance:
+  - [ ] A cancelled class stays in the Timetable greyed with "Cancelled · makeup pending", or "Cancelled · counts as taken".
+  - [ ] A booked makeup shows with a "Makeup" chip.
+
+### B-145 · P2 · M · todo — Teacher Students list and detail
+- Source: R2 S1, S2, S3, S4, S6. Roles: Teacher. Decision: none (placement shown whoever scores it; Q-25 is about who scores).
+- Acceptance:
+  - [ ] Card: "Next: Thu 9:00 PM (4:00 PM London)".
+  - [ ] Detail header shows placement (course, level, starting point) from the assessment.
+  - [ ] Future and running classes are hidden; past classes without remarks show "Remarks missing · Write now".
+  - [ ] Marks show Present / Late / Absent; sort by next class; search when more than 8 learners.
+
+### B-146 · P2 · S · todo — QC Reports tab groups
+- Source: R2 RP1, RP2, RP4. Roles: QC. Decision: none.
+- Acceptance:
+  - [ ] Daily: "To send (n)" for ended classes, then "Sent"; classes not yet held are hidden.
+  - [ ] Weekly: learners with 0 classes that week are hidden.
+  - [ ] Assessment: pending assessments listed ("Maryam · today 3:10 AM · not scored") with Score.
+
+### B-147 · P2 · S · todo — Assessment screen polish
+- Source: R2 AS2, AS3. Roles: QC. Decision: none.
+- Acceptance:
+  - [ ] Title "Maryam", subtitle "Placement assessment", nothing cut.
+  - [ ] One legend: "1 Not yet · 2 Beginning · 3 Developing · 4 Good · 5 Excellent".
+
+### B-148 · P1 · M · blocked: Q-25 — Who scores the placement assessment
+- Source: R2 AS1 (P1). Roles: Teacher, QC, Parent. Decision: Q-25 (docs/03 says the Teacher sets the level; the app has the QC score).
+- Acceptance:
+  - [ ] The role the owner names scores and places; the other sees the result (Teacher: in Students, B-145; QC: in Reports).
+  - [ ] The Teacher card for an assessment class says what the Teacher does in it.
+  - [ ] SQL: only the named role can save the assessment.
+
+### B-149 · P2 · M · todo — Parent reports: filter by child; report detail in cards with names
+- Source: R1 §7, §8. Roles: Parent, Learner. Decision: none.
+- Files: `shared/reports_list.dart`.
+- Acceptance:
+  - [ ] Chips at the top: All · Aisha · Yusuf · Maryam.
+  - [ ] Detail in glass cards: Attendance, How it went, Lesson and homework, From the QC.
+  - [ ] "Teacher: Ustadha Amina · QC: Sana" under the date.
+  - [ ] "Ask about this report" opens the child's chat with the report date filled in.
+
+### B-150 · P3 · S · todo — Report wording
+- Source: R1 §7, §8. Roles: Parent, Learner, QC. Decision: none.
+- Acceptance:
+  - [ ] "Reading" is used everywhere instead of "Recitation", including the PDF.
+  - [ ] The list score shows "★ 4" with a label or the three scores.
+
+### B-151 · P2 · M · blocked: Q-29 — Course-aware remarks picker
+- Source: R2 R5. Roles: Teacher. Decision: Q-29.
+- Acceptance:
+  - [ ] Qaida: lesson number; Nazra and Hifz: surah plus ayah range; free text kept as fallback.
+
+### B-152 · P2 · M · todo — Team attendance sheet adds up
+- Source: R2 TM1, TM2, TM3, TM5, TM6. Roles: QC, Admin. Related B-096. Decision: none.
+- Acceptance:
+  - [ ] Learners table has Excused and Not marked columns, so Present + Late + Absent + Excused + Not marked = classes.
+  - [ ] Header labels are 11 px; numbers right-aligned.
+  - [ ] Future classes are not counted as unmarked; Submit reads "Mark 5 classes to submit" and filters to them.
+  - [ ] Closed months say "18 classes"; one "Unmarked (5)" chip instead of red icons per row.
+
+## Theme 5: Sync and notifications
+
+### B-153 · P1 · M · in progress (screen auditor) — Tapping a notification opens its screen
+- Source: R1 §14, sync table; R2 N2; R3 Notifications (P1); R4 K, X. Roles: all. Decision: none.
+- Files: `shared/notifications_screen.dart`, `data/notifications_repository.dart`, `core/router.dart`.
+- Acceptance:
+  - [ ] Class reminder opens the class card; report notice opens that report; complaint opens the complaint; payment opens Billing; chat opens the thread; scholar answer opens Scholars > Questions at that question.
+  - [ ] Opening also marks it read.
+  - [ ] A widget test taps one of each kind in demo.
+
+### B-154 · P1 · M · in progress (screen auditor) — Each person sees only their own notices; Learner view bell shows only that child
+- Source: R1 §13, §14; R2 N1, N3; R3 Notifications (P1). Roles: all. Decision: none.
+- Acceptance:
+  - [ ] Demo lists per role: Teacher sees class and remarks notices, no "Payment received"; Coordinator sees no family notices; learner sees her own class, homework and chat.
+  - [ ] Learner view (from the parent) shows only that child's notices, or hides the bell.
+  - [ ] Demo notice text matches the demo (Aisha's report says Noorani Qaida; class times match Today).
+  - [ ] SQL: the live query returns only rows for the signed-in person.
+
+### B-155 · P2 · S · in progress (screen auditor) — A learner opening a report keeps the parent's unread mark
+- Source: R1 §13, sync table. Roles: Learner, Parent. Decision: none.
+- Acceptance:
+  - [ ] Demo: open a report from Learner view; back as the parent, it is still bold.
+  - [ ] Only the parent opening it marks it read (test).
+
+### B-156 · P1 · M · todo — Office screens update by themselves
+- Source: R3 Across (P1). Roles: Coordinator, Admin. Decision: none.
+- Files: a shared live-data provider (Supabase Realtime with a 30-second refetch fallback), `features/office/oversight_screens.dart`, complaints, requests, notification badge.
+- Acceptance:
+  - [ ] Class monitor, complaints, requests and the bell refresh without pull-to-refresh (Realtime on sessions, requests, notifications; or refetch every 30 s while the tab is open).
+  - [ ] "Updated 9:01 PM" under the date bar.
+  - [ ] Demo: a QC starting a class in demo shows on the monitor within 30 s without a pull.
+
+### B-157 · P2 · S · todo — Teacher and QC Today update by themselves
+- Source: R2 X10. Roles: Teacher, QC. Depends on B-156. Decision: none.
+- Acceptance:
+  - [ ] Class links, check-ins and reports refresh on Teacher and QC Today (Realtime, or every 15 s while a class is live); "Updated 2:14 AM" in the header.
+
+### B-158 · P2 · S · todo — The team is told when a parent cancels or changes time
+- Source: R1 sync table. Roles: Parent, Teacher, QC. Decision: none.
+- Acceptance:
+  - [ ] Parent cancels or changes time in demo: Teacher and QC each get a notice that opens the class (via B-153).
+  - [ ] SQL: the RPC writes one notice for each of the two.
+
+### B-159 · P2 · S · todo — "Reminder sent" shows on the monitor
+- Source: R3 Classes monitor (reminder, dialog). Roles: Coordinator, Admin. Decision: none.
+- Acceptance:
+  - [ ] After Remind QC, the card shows "Reminded 8:59 PM by Nadia" and the button is greyed for 10 minutes for everyone.
+  - [ ] The dialog field is filled with the suggested text (editable); button "Send reminder".
+
+### B-160 · P2 · S · todo — Reader sees whether their question is in the Library
+- Source: R4 L, X. Roles: Reader, Admin. Decision: none.
+- Acceptance:
+  - [ ] Question card shows "Not in the library" with "Share without my name", "Waiting for approval", or "In the library".
+  - [ ] Approval sends the reader a notice that opens the question.
+
+## Theme 6: Payroll and scores
+
+### B-161 · P1 · S · todo — Attendance-sheets card lists every team
+- Source: R3 Payroll (P1). Roles: Admin, QC. Decision: none.
+- Acceptance:
+  - [ ] The card lists every team with classes in the month (demo: Team Amina and Team Bilal) with submitted or not.
+  - [ ] Not submitted uses the warn style and icon.
+
+### B-162 · P1 · M · todo — Pay lines count the same classes as the attendance sheet
+- Source: R3 Payroll (P1, 66 vs 31). Roles: Admin, Teacher, QC. Related B-015, B-054. Decision: none.
+- Acceptance:
+  - [ ] Payroll is built from the same attendance rows as the sheet; the pay line shows the sheet's number.
+  - [ ] Demo: Ustadha Amina's pay line and Team Amina's sheet show the same count.
+  - [ ] SQL test: one month with a cancelled class, a learner no-show and an absent Teacher gives the same counts in both.
+
+### B-163 · P1 · M · todo — QC scores agree with their class lists
+- Source: R3 QCs scorecard (P1, P2). Roles: Coordinator, Admin. Decision: weights are Q-21 (not needed here).
+- Acceptance:
+  - [ ] The card, the detail rows and the class list come from one query for the same period.
+  - [ ] Only classes whose start has passed count; the card says "3 classes so far".
+  - [ ] A late start shown on the monitor counts in "Started late".
+  - [ ] Under 5 classes the score shows "–"; the card shows the change from last week.
+
+### B-164 · P2 · S · blocked: Q-21 — "How the score works"
+- Source: R3 QCs scorecard. Roles: Coordinator, Admin. Decision: Q-21.
+- Acceptance:
+  - [ ] A link opens a sheet with the weights the owner sets; the score uses them (unit test).
+
+### B-165 · P2 · S · blocked: Q-17 — Pay shown in the currency staff are paid in
+- Source: R2 P1; R3 Staff (Pay dialog). Roles: Teacher, QC, Admin. Decision: Q-17.
+- Acceptance:
+  - [ ] Pay, My pay, payroll and the Pay dialog show the currency name, not only "$" (B-110 formatter).
+  - [ ] If both: the second currency is labelled as an estimate with its date.
+
+### B-166 · P2 · M · todo — Payroll screen clarity
+- Source: R3 Payroll (status, buttons, pay line, bonus). Roles: Admin. Decision: the 220 divisor is docs/03 (Q-19 only confirms).
+- Acceptance:
+  - [ ] Status reads as text ("Draft, built 9:01 PM"); Approve is the black button, Rebuild outlined.
+  - [ ] The pay line shows "Salary $250 · 2 missed × $1.14 = −$2.27".
+  - [ ] Bonus or deduction uses one sheet with amount and reason.
+
+### B-167 · P2 · S · blocked: Q-20 — "Approve anyway" asks why
+- Source: R3 Payroll. Roles: Admin. Decision: Q-20.
+- Acceptance:
+  - [ ] Approving with missing sheets needs a reason, stored with the month (SQL).
+
+### B-168 · P2 · M · todo — Payslip detail
+- Source: R2 P3. Roles: Teacher, QC. Decision: none.
+- Acceptance:
+  - [ ] Tapping a month opens: rate × classes, deductions with dates, bonus, approved date (and paid date when recorded), and a PDF.
+
+### B-169 · P3 · S · blocked: Q-27 — What "Excused" means for pay
+- Source: R2 A4. Roles: QC, Teacher. Decision: Q-27.
+- Acceptance:
+  - [ ] One line of help under Excused; payroll treats it as the owner says (SQL test).
+
+## Theme 7: Office tools
+
+### B-170 · P1 · M · todo — Settings split into groups
+- Source: R3 Settings (P1). Roles: Admin. Decision: none.
+- Files: `features/admin/admin_screens.dart` (split into files per group).
+- Acceptance:
+  - [ ] Settings home lists Classes, Money, People and access, Quran and companion, Rules; each opens its own page.
+  - [ ] A search box finds a setting by words in its title.
+  - [ ] Every old setting is reachable (a test lists them).
+
+### B-171 · P1 · M · in progress (screen auditor) — Office confirmations: change team, module or Meet off, prices
+- Source: R3 Settings (P1 switches, prices), Teams (P1). Roles: Admin. Decision: none.
+- Acceptance:
+  - [ ] Turning off Google Meet, the Read side or a module for everyone asks first and says the effect ("Turn off Google Meet? 4 classes today use it.").
+  - [ ] Changing a team's Teacher or QC confirms "3 learners move to Ustadh Bilal from their next class. 2 families asked for a female teacher."; a gender mismatch is blocked unless the Admin ticks an override (B-005 rule kept).
+  - [ ] A price change confirms "New price for new sign-ups now; 12 families get a notice and pay it from their renewal on or after 22 Jan." (B-018 notice still sent.)
+
+### B-172 · P1 · S · todo — Rename the two "late" settings
+- Source: R3 Settings (P1). Roles: Admin. Decision: none.
+- Acceptance:
+  - [ ] Labels "Learner or Teacher counts as late after (min)" and "QC started the class late after (min)", side by side, each with one line of help.
+  - [ ] Setting keys do not change (no data migration).
+
+### B-173 · P1 · M · todo — Coordinator books makeups from the team's free slots
+- Source: R3 Requests (P1). Roles: Coordinator, Parent, Teacher, QC. Related B-039. Decision: none.
+- Files: `features/coordinator/requests_screen.dart`, `features/coordinator/slots_overdue_screens.dart`, booking RPC.
+- Acceptance:
+  - [ ] "Book" opens a sheet with that team's free slots before the Use-by date, in the family's time ("Wed 23 Dec, 5:30 PM UK"); one tap books.
+  - [ ] Weekends, past times and clashes are not offered; SQL refuses a clash.
+  - [ ] The family and the team get a notice.
+  - [ ] The empty line under a waiting makeup reads "No other requests."
+
+### B-174 · P1 · S · todo — Allot sheet shows payment trouble
+- Source: R3 Allotment (P1). Roles: Coordinator. Decision: showing is not blocked; whether Hold is allowed for an overdue family is Q-22.
+- Acceptance:
+  - [ ] For a family on the Overdue list, the sheet shows "Family payment overdue · classes pause 25 Dec" in the bad style above the teams (demo: Zaid, Rahman family).
+
+### B-175 · P2 · S · todo — Hold confirm and one capacity unit
+- Source: R3 Allotment. Roles: Coordinator. Decision: none.
+- Acceptance:
+  - [ ] Hold asks "Hold Team Bilal at 6:00 PM UK for 48 hours?".
+  - [ ] Allotment and Free slots use the same unit ("3 of 4 slots free at 6 PM").
+
+### B-176 · P1 · S · todo — Team editor offers only free staff and shows gender
+- Source: R3 Teams (P1). Roles: Admin. Decision: none.
+- Acceptance:
+  - [ ] The Teacher and QC pickers list only staff not in another team (or mark them "In Team Amina" and disabled), each with gender.
+  - [ ] SQL: putting one Teacher in two teams is refused.
+
+### B-177 · P2 · M · todo — Classes monitor layout
+- Source: R3 Classes monitor. Roles: Coordinator, Admin. Decision: none.
+- Acceptance:
+  - [ ] Four equal tiles in one row: Classes, Live, Late or missed, Done; tapping a tile filters (the All / Needs attention control goes).
+  - [ ] "Assessment" is its own pill; names are not cut.
+  - [ ] The day label reads "Today · Tue 22 Dec" and opens a date sheet.
+
+### B-178 · P2 · S · todo — Requests tools and Overdue families
+- Source: R3 Requests. Roles: Coordinator. Decision: none.
+- Acceptance:
+  - [ ] Two glass tiles with counts: "Overdue families · 1", "Free slots · 4".
+  - [ ] Overdue rows show amount and days overdue, "The card payment failed. We try again automatically." (no vendor name) and a Message button.
+
+### B-179 · P2 · M · todo — Complaints inbox and detail layout
+- Source: R3 Complaints, Dashboard (Admin copy); R2 C2. Roles: QC, Coordinator, Admin. Decision: routing is Q-30 (separate item B-203).
+- Acceptance:
+  - [ ] Coordinator tabs "For me (3) · With others · Closed"; Admin "Escalated to me · All open · Closed"; the dashboard copy matches.
+  - [ ] An escalation is one timeline row with the staff note under it.
+  - [ ] Priority is a tappable pill "Priority: High" in the header card.
+
+### B-180 · P2 · M · todo — Complaint actions and evidence
+- Source: R2 C1, C3. Roles: QC, Coordinator, Admin. Decision: none.
+- Acceptance:
+  - [ ] One primary button for the next step (Acknowledge, then Reply, then Resolve).
+  - [ ] Resolve needs a reply or a note (SQL: the RPC refuses an empty resolution).
+  - [ ] A lateness complaint shows the learner's classes that week with start and join times.
+
+### B-181 · P2 · M · todo — Admin dashboard
+- Source: R3 Dashboard. Roles: Admin. Decision: none.
+- Acceptance:
+  - [ ] Two equal columns on phones, in this order: Classes today, Late or missed, Open complaints, Overdue families, Waiting for a team, Active learners.
+  - [ ] Each tile opens its list.
+  - [ ] One card per currency: this month, last month, failed payments; Free slots one row per shift with a bar.
+
+### B-182 · P2 · S · todo — Settings copy and controls
+- Source: R3 Settings (recordings icon, technical copy, Modules wording, Zakat cause). Roles: Admin. Decision: none.
+- Acceptance:
+  - [ ] Recordings use a record icon.
+  - [ ] "In-app video is not set up yet. Ask your developer." replaces the README text; reciter URL patterns sit under "Advanced".
+  - [ ] Modules show "Same as everyone / On / Off" and "Everyone: on" as text in role view.
+  - [ ] The Zakat cause reads "Hidden until Zakat is on" while Zakat is off.
+
+### B-183 · P2 · S · blocked: Q-05 — Read-side review record
+- Source: R3 Settings (Read side). Roles: Admin. Related O5, B-076. Decision: Q-05 (who reviews, and whether switches stay off until a real review is saved).
+- Acceptance:
+  - [ ] The review stores name, date and text version; the card shows them.
+  - [ ] If the owner says so: in a live build the Read switches cannot be turned on while the review says "Demo".
+
+### B-184 · P2 · S · todo — Zakat metal prices are dated
+- Source: R3 Settings; R4 T. Roles: Admin, Reader. Decision: who updates is Q-37 (not blocking).
+- Acceptance:
+  - [ ] Zakat shows "Prices on 22 Dec 2026"; Admin shows "Last updated" and a reminder after 30 days.
+
+### B-185 · P3 · S · todo — Office small fixes
+- Source: R3 QC detail, Classes and Quality, Scholars, Consents. Roles: Coordinator, Admin. Decision: none.
+- Acceptance:
+  - [ ] QC detail Remind is in the app bar, not over the list.
+  - [ ] Both roles call the tab "QCs".
+  - [ ] Scholars admin tabs scroll; Consents has search and a "withdrawn" filter.
+
+### B-186 · P2 · L · blocked: Q-14 — Office desktop layout ("Style A Office")
+- Source: R3 Admin style and desktop layout. Roles: Coordinator, Admin. Decision: Q-14. Split into M items once decided: (a) solid office surfaces, (b) side rail and sidebar layouts at 600 and 1024 px, (c) tables with a detail panel, (d) dialogs as right drawers, (e) Settings groups on the left, (f) dashboard queue and timeline, (g) payroll table with sticky Approve.
+- Acceptance (whole):
+  - [ ] Under 600 px nothing changes; 600 to 1024 px uses a side rail and two columns; 1024 px and up a sidebar with counts and a top bar with UK and PKT time.
+
+### B-187 · P3 · S · blocked: Q-23 — Free slots by market
+- Source: R3 Requests (Free slots). Roles: Coordinator. Decision: Q-23.
+- Acceptance:
+  - [ ] Free slots shows the groups the owner names (for example UK and Ireland, North America) within the shift.
+
+## Theme 8: Family self-service
+
+### B-188 · P1 · S · in progress (screen auditor) — Confirm before cancelling a class or changing the time
+- Source: R1 §11 (P1), sync table. Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] Cancel: "Cancel Aisha's class on Wed 23 Dec, 4:00 PM? You will get a makeup class (1 of 2 this month left)." with Cancel / Cancel the class; under 12 hours it says the class counts as taken.
+  - [ ] Change time: "Move Aisha to weekdays at 7:00 PM? This is a different Teacher and QC. You have 1 change left this month."
+  - [ ] Nothing changes until confirmed (test).
+
+### B-189 · P2 · S · todo — Cancel sheet shows credits left and which dates count
+- Source: R1 §11. Roles: Parent. Related B-039. Decision: none.
+- Acceptance:
+  - [ ] Sheet header and learner card show "Makeup classes left this month: 2".
+  - [ ] Dates under 12 hours away show "Counts as taken".
+  - [ ] Optional reason field saved with the cancellation.
+
+### B-190 · P1 · S · in progress (screen auditor) — Correct PIN set-up copy
+- Source: R1 §13 (P1). Roles: Parent, Learner. Decision: none.
+- Acceptance:
+  - [ ] The dialog reads "Aisha sees only her classes, homework, lessons and her chat with her Teacher and QC. You see that chat too. No billing."
+
+### B-191 · P2 · S · todo — PIN field
+- Source: R1 §13. Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] Single line, hidden, number keyboard, at most 12 digits; the username to be created shows before Save.
+
+### B-192 · P1 · S · in progress (screen auditor) — Terms and privacy links in onboarding
+- Source: R1 §3 (P1). Roles: Parent. Related B-010, B-059 (texts are Q-11). Decision: none to link.
+- Acceptance:
+  - [ ] "terms" and "privacy policy" in step 3 are links that open the documents.
+  - [ ] The consent row stores the version opened (SQL).
+
+### B-193 · P2 · M · todo — Parent Account as a short menu
+- Source: R1 §10. Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] Account is a list of glass rows: Your details, Billing and invoices, Learners, Requests and complaints, Notices, Privacy and consents, Donate, Sign out; each opens its own page.
+  - [ ] Every action that was on Account is still reachable (test).
+
+### B-194 · P2 · S · todo — Learner cards name the team
+- Source: R1 §10, §13. Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] Each learner card shows "Teacher: Ustadha Amina · QC: Sana".
+  - [ ] The "Who is learning now?" sheet shows "Noorani Qaida · next class 4:00 PM".
+
+### B-195 · P2 · S · blocked: Q-33 — Download my data instead of copying it
+- Source: R1 §10. Roles: Parent, Reader. Related B-077. Decision: Q-33 (format).
+- Acceptance:
+  - [ ] "Download my data" saves or shares a file through the share sheet; nothing goes to the clipboard.
+
+### B-196 · P2 · M · todo — Parent Today: "For you today"
+- Source: R1 §5. Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] A card above the classes with up to 3 rows (new report, homework to do, billing), each opening its screen.
+  - [ ] Empty state: "No classes today. Next: Monday 4:00 PM, Aisha." with a Timetable link.
+
+### B-197 · P2 · S · todo — Onboarding copy and the submit button
+- Source: R1 §3. Roles: Parent. Decision: none (D2 team first, then pay).
+- Acceptance:
+  - [ ] One sentence in the learner form and review: "A coordinator finds your Teacher and QC and holds the time for you. Then you pay to start."
+  - [ ] The submit button stays enabled; without the tick it scrolls to it and says "Please agree to the terms to continue."
+
+### B-198 · P2 · S · todo — Welcome screen
+- Source: R1 §1; R4 B. Roles: new families, readers, staff. Decision: a "first class free" line waits on Q-32 and is not part of this item.
+- Acceptance:
+  - [ ] The faint RATTIL word does not sit behind the Arabic logo at 390 or 360 px.
+  - [ ] Staff and Admin become one small "Staff sign in" link that opens a sheet.
+  - [ ] Free paths grouped under "Free for everyone" with one subtitle each.
+  - [ ] Two trust rows: "Female teachers for girls and women", "For families in the UK, Ireland, US and Canada".
+
+### B-199 · P2 · S · todo — Learner homework: this week first
+- Source: R1 §17. Roles: Learner. Supersedes B-062's display. Decision: none.
+- Acceptance:
+  - [ ] Only this week's homework has "I've done it"; older items sit under a collapsed "Earlier" without buttons.
+  - [ ] Counter "This week: 1 of 5 done".
+
+### B-200 · P2 · S · todo — Learner sees her own name in the header
+- Source: R1 §4. Roles: Learner. Decision: none.
+- Acceptance:
+  - [ ] Two-line header: small "Assalamu alaikum" over "Aisha"; nothing cut at 360 px.
+
+### B-201 · P3 · S · todo — Learner polish
+- Source: R1 §16, §18, §19. Roles: Learner. Decision: none.
+- Acceptance:
+  - [ ] Status line "Waiting for your QC" on one line.
+  - [ ] After done, Home shows the next undone homework or "All homework done".
+  - [ ] Stars 20 px on three rows; progress as a vertical stepper; stars without decimals.
+  - [ ] Learner sign in: one box per PIN digit and "Your parent can find your PIN in their Account."
+
+### B-202 · P3 · S · todo — Parent polish
+- Source: R1 §3, §6, §9, §10, §11, §12. Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] "Female Teacher and QC" when both are female; the female-team price on its own subtitle line.
+  - [ ] Weekend days dimmed when empty; one course label everywhere.
+  - [ ] Parent inbox line "Each chat is with your child's Teacher and QC"; chat subtitle names Teacher and QC.
+  - [ ] Recording copy "You asked for class recordings. They are not ready yet, so you are not charged."; notice sheet shows the date only; policy shown as "Privacy policy of 1 December 2026" (link).
+  - [ ] Complaints "See all" past 5; optional "Which class?" date; timeline with dots and "Due by".
+  - [ ] Cancel subscription: black "Keep my classes" first, red outlined cancel.
+
+### B-203 · P2 · S · blocked: Q-30 — Complaint routing
+- Source: R1 §11. Roles: Parent, QC, Coordinator, Admin. Decision: Q-30.
+- Acceptance:
+  - [ ] Each category goes to the first handler the owner names (SQL test per category); the success message names who replies.
+
+## Theme 9: Public side (Reader and Explore)
+
+### B-204 · P1 · S · in progress (companion dev) — Adhkar counters keep their count
+- Source: R4 G (P1). Roles: Reader, Learner, Parent, guest. Decision: none.
+- Acceptance:
+  - [ ] Tap a dhikr to done, scroll to the end and back: still done.
+  - [ ] Counts are kept per category, dhikr and day on the phone, and reset the next day (test with an injected clock).
+
+### B-205 · P1 · S · in progress (companion dev) — Audio Play/Pause shows its icon
+- Source: R4 E (P1). Roles: Reader. Decision: none.
+- Acceptance:
+  - [ ] The play button shows a white play or pause icon on black at 390 and 360 px (widget test checks the icon colour).
+
+### B-206 · P1 · S · in progress (companion dev) — Explore "Sign in" is visible
+- Source: R4 P (P1). Roles: guest. Decision: none.
+- Acceptance:
+  - [ ] Explore (signed out) shows a small black "Sign in" pill with white text; the white foreground override is gone.
+
+### B-207 · P2 · M · in progress (companion dev) — Quran search, Go to page and last-read place
+- Source: R4 C, D, F. Roles: Reader, guest. Decision: none.
+- Acceptance:
+  - [ ] One search field: surah matches first, then "Search all ayahs for …"; ayah search runs 300 ms after typing; empty state gives examples.
+  - [ ] Go to page selects the current number; outside 1 to 604 says "Pages go from 1 to 604."
+  - [ ] Scroll Al-Baqara to 2:4 and leave: Continue reading says 2:4 (saved on dispose and on background).
+
+### B-208 · P2 · S · in progress (companion dev) — Learn banner not on every screen
+- Source: R4 P. Roles: Reader, guest. Decision: Q-41 may change where it shows; default below.
+- Acceptance:
+  - [ ] The banner shows on the Explore hub and after Zakat and Quran only; not on Prayer times, Qibla, 99 Names or Hadith.
+
+### B-209 · P2 · S · in progress (companion dev) — Hadith "Coming soon" as one card
+- Source: R4 U, P. Roles: Reader, guest. Decision: content is Q-12.
+- Acceptance:
+  - [ ] Hadith shows one card "Coming soon: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah"; no rows that look tappable.
+
+### B-210 · P1 · S · in progress (companion dev) — Basmala as an optional header, off by default
+- Source: R4 D (P1). Roles: Reader, Learner. Related B-076. Decision: turning it on needs Q-05; the code path ships off.
+- Acceptance:
+  - [ ] With the Admin switch off (default) the text shows as today.
+  - [ ] With it on: surahs 2 to 114 except 9 show the Basmala as a centred header and ayah 1 without it, in the reader, Pages, Search results and Bookmarks; the Tanzil file and its SHA-256 check are unchanged.
+
+### B-211 · P2 · S · todo — Quran tab tools
+- Source: R4 C. Roles: Reader. After B-207. Decision: none.
+- Acceptance:
+  - [ ] Row 1 search, row 2 Surahs / Juz, row 3 Bookmarks, Notes, Pages; About the text moves to Account.
+  - [ ] Meaning, ayah count and Makki/Madani on the second line; nothing cut.
+  - [ ] Continue reading is the hero card with "yesterday" and a black Continue pill.
+
+### B-212 · P2 · S · todo — Reader page chrome
+- Source: R4 D. Roles: Reader. Decision: translations wait on Q-01.
+- Acceptance:
+  - [ ] Bookmark icon shows only on bookmarked ayahs; a thin divider between ayahs.
+  - [ ] Reading options show one line "Translations: coming once we have a licensed source." instead of disabled rows.
+  - [ ] "Juz 1 · Page 3" under the title while scrolling; "Next surah" button at the end.
+
+### B-213 · P2 · S · blocked: Q-40 — Copy and Share an ayah
+- Source: R4 D. Roles: Reader. Decision: Q-40.
+- Acceptance:
+  - [ ] Ayah menu Copy and Share give the text with "(Quran 2:255, Tanzil text)".
+
+### B-214 · P2 · S · todo — Listening: retry and typed ranges
+- Source: R4 E. Roles: Reader. Decision: offline caching is Q-03 (not part of this item).
+- Acceptance:
+  - [ ] "Try again" next to the play error.
+  - [ ] From ayah and To ayah can be typed as well as stepped.
+
+### B-215 · P3 · S · todo — Mini player
+- Source: R4 E. Roles: Reader. Decision: none.
+- Acceptance:
+  - [ ] While audio plays, a mini player sits above the bottom bar on other reader tabs.
+
+### B-216 · P2 · M · todo — Search results, About the text, Pages, Bookmarks
+- Source: R4 F. Roles: Reader. Decision: none (Tanzil notice stays on the page).
+- Acceptance:
+  - [ ] Arabic results use line height 1.8, two lines, with a fade.
+  - [ ] About the text: one glass card per source first; the full Tanzil notice in an expandable "Full licence notice" on the same page.
+  - [ ] Pages icons have tooltips; ayahs on a page flow as one paragraph.
+  - [ ] Bookmarks: swipe to remove, grouped by surah, newest first.
+
+### B-217 · P2 · M · todo — Adhkar page layout
+- Source: R1 §20; R4 G. Roles: Reader, Learner, Parent. After B-204 (same file). Decision: other categories wait on Q-04; reminders on Q-35.
+- Acceptance:
+  - [ ] Morning and Evening are two large glass cards; unreviewed categories are hidden from families and readers (one "Coming soon" line), visible to Admin and Scholar.
+  - [ ] "5 of 26 done" with a thin ring and "Start again"; after a dhikr is done the list scrolls to the next.
+  - [ ] Morning is highlighted from Fajr to noon and Evening from Asr, using the app's prayer times.
+  - [ ] Arabic size follows the reader's text-size setting.
+
+### B-218 · P2 · S · todo — Tasbeeh
+- Source: R4 H. Roles: Reader. Decision: the after-prayer form is Q-05.
+- Acceptance:
+  - [ ] The whole area from title to "Start again" counts a tap, light haptic each tap, stronger at the target.
+  - [ ] History is one list: "Today 7", "Yesterday 99", "Mon 21 Dec 33".
+  - [ ] The edit chip reads "Change dhikr".
+
+### B-219 · P2 · S · todo — Learn page
+- Source: R4 I, A (spelling). Roles: Reader. Decision: course descriptions Q-42, FAQ Q-32 (B-220).
+- Acceptance:
+  - [ ] Prices in the reader's own currency (phone region) with "Change currency".
+  - [ ] "Enrol myself (adult)" is the Style A secondary button; course rows are not tick icons.
+  - [ ] UK spelling "Enrol", "enrolment" everywhere in the app.
+  - [ ] Onboarding step 1 says "About you" on the adult path.
+
+### B-220 · P2 · S · blocked: Q-32, Q-42 — Learn "How it works" and FAQ
+- Source: R4 I. Roles: Reader. Decision: Q-32, Q-42.
+- Acceptance:
+  - [ ] Three steps and an FAQ in the owner's words; course cards with one-line descriptions.
+
+### B-221 · P2 · M · todo — Reader Account sections
+- Source: R4 J, A. Roles: Reader. Decision: none.
+- Acceptance:
+  - [ ] Grouped glass sections: Profile, Reading, Prayer, Notifications, Help and legal (privacy, terms, contact, app version), Account (Sign out with confirm, Delete).
+  - [ ] Delete subtitle: "Erases your login, bookmarks, notes and reading place. Records of past gifts stay in the academy's accounts without your name."; Delete is enabled only when DELETE is typed.
+  - [ ] Sign out is only here (and in the profile menu, B-105).
+
+### B-222 · P2 · M · todo — Explore home
+- Source: R4 P. Roles: guest, Reader. Decision: none.
+- Acceptance:
+  - [ ] Tiles: Quran (with Search, Pages, Listen inside), Prayer times, Qibla, Adhkar, Tasbeeh, Hijri, Zakat, My notes; 99 Names and Hadith hidden until ready (module switch) or one "Coming soon" row.
+  - [ ] Card "Keep your bookmarks and notes safe. Create a free account" with a black pill (guests only).
+  - [ ] Today card is the hero: big next-prayer time and countdown.
+
+### B-223 · P2 · M · todo — Prayer times
+- Source: R4 Q. Roles: Reader, guest. Decision: default method is Q-35 (B-224).
+- Acceptance:
+  - [ ] Between the arrows: "Tue 22 Dec · 13 Rajab", with "Today" as a link back.
+  - [ ] City search from an on-phone list; the place line shows "London, UK", never coordinates.
+  - [ ] Next prayer in a glass pill row; past prayers greyed.
+
+### B-224 · P2 · S · blocked: Q-35 — Default prayer method per country
+- Source: R4 Q. Roles: Reader. Decision: Q-35.
+- Acceptance:
+  - [ ] First use asks the country's options the owner approves; defaults per UK, IE, US, CA as decided (unit test per country).
+
+### B-225 · P2 · M · todo — Qibla guidance
+- Source: R4 R. Roles: Reader, guest. Decision: none.
+- Acceptance:
+  - [ ] Kaaba marker on the ring; "Turn left" / "Turn right"; haptic tick and "Facing the Qibla" within 3 degrees.
+  - [ ] Before the location prompt: "We use your location only on this phone to find the Qibla and prayer times."
+  - [ ] "119°" and "4,794 km".
+  - [ ] Tested on one Android phone with a compass (noted in dev_log).
+
+### B-226 · P2 · S · todo — Hijri calendar
+- Source: R4 S. Roles: Reader. Decision: naming the moon-sighting authority is Q-36 (the line is added after).
+- Acceptance:
+  - [ ] Past main dates greyed (or list starts at the next one); "Dhu al-Hijjah" spelling.
+  - [ ] Tapping a day shows both dates in a small sheet.
+  - [ ] (Contrast fix is in B-103.)
+
+### B-227 · P2 · S · todo — Zakat inputs
+- Source: R4 T. Roles: Reader. Decision: "Pay Zakat" link is Q-37.
+- Acceptance:
+  - [ ] Gold and Silver always show "g" and the helper "Weight in grams".
+
+
+### B-228 · P2 · S · todo — Donate polish
+- Source: R1 §15; R4 O. Roles: Parent, Reader. Decision: none.
+- Acceptance:
+  - [ ] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected).
+  - [ ] Progress "£0 raised of £1,000" with a thicker bar.
+  - [ ] Give is pinned at the bottom at 360 px.
+
+### B-229 · P2 · S · blocked: Q-39 — Review step before a live donation
+- Source: R4 O. Roles: Parent, Reader. Decision: Q-39.
+- Acceptance:
+  - [ ] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses.
+
+### B-230 · P2 · S · todo — Ask a scholar form
+- Source: R4 L. Roles: Reader. Decision: none.
+- Acceptance:
+  - [ ] Send stays enabled; without "18 or over" it shows "Please confirm you are 18 or over" by the box.
+  - [ ] Question first with the hint "For example: Can I pray sitting on a long flight?", then topic.
+  - [ ] Empty Questions tab links to "See answered questions in the Library".
+
+### B-231 · P2 · M · todo — Book a call
+- Source: R4 M, W (Join call too early). Roles: Reader, Scholar. Decision: none.
+- Acceptance:
+  - [ ] Time chips in a 3-column grid, one style, under Morning / Afternoon / Evening.
+  - [ ] Before the join window: "Join opens at 9:50 AM" as disabled text, plus "Add to calendar".
+  - [ ] Topic hint "Topic (optional)" not cut.
+
+### B-232 · P3 · S · todo — Public small fixes
+- Source: R4 K, N, M; R1 §20. Roles: Reader. Decision: none.
+- Acceptance:
+  - [ ] Notifications empty state centred with an icon and one line.
+  - [ ] Library rows show scholar, date and the first line of the answer.
+  - [ ] Scholar card shows "Next free: Wed 9:00 AM".
+  - [ ] Reader bottom bar uses the floating glass pill.
+
+## Theme 10: Scholars
+
+### B-233 · P1 · M · todo — Full-screen answer composer
+- Source: R4 V (P1). Roles: Scholar, Reader. Decision: none.
+- Files: `features/scholars/scholar_home_screen.dart`.
+- Acceptance:
+  - [ ] "Answer" opens a full screen: question on top, large answer field, optional References, Preview, Send answer.
+  - [ ] The draft autosaves; leaving and returning keeps it.
+  - [ ] The reader sees the answer and references (demo sync as in R4 X).
+
+### B-234 · P1 · S · todo — "About me" and call length are separate
+- Source: R4 W (P1). Roles: Scholar. Decision: none.
+- Acceptance:
+  - [ ] About me has its own Save.
+  - [ ] Call length is a 15 / 30 min segmented control on Profile; editing About me cannot change it (test).
+
+### B-235 · P1 · M · todo — A call with no Meet link is flagged
+- Source: R4 W (P1), Top 10 #10. Roles: Scholar, Reader. Decision: an in-app room fallback needs Q-13 (not part of this item).
+- Acceptance:
+  - [ ] A booked call with no link shows "No Meet link yet" with a black "Add link" pill.
+  - [ ] The scholar gets a notice 24 hours and 1 hour before a call that still has no link (SQL check of the job).
+  - [ ] The reader's Join, inside the window but with no link, says "Your scholar is adding the link" instead of "Please wait".
+
+### B-236 · P2 · S · todo — Female-scholar requests
+- Source: R4 V. Roles: Scholar, Admin. Decision: none.
+- Acceptance:
+  - [ ] A male scholar does not see "Take this question" on a female-scholar request; it shows "Waiting for a female scholar".
+  - [ ] If no female scholar is active, the Admin gets a notice.
+
+### B-237 · P2 · S · todo — Scholar Questions list
+- Source: R4 V. Roles: Scholar. Decision: none.
+- Acceptance:
+  - [ ] Questions tab badge with the number waiting; chips Due soon and Topic.
+  - [ ] Answered items read "Your answer · 22 Dec" and "In the library" when approved.
+
+### B-238 · P2 · M · todo — Scholar Calls and weekly times
+- Source: R4 W. Roles: Scholar. Decision: none.
+- Acceptance:
+  - [ ] Each call shows the topic or "No topic given", the parent-present line when relevant, and a "Past calls" section.
+  - [ ] Profile and Calls use the scholar's saved time zone and the B-109 format.
+  - [ ] Removing a weekly time shows "Removed Mon 9:00 AM to 9:00 PM" with Undo.
+
+### B-239 · P2 · M · blocked: Q-38 — Scholar moves, cancels, time off, no-show
+- Source: R4 W. Roles: Scholar, Admin, Reader. Decision: Q-38.
+- Acceptance:
+  - [ ] The actions the owner gives to scholars exist on the call card; the rest go through the Admin; the reader is told of any change.
+
+### B-240 · P3 · S · blocked: Q-34 — Age for free accounts and scholar questions
+- Source: R4 B, L. Roles: Reader, Parent. Decision: Q-34. (B-092 18+ proof stays rejected.)
+- Acceptance:
+  - [ ] Sign-up states the minimum age; under-18 asking follows the owner's rule.
+
+## Theme 11: Demo data
+
+### B-241 · P1 · S · todo — A new family sees its own "waiting for a team" state
+- Source: R1 §3 (P1). Roles: Parent. Decision: none.
+- Acceptance:
+  - [ ] Demo: sign up as a new parent, finish onboarding: Today shows "Waiting for a team" and Billing "Nothing to pay yet"; the Khan family's learners do not appear.
+
+### B-242 · P2 · M · todo — Demo data tells one story
+- Source: R1 §7, §14, §17, §18; R2 S5, P4, N3. Roles: all. Decision: none.
+- Files: `data/sample_data.dart`, `core/demo_people.dart`, `data/demo_attendance.dart`.
+- Acceptance:
+  - [ ] Each learner's lessons move forward in time; homework names the page ("Read page 43 twice").
+  - [ ] One sent weekly report per child and a sent assessment for Maryam.
+  - [ ] November payslip and the QC's November sheet show the same number of classes.
+  - [ ] Homework-done notice goes to the parent, not the learner.
+
+### B-243 · P2 · S · todo — Demo dashboard numbers come from the demo lists
+- Source: R3 Across (demo numbers). Roles: Admin, Coordinator. Related B-089. Decision: none.
+- Acceptance:
+  - [ ] Open complaints, classes today and the other tiles equal the counts in their lists in demo (test).
+
+### B-244 · P3 · S · todo — Chat quick replies for staff
+- Source: R2 M3. Roles: Teacher, QC. Decision: none.
+- Acceptance:
+  - [ ] Three templates in staff chat: "Class is starting, please join", "Running 5 minutes late", "Please revise page …".
+
+
+### B-245 · P3 · S · blocked: Q-26 — Weekly report day in the copy
+- Source: R2 Q9; R1 §7. Roles: QC, Parent. Decision: Q-26.
+- Acceptance:
+  - [ ] The QC "All done" card and the parent's weekly empty state name the same day, and the weekly page uses the matching week.
+
+---
+
+## Merged duplicates (for the record)
+
+| Finding | Reports | Item |
+|---|---|---|
+| Selected chip black on black | R1, R3, R4 | B-099 |
+| Forgot password | R1, R2, R4 | B-114 (families, readers), B-115 (staff) |
+| Time zones shown to people | R1, R2, R3, R4 | B-110, B-124, B-125, B-126 |
+| Date and time formats | R1, R2, R3, R4 | B-109 |
+| Notifications: tap, audience, demo text | R1, R2, R3, R4 | B-153, B-154 |
+| Pay currency | R2, R3 | B-165 (Q-17) |
+| Auto-refresh and live data | R1, R2, R3 | B-129 (parent), B-156 (office), B-157 (staff) |
+| Sign out without confirm, crowded app bar | R1, R2, R3, R4 | B-105 |
+| Donate for staff | R2, R4 | B-106 (Q-31) |
+| Tabs under 11 px | R2, R3 | B-104 |
+| Status colours (mint, purple, grey due) | R1, R2, R3 | B-101 |
+| Page gutter | R2, R3 | B-102 |
+| Plurals | R2, R3 | B-108 |
+| Money format | R1, R4 | B-110 |
+| Unreviewed Adhkar groups | R1, R4 | B-217 |
+| Stop a monthly gift | R4 (twice) | B-086 |
+| Teacher status for the QC | R2 Q1, SC2 | B-132, B-038 |
+| Late thresholds | R2 A1, R3 Settings | B-051 (values), B-172 (labels) |
+| Makeup booking | R1, R3 | B-039 (parent), B-173 (Coordinator) |
+| Weekly report day | R1, R2 | B-245 (Q-26) |
+
+## Rejected
+
+| Finding | Why |
+|---|---|
+| R1 §4 "make sure the demo banner never ships in a release build" | Already true: the banner shows only in demo mode (no Supabase config). Not a change. |
+| R4 B "UK GDPR age check" as proof of age | Same as B-092: a typed age is self-declared; real checks need an outside identity service we do not have. The age statement itself is B-240. |
+| R4 Q "prayer reminders" as a new item | Duplicate of B-083 (prayer-time notifications), already planned. |
+| R1 §12 "stop one learner / pause" as a new item | Duplicate of B-025 and B-044; docs/03 already sets the pause rule. |
+| R2 RP3 "Teacher rating in weekly report" as a new item | Duplicate of B-048. |
+| R4 E "offline caching of recitations" as an item now | Needs the recitation host's licence (Q-03); raised as part of that question, no item until answered. |
+| R4 W "default to the in-app room when no Meet link" | Needs a LiveKit server we do not have (Q-13). B-235 covers the warning and reminders. |
