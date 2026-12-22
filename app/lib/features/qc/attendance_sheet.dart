@@ -7,6 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../data/teacher_repository.dart';
+import '../../shared/async_view.dart';
+import '../../core/theme.dart';
+import '../../core/domain.dart';
 
 const attendanceMarks = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 
@@ -94,7 +97,7 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
     } on StateError catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Could not save: $e');
+      setState(() => _error = 'Could not save. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -114,13 +117,13 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
       child: SafeArea(
         child: report.when(
           loading: () => const SizedBox(height: 160, child: Center(child: CircularProgressIndicator())),
-          error: (e, _) => Text('Could not load: $e'),
+          error: (e, _) => Text('Could not load. ${friendlyError(e)}'),
           data: (r) {
             _load(r);
             // Suggest the Teacher's mark from their own join (the QC can change it).
             if (_teacher == null && teacherJoined != null && !_teacherSuggested) {
               _teacherSuggested = true;
-              _teacher = teacherJoined.difference(r.startsAt).inMinutes > 5 ? 'late' : 'present';
+              _teacher = teacherJoined.difference(r.startsAt).inMinutes >= lateAfterMinutes ? 'late' : 'present';
             }
             final late = _joined != null && _start != null ? _joined!.difference(_start!).inMinutes : null;
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -159,7 +162,9 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
                   TextButton(onPressed: () => setState(() => _joined = clock.now()), child: const Text('Joined now')),
                   TextButton(onPressed: () => setState(() => _left = clock.now()), child: const Text('Left now')),
                   const Spacer(),
-                  if (late != null && late > 0) Text('$late min late', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  if (late != null && late > 0)
+                    Text(late >= lateAfterMinutes ? '$late min late: Late' : '$late min after start',
+                        style: TextStyle(color: late >= lateAfterMinutes ? RattilColors.warn : RattilColors.ink2)),
                 ]),
               ],
               const SizedBox(height: 12),

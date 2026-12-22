@@ -182,6 +182,7 @@ class _GiveTabState extends ConsumerState<GiveTab> {
         ),
       const SizedBox(height: 12),
       SegmentedButton<bool>(
+        showSelectedIcon: false,
         segments: const [
           ButtonSegment(value: false, label: Text('One-off')),
           ButtonSegment(value: true, label: Text('Monthly')),

@@ -20,6 +20,7 @@ import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
 import '../../shared/text_dialog.dart';
 import 'lesson_log_screen.dart';
+import '../../shared/async_view.dart';
 
 String _hm(DateTime t) => DateFormat.jm().format(t.toLocal());
 
@@ -40,7 +41,10 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      // See the QC start the class (Join now) without a pull.
+      ref.invalidate(classLinkProvider);
     });
   }
 
@@ -67,7 +71,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
       }
       showMessage(messenger, 'Accepted ${items.length} ${items.length == 1 ? 'class' : 'classes'}.');
     } catch (e) {
-      showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : '$e');
+      showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e));
     }
   }
 
@@ -79,7 +83,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
       onRefresh: _refresh,
       child: classes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}'))]),
         data: (items) {
           final open = items.where((c) => c.status != 'cancelled').toList();
           final now = clock.now().toUtc();
@@ -91,7 +95,9 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
           return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 24), children: [
             Text(DateFormat('EEEE d MMMM').format(clock.now()), style: text.titleLarge),
             const SizedBox(height: 4),
-            Text('Accept your classes, join when the QC starts them, teach, then write your remarks.', style: text.bodySmall),
+            Text('Accept your classes, join when the QC starts them, teach, then write your remarks. '
+                'Times are in your time zone (${clock.now().timeZoneName}).',
+                style: text.bodySmall),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: _Stat(Icons.event, '${open.length}', 'Classes')),
@@ -100,12 +106,20 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
             ]),
             if (toAccept.isNotEmpty && ref.watch(moduleAccessProvider).on('teacher_accept'))
               Card(
-                color: Theme.of(context).colorScheme.tertiaryContainer,
-                child: ListTile(
-                  leading: const Icon(Icons.pending_actions),
-                  title: Text('${toAccept.length} ${toAccept.length == 1 ? 'class' : 'classes'} to accept'),
-                  subtitle: const Text('Your QC sees which classes you have accepted.'),
-                  trailing: FilledButton(onPressed: () => _acceptAll(toAccept), child: const Text('Accept all')),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                  child: Row(children: [
+                    const Icon(Icons.pending_actions, color: RattilColors.warn),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${toAccept.length} ${toAccept.length == 1 ? 'class' : 'classes'} to accept', style: text.titleSmall),
+                        Text('Your QC sees what you accept.', style: text.bodySmall),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(onPressed: () => _acceptAll(toAccept), child: const Text('Accept all')),
+                  ]),
                 ),
               ),
             if (open.isEmpty)
@@ -131,7 +145,7 @@ class _Stat extends StatelessWidget {
           child: Column(children: [
             Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
             Text(value, style: Theme.of(context).textTheme.titleLarge),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.bodySmall)),
           ]),
         ),
       );
@@ -150,7 +164,7 @@ class TeacherClassCard extends ConsumerWidget {
       ref.invalidate(acceptedAtProvider(item.id));
       showMessage(messenger, 'Accepted ${item.studentName}\'s class.');
     } catch (e) {
-      showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : '$e');
+      showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e));
     }
   }
 
@@ -187,7 +201,9 @@ class TeacherClassCard extends ConsumerWidget {
     }
     final stateColor = switch (state) {
       'Done' || 'In class' => RattilColors.good,
-      'Join now' || 'Write remarks' || 'Accept' => scheme.error,
+      'Join now' => RattilColors.ink,
+      // Things to do, not errors: red stays for real problems.
+      'Write remarks' || 'Accept' || 'Waiting for the QC' => RattilColors.warn,
       _ => scheme.outline,
     };
 
@@ -198,15 +214,19 @@ class TeacherClassCard extends ConsumerWidget {
           Row(children: [
             Text('${_hm(item.startsAt)} – ${_hm(item.endsAt)}', style: text.titleSmall),
             const SizedBox(width: 8),
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: stateColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                child: Text(state,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: stateColor, fontWeight: FontWeight.w600, fontSize: 12)),
+            // The chip takes the room left (no Spacer sharing it), so it
+            // only shortens on the narrowest phones.
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: stateColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                  child: Text(state,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: stateColor, fontWeight: FontWeight.w600, fontSize: 12)),
+                ),
               ),
             ),
-            const Spacer(),
             if (access.on('teacher_messages'))
               IconButton(
                 tooltip: 'Message ${item.studentName} and family',
@@ -266,7 +286,9 @@ class _Step extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 14, color: color),
       const SizedBox(width: 3),
-      Text(done && value!.isNotEmpty ? '$label $value' : label, style: TextStyle(fontSize: 12, color: color)),
+      // Flexible: a long step ("Learner joined 12:58 AM") wraps instead of
+      // overflowing a narrow card.
+      Flexible(child: Text(done && value!.isNotEmpty ? '$label $value' : label, style: TextStyle(fontSize: 12, color: color))),
     ]);
   }
 }

@@ -1,9 +1,9 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/sample_data.dart';
-import '../core/demo_people.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
 
@@ -66,63 +66,66 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
 class DemoNotificationsRepository implements NotificationsRepository {
   /// [userId] sees the notices sent to them; [classNotices] adds the sample
   /// class, report and billing notices (not for readers and scholars, who
-  /// have no classes). Each [role] gets only the notices it would get from
-  /// the server (B-154): no "Payment received" for staff, and a learner sees
-  /// only their own class.
-  DemoNotificationsRepository({this.userId, bool classNotices = true, AppRole? role}) {
-    _items = classNotices ? _samples(role, userId) : [];
-  }
-
-  static List<AppNotification> _samples(AppRole? role, String? userId) {
+  /// have no classes).
+  /// [role] picks the sample notices that person would get: a family's
+  /// payment and report notices never go to staff or to the child.
+  DemoNotificationsRepository({this.userId, bool classNotices = true, AppRole role = AppRole.parent}) {
     final now = clock.now();
+    if (!classNotices) {
+      _items = [];
+      return;
+    }
     final names = SampleData.learnerNames;
-    AppNotification n(String id, String kind, String title, String body, Duration ago, {bool read = false}) =>
-        AppNotification(id: id, kind: kind, title: title, body: body, createdAt: now.subtract(ago), read: read);
-    final inFifteen = 'Class at ${_hm(now.add(const Duration(minutes: 15)))}';
     // A family that has just signed up has no classes yet (B-241).
     if (names.isEmpty) {
-      return role == AppRole.parent
-          ? [n('n1', 'allotment', 'Thank you for signing up', 'A coordinator is choosing a team for your learners. '
-              'We will tell you when your team is ready.', const Duration(minutes: 1))]
-          : [];
+      _items = [
+        if (role == AppRole.parent)
+          AppNotification(id: 'n1', kind: 'allotment', title: 'Thank you for signing up',
+              body: 'A coordinator is choosing a team for your learners. We will tell you when your team is ready.',
+              createdAt: now.subtract(const Duration(minutes: 1)), read: false),
+      ];
+      return;
     }
     final soon = names.length > 1 ? names[1] : names.first;
     final first = names.first;
-    switch (role) {
-      case AppRole.learner:
-        final me = userId == null ? null : demoPersonById(userId)?.name;
-        final mine = me != null && names.contains(me) ? me : first;
-        return [
-          n('n1', 'class_reminder', inFifteen, 'Your class starts in 15 minutes.', const Duration(minutes: 1)),
-          n('n2', 'homework', 'Homework from your last class', 'Open Homework to see what to practise, $mine.',
-              const Duration(hours: 20)),
-        ];
-      case AppRole.teacher:
-        return [
-          n('n1', 'class_reminder', inFifteen, '$soon\'s class starts in 15 minutes.', const Duration(minutes: 1)),
-          n('n2', 'daily_report', 'Daily report for $first', '${DemoWorld.qcName} sent the report with remarks on your class.',
-              const Duration(hours: 20)),
-        ];
-      case AppRole.qc:
-        return [
-          n('n1', 'class_reminder', inFifteen, '$soon\'s class starts in 15 minutes.', const Duration(minutes: 1)),
-          n('n2', 'attendance_submitted', 'Weekly reports this week', 'Write a weekly report for each learner by Friday.',
-              const Duration(hours: 20), read: true),
-        ];
-      case AppRole.coordinator:
-      case AppRole.admin:
-        return [
-          n('n1', 'allotment', 'New learner', 'Zaid Rahman is waiting for a team.', const Duration(hours: 2)),
-        ];
-      default:
-        return [
-          n('n1', 'class_reminder', inFifteen, '$soon\'s class starts in 15 minutes.', const Duration(minutes: 1)),
-          n('n2', 'report', 'Daily report for $first', 'Read the report in the Reports tab.', const Duration(hours: 20)),
-          n('n3', 'billing', 'Payment received', 'Thank you. Classes continue as normal.', const Duration(days: 3), read: true),
-        ];
-    }
+    final at = _hm(now.add(const Duration(minutes: 15)));
+    final minuteAgo = now.subtract(const Duration(minutes: 1));
+    final yesterday = now.subtract(const Duration(hours: 20));
+    _items = switch (role) {
+      AppRole.learner => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: 'Your class starts in 15 minutes.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'report', title: 'Your daily report',
+              body: 'Surah Al-Mulk, ayah 1 to 10. See it in Progress.', createdAt: yesterday, read: false),
+        ],
+      AppRole.teacher => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: '$soon\'s class starts in 15 minutes. Accept it on Today.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'class_reminder', title: 'Remarks to write',
+              body: 'Write your remarks for $first\'s last class.', createdAt: yesterday, read: false),
+        ],
+      AppRole.qc => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: 'Start $soon\'s class on Today.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'report', title: 'Report due for $first',
+              body: 'Send the daily report within 12 hours of the class.', createdAt: yesterday, read: false),
+        ],
+      AppRole.coordinator || AppRole.admin => [
+          AppNotification(id: 'n1', kind: 'complaint', title: 'Complaint escalated',
+              body: 'A complaint about $soon\'s classes needs you.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'class_reminder', title: 'Class started late',
+              body: '$first\'s class started late today.', createdAt: yesterday, read: false),
+        ],
+      _ => [
+          AppNotification(id: 'n1', kind: 'class_reminder', title: 'Class at $at',
+              body: '$soon\'s class starts in 15 minutes.', createdAt: minuteAgo, read: false),
+          AppNotification(id: 'n2', kind: 'report', title: 'Daily report for $first',
+              body: 'Surah Al-Mulk, ayah 1 to 10. Read the report in the Reports tab.', createdAt: yesterday, read: false),
+          AppNotification(id: 'n3', kind: 'billing', title: 'Payment received',
+              body: 'Thank you. Classes continue as normal.', createdAt: now.subtract(const Duration(days: 3)), read: true),
+        ],
+    };
   }
-
   late List<AppNotification> _items;
   final String? userId;
 
@@ -147,7 +150,7 @@ class DemoNotificationsRepository implements NotificationsRepository {
   static void addForEveryone({required String kind, required String title, required String body}) => _sent.insert(
       0, AppNotification(id: 'sent-${_sent.length}', kind: kind, title: title, body: body, createdAt: clock.now(), read: false));
 
-  static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  static String _hm(DateTime t) => DateFormat.jm().format(t);
 
   @override
   Future<List<AppNotification>> recent() async => [
@@ -173,7 +176,7 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) 
   final user = ref.watch(sessionProvider);
   if (user?.demo ?? true) {
     final classes = user == null || (user.role != AppRole.reader && user.role != AppRole.scholar);
-    return DemoNotificationsRepository(userId: user?.id, classNotices: classes, role: user?.role);
+    return DemoNotificationsRepository(userId: user?.id, classNotices: classes, role: user?.role ?? AppRole.parent);
   }
   return SupabaseNotificationsRepository();
 });

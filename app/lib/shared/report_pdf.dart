@@ -10,11 +10,12 @@ import 'package:printing/printing.dart';
 import '../core/domain.dart';
 import '../data/qc_repository.dart';
 import '../data/reports_repository.dart';
+import 'async_view.dart';
 
 /// PDF copies of the daily report, weekly report and assessment, for
 /// families to save, print or forward. One A4 page each.
 
-const _green = PdfColor.fromInt(0xFF1B5E20);
+const _ink = PdfColor.fromInt(0xFF1D1D1F); // the app's ink
 const _grey = PdfColor.fromInt(0xFF616161);
 const _markLabels = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 const _homeworkLabels = {'done': 'Done', 'partly': 'Partly done', 'not_done': 'Not done', 'none': 'No homework set'};
@@ -34,10 +35,10 @@ Future<pw.ThemeData?> _theme() async {
 
 pw.Widget _header(String title, String name, String line) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Text('Rattil Quran Academy', style: pw.TextStyle(color: _green, fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Rattil Quran Academy', style: pw.TextStyle(color: _ink, fontSize: 12, fontWeight: pw.FontWeight.bold)),
         pw.Text(title, style: const pw.TextStyle(color: _grey, fontSize: 12)),
       ]),
-      pw.Divider(color: _green, thickness: 2),
+      pw.Divider(color: _ink, thickness: 2),
       pw.SizedBox(height: 6),
       pw.Text(name, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
       pw.Text(line, style: const pw.TextStyle(color: _grey)),
@@ -49,7 +50,7 @@ pw.Widget _section(String title, String? body) => body == null || body.trim().is
     : pw.Padding(
         padding: const pw.EdgeInsets.only(bottom: 10),
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _green)),
+          pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _ink)),
           pw.SizedBox(height: 2),
           pw.Text(body),
         ]),
@@ -131,7 +132,7 @@ Future<Uint8List> weeklyReportPdf(WeeklyReport w, {bool withFonts = true}) async
       ]),
       pw.SizedBox(height: 14),
       if (w.covered.isNotEmpty) ...[
-        pw.Text('Lessons this week', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _green)),
+        pw.Text('Lessons this week', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _ink)),
         for (final c in w.covered) pw.Bullet(text: c),
         pw.SizedBox(height: 8),
       ],
@@ -180,7 +181,7 @@ Future<void> sharePdf(BuildContext context, Future<Uint8List> Function() build, 
     final bytes = await build();
     await Printing.sharePdf(bytes: bytes, filename: filename);
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Could not make the PDF: $e')));
+    messenger.showSnackBar(SnackBar(content: Text('Could not make the PDF. ${friendlyError(e)}')));
   }
 }
 

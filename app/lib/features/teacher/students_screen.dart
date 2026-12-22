@@ -8,6 +8,7 @@ import '../../data/homework_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/reports_list.dart';
+import '../../shared/async_view.dart';
 
 /// A Teacher's or QC's learners with their latest lesson.
 class StudentsScreen extends ConsumerWidget {
@@ -20,7 +21,7 @@ class StudentsScreen extends ConsumerWidget {
       onRefresh: () => ref.refresh(studentProgressProvider.future),
       child: students.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load learners: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load learners. ${friendlyError(e)}'))]),
         data: (items) => items.isEmpty
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No learners are allotted to your team yet.'))])
             : ListView.builder(
@@ -74,7 +75,7 @@ class StudentHistoryScreen extends ConsumerWidget {
       ]),
       body: reports.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load: $e')),
+        error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
         data: (all) {
           final mine = all.where((r) => r.studentName == student.name).toList();
           return ListView(padding: const EdgeInsets.all(12), children: [

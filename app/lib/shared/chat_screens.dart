@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/chat_repository.dart';
 import '../data/notifications_repository.dart';
+import 'async_view.dart';
 
 /// One conversation per learner.
 class ChatInboxScreen extends ConsumerWidget {
@@ -19,7 +20,7 @@ class ChatInboxScreen extends ConsumerWidget {
       onRefresh: () => ref.refresh(chatInboxProvider.future),
       child: inbox.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load messages: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load messages. ${friendlyError(e)}'))]),
         data: (items) => items.isEmpty
             ? ListView(children: const [
                 Padding(padding: EdgeInsets.all(24), child: Text('Messages open once a learner has a teacher and QC.')),
@@ -95,7 +96,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Not sent: $e')));
+          ..showSnackBar(SnackBar(content: Text('Not sent. ${friendlyError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _sending = false);

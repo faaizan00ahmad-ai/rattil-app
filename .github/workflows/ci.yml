@@ -113,6 +113,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r3_fixes_check.sql
       - name: Check UX batch 1 (enrol, scholar answers and links, monthly gifts)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/ux_batch1_check.sql
+      - name: Check screen audit fixes (a learner keeps the parent's unread mark)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/screen_audit_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

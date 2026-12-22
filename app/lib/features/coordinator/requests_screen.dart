@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/account_repository.dart';
 import '../../shared/request_inbox.dart';
 import 'slots_overdue_screens.dart';
+import '../../shared/async_view.dart';
 
 /// Makeup classes to book, then every request.
 class CoordinatorRequestsScreen extends ConsumerWidget {
@@ -33,7 +34,7 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
       ),
       credits.when(
         loading: () => const LinearProgressIndicator(),
-        error: (e, _) => Padding(padding: const EdgeInsets.all(12), child: Text('Could not load makeups: $e')),
+        error: (e, _) => Padding(padding: const EdgeInsets.all(12), child: Text('Could not load makeups. ${friendlyError(e)}')),
         data: (items) => items.isEmpty
             ? const SizedBox.shrink()
             : Card(

@@ -237,6 +237,17 @@ Future<void> setOrClear(BuildContext context, WidgetRef ref, String key, String 
     {String? role, String? personId}) async {
   final messenger = ScaffoldMessenger.of(context);
   final repo = ref.read(modulesRepositoryProvider);
+  // Off for everyone hides it from every account at once: ask first.
+  if (scope == 'global' && on == false) {
+    final name = moduleCatalog.where((m) => m.key == key).firstOrNull?.name ?? 'this';
+    final ok = await confirmAction(
+      context,
+      title: 'Turn off $name for everyone?',
+      message: 'Every account loses it at once, unless a role or person is switched on separately.',
+      confirm: 'Turn off',
+    );
+    if (!ok) return;
+  }
   try {
     if (on == null) {
       await repo.clear(key, scope, role: role, personId: personId);

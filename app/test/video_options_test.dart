@@ -151,6 +151,9 @@ void main() {
     await adminSettings(tester);
     await tester.tap(find.byKey(const Key('video-meet-switch')));
     await tester.pumpAndSettle();
+    expect(find.text('Turn off Google Meet?'), findsOneWidget); // asks first
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off'));
+    await tester.pumpAndSettle();
     expect(find.text('Every class runs in the app.'), findsOneWidget);
     expect(DemoVideoStore.options.defaultProvider, inAppVideo);
     await tester.tap(find.byKey(const Key('video-inapp-switch')));

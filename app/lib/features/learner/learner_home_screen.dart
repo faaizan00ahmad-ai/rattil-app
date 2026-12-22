@@ -32,6 +32,9 @@ class LearnerHomeScreen extends ConsumerWidget {
             }
           : null,
       exitLabel: 'Parent',
+      // The parent's own notices (billing, all their children) stay in the
+      // parent's app, not on the child's screen.
+      showNotifications: !fromParent,
       tabs: const [
         ShellTab(modules: ['learner_home'], label: 'Home', icon: Icons.home_outlined, body: LearnerHomeTab()),
         ShellTab(modules: ['learner_homework'], label: 'Homework', icon: Icons.menu_book_outlined, body: HomeworkList()),

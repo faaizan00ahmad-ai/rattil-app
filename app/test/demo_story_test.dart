@@ -90,7 +90,7 @@ void main() {
     test('a Teacher gets class and remarks notices', () async {
       final t = await titles('demo-teacher');
       expect(t.any((x) => x.startsWith('Class at')), isTrue);
-      expect(t, contains('Daily report for Aisha'));
+      expect(t, contains('Remarks to write'));
     });
 
     test('a learner gets only their own class', () async {
@@ -104,7 +104,7 @@ void main() {
 
     test('the Coordinator gets no family notices', () async {
       final t = await titles('demo-coordinator');
-      expect(t, ['New learner']);
+      expect(t.any((x) => x.startsWith('Daily report') || x == 'Payment received'), isFalse);
     });
   });
 

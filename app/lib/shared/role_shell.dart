@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,17 @@ import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
 import '../features/reader/reader_home_screen.dart';
 import 'notifications_screen.dart';
+
+/// A notice asks the shell to open a tab: the first of these labels that the
+/// person has. RoleShell clears it once done.
+class ShellTabRequest extends Notifier<List<String>?> {
+  @override
+  List<String>? build() => null;
+  void open(List<String> labels) => state = labels;
+  void clear() => state = null;
+}
+
+final shellTabRequestProvider = NotifierProvider<ShellTabRequest, List<String>?>(ShellTabRequest.new);
 
 class ShellTab {
   const ShellTab({required this.label, required this.icon, required this.body, this.modules = const []});
@@ -51,6 +64,22 @@ class RoleShell extends ConsumerStatefulWidget {
 
 class _RoleShellState extends ConsumerState<RoleShell> {
   int _index = 0;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // The bell's count follows new notices without a restart.
+    _tick = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && widget.showNotifications) ref.invalidate(notificationsProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,9 +88,22 @@ class _RoleShellState extends ConsumerState<RoleShell> {
     final access = ref.watch(moduleAccessProvider);
     final tabs = [for (final t in widget.tabs) if (t.modules.isEmpty || access.any(t.modules)) t];
     final index = tabs.isEmpty ? 0 : _index.clamp(0, tabs.length - 1);
+    ref.listen(shellTabRequestProvider, (_, labels) {
+      if (labels == null) return;
+      for (final l in labels) {
+        final i = tabs.indexWhere((t) => t.label == l);
+        if (i >= 0) {
+          setState(() => _index = i);
+          break;
+        }
+      }
+      ref.read(shellTabRequestProvider.notifier).clear();
+    });
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        // Long titles ("Assalamu alaikum, Aisha") shrink to fit beside the
+        // buttons instead of being cut off.
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(widget.title)),
         actions: [
           // Quran, Adhkar and Tasbeeh, when the Admin has them on.
           const ReadShortcutButton(),

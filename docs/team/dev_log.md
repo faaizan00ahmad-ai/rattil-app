@@ -439,3 +439,22 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - Default method per country (now MWL for UK/IE, ISNA for US/CA, Karachi + Hanafi for PK) and a moon-sighting authority for the Hijri adjustment.
 - Basmala display, Pickthall or another translation, Adhkar beyond Morning/Evening, Hadith and 99 Names sources, content reviewer, everyayah.com terms: unchanged, still the owner's decisions.
 - Outside this scope: selected chips are ink on ink app-wide (theme `ChipThemeData` needs `secondaryLabelStyle` white; the companion uses its own `PillChoice`); `IconButton.filled` icons may be ink on ink elsewhere; time zones in Scholars/onboarding show the long system name.
+
+## Screen audit: every role's screens, plus the P0/P1 items of the four UX reports
+
+**What changed**
+- Theme: selected chips have white text and a white tick (they were black on black); dialogs, sheets and menus are solid; dialog fields are spaced 12 px.
+- Errors: people see plain English (`friendlyError` in `shared/async_view.dart`), never exception names. Counts read naturally (`plural`).
+- Ask first: cancel a class, change the time, change a team's Teacher or QC (with the gender change), plan prices, a module off for everyone, Google Meet off (`confirmAction` in `shared/text_dialog.dart`).
+- Parent Today: date, time zone and a status line per class (Started, Starts in, Waiting for the QC, Finished); Join is filled only when it can be used. Today lists, the QC and Teacher Today, the office monitor and the bell refresh themselves.
+- Notices: tapping one opens its tab; staff and learners get their own sample notices; the parent's Learner view has no bell.
+- A learner opening a report no longer clears the parent's unread mark (app and new migration `20261256000100_learner_keeps_parent_unread.sql`, check `supabase/tests/screen_audit_check.sql`).
+- Attendance: Late is suggested at 10+ minutes (docs/03), constants `lateAfterMinutes` and `absentAfterMinutes` in `core/domain.dart`; demo setting 10.
+- Sign-up step 3 links to the terms and privacy policy (`RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL`; without them a key-points sheet). PIN dialog copy says learners have Messages.
+- Admin dashboard grid, open complaints count matches the office list, colours (no green/amber/purple fills), clipped chips and buttons on Teacher and QC Today and the Meet buttons.
+
+**See it in the demo**: Parent → Today; Admin → Staff → a team → change Teacher → Save; Admin → Settings → Google Meet switch; any bell → tap a notice.
+
+**Checks**: `flutter analyze` clean; `flutter test` 230 passed, also with the 00:59 clock; `docs/team/db_checks.sh` → `SCREEN AUDIT CHECK PASSED`, `DB CHECKS OK`.
+
+**Left**: Today across midnight for the night shift, Forgot password, add a learner after sign-up, payroll and QC-score mismatches in the demo, two time zones on staff screens, Team Meet room, makeup slot picker, splitting Settings.

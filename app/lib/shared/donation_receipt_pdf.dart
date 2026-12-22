@@ -9,7 +9,7 @@ import 'package:printing/printing.dart';
 import '../data/donations_repository.dart';
 import 'async_view.dart' show money;
 
-const _green = PdfColor.fromInt(0xFF1B5E20);
+const _ink = PdfColor.fromInt(0xFF1D1D1F); // the app's ink
 const _grey = PdfColor.fromInt(0xFF616161);
 
 /// The tax line on a receipt. Without a registered charity number the
@@ -51,10 +51,10 @@ Future<Uint8List> donationReceiptPdf(Donation d, DonationSettings s, {bool withF
     margin: const pw.EdgeInsets.all(36),
     build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Text('Rattil Quran Academy', style: pw.TextStyle(color: _green, fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Rattil Quran Academy', style: pw.TextStyle(color: _ink, fontSize: 12, fontWeight: pw.FontWeight.bold)),
         pw.Text('Donation receipt', style: const pw.TextStyle(color: _grey, fontSize: 12)),
       ]),
-      pw.Divider(color: _green, thickness: 2),
+      pw.Divider(color: _ink, thickness: 2),
       pw.SizedBox(height: 6),
       pw.Text('Thank you for your gift', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 14),

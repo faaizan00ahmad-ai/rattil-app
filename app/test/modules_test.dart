@@ -214,6 +214,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'tasbeeh');
     await tester.pumpAndSettle();
     await tapKey(tester, 'everyone-tasbeeh');
+    // Off for everyone asks first.
+    expect(find.text('Turn off Tasbeeh counter for everyone?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn off'));
+    await tester.pumpAndSettle();
     expect((await DemoReaderRepository('demo-admin').readSide()).tasbeeh, isFalse);
   });
 

@@ -143,6 +143,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    // The Admin is asked first, with the effect and the gender change.
+    expect(find.text('Change Team Amina?'), findsOneWidget);
+    expect(find.textContaining('now male'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('asked for a female Teacher'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
@@ -155,6 +160,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
+    await tester.pumpAndSettle();
     expect(find.text('Could not change the team: A learner on this team asked for a female QC.'), findsOneWidget);
     expect(find.text('Ustadha Amina (teacher) · Sana (QC)'), findsOneWidget);
 
@@ -165,6 +172,8 @@ void main() {
     await tester.tap(find.text('Sana').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
     await tester.pumpAndSettle();
     expect(find.text('Ustadh Bilal (teacher) · Sana (QC)'), findsOneWidget);
 
@@ -179,6 +188,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Price').first, '85');
     await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save prices'));
     await tester.pumpAndSettle();
     expect(find.textContaining('£85.00'), findsOneWidget);
 
@@ -214,7 +225,10 @@ void main() {
     expect(find.text('2'), findsWidgets); // unread badge
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
-    expect(find.text('Daily report for Aisha'), findsOneWidget);
+    // Teacher notices only: no family report or payment notices.
+    expect(find.text('Remarks to write'), findsOneWidget);
+    expect(find.text('Daily report for Aisha'), findsNothing);
+    expect(find.text('Payment received'), findsNothing);
     await tester.tap(find.text('Mark all read'));
     await tester.pumpAndSettle();
     await tester.pageBack();

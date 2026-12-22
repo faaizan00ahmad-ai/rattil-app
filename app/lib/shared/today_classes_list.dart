@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,10 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../data/class_item.dart';
 import '../core/domain.dart';
 import '../data/classes_repository.dart';
+import '../data/class_link_repository.dart';
+import '../core/theme.dart';
+import 'async_view.dart';
 
 /// Today's classes in the user's local time, with one action per card
 /// (Join for parents, Start for teachers, Report for QC).
-class TodayClassesList extends ConsumerWidget {
+class TodayClassesList extends ConsumerStatefulWidget {
   const TodayClassesList({
     super.key,
     required this.actionLabel,
@@ -28,43 +34,140 @@ class TodayClassesList extends ConsumerWidget {
   final Widget? empty;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayClassesList> createState() => _TodayClassesListState();
+}
+
+class _TodayClassesListState extends ConsumerState<TodayClassesList> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Every 30 seconds: re-check which classes the QC has started, so Join
+    // turns on without pulling to refresh.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) ref.invalidate(classLinkProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actionLabel = widget.actionLabel, onAction = widget.onAction;
+    final secondaryLabel = widget.secondaryLabel, onSecondary = widget.onSecondary;
     final classes = ref.watch(todayClassesProvider);
-    final time = DateFormat.jm();
+    final text = Theme.of(context).textTheme;
+    final now = clock.now();
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(todayClassesProvider.future),
+      onRefresh: () async {
+        ref.invalidate(classLinkProvider);
+        final _ = await ref.refresh(todayClassesProvider.future);
+      },
       child: classes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
-        data: (items) => items.isEmpty
-            ? ListView(children: [empty ?? const Padding(padding: EdgeInsets.all(24), child: Text('No classes today'))])
-            : ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, i) {
-                  final c = items[i];
-                  return Card(
-                    child: ListTile(
-                      title: Text(c.studentName),
-                      subtitle: Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}'),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (secondaryLabel != null) ...[
-                          OutlinedButton(
-                            onPressed: onSecondary == null ? null : () => onSecondary!(context, c),
-                            child: Text(secondaryLabel!),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        FilledButton(
-                          onPressed: onAction == null ? null : () => onAction!(context, c),
-                          child: Text(actionLabel),
-                        ),
-                      ]),
-                    ),
-                  );
-                },
+        error: (e, _) => ListView(children: [
+          Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}')),
+          Center(child: OutlinedButton(onPressed: () => ref.invalidate(todayClassesProvider), child: const Text('Try again'))),
+        ]),
+        data: (items) => ListView(
+          padding: const EdgeInsets.only(top: 8, bottom: 16),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(DateFormat('EEEE d MMMM').format(now), style: text.headlineSmall),
+                Text('Times are in your time zone (${now.timeZoneName}).', style: text.bodySmall),
+              ]),
+            ),
+            if (items.isEmpty && widget.empty != null)
+              widget.empty!
+            else if (items.isEmpty)
+              const Card(
+                child: ListTile(
+                  leading: Icon(Icons.event_available),
+                  title: Text('No classes today'),
+                  subtitle: Text('Your next classes are in the Timetable tab.'),
+                ),
               ),
+            for (final c in items)
+              _TodayClassCard(
+                item: c,
+                actionLabel: actionLabel,
+                onAction: onAction,
+                secondaryLabel: secondaryLabel,
+                onSecondary: onSecondary,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of today's classes: when, whether it has started, and the action.
+/// The action is the main black button once the class has started (or its
+/// in-app room is open); before that it is a lighter button, and tapping it
+/// says when the class opens.
+class _TodayClassCard extends ConsumerWidget {
+  const _TodayClassCard({required this.item, required this.actionLabel, this.onAction, this.secondaryLabel, this.onSecondary});
+  final ClassItem item;
+  final String actionLabel;
+  final void Function(BuildContext context, ClassItem item)? onAction;
+  final String? secondaryLabel;
+  final void Function(BuildContext context, ClassItem item)? onSecondary;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final time = DateFormat.jm();
+    final now = clock.now();
+    final c = item;
+    final over = !c.endsAt.isAfter(now);
+    final link = over ? null : ref.watch(classLinkProvider(c.id)).value;
+    final ready = (link?.started ?? false) || (link != null && !link.isMeet && link.canJoin);
+    final mins = c.startsAt.difference(now).inMinutes;
+    final (status, color) = over
+        ? ('Finished', RattilColors.ink2)
+        : link?.started ?? false
+            ? ('Started · join now', RattilColors.good)
+            : ready
+                ? ('Class room open · join now', RattilColors.good)
+                : mins > 60
+                    ? ('Starts in ${mins ~/ 60} h ${mins % 60} min', RattilColors.ink2)
+                    : mins > 0
+                        ? ('Starts in $mins min', RattilColors.ink2)
+                        : ('Waiting for the QC to start', RattilColors.warn);
+    final action = onAction == null ? null : () => onAction!(context, c);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(c.studentName, style: text.titleMedium),
+          Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}', style: text.bodyMedium),
+          const SizedBox(height: 2),
+          Text(status, style: text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w600)),
+          if (!over) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              if (secondaryLabel != null) ...[
+                Expanded(
+                  child: OutlinedButton(onPressed: onSecondary == null ? null : () => onSecondary!(context, c), child: Text(secondaryLabel!)),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: ready
+                    ? FilledButton.icon(onPressed: action, icon: const Icon(Icons.videocam), label: Text(actionLabel))
+                    : OutlinedButton.icon(onPressed: action, icon: const Icon(Icons.videocam_outlined), label: Text(actionLabel)),
+              ),
+            ]),
+          ],
+        ]),
       ),
     );
   }

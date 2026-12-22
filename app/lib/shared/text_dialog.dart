@@ -67,3 +67,18 @@ class _TextDialogState<T> extends State<_TextDialog<T>> {
 void showMessage(ScaffoldMessengerState messenger, String text) => messenger
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
+
+/// Asks before a high-impact change and says what it will do. True to go on.
+Future<bool> confirmAction(BuildContext context, {required String title, required String message, required String confirm, String cancel = 'Cancel'}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(cancel)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(confirm)),
+        ],
+      ),
+    ) ??
+    false;

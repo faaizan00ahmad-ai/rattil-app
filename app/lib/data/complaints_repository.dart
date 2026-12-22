@@ -214,6 +214,13 @@ class DemoComplaintsRepository implements ComplaintsRepository {
     _events.clear();
   }
 
+  /// Complaints still open (open, in progress or escalated), as the Admin
+  /// dashboard counts them.
+  static int get openCount {
+    if (_items.isEmpty) _seed();
+    return _items.where((c) => !c.isClosed).length;
+  }
+
   static const resolveHours = 48;
   static DateTime _due(String priority) => clock.now().add(Duration(
       minutes: (resolveHours * 60 * switch (priority) { 'urgent' => 0.25, 'high' => 0.5, 'low' => 2.0, _ => 1.0 }).round()));

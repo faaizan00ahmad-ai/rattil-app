@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/account_repository.dart';
 import 'text_dialog.dart';
+import 'async_view.dart';
 
 const _statusLabels = {
   'open': 'Open',
@@ -27,9 +28,9 @@ class RequestInbox extends ConsumerWidget {
       onRefresh: () => ref.refresh(requestsProvider(type).future),
       child: requests.whenData((all) => [for (final r in all) if (r.type != excludeType) r]).when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
         data: (items) => items.isEmpty
-            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('Nothing here. All clear.'))])
+            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No requests from families right now.'))])
             : ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: items.length,
@@ -71,7 +72,7 @@ class RequestInbox extends ConsumerWidget {
       ref.invalidate(requestsProvider);
       showMessage(messenger, status == 'resolved' ? 'Resolved. The family is told.' : 'Escalated to the office.');
     } catch (e) {
-      showMessage(messenger, 'Could not update: $e');
+      showMessage(messenger, 'Could not update. ${friendlyError(e)}');
     }
   }
 }
