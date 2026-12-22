@@ -61,3 +61,14 @@ const islamicDays = [
 ];
 
 String? islamicDayLabel(HijriDate h) => islamicDays.where((d) => d.month == h.month && d.day == h.day).firstOrNull?.label;
+
+/// Ramadan as Gregorian days: this year's while it is Ramadan or still to
+/// come, otherwise next year's. Starts follow Umm al-Qura with the Admin's
+/// correction; local moon sighting can move them by a day.
+({int year, List<DateTime> days}) ramadanFor(DateTime today, {int adjustDays = 0}) {
+  final h = toHijri(today, adjustDays: adjustDays);
+  final year = h.month <= 9 ? h.year : h.year + 1;
+  final first = fromHijri(year, 9, 1, adjustDays: adjustDays);
+  final length = hijriMonthLength(year, 9);
+  return (year: year, days: [for (var i = 0; i < length; i++) DateTime(first.year, first.month, first.day + i)]);
+}

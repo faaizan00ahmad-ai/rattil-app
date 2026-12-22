@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/clock.dart';
 import '../../data/companion/companion_repository.dart';
 import '../../data/companion/hijri.dart';
-import 'learn_banner.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+/// "Tue 22 Dec".
+String weekdayDate(DateTime d) => '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
 
 /// Today's Hijri date (with the Admin's moon-sighting correction), a month
 /// view and the main dates of the year.
@@ -108,7 +110,6 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
               'your local mosque may be a day apart; the academy can adjust the date.',
             ),
           ),
-          const LearnBanner(),
         ],
       ),
     );

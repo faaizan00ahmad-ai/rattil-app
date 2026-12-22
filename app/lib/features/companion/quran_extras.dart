@@ -58,8 +58,8 @@ class ReadingThemeBox extends ConsumerWidget {
     if (t == ReadingTheme.light) return child;
     final dark = t == ReadingTheme.dark;
     final base = dark ? RattilTheme.dark() : RattilTheme.light();
-    final bg = dark ? const Color(0xFF15191A) : const Color(0xFFF4ECD8);
-    final fg = dark ? const Color(0xFFE8E6E1) : const Color(0xFF3B2F1E);
+    final bg = dark ? const Color(0xFF15191A) : const Color(0xFFF3EEE6);
+    final fg = dark ? const Color(0xFFE8E6E1) : const Color(0xFF3B342B);
     return Theme(
       data: base.copyWith(
         scaffoldBackgroundColor: bg,
@@ -112,7 +112,18 @@ Future<void> showReadingOptions(BuildContext context) => showModalBottomSheet<vo
                 selected: {theme},
                 onSelectionChanged: (v) => ref.read(readingThemeProvider.notifier).set(v.first),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const ValueKey('basmala-option'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Basmala as a line above ayah 1'),
+                subtitle: const Text(
+                  'Display only: the text is not changed. Off until the academy\'s checking teacher confirms it.',
+                ),
+                value: ref.watch(basmalaHeaderProvider),
+                onChanged: (on) => ref.read(basmalaHeaderProvider.notifier).set(on),
+              ),
+              const SizedBox(height: 8),
               Text('Translations', style: text.titleMedium),
               if (translation != null)
                 SwitchListTile(
@@ -226,11 +237,25 @@ class QuranSearchScreen extends ConsumerStatefulWidget {
 class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
   final _q = TextEditingController();
   String _query = '';
+  Timer? _wait;
 
   @override
   void dispose() {
+    _wait?.cancel();
     _q.dispose();
     super.dispose();
+  }
+
+  /// Searches as you type, a moment after the last key.
+  void _typed(String v) {
+    _wait?.cancel();
+    if (v.trim().isEmpty) {
+      setState(() => _query = '');
+      return;
+    }
+    _wait = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _query = v);
+    });
   }
 
   @override
@@ -250,13 +275,37 @@ class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
                 child: TextField(
                   key: const ValueKey('quran-search'),
                   controller: _q,
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Arabic words, a surah, or 2:255'),
-                  onSubmitted: (v) => setState(() => _query = v),
-                  onChanged: (v) {
-                    if (v.isEmpty) setState(() => _query = '');
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    labelText: 'Arabic words, a surah, or 2:255',
+                    suffixIcon: _q.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _q.clear();
+                              _typed('');
+                            },
+                          ),
+                  ),
+                  onSubmitted: (v) {
+                    _wait?.cancel();
+                    setState(() => _query = v);
                   },
+                  onChanged: _typed,
                 ),
               ),
+              if (_query.isEmpty)
+                Padding(
+                  key: const ValueKey('search-hint'),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(
+                    'Try 2:255, Yaseen, or an Arabic word. Results show as you type.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               if (_query.isNotEmpty && results.isEmpty && surahs.isEmpty) const ListTile(title: Text('Nothing found.')),
               for (final s in surahs)
                 ListTile(
@@ -273,7 +322,7 @@ class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textDirection: TextDirection.rtl,
-                    style: const TextStyle(fontFamily: quranFontFamily, fontSize: 18),
+                    style: const TextStyle(fontFamily: quranFontFamily, fontSize: 18, height: 1.8),
                   ),
                   onTap: () => openSurah(context, a.surah, ayah: a.number),
                 ),
@@ -310,7 +359,18 @@ class _QuranPagesScreenState extends ConsumerState<QuranPagesScreen> {
   Future<void> _jump() async {
     final raw = await showDialog<String>(
       context: context,
-      builder: (_) => _EditTextDialog(title: 'Go to page', initial: '$_page', label: 'Page (1 to 604)', saveLabel: 'Go', number: true),
+      builder: (_) => _EditTextDialog(
+        title: 'Go to page',
+        initial: '$_page',
+        label: 'Page (1 to 604)',
+        saveLabel: 'Go',
+        number: true,
+        fieldKey: const ValueKey('goto-page'),
+        validate: (v) {
+          final n = int.tryParse(v.trim());
+          return n == null || n < 1 || n > quranPages ? 'Pages go from 1 to $quranPages.' : null;
+        },
+      ),
     );
     final v = int.tryParse(raw ?? '');
     if (v != null && v >= 1 && v <= quranPages && _pages.hasClients) _pages.jumpToPage(v - 1);
@@ -504,6 +564,7 @@ class _EditTextDialog extends StatefulWidget {
     this.label,
     this.canRemove = false,
     this.number = false,
+    this.validate,
   });
   final String title;
   final String initial;
@@ -514,12 +575,29 @@ class _EditTextDialog extends StatefulWidget {
   final bool canRemove;
   final bool number;
 
+  /// An error to show instead of closing, or null when the text is fine.
+  final String? Function(String)? validate;
+
   @override
   State<_EditTextDialog> createState() => _EditTextDialogState();
 }
 
 class _EditTextDialogState extends State<_EditTextDialog> {
-  late final _c = TextEditingController(text: widget.initial);
+  // A number starts selected, so typing replaces it ("604", not "1604").
+  late final _c = TextEditingController(text: widget.initial)
+    ..selection = widget.number
+        ? TextSelection(baseOffset: 0, extentOffset: widget.initial.length)
+        : TextSelection.collapsed(offset: widget.initial.length);
+  String? _error;
+
+  void _save() {
+    final error = widget.validate?.call(_c.text);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.pop(context, _c.text);
+  }
 
   @override
   void dispose() {
@@ -533,16 +611,19 @@ class _EditTextDialogState extends State<_EditTextDialog> {
     content: TextField(
       key: widget.fieldKey,
       controller: _c,
+      autofocus: widget.number,
+      onSubmitted: widget.number ? (_) => _save() : null,
+      onChanged: _error == null ? null : (_) => setState(() => _error = null),
       keyboardType: widget.number ? TextInputType.number : TextInputType.multiline,
       maxLines: widget.number ? 1 : 5,
       minLines: widget.number ? 1 : 2,
       maxLength: widget.number ? null : 2000,
-      decoration: InputDecoration(hintText: widget.hint, labelText: widget.label),
+      decoration: InputDecoration(hintText: widget.hint, labelText: widget.label, errorText: _error),
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       if (widget.canRemove) TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Remove')),
-      FilledButton(onPressed: () => Navigator.pop(context, _c.text), child: Text(widget.saveLabel)),
+      FilledButton(onPressed: _save, child: Text(widget.saveLabel)),
     ],
   );
 }

@@ -406,3 +406,36 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
   - Check that `refunds.list` by `payment_intent` returns the earlier attempt's metadata.
   - The webhook endpoint must also send `checkout.session.expired`.
 - An unmarked class (status still `scheduled` after it ran) is now free in a cooling-off refund. QCs must mark attendance for the academy to keep its value.
+
+## Islamic companion: prayer times, Qibla, Quran, Adhkar, Tasbeeh (Style A) and review 4 fixes
+
+**What changed**
+- Prayer times (Style A screen A2): date and Hijri line; Today / Week / Ramadan pills; "Next prayer" glass card with a thin ring that fills from the last prayer to the next and a ticking countdown ("34:12", "2:05:09"); the next prayer's Alert switch; one glass row per prayer with its own alert switch (the next prayer row is black, sunrise has no alert and says "Fajr ends"); Jumu'ah in place of Dhuhr on Fridays with a note; place card "London, UK · MWL method · Standard Asr" with Change and Auto (follow the phone's location); Night rule pills (Automatic, Middle, 1/7 night, Angle) where latitude is 45° or more; Week table (7 days, Friday marked); Ramadan table (Suhoor ends at Fajr, Iftar at Maghrib, Umm al-Qura dates with the Admin's Hijri adjustment and a moon-sighting note); "Use the usual settings for <place>" in the settings sheet.
+- Alerts: the per-prayer choices are saved on the phone (`companion.alerts`) and turned into the next 7 days of alerts (`upcomingAlerts`) handed to `prayerAlertSchedulerProvider`. Only an in-app scheduler exists, so while the prayer screen is open each chosen prayer is announced as it begins; the screen says so. Phone notifications need a local-notification plugin (owner/lead decision, below).
+- GPS: a position takes the nearest listed city within 60 km ("Near Leicester") and its country, so the country's usual method applies. Auto with no permission, no GPS or offline keeps the last place and says why.
+- Qibla: glass dial card with N/E/S/W, ticks and a needle with a small Kaaba mark; "Compass on" / "No compass" status; bearing, compass point and distance; turn left/right, green "You are facing the Qibla"; without a sensor the dial is a static bearing from north with step-by-step guidance; calibration steps with a sensor.
+- Hub: today card with the next prayer ring (opens prayer times), "Continue reading" card, black round tile icons. "Sign in" on Explore was white on light glass; now ink.
+- Adhkar: counts per dhikr live in `adhkarProgressProvider`, saved on the phone for the day (they no longer reset when scrolling); progress ring and "x of y done today" per category; "Start all again"; Again per dhikr; Morning/Evening as cards, the five pending categories grouped as "Content pending review"; hadith source shown on each card (virtue behind "Virtue"); source line under the lists.
+- Quran: Continue reading hero with progress ring; numbered rings on surahs/juz; tool row as pills (Bookmarks, Search, Pages, Notes, About the text); surah header card with name, meaning, ayahs, Makki/Madani and juz; ayah number pills and "Page n" where a new mushaf page starts; glass audio bar with "Recited by <reciter> · from <host>", a visible white Play/Pause icon and "Try again" on errors.
+- Reading place: it was looked up on the scroll-end notice, which can come before the new layout (mouse wheel), so the place stayed at 2:1. It is now looked up once scrolling pauses, and saved again when leaving the surah.
+- Search runs as you type (300 ms), with a hint and a clear button. Go to page: the number starts selected and only 1 to 604 is accepted ("Pages go from 1 to 604.").
+- Basmala: optional "Basmala as a line above ayah 1" in Reading options, OFF by default. Display only: `splitBasmala` cuts ayah 1's own first four words from the Tanzil file (checked against 1:1 ignoring the shadda in 95 and 97); a test checks the two parts join back to the exact ayah for all 112 surahs. The file is unchanged.
+- Learn with Rattil banner: only on the hub and Zakat (removed from Prayer times, Qibla, Hijri, 99 Names, Hadith). Hadith collections not added yet are greyed and do nothing on tap. Zakat money: "£250", "£1,250.50", "CA$135". Tasbeeh: history as Yesterday / "Mon 21 Dec" (today is the total above), "Change dhikr: …" label, chosen pills readable.
+
+**Files**
+- app/lib/data/companion/prayer.dart, prayer_alerts.dart (new), companion_prefs.dart, places.dart, hijri.dart
+- app/lib/features/companion/prayer_screen.dart, qibla_screen.dart, place_picker.dart, companion_home_screen.dart, dial_ring.dart (new), quran_extras.dart, names_hadith_screens.dart, zakat_screen.dart, hijri_screen.dart
+- app/lib/features/reader/quran_screens.dart, quran_data.dart, adhkar_screens.dart, tasbeeh_screen.dart
+- app/test/islamic_companion_test.dart (new, 35 tests); companion_flow_test.dart and reader_flow_test.dart updated for the new layout
+
+**Demo**
+- /#/explore: the hub, then Prayer times (Today, Week, Ramadan; alert switches; Auto; Night rule), Qibla, Adhkar → Morning (tap counters, scroll away and back), Quran → a surah (scroll, back: Continue reading moved), Reading options → Basmala option.
+
+**Checks**
+- `flutter analyze` clean; `flutter test` 256 passed, also with `--dart-define=RATTIL_TEST_CLOCK=2027-03-28T00:59:00Z`; `docs/team/db_checks.sh` DB CHECKS OK (no database changes).
+
+**Left / needs the owner**
+- Prayer reminders when the app is closed: add a local-notification plugin (Android exact-alarm policy) behind `PrayerAlertScheduler`.
+- Default method per country (now MWL for UK/IE, ISNA for US/CA, Karachi + Hanafi for PK) and a moon-sighting authority for the Hijri adjustment.
+- Basmala display, Pickthall or another translation, Adhkar beyond Morning/Evening, Hadith and 99 Names sources, content reviewer, everyayah.com terms: unchanged, still the owner's decisions.
+- Outside this scope: selected chips are ink on ink app-wide (theme `ChipThemeData` needs `secondaryLabelStyle` white; the companion uses its own `PillChoice`); `IconButton.filled` icons may be ink on ink elsewhere; time zones in Scholars/onboarding show the long system name.

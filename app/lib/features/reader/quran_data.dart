@@ -184,3 +184,23 @@ final translationProvider = FutureProvider<QuranTranslation?>((ref) => QuranTran
 
 /// Arabic-Indic digits for ayah numbers.
 String arabicNumber(int n) => n.toString().split('').map((d) => String.fromCharCode(0x0660 + int.parse(d))).join();
+
+/// For the optional Basmala header (display only, off by default; the owner
+/// and the checking teacher decide). In the Tanzil text the Basmala is the
+/// start of ayah 1 of every surah but Al-Fatiha (where it is ayah 1) and
+/// At-Tawbah (which has none). This cuts ayah 1's own text after its first
+/// four words, the Basmala, and returns both parts exactly as in the file:
+/// nothing is typed or changed, and `basmala + ' ' + rest` is the ayah.
+/// Returns null when the surah has no Basmala to separate, or when the
+/// first four words are not the Basmala of 1:1 (compared ignoring the
+/// shadda some surahs carry on the first letter).
+({String basmala, String rest})? splitBasmala(QuranText quran, int surah) {
+  if (surah <= 1 || surah == 9 || surah > quran.surahs.length) return null;
+  final text = quran.ayah(surah, 1).text;
+  final words = text.split(' ');
+  if (words.length < 5) return null;
+  final basmala = words.take(4).join(' ');
+  String plain(String s) => s.replaceAll('\u0651', '');
+  if (plain(basmala) != plain(quran.ayah(1, 1).text)) return null;
+  return (basmala: basmala, rest: words.skip(4).join(' '));
+}

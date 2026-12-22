@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'prayer.dart';
 
 /// A place for prayer times and the Qibla: a chosen city or the phone's GPS.
@@ -66,6 +68,48 @@ const cities = <Place>[
   Place(name: 'Makkah', country: 'SA', latitude: 21.3891, longitude: 39.8579),
   Place(name: 'Madinah', country: 'SA', latitude: 24.5247, longitude: 39.5692),
 ];
+
+/// The phone's position as a place: named after the nearest listed city
+/// within 60 km ("Near Leicester"), and given that city's country so the
+/// usual calculation for the country applies. Elsewhere "My location", with
+/// the general default.
+Place placeFromGps(double latitude, double longitude) {
+  Place? best;
+  var bestKm = double.infinity;
+  for (final c in cities) {
+    final km = _km(latitude, longitude, c.latitude, c.longitude);
+    if (km < bestKm) {
+      bestKm = km;
+      best = c;
+    }
+  }
+  final near = best != null && bestKm <= 60;
+  return Place(
+    name: near ? 'Near ${best.name}' : 'My location',
+    country: near ? best.country : '',
+    latitude: latitude,
+    longitude: longitude,
+  );
+}
+
+/// Country names for the place card.
+String countryName(String code) => switch (code) {
+  'GB' => 'UK',
+  'IE' => 'Ireland',
+  'US' => 'USA',
+  'CA' => 'Canada',
+  'PK' => 'Pakistan',
+  'SA' => 'Saudi Arabia',
+  'EG' => 'Egypt',
+  _ => '',
+};
+
+double _km(double lat1, double lng1, double lat2, double lng2) {
+  double rad(double d) => d * math.pi / 180;
+  final dp = rad(lat2 - lat1), dl = rad(lng2 - lng1);
+  final a = math.pow(math.sin(dp / 2), 2) + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dl / 2), 2);
+  return 6371.0 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+}
 
 /// Where the companion starts before the person chooses: London.
 const defaultPlace = Place(name: 'London', country: 'GB', latitude: 51.5074, longitude: -0.1278);

@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme.dart';
 import '../../data/companion/content_formats.dart';
 import '../../shared/async_view.dart';
 import '../reader/quran_data.dart';
-import 'learn_banner.dart';
 
 class _ComingSoon extends StatelessWidget {
   const _ComingSoon(this.text);
@@ -25,7 +25,6 @@ class _ComingSoon extends StatelessWidget {
           ],
         ),
       ),
-      const LearnBanner(),
     ],
   );
 }
@@ -59,7 +58,6 @@ class NamesScreen extends ConsumerWidget {
                     ),
                   ),
                 Padding(padding: const EdgeInsets.all(16), child: Text('Source: ${data.source}')),
-                const LearnBanner(),
               ],
             ),
     ),
@@ -75,14 +73,32 @@ class HadithScreen extends ConsumerWidget {
     appBar: AppBar(title: const Text('Hadith')),
     body: ListView(
       children: [
-        for (final c in hadithCollections)
-          ListTile(
-            key: ValueKey('hadith-${c.id}'),
-            leading: const Icon(Icons.library_books_outlined),
-            title: Text(c.title),
-            subtitle: Text(ref.watch(hadithBookProvider(c)).value == null ? 'Coming soon' : 'Open'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _HadithBookScreen(c))),
+        Glass(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              for (final c in hadithCollections)
+                Builder(
+                  builder: (context) {
+                    final ready = ref.watch(hadithBookProvider(c)).value != null;
+                    return ListTile(
+                      key: ValueKey('hadith-${c.id}'),
+                      // Not added yet: shown greyed, and does nothing on tap.
+                      enabled: ready,
+                      leading: Icon(ready ? Icons.library_books_outlined : Icons.hourglass_empty),
+                      title: Text(c.title),
+                      subtitle: Text(ready ? 'Open' : 'Coming soon'),
+                      trailing: ready ? const Icon(Icons.chevron_right) : null,
+                      onTap: ready
+                          ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _HadithBookScreen(c)))
+                          : null,
+                    );
+                  },
+                ),
+            ],
           ),
+        ),
         const Padding(
           padding: EdgeInsets.all(16),
           child: Text(
@@ -90,7 +106,6 @@ class HadithScreen extends ConsumerWidget {
             'licensed to share, checked by a qualified teacher.',
           ),
         ),
-        const LearnBanner(),
       ],
     ),
   );

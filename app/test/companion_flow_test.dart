@@ -84,10 +84,17 @@ void main() {
     // Prayer times: next prayer, six rows, settings, change to Karachi by GPS.
     await section(tester, 'Prayer times');
     expect(find.byKey(const ValueKey('next-prayer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('next-countdown')), findsOneWidget);
     for (final p in ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+      await tester.scrollUntilVisible(find.byKey(ValueKey('prayer-$p')), 100, scrollable: find.byType(Scrollable).first);
       expect(find.byKey(ValueKey('prayer-$p')), findsOneWidget);
     }
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('place-card')), 100, scrollable: find.byType(Scrollable).first);
     expect(find.text('London'), findsOneWidget);
+    // London is far enough north for the night rule.
+    expect(find.byKey(const ValueKey('night-rule')), findsOneWidget);
+    await tester.ensureVisible(find.text('Change'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Use my location'));
@@ -95,7 +102,8 @@ void main() {
     expect(find.text('Karachi'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('How times are worked out'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('University of Islamic Sciences, Karachi'), findsOneWidget);
-    expect(find.textContaining('Hanafi'), findsOneWidget);
+    expect(find.textContaining('Hanafi'), findsWidgets);
+    expect(find.text('Karachi method · Hanafi Asr'), findsOneWidget);
     await tester.tap(find.text('How times are worked out'));
     await tester.pumpAndSettle();
     expect(find.text('Prayer time settings'), findsOneWidget);
@@ -124,7 +132,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('zakat-cash')), '10000');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const ValueKey('zakat-result')), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Zakat due: GBP 250.00'), findsOneWidget);
+    expect(find.text('Zakat due: £250'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -164,9 +172,11 @@ void main() {
     await tester.tap(find.byTooltip('Reading options'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('translation-ur')), findsOneWidget);
+    // The Basmala header is an option, off until the teacher decides.
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('basmala-option'))).value, isFalse);
     await tester.tap(find.text('Sepia'));
     await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(180, 40));
+    Navigator.of(tester.element(find.text('Sepia'))).pop();
     await tester.pumpAndSettle();
     expect(find.byType(ColoredBox), findsWidgets);
     await tester.pageBack();

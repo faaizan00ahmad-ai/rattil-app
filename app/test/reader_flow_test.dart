@@ -200,6 +200,7 @@ void main() {
     for (var i = 0; i < 3; i++) {
       final button = find.descendant(of: card, matching: find.text('$i / 3'));
       await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
     }
@@ -270,7 +271,6 @@ void main() {
     expect(find.text('Alhamdulillah'), findsOneWidget);
     expect(find.text('Step 2 of 3'), findsOneWidget);
     expect(find.text('Today: 33'), findsOneWidget);
-    expect(find.text('2027-03-01'), findsOneWidget);
 
     // Their own dhikr with a target of 100.
     await tester.tap(find.text('My own dhikr'));

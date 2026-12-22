@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme.dart';
 import '../../data/companion/notes_repository.dart';
 import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
+import '../companion/dial_ring.dart';
 import '../companion/quran_extras.dart';
 import 'quran_audio.dart';
 import 'quran_data.dart';
@@ -54,6 +56,28 @@ class ShowTranslation extends Notifier<bool> {
 }
 
 final showTranslationProvider = NotifierProvider<ShowTranslation, bool>(ShowTranslation.new);
+
+const _basmalaKey = 'reader.basmalaHeader';
+
+/// Show the Basmala as a line above ayah 1 instead of inside it (display
+/// only). Off until the owner and the checking teacher decide.
+class BasmalaHeader extends Notifier<bool> {
+  @override
+  bool build() {
+    unawaited(SharedPreferences.getInstance().then((p) {
+      final v = p.getBool(_basmalaKey);
+      if (v != null && ref.mounted) state = v;
+    }));
+    return false;
+  }
+
+  Future<void> set(bool on) async {
+    state = on;
+    await (await SharedPreferences.getInstance()).setBool(_basmalaKey, on);
+  }
+}
+
+final basmalaHeaderProvider = NotifierProvider<BasmalaHeader, bool>(BasmalaHeader.new);
 
 /// Shown when the Admin has a part of the Read side turned off.
 class ReadOffNotice extends StatelessWidget {
@@ -117,52 +141,53 @@ class _QuranTabState extends ConsumerState<QuranTab> {
       padding: const EdgeInsets.only(bottom: 16),
       children: [
         if (place != null && place.surah >= 1 && place.surah <= 114)
-          Card(
+          Glass(
+            key: const ValueKey('continue-reading'),
             margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            padding: EdgeInsets.zero,
             child: ListTile(
-              leading: const Icon(Icons.play_circle_outline),
+              contentPadding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+              leading: DialRing(
+                progress: place.ayah / quran.surah(place.surah).ayahCount,
+                size: 46,
+                stroke: 2.5,
+                child: const Icon(Icons.play_arrow, size: 20),
+              ),
               title: const Text('Continue reading'),
               subtitle: Text('${quran.surah(place.surah).name} ${place.surah}:${place.ayah}'),
+              trailing: Text(quran.surah(place.surah).arabicName,
+                  style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20, color: RattilColors.ink)),
               onTap: () => openSurah(context, place.surah, ayah: place.ayah),
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Surahs')),
-                ButtonSegment(value: true, label: Text('Juz')),
-              ],
-              selected: {_juz},
-              onSelectionChanged: (v) => setState(() => _juz = v.first),
-            ),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BookmarksScreen())),
-              icon: const Icon(Icons.bookmarks_outlined),
-              label: const Text('Bookmarks'),
-            ),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutTextScreen())),
-              icon: const Icon(Icons.info_outline),
-              label: const Text('About the text'),
-            ),
-            // B-078: search the text, read by page, notes.
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const QuranSearchScreen())),
-              icon: const Icon(Icons.manage_search),
-              label: const Text('Search'),
-            ),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const QuranPagesScreen())),
-              icon: const Icon(Icons.auto_stories_outlined),
-              label: const Text('Pages'),
-            ),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotesScreen())),
-              icon: const Icon(Icons.sticky_note_2_outlined),
-              label: const Text('Notes'),
-            ),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Surahs')),
+              ButtonSegment(value: true, label: Text('Juz')),
+            ],
+            selected: {_juz},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => _juz = v.first),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: Wrap(spacing: 6, runSpacing: 0, children: [
+            for (final (label, icon, screen) in [
+              ('Bookmarks', Icons.bookmarks_outlined, const BookmarksScreen() as Widget),
+              // B-078: search the text, read by page, notes.
+              ('Search', Icons.manage_search, const QuranSearchScreen()),
+              ('Pages', Icons.auto_stories_outlined, const QuranPagesScreen()),
+              ('Notes', Icons.sticky_note_2_outlined, const NotesScreen()),
+              ('About the text', Icons.info_outline, const AboutTextScreen()),
+            ])
+              ActionChip(
+                avatar: Icon(icon, size: 18, color: RattilColors.ink),
+                label: Text(label),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
+              ),
           ]),
         ),
         if (!_juz) ...[
@@ -178,17 +203,17 @@ class _QuranTabState extends ConsumerState<QuranTab> {
           for (final s in surahs)
             ListTile(
               key: ValueKey('surah-${s.number}'),
-              leading: CircleAvatar(child: Text('${s.number}')),
+              leading: _NumberBadge(s.number),
               title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text('${s.ayahCount} ayahs · ${s.place}'),
-              trailing: Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20)),
+              trailing: Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20, color: RattilColors.ink)),
               onTap: () => openSurah(context, s.number),
             ),
         ] else
           for (final j in quran.juzs)
             ListTile(
               key: ValueKey('juz-${j.number}'),
-              leading: CircleAvatar(child: Text('${j.number}')),
+              leading: _NumberBadge(j.number),
               title: Text('Juz ${j.number}', style: text.titleMedium),
               subtitle: Text('Starts at ${quran.surah(j.surah).name} ${j.surah}:${j.ayah}'),
               onTap: () => openSurah(context, j.surah, ayah: j.ayah),
@@ -217,6 +242,11 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   final _scroll = ScrollController();
   AyahRef? _saved;
 
+  /// The ayah at the top the last time we looked (saved again on leaving).
+  AyahRef? _top;
+  Timer? _settle;
+  ProviderContainer? _container;
+
   @override
   void initState() {
     super.initState();
@@ -224,9 +254,32 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _container = ProviderScope.containerOf(context, listen: false);
+  }
+
+  @override
   void dispose() {
+    _settle?.cancel();
+    // Leaving the surah keeps the place it was read to, even if the last
+    // scroll had not settled yet.
+    final top = _top, c = _container;
+    if (top != null && top != _saved && c != null) {
+      unawaited(c.read(readerRepositoryProvider).savePlace(top).then((_) => c.invalidate(readingPlaceProvider)));
+    }
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Looks for the top ayah once scrolling has paused and the list has been
+  /// laid out (a scroll's end notice can arrive before the new layout, e.g.
+  /// with a mouse wheel, which kept the old place).
+  void _scrolled() {
+    _settle?.cancel();
+    _settle = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _onScrollEnd());
+    });
   }
 
   Future<void> _savePlace(AyahRef ref) async {
@@ -249,7 +302,9 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
       final y = box.localToGlobal(Offset.zero).dy;
       if (y + box.size.height > top && (best == null || e.key < best)) best = e.key;
     }
-    if (best != null) unawaited(_savePlace(AyahRef(widget.surah, best)));
+    if (best == null) return;
+    _top = AyahRef(widget.surah, best);
+    unawaited(_savePlace(_top!));
   }
 
   void _follow(QuranAudioState? before, QuranAudioState now) {
@@ -273,6 +328,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     final marks = {...?ref.watch(bookmarksProvider).value};
     final notes = ref.watch(ayahNotesProvider).value ?? const <AyahRef, String>{};
     final fontSize = ref.watch(readerFontSizeProvider);
+    final basmalaHeader = ref.watch(basmalaHeaderProvider);
     final surah = quran.value?.surah(widget.surah);
     return Scaffold(
       appBar: AppBar(
@@ -300,9 +356,10 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
         builder: (quran) {
           final s = quran.surah(widget.surah);
           final ayahs = quran.ayahsOf(widget.surah).sublist(_start - 1);
-          return NotificationListener<ScrollEndNotification>(
-            onNotification: (_) {
-              _onScrollEnd();
+          final split = basmalaHeader ? splitBasmala(quran, widget.surah) : null;
+          return NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n is ScrollUpdateNotification || n is ScrollEndNotification) _scrolled();
               return false;
             },
             child: ListView.builder(
@@ -310,18 +367,22 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
               padding: const EdgeInsets.only(bottom: 24),
               itemCount: ayahs.length + 1,
               itemBuilder: (context, i) {
-                if (i == 0) return _header(s);
+                if (i == 0) return _header(s, quran.ayah(s.number, 1).juz, split?.basmala);
                 final a = ayahs[i - 1];
                 return _AyahTile(
                   key: ValueKey('ayah-${a.surah}-${a.number}'),
                   ayah: a,
+                  text: a.number == 1 && split != null ? split.rest : a.text,
+                  newPage: i > 1 && ayahs[i - 2].page != a.page,
                   fontSize: fontSize,
                   bookmarked: marks.contains(AyahRef(a.surah, a.number)),
                   playing: audio.isPlaying(a.surah, a.number),
                   translation: showTranslation ? translation.of(a.surah, a.number) : null,
                   note: notes[AyahRef(a.surah, a.number)],
                   onBuilt: (c) => _built[a.number] = c,
-                  onGone: () => _built.remove(a.number),
+                  onGone: (c) {
+                    if (_built[a.number] == c) _built.remove(a.number);
+                  },
                   onBookmark: () => _toggleBookmark(a, marks),
                   onTap: () => _ayahMenu(a, side, marks),
                 );
@@ -334,11 +395,31 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     );
   }
 
-  Widget _header(Surah s) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+  Widget _header(Surah s, int juz, String? basmala) => Container(
+        key: const ValueKey('surah-header'),
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: RattilColors.glassEdge),
+          color: const Color(0x59FFFFFF),
+        ),
         child: Column(children: [
           Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 32)),
-          Text('${s.meaning} · ${s.ayahCount} ayahs · ${s.place}', textAlign: TextAlign.center),
+          Text('${s.name} · ${s.meaning}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+          Text('${s.ayahCount} ayahs · ${s.place} · Juz $juz', textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall),
+          if (basmala != null && _start == 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                basmala,
+                key: const ValueKey('basmala-header'),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontFamily: quranFontFamily, fontSize: 26, height: 1.8),
+              ),
+            ),
           if (_start > 1)
             TextButton.icon(
               onPressed: () => setState(() => _start = 1),
@@ -390,6 +471,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
         await editAyahNote(context, ref, key);
       case 'place':
         _saved = null;
+        _top = key;
         await _savePlace(key);
         if (mounted) showMessage(ScaffoldMessenger.of(context), 'Your place is saved.');
     }
@@ -400,6 +482,8 @@ class _AyahTile extends StatefulWidget {
   const _AyahTile({
     super.key,
     required this.ayah,
+    required this.text,
+    this.newPage = false,
     required this.fontSize,
     required this.bookmarked,
     required this.playing,
@@ -411,13 +495,20 @@ class _AyahTile extends StatefulWidget {
     required this.onTap,
   });
   final Ayah ayah;
+
+  /// The ayah's text as shown: the file's text, or with the optional
+  /// Basmala header on, ayah 1 without its Basmala.
+  final String text;
+
+  /// The first ayah on a new mushaf page.
+  final bool newPage;
   final double fontSize;
   final bool bookmarked;
   final bool playing;
   final String? translation;
   final String? note;
   final void Function(BuildContext) onBuilt;
-  final VoidCallback onGone;
+  final void Function(BuildContext) onGone;
   final VoidCallback onBookmark;
   final VoidCallback onTap;
 
@@ -428,7 +519,7 @@ class _AyahTile extends StatefulWidget {
 class _AyahTileState extends State<_AyahTile> {
   @override
   void dispose() {
-    widget.onGone();
+    widget.onGone(context);
     super.dispose();
   }
 
@@ -445,7 +536,18 @@ class _AyahTileState extends State<_AyahTile> {
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Text('${a.surah}:${a.number}', style: Theme.of(context).textTheme.labelMedium),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0x33000000)),
+                ),
+                child: Text('${a.surah}:${a.number}', style: Theme.of(context).textTheme.labelMedium),
+              ),
+              if (widget.newPage) ...[
+                const SizedBox(width: 8),
+                Text('Page ${a.page}', style: Theme.of(context).textTheme.labelSmall),
+              ],
               if (widget.playing) ...[
                 const SizedBox(width: 8),
                 Icon(Icons.volume_up, size: 16, color: scheme.primary),
@@ -458,7 +560,7 @@ class _AyahTileState extends State<_AyahTile> {
               ),
             ]),
             Text(
-              '${a.text} \u06DD${arabicNumber(a.number)}',
+              '${widget.text} \u06DD${arabicNumber(a.number)}',
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
               style: TextStyle(fontFamily: quranFontFamily, fontSize: widget.fontSize, height: 1.9),
@@ -494,35 +596,60 @@ class AudioBar extends ConsumerWidget {
     final ctrl = ref.read(quranAudioProvider.notifier);
     final reciters = ref.watch(readSideProvider).value?.reciters ?? const <Reciter>[];
     final reciter = reciters.where((r) => r.id == audio.reciterId).firstOrNull ?? reciters.firstOrNull;
-    return Material(
-      elevation: 6,
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      top: false,
+      child: Glass(
+        key: const ValueKey('audio-bar'),
+        margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+        radius: 26,
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   [
                     'Ayah ${audio.surah}:${audio.ayah}',
                     if (audio.repeat > 1) 'play ${audio.played + 1} of ${audio.repeat}',
                     if (audio.range case (final f, final t)?) 'range $f-$t, ${audio.rangeDone + 1} of ${audio.rangeLoops}',
-                    ?reciter?.name,
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall,
                 ),
               ),
             ]),
+            if (reciter != null)
+              Container(
+                padding: const EdgeInsets.only(left: 10),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Recited by ${reciter.name} · from ${Uri.tryParse(reciter.urlPattern)?.host ?? ''}',
+                  key: const ValueKey('reciter-credit'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall,
+                ),
+              ),
             if (audio.error != null)
-              Text(audio.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Row(children: [
+                  Expanded(child: Text(audio.error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                  TextButton(
+                    key: const ValueKey('audio-retry'),
+                    onPressed: audio.surah == null || audio.ayah == null ? null : () => ctrl.start(audio.surah!, audio.ayah!),
+                    child: const Text('Try again'),
+                  ),
+                ]),
+              ),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               IconButton(tooltip: 'Previous ayah', icon: const Icon(Icons.skip_previous), onPressed: ctrl.previous),
               IconButton.filled(
                 tooltip: audio.playing ? 'Pause' : 'Play',
-                icon: Icon(audio.playing ? Icons.pause : Icons.play_arrow),
+                style: IconButton.styleFrom(backgroundColor: RattilColors.ink, foregroundColor: Colors.white),
+                icon: Icon(audio.playing ? Icons.pause : Icons.play_arrow, color: Colors.white),
                 onPressed: ctrl.togglePause,
               ),
               IconButton(tooltip: 'Next ayah', icon: const Icon(Icons.skip_next), onPressed: ctrl.next),
@@ -557,10 +684,28 @@ class AudioBar extends ConsumerWidget {
               IconButton(tooltip: 'Stop', icon: const Icon(Icons.stop), onPressed: ctrl.stop),
             ]),
           ]),
-        ),
       ),
     );
   }
+}
+
+/// A surah or juz number in a thin ring.
+class _NumberBadge extends StatelessWidget {
+  const _NumberBadge(this.n);
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0x59FFFFFF),
+          border: Border.all(color: const Color(0x40000000)),
+        ),
+        child: Text('$n', style: Theme.of(context).textTheme.labelLarge),
+      );
 }
 
 // ------------------------------------------------------------------ bookmarks

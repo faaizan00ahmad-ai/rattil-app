@@ -1,19 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
+import '../../core/theme.dart';
 import '../../core/roles.dart';
 import '../../core/session.dart';
 import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/companion_repository.dart';
 import '../../data/companion/hijri.dart';
 import '../../data/companion/prayer.dart';
+import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
 import '../reader/adhkar_screens.dart';
+import '../reader/quran_data.dart';
 import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
+import 'dial_ring.dart';
 import 'hijri_screen.dart';
 import 'learn_banner.dart';
 import 'names_hadith_screens.dart';
@@ -32,7 +38,6 @@ class ExploreScreen extends ConsumerWidget {
       title: const Text('Explore Islam'),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: Colors.white),
           onPressed: () => context.push('/login/${LoginEntry.reader.name}'),
           child: const Text('Sign in'),
         ),
@@ -107,6 +112,7 @@ class CompanionHub extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 8),
         children: [
           _TodayCard(companion: c),
+          if (side.quran) const _ContinueReading(),
           if (tiles.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
@@ -118,7 +124,7 @@ class CompanionHub extends ConsumerWidget {
               crossAxisCount: 3,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.05,
+              childAspectRatio: 1.0,
               children: [for (final t in tiles) _TileCard(t)],
             ),
           ),
@@ -155,17 +161,28 @@ class _TileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     key: ValueKey('companion-${t.label}'),
+    margin: const EdgeInsets.all(5),
     child: InkWell(
       onTap: t.onTap,
-      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(t.icon, size: 30, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 6),
-            Text(t.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(color: RattilColors.ink, shape: BoxShape.circle),
+              child: Icon(t.icon, size: 22, color: Colors.white),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
           ],
         ),
       ),
@@ -173,45 +190,124 @@ class _TileCard extends StatelessWidget {
   );
 }
 
-class _TodayCard extends ConsumerWidget {
+/// Today: the Hijri and Gregorian dates and the next prayer with a ring
+/// that fills as it nears. Tapping it opens prayer times.
+class _TodayCard extends ConsumerStatefulWidget {
   const _TodayCard({required this.companion});
   final Companion companion;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_TodayCard> createState() => _TodayCardState();
+}
+
+class _TodayCardState extends ConsumerState<_TodayCard> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final companion = widget.companion;
     final now = clock.now();
     final prefs = ref.watch(companionPrefsProvider);
     final text = Theme.of(context).textTheme;
     final showPrayer = companion.on(CompanionSection.prayer);
+    final place = prefs.place;
     final next = showPrayer
-        ? nextPrayer(latitude: prefs.place.latitude, longitude: prefs.place.longitude, now: now, settings: prefs.settings)
+        ? nextPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: prefs.settings)
         : null;
-    return Card(
-      margin: const EdgeInsets.all(12),
-      color: Theme.of(context).colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (companion.on(CompanionSection.hijri))
-              Text(
-                '${toHijri(now.toLocal(), adjustDays: companion.hijriAdjust)}',
-                key: const ValueKey('today-hijri'),
-                style: text.titleMedium,
-              ),
-            Text(shortDate(now.toLocal())),
-            if (next != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                '${next.prayer.label} at ${hhmm(next.at)} · in ${countdown(next.at.difference(now))}',
-                key: const ValueKey('today-next-prayer'),
-                style: text.titleMedium,
-              ),
-              Text(prefs.place.name, style: text.bodySmall),
+    final prev = showPrayer
+        ? previousPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: prefs.settings)
+        : null;
+    final dates = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (companion.on(CompanionSection.hijri))
+          Text(
+            '${toHijri(now.toLocal(), adjustDays: companion.hijriAdjust)}',
+            key: const ValueKey('today-hijri'),
+            style: text.titleMedium,
+          ),
+        Text('${weekdayDate(now.toLocal())} ${now.toLocal().year}', style: text.bodySmall),
+        if (next != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            '${prayerLabel(next.prayer, next.at.toLocal())} at ${hhmm(next.at)} · in ${countdown(next.at.difference(now))}',
+            key: const ValueKey('today-next-prayer'),
+            style: text.titleSmall,
+          ),
+          Text(place.name, style: text.bodySmall),
+        ],
+      ],
+    );
+    return Glass(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: next == null ? null : () => _push(context, const PrayerTimesScreen()),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(child: dates),
+              if (next != null && prev != null) ...[
+                const SizedBox(width: 12),
+                DialRing(
+                  progress: waitProgress(from: prev.at, to: next.at, now: now),
+                  size: 78,
+                  stroke: 2.5,
+                  child: Icon(next.prayer == Prayer.fajr ? Icons.nights_stay_outlined : Icons.access_time, size: 24),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// The last place read, one tap away (bookmarks and place stay on the phone
+/// for guests and move into the account on sign-in).
+class _ContinueReading extends ConsumerWidget {
+  const _ContinueReading();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final place = ref.watch(readingPlaceProvider).value;
+    if (place == null || place.surah < 1 || place.surah > 114) return const SizedBox.shrink();
+    // The text loads only once there is a place to go back to.
+    final quran = ref.watch(quranProvider).value;
+    if (quran == null) return const SizedBox.shrink();
+    final s = quran.surah(place.surah);
+    return Glass(
+      key: const ValueKey('hub-continue-reading'),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        leading: DialRing(
+          progress: place.ayah / s.ayahCount,
+          size: 44,
+          stroke: 2.5,
+          child: const Icon(Icons.play_arrow, size: 20),
+        ),
+        title: const Text('Continue reading'),
+        subtitle: Text('${s.name} ${place.surah}:${place.ayah}'),
+        trailing: Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20, color: RattilColors.ink)),
+        onTap: () => openSurah(context, place.surah, ayah: place.ayah),
       ),
     );
   }
