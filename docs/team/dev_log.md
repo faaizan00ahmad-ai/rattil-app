@@ -331,3 +331,78 @@ Checks after the round: `flutter analyze` clean; `flutter test` 80 passed (also 
 - Legal wording on the summary, notices and cancel screens needs the owner's (or a lawyer's) check; in-app notices may not count as a durable medium without email (D5, B-019).
 - Demo deviation: Zaid's place is shown unpaid so the demo can show Hold → Pay to start (the real Rahman family pays already).
 - B-024 (Stripe subscription items when a learner joins or prices change) and B-022 (first-week guarantee) are not done.
+
+## QA verify round 3 fixes (QA-R3-01 to -13, -17)
+
+One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe `supabase/tests/qa_verify_r3_probe.sql` now prints `QA VERIFY R3 PROBES PASSED`, and QA's skipped app test (QA-R3-01) is unskipped and passes. Both are wired into `db_checks.sh` and `ci.yml`, with a new `supabase/tests/r3_fixes_check.sql` for what the probe does not cover.
+
+**P1**
+- **QA-R3-01 Meet room (B-009):** a room is its meeting code, lower case, with no query (`private.meet_room_code`). `private.clean_meet_url` and `set_class_link` store `https://meet.google.com/<code>`. The trigger and `last_class_link` compare codes, so a direct office write in another spelling is refused too. The app's `cleanMeetLink` returns the same canonical link, and the demo rule uses it. Expression index `class_sessions_meet_room`.
+- **QA-R3-02, -05, -17 Refund amount (B-021):**
+  - The 14 days run from the first payment of the current Stripe subscription. `payments.stripe_subscription_id` is new, filled by trigger.
+  - The refund covers every payment made in those 14 days, so a renewal on the 1st no longer ends the right. A returning family's new subscription starts its own 14 days.
+  - Classes are counted from the learners' classes whatever the enrollment or subscription status. Only held classes count: `done`, or the learner marked present or late. Missed, unmarked, cancelled and rescheduled classes are not charged.
+  - The monthly price is the one the family paid. `payments.lines` is new: a snapshot of `quote_family` taken when the payment is stored. Older payments fall back to today's quote.
+  - One refund per payment period: unique index `refunds_one_per_payment` on the first payment, excluding failed and cancelled refunds. A failed refund can be asked for again.
+  - The amount is fixed when the parent confirms. `refund_to_issue` no longer recomputes it.
+- **QA-R3-03 Issuing twice:**
+  - `refund_to_issue` splits the amount into `refund_parts`, one per payment, newest first. `billing-portal` refunds each part with `idempotencyKey: refund-part-<part id>`, and first skips any part that Stripe already has a refund for (metadata `part_id`).
+  - The two steps are stored: `refund_sent_at` (`refund_marked_sent`) and `subscription_ended_at` (`refund_subscription_ended`). A cancel that fails leaves the row pending. "Try again" on the Admin Refunds screen then only ends the subscription, and an already-cancelled subscription counts as ended.
+  - `refund_not_sent` resets the row only when Stripe was never asked.
+  - `stripe_refund_changed` takes an optional `p_part_id`. The refund is succeeded when every part has succeeded.
+- **QA-R3-04 Paying twice:**
+  - `checkout_attempts` allows one open row per family. `checkout_reserve` (service role) refuses while the family is under contract (active, past_due or paused) or within an hour of a completed checkout. Otherwise it hands back the page that is already open, or makes a new attempt with its expiry fixed in the database.
+  - `create-checkout` uses `idempotencyKey: checkout-<attempt id>` and records the session (`checkout_created`). The webhook marks attempts completed or expired (`checkout_finished`).
+  - `stripe_subscription_changed` now returns `applied`, `duplicate`, `stale` or `ignored`, and never overwrites a live subscription. A second one is stored in `duplicate_subscriptions` and the Admins are told. The webhook then cancels it, refunds its paid invoices (`idempotencyKey: duplicate-<invoice>`) and calls `duplicate_subscription_resolved`, which tells the parent.
+  - `stripe_invoice_paid` returns `duplicate` for that subscription's invoices instead of "unknown". It now returns text.
+  - A family's earlier, ended subscriptions are listed in `subscriptions.ended_stripe_subscription_ids`. Their late events are ignored, and their late invoices are recorded against them, never treated as a duplicate to refund.
+
+**P2**
+- **QA-R3-06 Order:**
+  - New column `subscriptions.stripe_event_at`. The webhook passes `event.created` to the subscription and invoice functions, and an older event is `stale`.
+  - A cancelled subscription is never reopened: neither by `subscription.updated` nor by `invoice.paid`, which still records the payment.
+  - `subscription.updated` re-reads the subscription from Stripe.
+  - `stripe_invoice_failed` does not touch a cancelled subscription or a newer state.
+- **QA-R3-07:** the "office edits subscription" policy is dropped. Insert, update and delete on `subscriptions` and `payments` are revoked from authenticated. The app never wrote them, so no Admin RPC was added.
+- **QA-R3-08:** `agree_to_pay` never changes the stored agreement or start choice while the family is under contract; it only adds missing rows. Before a new contract, an agreement that a payment was recorded under is kept as a record: `withdrawn_at` is set, and the app shows "replaced". A new row is then added.
+- **QA-R3-09:** `checkout_reserve` extends the family's live holds to the page's expiry, so the seat cannot be allotted to someone else while the parent pays.
+- **QA-R3-10:** the price-change notice key is new for each change (one uuid per trigger firing).
+- **QA-R3-11:** Account → Notices shows the newest 5 and **See all notices**. That screen loads pages of 20, newest first, with **Show older notices**. `export_my_data` (and the demo Copy my data) includes the notices and refunds.
+- **QA-R3-12:** `withdraw_consent` refuses an express-start record while the family is under contract or once classes ran under it. The app shows no Withdraw for it, and the demo store refuses it.
+- **QA-R3-13:** the trigger `families_country_fixed` stops a parent changing the country once a subscription exists. The office can change it, and the change is audited (`audit_families_country`). Before billing starts the parent can still correct it.
+
+**Tests QA wrote that I changed, and why**
+- `qa_verify_r3_probe.sql` HOLE 13 hard-coded plan id `fb920f02-24ad-4d9c-afa1-bf7c7786a06a`. `seed.sql` gives plans random ids, so on a fresh database (as `db_checks.sh` makes) the probe updated no plan, and reported 0 notices whatever the code did. I changed only that line, to look up Aisha's (Khan) plan; the check itself is unchanged. With the old dedupe key it still finds the hole (2 notices, not 3). Its header comment still says it is not wired in; I left QA's text as it was.
+- My own `r2_billing_check.sql`: the three classes taken are now inserted as `done`, plus one `missed` class that must not count (QA-R3-17). The expected refund now uses the price Layla paid (80.00), not the price after the change (85.00) (QA-R3-02).
+
+**Files**
+- supabase/migrations/20261254000100_qa_r3_fixes.sql
+- supabase/functions/create-checkout/index.ts, billing-portal/index.ts, stripe-webhook/index.ts
+- supabase/tests/r3_fixes_check.sql (new), r2_billing_check.sql, qa_verify_r3_probe.sql (one line)
+- docs/team/db_checks.sh, .github/workflows/ci.yml, dist/rattil_database.sql
+- app/lib/data/class_link_repository.dart, billing_repository.dart, consents_repository.dart, account_repository.dart
+- app/lib/features/parent/billing_screens.dart, consents_card.dart; app/lib/features/admin/refunds_screen.dart
+- app/test/r3_fixes_test.dart (new); app/test/qa_verify_r3_test.dart (skip removed)
+
+**Demo**
+- As ahmed@rattil.demo: Account → Notices → See all notices, once there are more than 5. Cancelling and keeping the subscription adds notices.
+- As the Rahman parent: Cancel subscription → Cancel now with a refund. After that, no second refund is offered.
+- As Admin: Settings → Refunds. A refund that did not finish shows "Not finished" and **Try again**.
+- As QC: a Meet link pasted with `?pli=1` or in capitals is stored as the bare room, and another family's room is refused in any spelling.
+
+**Checks**
+- `flutter analyze` clean.
+- `flutter test`: 221 passed, also with `--dart-define=RATTIL_TEST_CLOCK=2027-03-28T00:59:00Z`.
+- `bash docs/team/db_checks.sh` → `QA VERIFY R3 PROBES PASSED`, `R3 FIXES CHECKS PASSED`, `ONE-FILE INSTALL PASSED (61 tables)`, `DB CHECKS OK`.
+- `scripts/build_database_file.sh` rerun.
+- `deno check` passes for create-checkout, billing-portal and stripe-webhook.
+
+**Left / needs the owner**
+- P3 not done: QA-R3-14 (summary and charge differ at midnight), -15 (payroll months in UTC), -16 (deleting a learner deletes consents), -18 (demo and server billing numbers differ).
+- The Coordinator can still write `team_held_until` directly (QA P3 note under B-013/B-014).
+- Stripe test mode, before any real payment:
+  - Check the duplicate flow end to end: two Checkout pages paid, then the second subscription is cancelled and refunded.
+  - Check a multi-part refund (the first payment plus the renewal on the 1st).
+  - Check that `refunds.list` by `payment_intent` returns the earlier attempt's metadata.
+  - The webhook endpoint must also send `checkout.session.expired`.
+- An unmarked class (status still `scheduled` after it ran) is now free in a cooling-off refund. QCs must mark attendance for the academy to keep its value.

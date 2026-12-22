@@ -221,6 +221,9 @@ int weekdaysInMonth(DateTime day) {
   return n;
 }
 
+/// Notices are read a page at a time.
+const noticePageSize = 20;
+
 /// A notice the law asks us to give (B-018): kept, and can be saved as a PDF.
 class BillingNotice {
   const BillingNotice({
@@ -266,6 +269,8 @@ class RefundItem {
     required this.currency,
     required this.classesTaken,
     required this.requestedAt,
+    this.refundSent = false,
+    this.subscriptionEnded = false,
   });
   final String id;
   final String family;
@@ -277,7 +282,15 @@ class RefundItem {
   final int classesTaken;
   final DateTime requestedAt;
 
+  /// QA-R3-03: issuing has two steps (refund sent, subscription ended).
+  final bool refundSent;
+  final bool subscriptionEnded;
+
   bool get toIssue => status == 'requested';
+
+  /// Issued, but a step did not finish (Stripe could not be reached, or
+  /// ending the subscription failed): Try again does only what is left.
+  bool get needsRetry => status == 'pending' && (!refundSent || !subscriptionEnded);
 
   factory RefundItem.fromJson(Map<String, dynamic> j) => RefundItem(
         id: j['id'] as String,
@@ -289,11 +302,14 @@ class RefundItem {
         currency: j['currency'] as String,
         classesTaken: (j['classes_taken'] as num).toInt(),
         requestedAt: DateTime.parse(j['requested_at'] as String),
+        refundSent: j['refund_sent_at'] != null,
+        subscriptionEnded: j['subscription_ended_at'] != null,
       );
 
   RefundItem withStatus(String s) => RefundItem(
       id: id, family: family, status: s, paidCents: paidCents, chargeCents: chargeCents, amountCents: amountCents,
-      currency: currency, classesTaken: classesTaken, requestedAt: requestedAt);
+      currency: currency, classesTaken: classesTaken, requestedAt: requestedAt,
+      refundSent: s != 'requested', subscriptionEnded: s != 'requested');
 }
 
 const cancelReasons = {
@@ -332,8 +348,9 @@ abstract class BillingRepository {
   /// B-021: cancel within the 14 days and ask for the refund.
   Future<RefundQuote> cancelWithRefund();
 
-  /// B-018: the family's notices, newest first.
-  Future<List<BillingNotice>> notices();
+  /// B-018: the family's notices, newest first, a page at a time
+  /// (QA-R3-11: every notice can be opened, not only the newest).
+  Future<List<BillingNotice>> notices({int offset = 0, int limit = noticePageSize});
 
   /// Admin: refunds to issue and issued.
   Future<List<RefundItem>> refunds();
@@ -423,8 +440,14 @@ class SupabaseBillingRepository implements BillingRepository {
       RefundQuote.fromJson((await _db.rpc('request_cooling_off_refund') as Map).cast<String, dynamic>());
 
   @override
-  Future<List<BillingNotice>> notices() async =>
-      (await _db.from('notices').select().order('created_at', ascending: false)).map(BillingNotice.fromJson).toList();
+  Future<List<BillingNotice>> notices({int offset = 0, int limit = noticePageSize}) async => (await _db
+          .from('notices')
+          .select()
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(offset, offset + limit - 1))
+      .map(BillingNotice.fromJson)
+      .toList();
 
   @override
   Future<List<RefundItem>> refunds() async =>
@@ -609,6 +632,11 @@ class DemoBillingRepository implements BillingRepository {
     if (family != 'rahman' || clock.now().difference(paidAt) > const Duration(days: 14)) {
       return const RefundQuote(eligible: false);
     }
+    // One refund per payment (QA-R3-02): a refund asked for or made ends it;
+    // only a failed one can be asked again.
+    if (DemoBillingStore.refunds.any((r) => r.status != 'failed' && r.status != 'cancelled')) {
+      return const RefundQuote(eligible: false);
+    }
     var taken = 0;
     final today = clock.now();
     for (var d = DateTime(paidAt.year, paidAt.month, paidAt.day); !d.isAfter(today); d = DateTime(d.year, d.month, d.day + 1)) {
@@ -632,8 +660,13 @@ class DemoBillingRepository implements BillingRepository {
   @override
   Future<RefundQuote> cancelWithRefund() async {
     final q = await refundQuote();
+    if (DemoBillingStore.refunds.any((r) => r.toIssue || r.status == 'pending')) {
+      throw StateError('You have already asked for a refund');
+    }
+    if (DemoBillingStore.refunds.any((r) => r.status == 'succeeded')) {
+      throw StateError('You have already had a refund for this payment');
+    }
     if (!q.eligible) throw StateError('The 14 days to cancel with a refund have passed');
-    if (DemoBillingStore.refunds.any((r) => r.toIssue)) throw StateError('You have already asked for a refund');
     DemoBillingStore.refunds.insert(
         0,
         RefundItem(
@@ -644,7 +677,8 @@ class DemoBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<List<BillingNotice>> notices() async => List.of(DemoBillingStore.noticesFor(_family));
+  Future<List<BillingNotice>> notices({int offset = 0, int limit = noticePageSize}) async =>
+      DemoBillingStore.noticesFor(_family).skip(offset).take(limit).toList();
 
   @override
   Future<List<RefundItem>> refunds() async => List.of(DemoBillingStore.refunds);
@@ -652,7 +686,9 @@ class DemoBillingRepository implements BillingRepository {
   @override
   Future<void> issueRefund(String refundId) async {
     final i = DemoBillingStore.refunds.indexWhere((r) => r.id == refundId);
-    if (i < 0 || !DemoBillingStore.refunds[i].toIssue) throw StateError('This refund is not waiting to be issued');
+    if (i < 0 || !(DemoBillingStore.refunds[i].toIssue || DemoBillingStore.refunds[i].needsRetry)) {
+      throw StateError('This refund is not waiting to be issued');
+    }
     final r = DemoBillingStore.refunds[i] = DemoBillingStore.refunds[i].withStatus('succeeded');
     // Fake Stripe: refunded, and the subscription ends at once.
     DemoBillingStore.ended.add('rahman');

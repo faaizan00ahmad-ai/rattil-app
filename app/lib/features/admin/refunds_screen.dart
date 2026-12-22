@@ -33,8 +33,8 @@ class RefundsScreen extends ConsumerWidget {
           builder: (items) => ListView(padding: const EdgeInsets.all(12), children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Text('Refund = paid less the classes taken (monthly price ÷ classes in that month, per class). '
-                  'The amount is worked out again when you issue it.'),
+              child: Text('Refund = paid in the 14 days less the classes held (monthly price paid ÷ classes in that month, '
+                  'per class; missed classes are not charged). The amount is fixed when the family confirms.'),
             ),
             if (items.isEmpty) const ListTile(title: Text('No refunds yet')),
             for (final r in items)
@@ -44,17 +44,25 @@ class RefundsScreen extends ConsumerWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(r.family, style: Theme.of(context).textTheme.titleMedium)),
-                      Text(_status[r.status] ?? r.status),
+                      Text(r.needsRetry ? 'Not finished' : _status[r.status] ?? r.status),
                     ]),
                     const SizedBox(height: 4),
                     Text('Paid ${money(r.paidCents, r.currency)} · ${r.classesTaken} classes taken '
                         '${money(r.chargeCents, r.currency)} · refund ${money(r.amountCents, r.currency)}'),
                     Text('Asked ${DateFormat('d MMM yyyy, h:mm a').format(r.requestedAt.toLocal())}',
                         style: Theme.of(context).textTheme.bodySmall),
-                    if (r.toIssue)
+                    if (r.needsRetry)
+                      Text(
+                          r.refundSent
+                              ? 'The refund was sent; ending the subscription did not finish.'
+                              : 'Stripe did not confirm the refund was sent.',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    if (r.toIssue || r.needsRetry)
                       Align(
                         alignment: Alignment.centerRight,
-                        child: FilledButton(onPressed: () => _issue(context, ref, r), child: const Text('Issue refund')),
+                        child: FilledButton(
+                            onPressed: () => _issue(context, ref, r),
+                            child: Text(r.toIssue ? 'Issue refund' : 'Try again')),
                       ),
                   ]),
                 ),
@@ -65,7 +73,9 @@ class RefundsScreen extends ConsumerWidget {
 
   Future<void> _issue(BuildContext context, WidgetRef ref, RefundItem r) async {
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
+    // Try again sends only what is left: Stripe never refunds twice.
+    final ok = r.needsRetry ||
+        (await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Refund ${money(r.amountCents, r.currency)}?'),
@@ -75,13 +85,15 @@ class RefundsScreen extends ConsumerWidget {
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Issue refund')),
         ],
       ),
-    );
-    if (ok != true) return;
+    )) == true;
+    if (!ok) return;
     try {
       await ref.read(billingRepositoryProvider).issueRefund(r.id);
       ref.invalidate(refundsProvider);
       showMessage(messenger, 'Refund sent to Stripe.');
     } catch (e) {
+      // A step may have finished: the list shows what is left.
+      ref.invalidate(refundsProvider);
       showMessage(messenger, billingError(e));
     }
   }

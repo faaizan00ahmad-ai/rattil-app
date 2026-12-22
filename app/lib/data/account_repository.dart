@@ -231,6 +231,11 @@ class DemoAccountRepository implements AccountRepository {
               'withdrawn_at': c.withdrawnAt?.toIso8601String(),
             },
         ],
+        // QA-R3-11: the notices are part of the record the family keeps.
+        'notices': [
+          for (final n in DemoBillingStore.noticesFor(DemoWorld.family).reversed)
+            {'kind': n.kind, 'title': n.title, 'body': n.body, 'created_at': n.createdAt.toIso8601String()},
+        ],
       });
 
   /// The demo person's calls and questions go with them; a scholar with a

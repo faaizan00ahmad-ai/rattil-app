@@ -85,13 +85,17 @@ const meetRoomFamilyDays = 60;
 const meetAdmitChecklist = 'Admit only the learner, parent and your Teacher.';
 
 /// Accepts what people paste: the full link or `meet.google.com/abc-defg-hij`.
-/// Returns null if it is not a Google Meet link. Same rule as the server.
+/// Returns the room itself (QA-R3-01): `https://meet.google.com/` and the
+/// meeting code in lower case, without the query, so one room has one
+/// spelling (`?pli=1` or capitals open the same room). Null if it is not a
+/// Google Meet link. Same rule as the server (private.clean_meet_url).
 String? cleanMeetLink(String raw) {
   var url = raw.trim();
   if (url.isEmpty) return null;
   if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(url)) url = 'https://$url';
   url = url.replaceFirst(RegExp(r'^http://', caseSensitive: false), 'https://');
-  return RegExp(r'^https://meet\.google\.com/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_%.-]*)?$').hasMatch(url) ? url : null;
+  final m = RegExp(r'^https://meet\.google\.com/([A-Za-z0-9_-]+)(\?[A-Za-z0-9=&_%.-]*)?$').firstMatch(url);
+  return m == null ? null : 'https://meet.google.com/${m.group(1)!.toLowerCase()}';
 }
 
 class SupabaseClassLinkRepository implements ClassLinkRepository {

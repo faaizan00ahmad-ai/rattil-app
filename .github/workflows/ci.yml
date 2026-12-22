@@ -107,6 +107,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r1_compliance_check.sql
       - name: Check round 2 billing and pay items (B-013 to B-021)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r2_billing_check.sql
+      - name: QA verify probes (round 3)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_verify_r3_probe.sql
+      - name: Check QA verify round 3 fixes (refunds, duplicates, webhook order, Meet rooms)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r3_fixes_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

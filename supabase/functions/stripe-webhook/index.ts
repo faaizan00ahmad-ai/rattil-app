@@ -1,6 +1,17 @@
 // Stripe → database. Verifies the signature, then hands each event to a SQL
-// function (stripe_* in the billing migration), where the rules live and are
+// function (stripe_* in the billing migrations), where the rules live and are
 // tested.
+//
+// Order and repeats (QA-R3-06): Stripe may send events late, twice or out of
+// order. Every subscription and invoice call passes the event's own time
+// (event.created); the database ignores one older than the state it has and
+// never reopens a cancelled subscription. subscription.updated re-reads the
+// subscription from Stripe, so its current state is stored.
+//
+// A second subscription for a family that already pays (QA-R3-04): the
+// database records it and answers "duplicate"; it is then cancelled and its
+// paid invoices refunded here (idempotency keys per invoice), and the Admins
+// are told.
 import Stripe from "npm:stripe@17.7.0";
 import { admin, env, json, stripe } from "../_shared/clients.ts";
 
@@ -9,6 +20,35 @@ import { admin, env, json, stripe } from "../_shared/clients.ts";
 type Loose = any;
 
 const toIso = (seconds?: number | null) => (seconds ? new Date(seconds * 1000).toISOString() : null);
+
+const idOf = (x: Loose): string | null => (typeof x === "string" ? x : x?.id ?? null);
+
+// QA-R3-04: end a second subscription and give its money back.
+async function endDuplicate(s: Stripe, subscriptionId: string) {
+  try {
+    await s.subscriptions.cancel(subscriptionId);
+  } catch (e) {
+    const current: Loose = await s.subscriptions.retrieve(subscriptionId);
+    if (current.status !== "canceled") throw e;
+  }
+  const invoices = await s.invoices.list({ subscription: subscriptionId, status: "paid", limit: 100 });
+  for (const invoice of invoices.data as Loose[]) {
+    if (!invoice.amount_paid) continue;
+    const paymentIntent = idOf(invoice.payment_intent);
+    const charge = idOf(invoice.charge);
+    if (!paymentIntent && !charge) continue;
+    try {
+      await s.refunds.create({
+        ...(paymentIntent ? { payment_intent: paymentIntent } : { charge: charge! }),
+        reason: "duplicate",
+        metadata: { kind: "duplicate_subscription", subscription_id: subscriptionId },
+      }, { idempotencyKey: `duplicate-${invoice.id}` });
+    } catch (e) {
+      // Already refunded in full (an earlier try): nothing more to do.
+      if ((e as Loose)?.code !== "charge_already_refunded") throw e;
+    }
+  }
+}
 
 function subscriptionPeriod(sub: Loose) {
   const item = sub.items?.data?.[0];
@@ -56,9 +96,16 @@ Deno.serve(async (req) => {
   }
 
   const db = admin();
-  const call = async (fn: string, args: Record<string, unknown>) => {
-    const { error } = await db.rpc(fn, args);
+  const call = async (fn: string, args: Record<string, unknown>): Promise<unknown> => {
+    const { data, error } = await db.rpc(fn, args);
     if (error) throw new Error(`${fn}: ${error.message}`);
+    return data;
+  };
+  const eventAt = toIso(event.created);
+  const settleDuplicate = async (result: unknown, subscriptionId: string) => {
+    if (result !== "duplicate") return;
+    await endDuplicate(s, subscriptionId);
+    await call("duplicate_subscription_resolved", { p_stripe_subscription_id: subscriptionId });
   };
 
   try {
@@ -80,16 +127,19 @@ Deno.serve(async (req) => {
           break;
         }
         if (obj.mode !== "subscription" || !obj.subscription) break;
-        const sub: Loose = await s.subscriptions.retrieve(obj.subscription as string);
+        const sub: Loose = await s.subscriptions.retrieve(idOf(obj.subscription)!);
         const period = subscriptionPeriod(sub);
-        await call("stripe_subscription_changed", {
+        const result = await call("stripe_subscription_changed", {
           p_family_id: obj.metadata?.family_id ?? sub.metadata?.family_id,
           p_stripe_subscription_id: sub.id,
           p_status: sub.status,
           p_period_start: period.start,
           p_period_end: period.end,
           p_cancel_at: cancelAt(sub),
+          p_event_at: eventAt,
         });
+        await settleDuplicate(result, sub.id);
+        await call("checkout_finished", { p_session_id: obj.id, p_status: "completed", p_stripe_subscription_id: sub.id });
         break;
       }
       case "checkout.session.async_payment_succeeded": {
@@ -107,7 +157,12 @@ Deno.serve(async (req) => {
       }
       case "checkout.session.expired":
       case "checkout.session.async_payment_failed": {
-        if (!isDonation(obj.metadata)) break;
+        if (!isDonation(obj.metadata)) {
+          if (event.type === "checkout.session.expired" && obj.mode === "subscription") {
+            await call("checkout_finished", { p_session_id: obj.id, p_status: "expired" });
+          }
+          break;
+        }
         await call("stripe_donation_failed", { p_donation_id: obj.metadata.donation_id });
         break;
       }
@@ -126,15 +181,20 @@ Deno.serve(async (req) => {
           break;
         }
         if (!obj.metadata?.family_id) break;
-        const period = subscriptionPeriod(obj);
-        await call("stripe_subscription_changed", {
+        const deleted = event.type === "customer.subscription.deleted";
+        // The state now, not the state when this (maybe late) event was made.
+        const sub: Loose = deleted ? obj : await s.subscriptions.retrieve(obj.id);
+        const period = subscriptionPeriod(sub);
+        const result = await call("stripe_subscription_changed", {
           p_family_id: obj.metadata.family_id,
-          p_stripe_subscription_id: obj.id,
-          p_status: event.type === "customer.subscription.deleted" ? "canceled" : obj.status,
+          p_stripe_subscription_id: sub.id,
+          p_status: deleted ? "canceled" : sub.status,
           p_period_start: period.start,
           p_period_end: period.end,
-          p_cancel_at: cancelAt(obj),
+          p_cancel_at: cancelAt(sub),
+          p_event_at: eventAt,
         });
+        if (!deleted && sub.status !== "canceled") await settleDuplicate(result, sub.id);
         break;
       }
       // B-021: a cooling-off refund the Admin issued (billing-portal, action
@@ -147,6 +207,7 @@ Deno.serve(async (req) => {
           p_stripe_refund_id: obj.id,
           p_status: obj.status,
           p_amount_cents: obj.amount,
+          p_part_id: obj.metadata.part_id ?? null,
         });
         break;
       }
@@ -167,14 +228,16 @@ Deno.serve(async (req) => {
           break;
         }
         const line = obj.lines?.data?.[0];
-        await call("stripe_invoice_paid", {
+        const result = await call("stripe_invoice_paid", {
           p_stripe_subscription_id: subId,
           p_invoice_id: obj.id,
           p_amount_cents: obj.amount_paid,
           p_currency: obj.currency,
           p_period_start: toIso(line?.period?.start),
           p_period_end: toIso(line?.period?.end),
+          p_event_at: eventAt,
         });
+        await settleDuplicate(result, subId);
         break;
       }
       case "invoice.payment_failed": {
@@ -185,6 +248,7 @@ Deno.serve(async (req) => {
           p_invoice_id: obj.id,
           p_amount_cents: obj.amount_due,
           p_currency: obj.currency,
+          p_event_at: eventAt,
         });
         break;
       }

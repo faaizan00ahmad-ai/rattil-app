@@ -85,6 +85,9 @@ String consentLine(Consent c) {
   return [
     'Given ${date.format(c.givenAt.toLocal())}',
     'policy ${c.policyVersion}',
-    if (c.withdrawnAt case final w?) 'withdrawn ${date.format(w.toLocal())}',
+    // A payment agreement is never withdrawn: a later one replaces it, and
+    // both are kept (QA-R3-08).
+    if (c.withdrawnAt case final w?)
+      '${c.kind == ConsentKind.contractSummary ? 'replaced' : 'withdrawn'} ${date.format(w.toLocal())}',
   ].join(' · ');
 }

@@ -17,8 +17,10 @@ abstract final class ConsentKind {
   static const contractSummary = 'contract_summary';
   static const all = [dataProcessing, recording, expressStart, contractSummary];
 
-  /// Records of an agreement, not consents that can be taken back.
-  static bool canWithdraw(String kind) => kind != contractSummary;
+  /// Records of an agreement, not consents that can be taken back. The start
+  /// choice is changed on the payment summary before paying, and is kept as
+  /// a record once paid under (QA-R3-12).
+  static bool canWithdraw(String kind) => kind != contractSummary && kind != expressStart;
 
   static String label(String kind) => switch (kind) {
         dataProcessing => 'Terms, privacy and use of details',
@@ -161,6 +163,11 @@ class DemoConsentStore {
     final i = _records.indexWhere((r) => r.$2.id == id && (office || r.$1 == parentId));
     if (i < 0) throw StateError('not your consent');
     final r = _records[i];
+    if (!ConsentKind.canWithdraw(r.$2.kind)) {
+      throw StateError(r.$2.kind == ConsentKind.contractSummary
+          ? 'This is a record of what you agreed to. To stop, cancel the subscription.'
+          : 'You started classes under this choice, so it is kept as a record. To stop, cancel the subscription.');
+    }
     if (!r.$2.live) return;
     _records[i] = (r.$1, r.$2.withdrawn(clock.now().toUtc()));
   }

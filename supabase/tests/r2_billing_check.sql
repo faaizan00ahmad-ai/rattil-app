@@ -447,11 +447,15 @@ delete from public.class_sessions where enrollment_id = (select val from r2_ids 
 delete from public.class_sessions
  where team_id = 'd0000000-0000-4000-8000-0000000000f2'
    and (tstzrange(starts_at, ends_at) && tstzrange(now() - interval '50 hours', now() - interval '49 hours')
+     or tstzrange(starts_at, ends_at) && tstzrange(now() - interval '30 hours', now() - interval '29 hours')
      or tstzrange(starts_at, ends_at) && tstzrange(now() - interval '26 hours', now() - interval '25 hours')
      or tstzrange(starts_at, ends_at) && tstzrange(now() - interval '6 hours', now() - interval '5 hours'));
-insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at)
-select (select val from r2_ids where k = 'adam'), 'd0000000-0000-4000-8000-0000000000f2', now() - h, now() - h + interval '30 minutes'
-from unnest(array[interval '50 hours', interval '26 hours', interval '6 hours']) h;
+-- Held (done). QA-R3-17: only classes that were held are charged, so a
+-- fourth one the learner missed is not.
+insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at, status)
+select (select val from r2_ids where k = 'adam'), 'd0000000-0000-4000-8000-0000000000f2', now() - h, now() - h + interval '30 minutes',
+       case when h = interval '30 hours' then 'missed' else 'done' end::public.session_status
+from unnest(array[interval '50 hours', interval '30 hours', interval '26 hours', interval '6 hours']) h;
 do $$
 declare
   v_fam uuid := (select val from r2_ids where k = 'layla_family');
@@ -460,9 +464,11 @@ declare
 begin
   assert (v ->> 'eligible')::boolean, 'within 14 days';
   assert (v ->> 'classes_taken')::int = 3, 'three classes taken';
-  -- (The plan price is 85.00 since the B-018 price change above; Layla paid 80.00.)
-  assert (v ->> 'refund_cents')::int = 8000 - round((select total_cents from public.quote_family(v_fam)) * 3.0 / v_in)::int,
-    'paid less 3 classes at the monthly price';
+  -- The plan price is 85.00 since the B-018 price change above; Layla paid
+  -- 80.00, and classes are charged at the price paid (QA-R3-02).
+  assert (select total_cents from public.quote_family(v_fam)) = 8500, 'price changed since';
+  assert (v ->> 'refund_cents')::int = 8000 - round(8000 * 3.0 / v_in)::int,
+    'paid less 3 classes at the monthly price paid';
   assert not (private.cooling_off_refund(v_fam, now() + interval '12 days') ->> 'eligible')::boolean, 'not after 14 days';
   assert not (private.cooling_off_refund('d0000000-0000-4000-8000-0000000000fb', now()) ->> 'eligible')::boolean
       or (select count(*) from public.payments p join public.subscriptions s on s.id = p.subscription_id

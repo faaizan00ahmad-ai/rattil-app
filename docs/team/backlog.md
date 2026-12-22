@@ -141,7 +141,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Probes HOLE 7, HOLE 8 and HOLE 12 raise exceptions. All 12 probes now raise, so the probe prints no `HOLE` line.
 
 ### B-008 (R1-8) Recording add-on is off and not charged until it exists
-- Source: G1, R6. Priority P1. Size S. Status: **done**. Round: R1.
+- Source: G1, R6. Priority P1. Size S. Status: **verified** (QA verify r3). Round: R1.
 - Files: new migration (`app_settings` key `recordings_enabled` = false; `quote_family` adds 0 for recording while off), `app/lib/data/catalog.dart`, `app/lib/features/parent/onboarding/learner_form_screen.dart`, `onboarding_screen.dart` (hide the recording consent box while off), `app/lib/features/parent/onboarding/pricing.dart` (same rule in the app preview), `app/lib/features/parent/account_screen.dart` (Billing card note), `app/lib/features/admin/admin_screens.dart` (setting switch), `test/pricing_test.dart`, `test/onboarding_flow_test.dart`.
 - Acceptance:
   - [x] With `recordings_enabled` off (the default), the learner form has no "Record classes" option and onboarding has no recording consent box (demo and database).
@@ -151,7 +151,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] `pricing_test.dart` covers the app preview with the setting off and on, matching the SQL.
 
 ### B-009 (R1-9) A Meet room belongs to one family
-- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **done**. Round: R1.
+- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **done** (QA-R3 fixes). Round: R1.
+- QA verify r3: reopened (todo). The room check compares the link text, so `?pli=1` or capitals give the same Meet room to another family (QA-R3-01, probe HOLE 1; demo too). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): links are stored as the room (`https://meet.google.com/<code>`, lower case, no query) and the trigger compares meeting codes (`private.meet_room_code`); the app's `cleanMeetLink` does the same. Probe HOLE 1 and QA's app test pass.
 - Files: new migration (`last_class_link` only returns links used by the same family; `set_class_link` refuses a URL set on another family's class in the last 60 days), `app/lib/features/qc/start_class_sheet.dart`, `app/lib/features/qc/meeting_links_screen.dart`, `app/lib/data/class_link_repository.dart` (demo version applies the same rule), `test/meet_start_test.dart`, `test/meeting_links_test.dart`, a new SQL check in `rls_check.sql` (or a new `supabase/tests/meet_links_check.sql` added to `db_checks.sh`).
 - Acceptance:
   - [x] SQL: after Sana sets link X on Aisha's class, `last_class_link(<Ibrahim's next class>)` does not return X; `last_class_link(<Yusuf's next class>)` (same Khan family) can.
@@ -160,7 +162,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Demo mode: as Sana, Start class for Ibrahim does not offer the Khan family's last link, and pasting it shows the message above. (Ibrahim is on Team Bilal in the demo, so the app test does this as his QC, Usman, after Sana used the room for Aisha; the SQL check puts one Ibrahim class on Sana's team.)
 
 ### B-010 (R1-10) Consent is stored, required and visible
-- Source: G4, R8 (policy version part), R3 (consent part). Priority P1 (compliance). Size M. Status: **done**. Round: R1.
+- Source: G4, R8 (policy version part), R3 (consent part). Priority P1 (compliance). Size M. Status: **verified** (QA verify r3). Round: R1.
 - Files: new migration (`consents` table: student_id, family_id, given_by (parent id), kind (`data_processing`, `recording`, `express_start`), policy_version, app_version, given_at, withdrawn_at; RLS: parent reads own family, office reads all, no direct writes; `submit_onboarding` takes the consents and refuses without `data_processing`; a `withdraw_consent` RPC; "Copy my data" export includes consents), `app/lib/features/parent/onboarding/onboarding_screen.dart`, `onboarding_controller.dart`, `app/lib/data/account_repository.dart`, `app/lib/features/parent/account_screen.dart`, `app/lib/features/admin/admin_screens.dart` (learner view), demo repositories.
 - Acceptance:
   - [x] SQL: `submit_onboarding` without data-processing consent raises an error; with it, one `consents` row per learner exists with the parent's id, `given_at`, `policy_version` and `app_version` filled.
@@ -173,7 +175,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] `express_start` is in the list of kinds but no screen asks for it yet (that is B-020).
 
 ### B-011 (R1-11) Girls 10+ and women: required teacher choice, female recommended
-- Source: G14, Decision D1. Priority P1 (safeguarding). Size S. Status: **done**. Round: R1.
+- Source: G14, Decision D1. Priority P1 (safeguarding). Size S. Status: **verified** (QA verify r3). Round: R1.
 - Files: `app/lib/features/parent/onboarding/learner_draft.dart`, `learner_form_screen.dart`, `test/onboarding_flow_test.dart`; server: `submit_onboarding` refuses a missing learner gender (new migration).
 - Acceptance:
   - [x] A new learner has no gender selected; the form can't be saved until the parent picks one.
@@ -184,7 +186,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Test covers the three cases above; the form fits 360 x 780.
 
 ### B-012 (R1-12) Payroll flags "present" classes with no evidence
-- Source: business risk R1 (first part). Priority P1 (money, staff abuse). Size S. Status: **done**. Round: R1.
+- Source: business risk R1 (first part). Priority P1 (money, staff abuse). Size S. Status: **verified** (QA verify r3). Round: R1.
 - Files: new migration (function or view `attendance_evidence_flags(month)`: classes where the Teacher or learner is marked present but there is no `check_in` by that person and no `meet_url` was set; office only), `app/lib/data/admin_repository.dart`, `app/lib/features/admin/admin_screens.dart` (Payroll screen), demo data with one such class.
 - Acceptance:
   - [x] SQL: a class marked Teacher-present with no Teacher `check_in` and no `meet_url` is returned by the flag function; the same class with a `check_in` is not.
@@ -194,7 +196,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Approval is not blocked (flag only); the reason-on-override part is B-031.
 
 ### B-013 (R1-13) Team first, then pay: allotment before payment with a 48-hour hold
-- Source: G2 (part 1), Decision D2. Priority P1. Size M. Status: **done**. Round: R2 candidate (first).
+- Source: G2 (part 1), Decision D2. Priority P1. Size M. Status: **verified** (QA verify r3). Round: R2 candidate (first).
+- QA verify r3: criteria verified. New findings in its files for the PM to make items: P1 QA-R3-04 (a parent can pay twice: two Checkout Sessions, second subscription overwrites the first) and P2 QA-R3-09 (charged after the held seat went to someone else). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): QA-R3-04 and QA-R3-09 fixed without new items (one checkout per family with an idempotency key; a second subscription is recorded, cancelled and refunded, never stored over the first; held seats stay held while the checkout page is open). For QA to verify with B-016 / B-021; see dev_log.
 - Files: new migration (replace `require_paid_before_allotment` with "no class sessions generated before payment"; enrollment gets a `team_held_until`; a job releases holds after 48 hours), `confirm_allotment`, `create_sessions`, `quote_family` (charges only learners with a held or active team), `supabase/functions/create-checkout/index.ts`, `stripe-webhook` (on first payment, generate sessions), Coordinator allotment screen, parent Account.
 - Acceptance:
   - [x] SQL: the Coordinator can confirm a team for an unpaid family; no `class_sessions` exist for it until the subscription is active.
@@ -204,7 +208,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] `rls_check.sql` and the allotment tests are updated and pass.
 
 ### B-014 (R1-14) Waiting learners shown as not charged, with a promised date
-- Source: G2 (part 2). Priority P1. Size S. Depends on B-013. Status: **done**. Round: R2 candidate.
+- Source: G2 (part 2). Priority P1. Size S. Depends on B-013. Status: **verified** (QA verify r3). Round: R2 candidate.
 - Files: `account_screen.dart` (Billing card and learner rows), `billing_repository.dart`, `app_settings` key `team_wait_days` (default 7), Admin Settings.
 - Acceptance:
   - [x] A waiting learner shows on the Billing card as "Starts when a team is confirmed, not charged yet" with £0.
@@ -213,7 +217,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] Adding a learner to an already-paying family's Stripe subscription on confirmation is B-024 (G7). (Not in this item: today a paying family's new learner starts at once and the Stripe subscription is not changed.)
 
 ### B-015 (R1-15) Payroll and history follow who actually taught the class
-- Source: R1-QA-06. Priority P1. Size M. Status: **done**. Round: R2 candidate.
+- Source: R1-QA-06. Priority P1. Size M. Status: **verified** (QA verify r3). Round: R2 candidate.
 - Files: new migration (`class_sessions.teacher_id` and `qc_id` filled when sessions are created and kept for past classes; `admin_update_team` changes only future classes; `staff_month_activity` and `private.my_team_ids()` (for history) use the per-class people), payroll and history repositories.
 - Acceptance:
   - [x] SQL test: mid-month, replace Amina with another Teacher; payroll for that month credits Amina with the classes before the change and the new Teacher with those after.
@@ -221,7 +225,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Existing payroll tests pass.
 
 ### B-016 (R1-16) Cancel subscription at the end of the paid month
-- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done**. Round: R2 candidate.
+- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done** (QA-R3 fixes). Round: R2 candidate.
+- QA verify r3: reopened (todo), partial. A stale or retried Stripe event (invoice.paid, subscription.updated) restores a cancelled subscription or clears cancel_at (QA-R3-06, HOLE 12); Coordinator/Admin can update subscriptions directly (QA-R3-07, HOLE 5). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): events older than the stored one (Stripe `event.created`) are ignored, a cancelled subscription is never reopened, `subscription.updated` re-reads Stripe; nobody writes `subscriptions` or `payments` directly (policy dropped, grants revoked; no Admin RPC was needed, the app never wrote them).
 - Files: new edge function (or extend `billing-portal`) calling Stripe `cancel_at_period_end`, `stripe-webhook` (store `cancel_at`), `account_screen.dart`, `billing_repository.dart`, `subscriptions` column `cancel_at`, `cancel_subscription` request type.
 - Acceptance:
   - [x] Account → Billing → **Cancel subscription** → confirm screen "Classes continue until {period end}. No more charges." → done in 2 taps from Billing.
@@ -231,7 +237,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] An optional reason picker (price, time, teacher, moving, other) creates a `cancel_subscription` request for the Coordinator.
 
 ### B-017 (R1-17) Pre-contract summary before payment
-- Source: G5 (part 4). Priority P1 (law). Size S. Status: **done**. Round: R2 candidate.
+- Source: G5 (part 4). Priority P1 (law). Size S. Status: **done** (QA-R3 fixes; QA-R3-14, P3, left). Round: R2 candidate.
+- QA verify r3: reopened (todo). agree_to_pay after payment overwrites the stored agreement (given_at, policy_version) (QA-R3-08, HOLE 3); the charged first payment can differ from the summary agreed just before midnight (QA-R3-14). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): QA-R3-08 fixed (under contract the stored agreement is never changed; before a new contract a used agreement is kept, marked replaced, and a new row added). QA-R3-14 (P3) is not done.
 - Files: `onboarding_screen.dart` (summary step before checkout), `test/onboarding_flow_test.dart`.
 - Acceptance:
   - [x] Before checkout, a screen shows the monthly price per learner and total, the renewal date, "Cancel any time in the app; classes run to the end of the paid month", and the 14-day cooling-off terms (GB and IE).
@@ -239,7 +247,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Fits 360 x 780.
 
 ### B-018 (R1-18) In-app notices for renewal, price change, cancellation and failed payment
-- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **done**. Round: R2 or R3.
+- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **done** (QA-R3 fixes). Round: R2 or R3.
+- QA verify r3: reopened (todo). A price that comes back (80→85→80→85) gives no notice the second time: dedupe key is md5 of the prices (QA-R3-10, HOLE 13); only the 5 newest notices can be opened (QA-R3-11). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): a new notice key for every price change; Account → Notices → See all notices (pages of 20, Show older notices); Copy my data includes notices and refunds.
 - Files: new migration (a `notices` record per family, kept, readable by the family), a daily job (renewal in 7 days), `stripe-webhook` (payment failed, cancellation confirmed), Admin price change (30 days' notice; new price applies only from the first renewal 30+ days later), `account_screen.dart` (Notices list with download as PDF).
 - Acceptance:
   - [x] SQL: a family whose renewal is in 7 days gets one "Renewal on {date}: {amount}" notice (no duplicates on rerun).
@@ -251,7 +261,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 - Source: G5 (part 3). Priority P1. Size M. Status: **rejected (for now)**: needs an email provider account and a verified sending domain, which we do not have (Resend is only "planned"). Reopen when the owner provides them; until then B-018 stores the notices. The lead should raise this with the owner before UK launch (Decision D5).
 
 ### B-020 (R1-20) Cooling-off: express start choice for GB and IE
-- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done**. Round: R2 candidate.
+- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done** (QA-R3 fixes). Round: R2 candidate.
+- QA verify r3: reopened (todo). The express_start record can be withdrawn after classes ran (QA-R3-12, HOLE 2); the parent can change families.country, which decides the cooling-off right (QA-R3-13, HOLE 4). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): express start cannot be withdrawn while the family is under contract or once classes ran under it (the app shows no Withdraw for it); a parent cannot change the country once billing started, the office can (audited).
 - Files: `onboarding_screen.dart`, `submit_onboarding` (stores `express_start` consent), test.
 - Acceptance:
   - [x] For GB and IE families, onboarding has a required choice: "Start classes now (I understand I pay for classes taken if I cancel within 14 days)" or "Start after 14 days".
@@ -259,7 +271,9 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Families in US and CA do not see the choice.
 
 ### B-021 (R1-21) Cooling-off refund amount and Admin Refunds screen
-- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **done**.
+- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **done** (QA-R3 fixes).
+- QA verify r3: reopened (todo). P1: after the subscription ends the refund ignores classes taken and a second refund can be asked (QA-R3-02, HOLES 10-11); a refund can be issued twice when the Stripe cancel fails after the refund (QA-R3-03); the renewal on the 1st ends the 14 days early and only the first payment is refundable (QA-R3-05, HOLE 8). See docs/team/qa_verify_r3.md.
+- Dev (QA-R3 fixes): QA-R3-02, -03, -05, -17 fixed: 14 days from the first payment of the current Stripe subscription, covering every payment in them; classes held only (done or marked present/late), at the price paid, whatever the status; one refund per payment period (unique index; a failed one can be asked again); amount fixed at the request; refund split into parts with idempotency keys, steps stored, Try again never refunds twice.
 - Files: SQL function for the refund amount, new edge function to refund through Stripe, `stripe-webhook` (`charge.refunded`), Admin Refunds screen, payments list.
 - Acceptance:
   - [x] SQL: refund = paid − (classes taken × monthly fee ÷ classes scheduled that month); test with 3 classes taken out of 20.
