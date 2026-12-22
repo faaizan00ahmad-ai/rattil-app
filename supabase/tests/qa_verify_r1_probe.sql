@@ -127,7 +127,8 @@ begin
   for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
            where s.nspname = 'public' and c.relkind in ('r', 'v', 'm') order by 1 loop
     n := pg_temp.sees(r.relname);
-    if r.relname in ('plans', 'shifts', 'slots', 'slot_options', 'academy_holidays', 'app_settings', 'donation_causes') then
+    if r.relname in ('plans', 'shifts', 'slots', 'slot_options', 'academy_holidays', 'app_settings', 'donation_causes',
+                     'modules', 'module_settings') then
       continue;
     elsif r.relname = 'profiles' then
       if n <> 1 then raise exception 'HOLE V69f: a reader sees % profiles', n; end if;

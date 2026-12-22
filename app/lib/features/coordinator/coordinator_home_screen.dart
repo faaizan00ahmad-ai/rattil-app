@@ -16,11 +16,11 @@ class CoordinatorHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => const RoleShell(
         title: 'Coordinator',
         tabs: [
-          ShellTab(label: 'Classes', icon: Icons.video_call_outlined, body: ClassMonitorScreen()),
-          ShellTab(label: 'QCs', icon: Icons.insights_outlined, body: QcScorecardScreen()),
-          ShellTab(label: 'Allotment', icon: Icons.assignment_ind_outlined, body: AllotmentQueueScreen()),
-          ShellTab(label: 'Requests', icon: Icons.swap_horiz, body: CoordinatorRequestsScreen()),
-          ShellTab(label: 'Complaints', icon: Icons.report_outlined, body: ComplaintsScreen()),
+          ShellTab(modules: ['coord_classes'], label: 'Classes', icon: Icons.video_call_outlined, body: ClassMonitorScreen()),
+          ShellTab(modules: ['coord_qcs'], label: 'QCs', icon: Icons.insights_outlined, body: QcScorecardScreen()),
+          ShellTab(modules: ['coord_allotment'], label: 'Allotment', icon: Icons.assignment_ind_outlined, body: AllotmentQueueScreen()),
+          ShellTab(modules: ['coord_requests'], label: 'Requests', icon: Icons.swap_horiz, body: CoordinatorRequestsScreen()),
+          ShellTab(modules: ['coord_complaints'], label: 'Complaints', icon: Icons.report_outlined, body: ComplaintsScreen()),
         ],
       );
 }

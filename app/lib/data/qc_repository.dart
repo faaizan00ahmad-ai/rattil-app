@@ -9,6 +9,7 @@ import '../core/session.dart';
 import 'demo_attendance.dart';
 import 'reports_repository.dart';
 import 'sample_data.dart';
+import 'modules_repository.dart';
 
 // ---------------------------------------------------------------- attendance sheets
 
@@ -353,6 +354,7 @@ class DemoQcRepository implements QcRepository {
 
   @override
   Future<void> saveAssessment(Assessment a, {required bool send}) async {
+    DemoModuleStore.requireCurrent('qc_assessments');
     for (final v in a.scores.values) {
       if (v < 1 || v > 5) throw StateError('Scores are 1 to 5');
     }
@@ -423,6 +425,7 @@ class DemoQcRepository implements QcRepository {
 
   @override
   Future<void> sendWeekly(String studentId, DateTime weekStart, String summary, String? nextTarget) async {
+    DemoModuleStore.requireCurrent('qc_weekly_reports');
     if (weekStart.weekday != DateTime.monday) throw StateError('A week starts on Monday');
     if (summary.trim().isEmpty) throw StateError('Write a short summary for the family');
     final name = studentId.replaceFirst('demo-', '');

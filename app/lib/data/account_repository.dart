@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/demo_people.dart';
 import '../core/session.dart';
 import 'catalog.dart';
+import 'modules_repository.dart';
 
 /// A parent's learner with class time and changes left (`my_learners`).
 class MyLearner {
@@ -220,6 +221,7 @@ class DemoAccountRepository implements AccountRepository {
 
   @override
   Future<String> setLearnerPin(String studentId, String pin) async {
+    DemoModuleStore.requireCurrent('parent_learner_logins');
     final name = _learners.firstWhere((l) => l.studentId == studentId).fullName.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
     return _logins[studentId] ??= '${name}4821';
   }
@@ -258,6 +260,7 @@ class DemoAccountRepository implements AccountRepository {
 
   @override
   Future<void> changeTime(String enrollmentId, String slotId) async {
+    DemoModuleStore.requireCurrent('parent_change_time');
     final i = _learners.indexWhere((l) => l.enrollmentId == enrollmentId);
     final l = _learners[i];
     if (l.timeChangesLeft == 0) throw StateError('No time changes left this month. Ask the coordinator.');
@@ -266,10 +269,14 @@ class DemoAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<String> cancelClass(String sessionId, String reason) async => ++_cancels <= 2 ? 'makeup_credit' : 'counts_as_taken';
+  Future<String> cancelClass(String sessionId, String reason) async {
+    DemoModuleStore.requireCurrent('parent_cancel_class');
+    return ++_cancels <= 2 ? 'makeup_credit' : 'counts_as_taken';
+  }
 
   @override
   Future<void> raiseComplaint(String studentId, String details) async {
+    DemoModuleStore.requireCurrent('parent_complaints');
     _requests.insert(0, RequestItem(id: 'demo-r${_requests.length + 1}', type: 'complaint', status: 'open',
         studentName: studentId.replaceFirst('demo-', ''), details: details, createdAt: clock.now()));
   }

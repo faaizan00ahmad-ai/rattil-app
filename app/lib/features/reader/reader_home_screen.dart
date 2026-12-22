@@ -23,7 +23,7 @@ class ReaderHomeScreen extends StatelessWidget {
           ShellTab(label: 'Quran', icon: Icons.menu_book_outlined, body: QuranTab()),
           ShellTab(label: 'Adhkar', icon: Icons.wb_twilight_outlined, body: AdhkarTab()),
           ShellTab(label: 'Tasbeeh', icon: Icons.touch_app_outlined, body: TasbeehTab()),
-          ShellTab(label: 'Learn', icon: Icons.school_outlined, body: LearnWithTeacherTab()),
+          ShellTab(modules: ['reader_enroll'], label: 'Learn', icon: Icons.school_outlined, body: LearnWithTeacherTab()),
           ShellTab(label: 'Account', icon: Icons.person_outline, body: ReaderAccountTab()),
         ],
       );

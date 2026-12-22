@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/roles.dart';
 import '../core/session.dart';
+import 'modules_repository.dart';
 
 /// Donations (B-070). The Admin switches them on, writes the Zakat policy and
 /// the charity number, and keeps the causes. Gifts are paid on Stripe's own
@@ -353,6 +354,7 @@ class DemoDonationsRepository implements DonationsRepository {
 
   @override
   Future<GiveResult> give(GiftRequest gift) async {
+    DemoModuleStore.requireCurrent('donations');
     if (!_settings.enabled) throw StateError('Donations are turned off');
     if (role == AppRole.learner) throw StateError('Ask a parent to give');
     final cause = gift.cause;
@@ -455,12 +457,12 @@ final donationsRepositoryProvider = Provider<DonationsRepository>((ref) {
 final donationSettingsProvider =
     FutureProvider<DonationSettings>((ref) => ref.watch(donationsRepositoryProvider).settings());
 
-/// The one gate for the Donate buttons. When the Modules system (B-068)
-/// arrives, this reads the `donations` module instead.
+/// The one gate for the Donate buttons: the Admin's switch for everyone and
+/// the person's `donations` module (B-068).
 final donationsEnabledProvider = Provider<bool>((ref) {
   final user = ref.watch(sessionProvider);
   if (user == null || user.role == AppRole.learner) return false;
-  return ref.watch(donationSettingsProvider).value?.enabled ?? false;
+  return (ref.watch(donationSettingsProvider).value?.enabled ?? false) && ref.watch(moduleAccessProvider).on('donations');
 });
 
 final donationCausesProvider =

@@ -109,7 +109,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     try {
       final info = await repo.info(widget.item.id);
       final last = await repo.lastLink(widget.item.id);
-      await ref.read(videoOptionsProvider.future);
+      await ref.read(classVideoOptionsProvider(widget.item.id).future);
       if (!mounted) return;
       setState(() {
         _current = info.meetUrl;
@@ -238,7 +238,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final item = widget.item;
-    final options = ref.watch(videoOptionsProvider).value ?? const VideoOptions();
+    final options = ref.watch(classVideoOptionsProvider(item.id)).value ?? const VideoOptions();
     final inAppLive = _started && _provider == inAppVideo;
     final meetStarted = _current != null;
     // Show the Google Meet steps: Meet is on, and either it is the only

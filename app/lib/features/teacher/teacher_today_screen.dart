@@ -11,6 +11,7 @@ import '../../data/chat_repository.dart';
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
 import '../../data/classes_repository.dart';
+import '../../data/modules_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../data/teacher_repository.dart';
 import '../../shared/chat_screens.dart';
@@ -95,7 +96,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
               Expanded(child: _Stat(Icons.task_alt, '${open.length - toAccept.length}', 'Accepted')),
               Expanded(child: _Stat(Icons.edit_note, '$remarksDone', 'Remarks done')),
             ]),
-            if (toAccept.isNotEmpty)
+            if (toAccept.isNotEmpty && ref.watch(moduleAccessProvider).on('teacher_accept'))
               Card(
                 color: Theme.of(context).colorScheme.tertiaryContainer,
                 child: ListTile(
@@ -162,6 +163,7 @@ class TeacherClassCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final access = ref.watch(moduleAccessProvider);
     final accepted = ref.watch(acceptedAtProvider(item.id)).value;
     final started = ref.watch(classLinkProvider(item.id)).value?.started ?? false;
     final (joined, learnerJoined) = joinTimes(ref.watch(checkInsProvider(item.id)).value ?? const []);
@@ -203,12 +205,13 @@ class TeacherClassCard extends ConsumerWidget {
               ),
             ),
             const Spacer(),
-            IconButton(
-              tooltip: 'Message ${item.studentName} and family',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _message(context, ref),
-              icon: const Icon(Icons.chat_bubble_outline),
-            ),
+            if (access.on('teacher_messages'))
+              IconButton(
+                tooltip: 'Message ${item.studentName} and family',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _message(context, ref),
+                icon: const Icon(Icons.chat_bubble_outline),
+              ),
           ]),
           Text(item.studentName, style: text.titleMedium),
           Text('${courseLabel(item.course)}${assessment ? ' · Placement assessment with the QC' : ''}', style: text.bodySmall),
@@ -222,7 +225,7 @@ class TeacherClassCard extends ConsumerWidget {
           ]),
           const SizedBox(height: 6),
           Row(children: [
-            if (accepted == null && !ended)
+            if (accepted == null && !ended && access.on('teacher_accept'))
               Expanded(child: FilledButton.icon(onPressed: () => _accept(context, ref), icon: const Icon(Icons.check), label: const Text('Accept')))
             else if (!ended)
               Expanded(
@@ -232,14 +235,15 @@ class TeacherClassCard extends ConsumerWidget {
                   label: const Text('Join class'),
                 ),
               ),
-            if (!ended) const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => LessonLogScreen.open(context, item),
-                icon: const Icon(Icons.edit_note),
-                label: Text(remarks ? 'Edit remarks' : 'Remarks', maxLines: 1),
+            if (!ended && access.on('teacher_remarks')) const SizedBox(width: 8),
+            if (access.on('teacher_remarks'))
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => LessonLogScreen.open(context, item),
+                  icon: const Icon(Icons.edit_note),
+                  label: Text(remarks ? 'Edit remarks' : 'Remarks', maxLines: 1),
+                ),
               ),
-            ),
             const SizedBox(width: 6),
           ]),
         ]),

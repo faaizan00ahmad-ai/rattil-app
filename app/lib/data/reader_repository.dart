@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'modules_repository.dart';
 
 /// A reciter whose recitation is streamed per ayah. [urlPattern] has
 /// placeholders: {sss} surah as 3 digits, {aaa} ayah as 3 digits, {surah},
@@ -43,8 +44,8 @@ const defaultReciters = [
       urlPattern: 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/{sss}{aaa}.mp3'),
 ];
 
-/// Which parts of the free Read side are on (app_settings, until the
-/// Modules system replaces them). Reading and listening are on only when
+/// Which parts of the free Read side are on (app_settings: the global gates;
+/// [readSideProvider] narrows them per person with the Modules system). Reading and listening are on only when
 /// their switch is on AND a qualified Teacher's name is recorded as having
 /// reviewed the text. The tasbeeh counter (no religious text) needs only its
 /// switch. Demo mode has no server: everything is on there.
@@ -76,6 +77,17 @@ class ReadSide {
   bool get any => quran || adhkar || tasbeeh;
 
   static const off = ReadSide(quranSwitch: false, adhkarSwitch: false);
+
+  /// Narrowed by the person's modules (B-068) on top of the global switches.
+  ReadSide narrow(ModuleAccess m) => ReadSide(
+        quranSwitch: quranSwitch && m.on('read_quran'),
+        adhkarSwitch: adhkarSwitch && m.on('read_adhkar'),
+        audioSwitch: audioSwitch && m.on('quran_audio'),
+        tasbeeh: tasbeeh && m.on('tasbeeh'),
+        reviewedBy: reviewedBy,
+        reviewedAt: reviewedAt,
+        reciters: reciters,
+      );
 
   /// Demo default: everything on. Content review is recorded on a real server only.
   static const demoDefault = ReadSide(
@@ -271,6 +283,7 @@ class DemoReaderRepository implements ReaderRepository {
 
   @override
   Future<void> setBookmark(AyahRef ref, bool on) async {
+    if (on) DemoModuleStore.requireCurrent('read_quran');
     if (on && !(await readSide()).quran) throw StateError('Quran reading is turned off.');
     final prefs = await SharedPreferences.getInstance();
     final list = [...prefs.getStringList(_bookmarksKey) ?? const <String>[]]..remove(ref.toString());
@@ -323,12 +336,19 @@ final readerRepositoryProvider = Provider<ReaderRepository>((ref) {
   return (user?.demo ?? true) ? DemoReaderRepository(id) : SupabaseReaderRepository(id);
 });
 
-/// The one place the app asks whether the Read side (Quran, Adhkar) is on.
-/// When the Modules system (B-068) arrives, only this provider changes.
-final readSideProvider = FutureProvider<ReadSide>((ref) async {
+/// The Admin's global Read side switches (Settings, "Read side"; Modules).
+final readSideSettingsProvider = FutureProvider<ReadSide>((ref) async {
   final user = ref.watch(sessionProvider);
   if (user == null) return ReadSide.off;
   return ref.watch(readerRepositoryProvider).readSide();
+});
+
+/// The one place the app asks whether the Read side (Quran, Adhkar) is on
+/// for the signed-in person: the global switches narrowed by their modules
+/// (`read_quran`, `quran_audio`, `read_adhkar`, `tasbeeh`).
+final readSideProvider = FutureProvider<ReadSide>((ref) async {
+  final side = await ref.watch(readSideSettingsProvider.future);
+  return side.narrow(await ref.watch(myModulesProvider.future));
 });
 
 final bookmarksProvider = FutureProvider<List<AyahRef>>((ref) => ref.watch(readerRepositoryProvider).bookmarks());

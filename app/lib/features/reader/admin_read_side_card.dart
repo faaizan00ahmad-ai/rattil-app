@@ -20,7 +20,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final side = ref.watch(readSideProvider);
+    final side = ref.watch(readSideSettingsProvider);
     return side.when(
       loading: () => const LinearProgressIndicator(),
       error: (e, _) => ListTile(title: Text('Could not load the Read side: $e')),
@@ -83,7 +83,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await action();
-      ref.invalidate(readSideProvider);
+      ref.invalidate(readSideSettingsProvider);
       showMessage(messenger, 'Saved.');
     } on PostgrestException catch (e) {
       showMessage(messenger, e.message);

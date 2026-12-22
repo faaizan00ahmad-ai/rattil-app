@@ -10,6 +10,7 @@ import '../../core/session.dart';
 import '../../data/account_repository.dart';
 import '../../data/billing_repository.dart';
 import '../../data/classes_repository.dart';
+import '../../data/modules_repository.dart';
 import '../../shared/complaints_screen.dart';
 import '../donations/donate_screen.dart';
 import '../../shared/text_dialog.dart';
@@ -53,7 +54,7 @@ class AccountScreen extends ConsumerWidget {
               if (items.isEmpty) const Text('No learners yet.'),
             ],
           ),
-          const MyComplaintsCard(),
+          if (ref.watch(moduleAccessProvider).on('parent_complaints')) const MyComplaintsCard(),
           const DonateCard(),
           const SizedBox(height: 16),
           const _PrivacyCard(),
@@ -71,6 +72,7 @@ class _LearnerCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = learner;
     final username = ref.watch(learnerLoginsProvider).value?[l.studentId];
+    final access = ref.watch(moduleAccessProvider);
     final time = l.nextSlotStart == null ? null : DateFormat.jm().format(l.nextSlotStart!.toLocal());
     return Card(
       child: Padding(
@@ -84,13 +86,15 @@ class _LearnerCard extends ConsumerWidget {
               : 'Waiting for a coordinator to confirm the team${time == null ? '' : ' (asked for $time)'}'),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            if (l.isActive)
+            if (l.isActive && access.on('parent_change_time'))
               OutlinedButton(
                 onPressed: l.timeChangesLeft == 0 ? null : () => _changeTime(context, ref),
                 child: Text('Change time (${l.timeChangesLeft} left)'),
               ),
-            if (l.isActive) OutlinedButton(onPressed: () => _cancelClass(context, ref), child: const Text('Cancel a class')),
-            OutlinedButton(onPressed: () => _complain(context, ref), child: const Text('Raise a complaint')),
+            if (l.isActive && access.on('parent_cancel_class'))
+              OutlinedButton(onPressed: () => _cancelClass(context, ref), child: const Text('Cancel a class')),
+            if (access.on('parent_complaints'))
+              OutlinedButton(onPressed: () => _complain(context, ref), child: const Text('Raise a complaint')),
           ]),
           const Divider(height: 24),
           Row(children: [
@@ -101,7 +105,8 @@ class _LearnerCard extends ConsumerWidget {
                   ? 'No own login yet. ${l.fullName} can use this phone through Learner view.'
                   : 'Learner login: $username'),
             ),
-            TextButton(onPressed: () => _setPin(context, ref, username), child: Text(username == null ? 'Set up login' : 'Change PIN')),
+            if (access.on('parent_learner_logins'))
+              TextButton(onPressed: () => _setPin(context, ref, username), child: Text(username == null ? 'Set up login' : 'Change PIN')),
           ]),
         ]),
       ),

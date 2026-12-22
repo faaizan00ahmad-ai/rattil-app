@@ -6,6 +6,7 @@ import '../coordinator/allotment_screen.dart';
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
+import 'modules_screen.dart';
 import 'video_settings_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -894,6 +895,13 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Turn on, causes, Zakat, receipts and totals'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => DonationsAdminScreen.open(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.toggle_on_outlined),
+            title: const Text('Modules & permissions'),
+            subtitle: const Text('Switch each part of the app for everyone, a role or one person'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => ModulesScreen.open(context),
           ),
           const SizedBox(height: 16),
           Text('  Plans and prices', style: text.titleMedium),

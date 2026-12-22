@@ -183,7 +183,7 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     // at once; links prepared for later days wait as on the server.
     final start = sessionId.startsWith('today-') ? null : SampleData.find(sessionId)?.startsAt;
     final open = start == null || linkOpenFor(_role, start);
-    final provider = DemoVideoStore.options.effective(_providers[sessionId]);
+    final provider = DemoVideoStore.forClass(sessionId).effective(_providers[sessionId]);
     if (provider == inAppVideo) {
       final live = _providers[sessionId] == inAppVideo;
       return ClassLink(provider: inAppVideo, role: _role, canJoin: live || open, started: live);
@@ -196,6 +196,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   Future<void> startInApp(String sessionId) async {
     if (!DemoVideoStore.options.inAppEnabled) {
       throw StateError('In-app video is switched off. Start the class on Google Meet instead.');
+    }
+    if (!DemoVideoStore.forClass(sessionId).inAppEnabled) {
+      throw StateError('In-app video is switched off for this class. Start it on Google Meet instead.');
     }
     _checkNotEnded(sessionId);
     _providers[sessionId] = inAppVideo;
@@ -247,6 +250,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
     if (!DemoVideoStore.options.meetEnabled) {
       throw StateError('Google Meet is switched off. Start the class in the app instead.');
+    }
+    if (!DemoVideoStore.forClass(sessionId).meetEnabled) {
+      throw StateError('Google Meet is switched off for this class. Start it in the app instead.');
     }
     _checkNotEnded(sessionId);
     _links[sessionId] = clean;

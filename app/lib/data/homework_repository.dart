@@ -6,6 +6,7 @@ import '../core/roles.dart';
 import '../core/session.dart';
 import 'notifications_repository.dart';
 import 'reports_repository.dart';
+import 'modules_repository.dart';
 
 /// A class's homework, marked done by the learner or their parent.
 class HomeworkCheck {
@@ -64,6 +65,7 @@ class DemoHomeworkRepository implements HomeworkRepository {
 
   @override
   Future<void> setDone(String sessionId, bool done, {String? note}) async {
+    DemoModuleStore.requireCurrent('learner_homework');
     if (_role != AppRole.learner && _role != AppRole.parent) {
       throw StateError('Only the learner or their parent can mark homework');
     }

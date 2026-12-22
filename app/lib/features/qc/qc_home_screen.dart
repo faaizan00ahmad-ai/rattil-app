@@ -45,12 +45,12 @@ class _QcHomeScreenState extends State<QcHomeScreen> with WidgetsBindingObserver
   Widget build(BuildContext context) => const RoleShell(
         title: 'QC',
         tabs: [
-          ShellTab(label: 'Today', icon: Icons.today, body: QcTodayScreen()),
-          ShellTab(label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
-          ShellTab(label: 'Reports', icon: Icons.fact_check_outlined, body: ReportsList(forParent: false)),
-          ShellTab(label: 'Team', icon: Icons.groups_outlined, body: TeamAttendanceScreen()),
-          ShellTab(label: 'Complaints', icon: Icons.report_outlined, body: ComplaintsScreen()),
-          ShellTab(label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
+          ShellTab(modules: ['qc_today'], label: 'Today', icon: Icons.today, body: QcTodayScreen()),
+          ShellTab(modules: ['qc_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
+          ShellTab(modules: ['qc_daily_reports', 'qc_weekly_reports', 'qc_assessments'], label: 'Reports', icon: Icons.fact_check_outlined, body: ReportsList(forParent: false)),
+          ShellTab(modules: ['qc_team'], label: 'Team', icon: Icons.groups_outlined, body: TeamAttendanceScreen()),
+          ShellTab(modules: ['qc_complaints'], label: 'Complaints', icon: Icons.report_outlined, body: ComplaintsScreen()),
+          ShellTab(modules: ['qc_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
         ],
       );
 }
