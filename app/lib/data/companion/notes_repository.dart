@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/clock.dart';
 import '../../core/session.dart';
 import '../reader_repository.dart';
 
@@ -38,7 +39,7 @@ class SupabaseNotesRepository implements NotesRepository {
         'surah': ref.surah,
         'ayah': ref.ayah,
         'note': t.length > 2000 ? t.substring(0, 2000) : t,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': clock.now().toUtc().toIso8601String(),
       });
     }
   }

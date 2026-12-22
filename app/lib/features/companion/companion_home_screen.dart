@@ -78,7 +78,9 @@ class CompanionHub extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncView(
-    value: ref.watch(companionProvider),
+    // The person's own sections and Read side (B-068); guests get the
+    // switches for everyone.
+    value: ref.watch(myCompanionProvider),
     onRetry: () => ref.invalidate(companionProvider),
     builder: (c) {
       final side = c.readSide;
@@ -131,7 +133,7 @@ class CompanionHub extends ConsumerWidget {
           if (guest)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Bookmarks and notes stay on this phone. Sign in to keep them with your account.'),
+              child: Text('Bookmarks and notes stay on this phone. Sign in and they move into your account.'),
             ),
         ],
       );

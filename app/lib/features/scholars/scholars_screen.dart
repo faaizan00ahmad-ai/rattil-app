@@ -80,7 +80,7 @@ class ScholarsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(scholarSettingsProvider).value ?? const ScholarSettings();
+    final s = ref.watch(myScholarSettingsProvider).value ?? const ScholarSettings();
     final tabs = [
       if (s.askEnabled) const (Tab(text: 'Questions'), MyQuestionsTab()),
       if (s.bookEnabled) const (Tab(text: 'Calls'), MyCallsTab()),

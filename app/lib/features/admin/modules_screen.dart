@@ -131,7 +131,8 @@ class _ModuleCard extends ConsumerWidget {
             subtitle: Text([
               m.description,
               if (m.gate != null && !m.locked) 'Also the switch in Settings.',
-              if (role == null && !m.locked) 'For ${m.roles.map(roleTitle).join(', ')}.',
+              if (role == null && !m.locked)
+                m.roles.isEmpty ? 'For guests without an account: one switch for everyone.' : 'For ${m.roles.map(roleTitle).join(', ')}.',
             ].join(' ')),
             trailing: m.locked
                 ? const Tooltip(message: 'Always on', child: Icon(Icons.lock_outline))
@@ -140,7 +141,7 @@ class _ModuleCard extends ConsumerWidget {
                     value: everyone,
                     onChanged: canEdit ? (v) => setModule(context, ref, m.key, 'global', v) : null,
                   ),
-            onTap: m.locked || role != null ? null : () => _RolesSheet.open(context, m),
+            onTap: m.locked || role != null || m.roles.isEmpty ? null : () => _RolesSheet.open(context, m),
           ),
           if (role != null && !m.locked)
             Padding(

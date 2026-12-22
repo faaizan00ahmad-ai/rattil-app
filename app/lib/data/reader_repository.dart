@@ -169,12 +169,14 @@ abstract class ReaderRepository {
 String _placeKey(String userId) => 'reader.$userId.place';
 
 /// After the account is deleted: removes what this phone keeps for the
-/// person (reading place, bookmarks in demo mode, Tasbeeh counts).
+/// person (reading place, bookmarks and notes in demo mode, Tasbeeh counts).
 Future<void> forgetReadingOnPhone(String userId) async {
   try {
     final prefs = await SharedPreferences.getInstance();
     for (final k in prefs.getKeys().toList()) {
-      if (k.startsWith('reader.$userId.') || k.startsWith('tasbeeh.$userId.')) await prefs.remove(k);
+      if (k.startsWith('reader.$userId.') || k.startsWith('tasbeeh.$userId.') || k.startsWith('companion.$userId.')) {
+        await prefs.remove(k);
+      }
     }
   } catch (_) {
     // Nothing kept on this phone.

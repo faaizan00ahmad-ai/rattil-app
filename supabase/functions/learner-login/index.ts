@@ -31,6 +31,16 @@ Deno.serve(async (req) => {
   const parentId = (student?.families as unknown as { parent_id: string } | null)?.parent_id;
   if (!student || parentId !== user.id) return json({ error: "Not your learner" }, 403);
 
+  // B-068: "Learner app logins" can be off for this parent. This function
+  // runs as service_role (no auth.uid()), so the module is checked by id,
+  // for a new login and for a PIN reset alike.
+  const { data: allowed, error: moduleError } = await db.rpc("module_on_for", {
+    p_person: user.id,
+    p_key: "parent_learner_logins",
+  });
+  if (moduleError) return json({ error: moduleError.message }, 500);
+  if (allowed !== true) return json({ error: "This feature is turned off for your account" }, 403);
+
   // Already has a login: set the new PIN.
   if (student.user_id) {
     const { error } = await db.auth.admin.updateUserById(student.user_id, { password: pin });
@@ -60,6 +70,7 @@ Deno.serve(async (req) => {
     if (linkError) {
       await db.auth.admin.deleteUser(created.user.id);
       if (linkError.code === "23505") continue;
+      if (linkError.code === "42501") return json({ error: linkError.message }, 403);
       return json({ error: linkError.message }, 400);
     }
     return json({ username, reset: false });

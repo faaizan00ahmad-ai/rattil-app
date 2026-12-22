@@ -4,8 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/demo_people.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
+import 'companion/companion_repository.dart';
 import 'donations_repository.dart';
 import 'reader_repository.dart';
+import 'scholars_repository.dart';
 import 'video_repository.dart';
 
 /// B-068: one switchable part of the app. [roles] are role names as text, so
@@ -52,9 +54,11 @@ class AppModule {
 
 const _everyone = ['parent', 'learner', 'teacher', 'qc', 'coordinator', 'admin', 'reader', 'scholar'];
 const _readers = ['reader', 'parent', 'learner', 'teacher', 'qc', 'coordinator', 'admin', 'scholar'];
+const _askers = ['reader', 'parent', 'learner', 'scholar'];
+const _video = ['parent', 'learner', 'teacher', 'qc', 'reader', 'scholar'];
 
 /// The catalogue, the same as supabase/migrations/20261241000100_modules.sql
-/// (a test checks the keys match). Demo mode uses it; a live app reads the
+/// and 20261251000200_modules_everywhere.sql (a test checks the keys match). Demo mode uses it; a live app reads the
 /// `modules` table.
 const moduleCatalog = <AppModule>[
   AppModule('sign_in', 'Account', 'Sign in', 'Signing in to Rattil.', _everyone, locked: true),
@@ -108,19 +112,32 @@ const moduleCatalog = <AppModule>[
       gate: 'read_adhkar_enabled'),
   AppModule('tasbeeh', 'Quran and Adhkar', 'Tasbeeh counter', 'A tap counter for dhikr.', _readers, gate: 'tasbeeh_enabled'),
   AppModule('reader_enroll', 'Quran and Adhkar', 'Learn with a teacher', 'Enrol from a free reading account.', ['reader']),
+  // B-078 sections (20261251000200_modules_everywhere.sql); their switch for
+  // everyone is the Islamic companion setting.
+  AppModule('companion_guest', 'Islamic companion', 'Explore without an account', '"Explore Islam free" on the start screen.', [],
+      gate: 'companion_guest_enabled'),
+  AppModule('companion_prayer', 'Islamic companion', 'Prayer times', "Prayer times for a city or the phone's place.", _readers,
+      gate: 'companion_prayer_enabled'),
+  AppModule('companion_qibla', 'Islamic companion', 'Qibla', 'The direction of the Kaaba.', _readers, gate: 'companion_qibla_enabled'),
+  AppModule('companion_hijri', 'Islamic companion', 'Hijri calendar', "Today's Hijri date and the month.", _readers,
+      gate: 'companion_hijri_enabled'),
+  AppModule('companion_zakat', 'Islamic companion', 'Zakat calculator', 'Work out Zakat on savings, gold and silver.', _readers,
+      gate: 'companion_zakat_enabled'),
+  AppModule('companion_names', 'Islamic companion', '99 Names', 'The names of Allah.', _readers, gate: 'companion_names_enabled'),
+  AppModule('companion_hadith', 'Islamic companion', 'Hadith', 'Hadith collections.', _readers, gate: 'companion_hadith_enabled'),
   AppModule('donations', 'Donations', 'Donate', "Give to the academy's causes.",
       ['reader', 'parent', 'teacher', 'qc', 'coordinator', 'admin', 'scholar'], gate: 'donations_enabled'),
-  AppModule('video_meet', 'Video', 'Google Meet', 'Classes on Google Meet.', ['parent', 'learner', 'teacher', 'qc'],
-      gate: 'video_meet_enabled'),
-  AppModule('video_livekit', 'Video', 'In-app video', 'Classes in the Rattil class room.', ['parent', 'learner', 'teacher', 'qc'],
+  AppModule('video_meet', 'Video', 'Google Meet', 'Classes and scholar calls on Google Meet.', _video, gate: 'video_meet_enabled'),
+  AppModule('video_livekit', 'Video', 'In-app video', 'Classes and scholar calls in the Rattil room.', _video,
       gate: 'video_livekit_enabled'),
   AppModule('notifications_push', 'Notifications', 'Push notifications', "Notices on the phone's lock screen.",
       ['parent', 'learner', 'teacher', 'qc', 'coordinator', 'admin', 'scholar']),
   AppModule('class_reminders', 'Notifications', 'Class reminders', 'A reminder before each class.', ['parent', 'learner', 'teacher', 'qc']),
-  AppModule('ask_scholar', 'Scholars', 'Ask a scholar', 'Send a question to a scholar.', ['reader', 'parent', 'scholar']),
-  AppModule('book_scholar', 'Scholars', 'Book a call with a scholar', "Book a video call in a scholar's free time.",
-      ['reader', 'parent', 'scholar']),
-  AppModule('qa_library', 'Scholars', 'Q&A library', 'Answered questions, published without names.', _readers),
+  AppModule('ask_scholar', 'Scholars', 'Ask a scholar', 'Send a question to a scholar.', _askers, gate: 'ask_scholar_enabled'),
+  AppModule('book_scholar', 'Scholars', 'Book a call with a scholar', "Book a video call in a scholar's free time.", _askers,
+      gate: 'book_scholar_enabled'),
+  AppModule('qa_library', 'Scholars', 'Q&A library', 'Answered questions, published without names.', _readers,
+      gate: 'qa_library_enabled'),
   AppModule('scholar_questions', 'Scholars', 'Answer questions', "The scholar's question queue.", ['scholar']),
   AppModule('scholar_calls', 'Scholars', 'Calls and availability', "The scholar's free times and booked calls.", ['scholar']),
 ];
@@ -337,14 +354,20 @@ class DemoModuleStore {
 
   static ModuleBook get book => ModuleBook(moduleCatalog, List.of(settings));
 
+  /// Is the module on for this demo person (the Admin's choices only; the
+  /// gates are applied by the providers)? On for people it does not apply to.
+  static bool isOn(String userId, String key) {
+    final p = demoPersonById(userId);
+    if (p == null) return true;
+    final m = book.module(key);
+    if (m == null || !m.appliesTo(p.role.name)) return true;
+    return book.on(key, personId: userId, role: p.role.name);
+  }
+
   /// Throws [ModuleOff] when this demo person has the module off (only for
   /// people the module applies to, as on the server).
   static void require(String userId, String key) {
-    final p = demoPersonById(userId);
-    if (p == null) return;
-    final m = book.module(key);
-    if (m == null || !m.appliesTo(p.role.name)) return;
-    if (!book.on(key, personId: userId, role: p.role.name)) throw ModuleOff();
+    if (!isOn(userId, key)) throw ModuleOff();
   }
 
   /// [require] for the signed-in demo person. The demo repositories call it
@@ -426,6 +449,15 @@ class DemoModulesRepository implements ModulesRepository {
         final inApp = gate == 'video_livekit_enabled' ? on : o.inAppEnabled;
         final def = (o.defaultProvider == inAppVideo ? inApp : meet) ? o.defaultProvider : (meet ? googleMeet : inAppVideo);
         await DemoVideoRepository().saveOptions(meet: meet, inApp: inApp, defaultProvider: def);
+      case 'ask_scholar_enabled' || 'book_scholar_enabled' || 'qa_library_enabled':
+        final s = DemoScholarStore.settings;
+        await DemoScholarsRepository(userId, '', AppRole.admin).saveSettings(s.copyWith(
+          ask: gate == 'ask_scholar_enabled' ? on : null,
+          book: gate == 'book_scholar_enabled' ? on : null,
+          library: gate == 'qa_library_enabled' ? on : null,
+        ));
+      case final g when g.startsWith('companion_'):
+        await DemoCompanionRepository().setSwitch(g, on);
       case 'donations_enabled':
         final repo = DemoDonationsRepository(userId, '', AppRole.admin);
         final s = await repo.settings();
@@ -463,7 +495,14 @@ final moduleGatesProvider = FutureProvider<Map<String, bool>>((ref) async {
   final side = await ref.watch(readSideSettingsProvider.future);
   final donations = await ref.watch(donationSettingsProvider.future);
   final video = await ref.watch(videoSettingsProvider.future);
+  final scholars = await ref.watch(scholarSettingsProvider.future);
+  final companion = await ref.watch(companionProvider.future);
   return {
+    'ask_scholar_enabled': scholars.askEnabled,
+    'book_scholar_enabled': scholars.bookEnabled,
+    'qa_library_enabled': scholars.libraryEnabled,
+    guestKey: companion.guest,
+    for (final c in CompanionSection.values) c.key: companion.on(c),
     'read_quran_enabled': side.quran,
     'quran_audio_enabled': side.audioSwitch && side.reviewed,
     'read_adhkar_enabled': side.adhkar,
@@ -488,6 +527,8 @@ void refreshModules(WidgetRef ref) {
   ref.invalidate(readSideSettingsProvider);
   ref.invalidate(donationSettingsProvider);
   ref.invalidate(videoSettingsProvider);
+  ref.invalidate(scholarSettingsProvider);
+  ref.invalidate(companionProvider);
 }
 
 /// The people in a demo class (parent, learner, QC, Teacher), from the

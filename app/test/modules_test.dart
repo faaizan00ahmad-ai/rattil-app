@@ -192,7 +192,9 @@ void main() {
     expect(find.byKey(const Key('module-parent_messages')), findsNothing);
 
     // Scholar modules are listed even though the role may not exist yet.
-    await tester.enterText(find.byType(TextField), 'scholar');
+    // ("scholar" alone now also finds the video modules, which cover
+    // scholar calls, so the list is longer than the screen.)
+    await tester.enterText(find.byType(TextField), 'ask a scholar');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('module-ask_scholar')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -306,9 +308,12 @@ void main() {
     });
 
     test('the catalogue matches the migration', () {
-      final sql = File('../supabase/migrations/20261241000100_modules.sql').readAsStringSync();
-      final seed = sql.substring(sql.indexOf('insert into public.modules'), sql.indexOf('on conflict (key) do nothing'));
-      final keys = RegExp(r"^\s*\('([a-z_]+)',", multiLine: true).allMatches(seed).map((m) => m.group(1)).toSet();
+      final keys = <String?>{};
+      for (final f in ['20261241000100_modules.sql', '20261251000200_modules_everywhere.sql']) {
+        final sql = File('../supabase/migrations/$f').readAsStringSync();
+        final seed = sql.substring(sql.indexOf('insert into public.modules'), sql.indexOf('on conflict (key) do nothing'));
+        keys.addAll(RegExp(r"^\s*\('([a-z_]+)',", multiLine: true).allMatches(seed).map((m) => m.group(1)));
+      }
       expect(keys, moduleCatalog.map((m) => m.key).toSet());
       expect(moduleCatalog.where((m) => m.locked).map((m) => m.key).toSet(), {'sign_in', 'account_privacy', 'safeguarding', 'billing_records'});
       expect(moduleCatalog.firstWhere((m) => m.key == 'qa_library').roles, contains('scholar'));

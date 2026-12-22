@@ -200,6 +200,20 @@ class NotesScreen extends ConsumerWidget {
   }
 }
 
+/// Shows [child] only while Quran reading is on for this person (the
+/// switch for everyone narrowed by their modules, B-068).
+class QuranOnly extends ConsumerWidget {
+  const QuranOnly({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+    value: ref.watch(readSideProvider),
+    onRetry: () => ref.invalidate(readSideProvider),
+    builder: (side) => side.quran ? child : const ReadOffNotice('Quran reading'),
+  );
+}
+
 // ------------------------------------------------------------------ search
 /// Search the Arabic text, or go to an ayah by number ("2:255").
 class QuranSearchScreen extends ConsumerStatefulWidget {
@@ -222,51 +236,53 @@ class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Search the Quran')),
-    body: AsyncView(
-      value: ref.watch(quranProvider),
-      onRetry: () => ref.invalidate(quranProvider),
-      builder: (quran) {
-        final results = searchAyahs(quran, _query);
-        final surahs = _query.isEmpty ? const <Surah>[] : quran.search(_query).take(5).toList();
-        return ListView(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                key: const ValueKey('quran-search'),
-                controller: _q,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Arabic words, a surah, or 2:255'),
-                onSubmitted: (v) => setState(() => _query = v),
-                onChanged: (v) {
-                  if (v.isEmpty) setState(() => _query = '');
-                },
-              ),
-            ),
-            if (_query.isNotEmpty && results.isEmpty && surahs.isEmpty) const ListTile(title: Text('Nothing found.')),
-            for (final s in surahs)
-              ListTile(
-                leading: CircleAvatar(child: Text('${s.number}')),
-                title: Text('${s.name} · ${s.meaning}'),
-                onTap: () => openSurah(context, s.number),
-              ),
-            for (final a in results)
-              ListTile(
-                key: ValueKey('result-${a.surah}-${a.number}'),
-                title: Text('${quran.surah(a.surah).name} ${a.surah}:${a.number}'),
-                subtitle: Text(
-                  a.text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.rtl,
-                  style: const TextStyle(fontFamily: quranFontFamily, fontSize: 18),
+    body: QuranOnly(
+      child: AsyncView(
+        value: ref.watch(quranProvider),
+        onRetry: () => ref.invalidate(quranProvider),
+        builder: (quran) {
+          final results = searchAyahs(quran, _query);
+          final surahs = _query.isEmpty ? const <Surah>[] : quran.search(_query).take(5).toList();
+          return ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextField(
+                  key: const ValueKey('quran-search'),
+                  controller: _q,
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Arabic words, a surah, or 2:255'),
+                  onSubmitted: (v) => setState(() => _query = v),
+                  onChanged: (v) {
+                    if (v.isEmpty) setState(() => _query = '');
+                  },
                 ),
-                onTap: () => openSurah(context, a.surah, ayah: a.number),
               ),
-            if (results.length >= 50)
-              const Padding(padding: EdgeInsets.all(16), child: Text('Showing the first 50. Add more words to narrow it.')),
-          ],
-        );
-      },
+              if (_query.isNotEmpty && results.isEmpty && surahs.isEmpty) const ListTile(title: Text('Nothing found.')),
+              for (final s in surahs)
+                ListTile(
+                  leading: CircleAvatar(child: Text('${s.number}')),
+                  title: Text('${s.name} · ${s.meaning}'),
+                  onTap: () => openSurah(context, s.number),
+                ),
+              for (final a in results)
+                ListTile(
+                  key: ValueKey('result-${a.surah}-${a.number}'),
+                  title: Text('${quran.surah(a.surah).name} ${a.surah}:${a.number}'),
+                  subtitle: Text(
+                    a.text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    style: const TextStyle(fontFamily: quranFontFamily, fontSize: 18),
+                  ),
+                  onTap: () => openSurah(context, a.surah, ayah: a.number),
+                ),
+              if (results.length >= 50)
+                const Padding(padding: EdgeInsets.all(16), child: Text('Showing the first 50. Add more words to narrow it.')),
+            ],
+          );
+        },
+      ),
     ),
   );
 }
@@ -297,7 +313,7 @@ class _QuranPagesScreenState extends ConsumerState<QuranPagesScreen> {
       builder: (_) => _EditTextDialog(title: 'Go to page', initial: '$_page', label: 'Page (1 to 604)', saveLabel: 'Go', number: true),
     );
     final v = int.tryParse(raw ?? '');
-    if (v != null && v >= 1 && v <= quranPages) _pages.jumpToPage(v - 1);
+    if (v != null && v >= 1 && v <= quranPages && _pages.hasClients) _pages.jumpToPage(v - 1);
   }
 
   @override
@@ -311,43 +327,45 @@ class _QuranPagesScreenState extends ConsumerState<QuranPagesScreen> {
           IconButton(tooltip: 'Reading options', icon: const Icon(Icons.format_size), onPressed: () => showReadingOptions(context)),
         ],
       ),
-      body: ReadingThemeBox(
-        child: AsyncView(
-          value: ref.watch(quranProvider),
-          onRetry: () => ref.invalidate(quranProvider),
-          builder: (quran) => PageView.builder(
-            controller: _pages,
-            reverse: true, // right to left, like a mushaf
-            itemCount: quranPages,
-            onPageChanged: (i) => setState(() => _page = i + 1),
-            itemBuilder: (context, i) {
-              final ayahs = ayahsOnPage(quran, i + 1);
-              final first = ayahs.first;
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  Text(
-                    '${quran.surah(first.surah).name} · Juz ${first.juz}',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  for (final a in ayahs)
-                    InkWell(
-                      key: ValueKey('page-ayah-${a.surah}-${a.number}'),
-                      onTap: () => openSurah(context, a.surah, ayah: a.number),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          '${a.text} \u06DD${arabicNumber(a.number)}',
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(fontFamily: quranFontFamily, fontSize: size, height: 1.9),
+      body: QuranOnly(
+        child: ReadingThemeBox(
+          child: AsyncView(
+            value: ref.watch(quranProvider),
+            onRetry: () => ref.invalidate(quranProvider),
+            builder: (quran) => PageView.builder(
+              controller: _pages,
+              reverse: true, // right to left, like a mushaf
+              itemCount: quranPages,
+              onPageChanged: (i) => setState(() => _page = i + 1),
+              itemBuilder: (context, i) {
+                final ayahs = ayahsOnPage(quran, i + 1);
+                final first = ayahs.first;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    Text(
+                      '${quran.surah(first.surah).name} · Juz ${first.juz}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    for (final a in ayahs)
+                      InkWell(
+                        key: ValueKey('page-ayah-${a.surah}-${a.number}'),
+                        onTap: () => openSurah(context, a.surah, ayah: a.number),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Text(
+                            '${a.text} \u06DD${arabicNumber(a.number)}',
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(fontFamily: quranFontFamily, fontSize: size, height: 1.9),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

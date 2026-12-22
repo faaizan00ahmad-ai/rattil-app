@@ -1401,6 +1401,25 @@ begin
   assert not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-00000000000d'), 'login and profile gone';
 end $$;
 
+-- QA-R2-08: signed-out callers (anon) may run only companion_settings()
+-- (Explore Islam free). "revoke ... from anon" alone is not enough: anon
+-- also runs what PUBLIC may, so functions revoke from public and anon.
+reset role;
+do $$
+declare v text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ' order by p.proname) into v
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private') and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
+    and has_function_privilege('anon', p.oid, 'execute')
+    and (n.nspname = 'public' or has_schema_privilege('anon', n.oid, 'usage'))
+    and p.oid not in ('public.companion_settings()'::regprocedure)
+    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  if v is not null then
+    raise exception 'FAIL: anon can execute %', v;
+  end if;
+end $$;
+
 reset role;
 select 'ALL ACCESS CHECKS PASSED' as result;
 rollback;

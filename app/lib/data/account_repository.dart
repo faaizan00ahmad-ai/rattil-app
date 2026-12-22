@@ -8,6 +8,7 @@ import '../core/demo_people.dart';
 import '../core/session.dart';
 import 'catalog.dart';
 import 'modules_repository.dart';
+import 'scholars_repository.dart';
 
 /// A parent's learner with class time and changes left (`my_learners`).
 class MyLearner {
@@ -211,8 +212,13 @@ class DemoAccountRepository implements AccountRepository {
         'learners': [for (final l in _learners) {'full_name': l.fullName, 'course': l.course, 'status': l.status}],
       });
 
+  /// The demo person's calls and questions go with them; a scholar with a
+  /// booked call is told (QA-R2-13).
   @override
-  Future<void> deleteAccount() async {}
+  Future<void> deleteAccount() async {
+    final id = DemoWorld.userId;
+    if (id != null) DemoScholarStore.forgetCaller(id);
+  }
 
   final _logins = <String, String?>{};
 

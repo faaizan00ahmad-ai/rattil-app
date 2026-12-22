@@ -145,9 +145,11 @@ class ScholarCallsTab extends ConsumerWidget {
           if (calls.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No calls booked yet.')),
           for (final c in calls)
             CallCard(call: c, scholarActions: [
-              if (video.meetEnabled)
+              // Each call's own ways: the caller's and scholar's video
+              // settings narrow the switches (QA-R2-07).
+              if (c.meetOn ?? video.meetEnabled)
                 TextButton(onPressed: () => addCallMeetLink(context, ref, c), child: const Text('Add Meet link')),
-              if (video.inAppEnabled && !(c.inApp && c.started))
+              if ((c.inAppOn ?? video.inAppEnabled) && !(c.inApp && c.started))
                 TextButton(onPressed: () => _startInApp(context, ref, c), child: const Text('Start in the app')),
             ]),
         ]);

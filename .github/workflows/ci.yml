@@ -99,6 +99,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/account_deletion_check.sql
       - name: Check scholars (ask a scholar, book a call)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/scholars_check.sql
+      - name: QA verify probes (round 2)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_verify_r2_probe.sql
+      - name: Check modules everywhere (QA verify round 2 fixes)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/modules_r2_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

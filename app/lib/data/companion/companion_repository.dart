@@ -6,22 +6,26 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config.dart';
 import '../../core/session.dart';
+import '../modules_repository.dart';
 import '../reader_repository.dart';
 import 'zakat.dart';
 
 /// The sections of the Islamic companion the Admin can switch off. The
 /// Quran, Listen, Adhkar and Tasbeeh switches are the B-069 Read side ones.
+/// Each section is a B-068 module ([module]); [key] is its switch for
+/// everyone.
 enum CompanionSection {
-  prayer('companion_prayer_enabled', 'Prayer times'),
-  qibla('companion_qibla_enabled', 'Qibla'),
-  hijri('companion_hijri_enabled', 'Hijri calendar'),
-  zakat('companion_zakat_enabled', 'Zakat calculator'),
-  names('companion_names_enabled', '99 Names'),
-  hadith('companion_hadith_enabled', 'Hadith');
+  prayer('companion_prayer_enabled', 'Prayer times', 'companion_prayer'),
+  qibla('companion_qibla_enabled', 'Qibla', 'companion_qibla'),
+  hijri('companion_hijri_enabled', 'Hijri calendar', 'companion_hijri'),
+  zakat('companion_zakat_enabled', 'Zakat calculator', 'companion_zakat'),
+  names('companion_names_enabled', '99 Names', 'companion_names'),
+  hadith('companion_hadith_enabled', 'Hadith', 'companion_hadith');
 
-  const CompanionSection(this.key, this.label);
+  const CompanionSection(this.key, this.label, this.module);
   final String key;
   final String label;
+  final String module;
 }
 
 const guestKey = 'companion_guest_enabled';
@@ -57,6 +61,17 @@ class Companion {
   bool on(CompanionSection s) => sections.contains(s);
 
   static const off = Companion();
+
+  /// For one signed-in person: each section also needs its module, and the
+  /// Read side parts are the person's own ([readSideProvider]).
+  Companion narrow(ModuleAccess m, ReadSide side) => Companion(
+        guest: guest,
+        sections: {for (final c in sections) if (m.on(c.module)) c},
+        hijriAdjust: hijriAdjust,
+        metalPrices: metalPrices,
+        donations: donations,
+        readSide: side,
+      );
 
   static const keys = [guestKey, hijriAdjustKey, metalPricesKey, 'donations_enabled'];
 
@@ -188,5 +203,16 @@ final companionRepositoryProvider = Provider<CompanionRepository>((ref) {
   return demo ? DemoCompanionRepository() : SupabaseCompanionRepository();
 });
 
-/// The one place the app asks what the companion shows.
+/// The Admin's switches for everyone (what guests get, and the Admin card).
 final companionProvider = FutureProvider<Companion>((ref) => ref.watch(companionRepositoryProvider).load());
+
+/// The one place the app asks what the companion shows this person: guests
+/// get the switches for everyone; signed-in people are narrowed by their
+/// modules (sections and the Read side, B-068).
+final myCompanionProvider = FutureProvider<Companion>((ref) async {
+  final c = await ref.watch(companionProvider.future);
+  if (ref.watch(sessionProvider) == null) return c;
+  final m = await ref.watch(myModulesProvider.future);
+  final side = await ref.watch(readSideProvider.future);
+  return c.narrow(m, side);
+});

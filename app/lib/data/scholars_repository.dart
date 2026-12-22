@@ -5,6 +5,7 @@ import '../core/clock.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
 import 'class_link_repository.dart';
+import 'modules_repository.dart';
 import 'notifications_repository.dart';
 import 'video_repository.dart';
 
@@ -52,6 +53,15 @@ class ScholarSettings {
   final Map<String, int> prices;
 
   bool get any => askEnabled || bookEnabled || libraryEnabled;
+
+  /// For one person: these are the switches for everyone (the modules'
+  /// gates), narrowed by the person's ask_scholar, book_scholar and
+  /// qa_library modules (B-068).
+  ScholarSettings narrow(ModuleAccess m) => copyWith(
+        ask: askEnabled && m.on('ask_scholar'),
+        book: bookEnabled && m.on('book_scholar'),
+        library: libraryEnabled && m.on('qa_library'),
+      );
   bool isPaid(String currency) => (prices[currency] ?? 0) > 0;
 
   ScholarSettings copyWith({bool? ask, bool? book, bool? library, int? dueHours, int? cancelHours, Map<String, int>? prices}) =>
@@ -203,6 +213,7 @@ class ScholarQuestion {
     bool? allowPublish,
     String? publishStatus,
     bool? hasFollowUp,
+    bool clearScholar = false,
   }) =>
       ScholarQuestion(
         id: id,
@@ -212,8 +223,8 @@ class ScholarQuestion {
         status: status ?? this.status,
         askedByMe: askedByMe,
         askerName: askerName,
-        scholarId: scholarId ?? this.scholarId,
-        scholarName: scholarName ?? this.scholarName,
+        scholarId: clearScholar ? null : scholarId ?? this.scholarId,
+        scholarName: clearScholar ? null : scholarName ?? this.scholarName,
         keepPrivate: keepPrivate,
         preferFemale: preferFemale,
         allowPublish: allowPublish ?? this.allowPublish,
@@ -283,6 +294,8 @@ class ScholarCall {
     this.iAmScholar = false,
     this.canChange = false,
     this.cancelReason,
+    this.meetOn,
+    this.inAppOn,
   });
   final String id;
   final String scholarId;
@@ -302,6 +315,11 @@ class ScholarCall {
   /// The caller may still move or cancel it (before the cut-off).
   final bool canChange;
   final String? cancelReason;
+
+  /// The ways this call may run, after the caller's and the scholar's own
+  /// video settings (QA-R2-07). Null: not told (use the switches).
+  final bool? meetOn;
+  final bool? inAppOn;
 
   bool get cancelled => status == 'cancelled';
   bool get inApp => provider == inAppVideo;
@@ -326,6 +344,8 @@ class ScholarCall {
         mine: j['mine'] == true,
         iAmScholar: j['i_am_scholar'] == true,
         canChange: j['can_change'] == true,
+        meetOn: j['meet_on'] as bool?,
+        inAppOn: j['in_app_on'] as bool?,
         cancelReason: j['cancel_reason'] as String?,
       );
 }
@@ -639,6 +659,62 @@ class DemoScholarStore {
 
   static String nextId(String kind) => 'demo-$kind-${_next++}';
 
+  /// A call marked cancelled.
+  static ScholarCall cancelled(ScholarCall x, String? reason) => ScholarCall(
+        id: x.id,
+        scholarId: x.scholarId,
+        scholarName: x.scholarName,
+        bookerName: x.bookerName,
+        studentName: x.studentName,
+        startsAt: x.startsAt,
+        endsAt: x.endsAt,
+        status: 'cancelled',
+        topic: x.topic,
+        parentPresent: x.parentPresent,
+        cancelReason: reason,
+      );
+
+  /// A scholar was switched off (QA-R2-06): unanswered questions go back to
+  /// the queue; booked calls are cancelled and the callers and the Admin told.
+  static void handBack(String scholarId) {
+    var questionsBack = 0, callsOff = 0;
+    for (var i = 0; i < questions.length; i++) {
+      final q = questions[i];
+      if (q.scholarId == scholarId && q.status == 'assigned') {
+        questions[i] = q.copyWith(status: 'open', clearScholar: true);
+        questionsBack++;
+      }
+    }
+    final now = clock.now().toUtc();
+    for (var i = 0; i < calls.length; i++) {
+      final (c, bookerId) = calls[i];
+      if (c.scholarId != scholarId || c.cancelled || now.isAfter(c.endsAt)) continue;
+      calls[i] = (cancelled(c, 'The scholar is no longer available. Please book another time.'), bookerId);
+      DemoNotificationsRepository.addFor(bookerId,
+          kind: 'scholar_call', title: 'Call cancelled', body: 'Your call was cancelled: the scholar is no longer available. Please book another time.');
+      callsOff++;
+    }
+    if (questionsBack + callsOff > 0) {
+      DemoNotificationsRepository.addFor('demo-admin', kind: 'scholar_question', title: 'A scholar was switched off',
+          body: '$questionsBack question(s) back in the queue, $callsOff booked call(s) cancelled and the callers told.');
+    }
+  }
+
+  /// A caller deleted their account (QA-R2-13): their bookings go (the slot
+  /// is free again) and the scholar is told about each call still to come.
+  static void forgetCaller(String userId) {
+    final now = clock.now().toUtc();
+    for (final (c, bookerId) in [...calls]) {
+      if (bookerId != userId) continue;
+      if (!c.cancelled && !now.isAfter(c.endsAt)) {
+        DemoNotificationsRepository.addFor(c.scholarId, kind: 'scholar_call', title: 'Call cancelled',
+            body: 'The caller deleted their account, so a booked call is cancelled. The time is free again.');
+      }
+    }
+    calls.removeWhere((c) => c.$2 == userId);
+    questions.removeWhere((q) => q.askerId == userId);
+  }
+
   static void resetForTests() {
     settings = _seedSettings;
     scholars
@@ -728,13 +804,17 @@ class DemoScholarsRepository implements ScholarsRepository {
     if (role == AppRole.reader && !adult) throw StateError('Please confirm you are 18 or over. Under-18s: a parent can $what for you.');
   }
 
+  /// A switched-off scholar sees nothing (QA-R2-06); the open queue needs
+  /// "Answer questions" on.
   bool _canSee(ScholarQuestion q) {
-    if (q.askerId == userId || q.scholarId == userId || _isOffice) return true;
+    if (q.askerId == userId || _isOffice) return true;
     final me = _me;
     if (me == null || !me.active) return false;
-    if (me.isLead) return true;
-    return q.status == 'open' && (!q.preferFemale || me.gender == 'female');
+    if (q.scholarId == userId || me.isLead) return true;
+    return q.status == 'open' && DemoModuleStore.isOn(userId, 'scholar_questions') && (!q.preferFemale || me.gender == 'female');
   }
+
+  bool get _activeScholar => _me?.active ?? false;
 
   ScholarQuestion _forMe(ScholarQuestion q) => ScholarQuestion(
         id: q.id,
@@ -788,6 +868,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   Future<String> ask({required String category, required String body, bool keepPrivate = false, bool preferFemale = false,
       bool allowPublish = false, bool adult = false}) async {
     if (!DemoScholarStore.settings.askEnabled) throw StateError('Ask a scholar is turned off');
+    DemoModuleStore.require(userId, 'ask_scholar');
     _checkUser(adult, 'ask a scholar');
     if (body.trim().isEmpty) throw StateError('Write your question');
     if (body.length > maxQuestionLength) throw StateError('Keep the question under 2000 characters');
@@ -816,6 +897,8 @@ class DemoScholarsRepository implements ScholarsRepository {
   Future<String> followUp(String questionId, String body) async {
     final q = DemoScholarStore.questions[_index(questionId)];
     if (q.askerId != userId) throw StateError('Not your question');
+    if (!DemoScholarStore.settings.askEnabled) throw StateError('Ask a scholar is turned off');
+    DemoModuleStore.require(userId, 'ask_scholar');
     if (q.isFollowUp) throw StateError('A follow-up can\'t have its own follow-up. Ask a new question instead.');
     if (!q.answered) throw StateError('Wait for the answer before asking a follow-up');
     if (DemoScholarStore.questions.any((f) => f.parentId == q.id)) throw StateError('You have already asked a follow-up to this question');
@@ -847,6 +930,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   void _checkScholarFor(ScholarQuestion q, String scholarId) {
     final s = DemoScholarStore.scholars.where((x) => x.id == scholarId).firstOrNull;
     if (s == null || !s.active) throw StateError('Pick an active scholar');
+    if (!DemoModuleStore.isOn(s.id, 'scholar_questions')) throw StateError('This scholar is not taking questions');
     if (q.preferFemale && s.gender != 'female') throw StateError('The asker asked for a female scholar');
   }
 
@@ -864,7 +948,8 @@ class DemoScholarsRepository implements ScholarsRepository {
   @override
   Future<void> claim(String questionId) async {
     final me = _me;
-    if (!_isScholar || me == null) throw StateError('Only a scholar takes questions');
+    if (!_isScholar || me == null || !me.active) throw StateError('Only a scholar takes questions');
+    DemoModuleStore.require(userId, 'scholar_questions');
     final i = _index(questionId);
     final q = DemoScholarStore.questions[i];
     if (q.status != 'open') throw StateError('Another scholar has this question');
@@ -876,6 +961,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   Future<void> answer(String questionId, String body) async {
     final me = _me;
     if (!_isScholar || me == null || !me.active) throw StateError('Only a scholar answers questions');
+    DemoModuleStore.require(userId, 'scholar_questions');
     final i = _index(questionId);
     final q = DemoScholarStore.questions[i];
     if (q.answered) throw StateError('This question is already answered');
@@ -927,7 +1013,7 @@ class DemoScholarsRepository implements ScholarsRepository {
 
   @override
   Future<List<LibraryEntry>> library({String? category, String? search}) async {
-    if (!DemoScholarStore.settings.libraryEnabled && !_isOffice) return [];
+    if (!_isOffice && (!DemoScholarStore.settings.libraryEnabled || !DemoModuleStore.isOn(userId, 'qa_library'))) return [];
     final s = (search ?? '').trim().toLowerCase();
     return [
       for (final l in DemoScholarStore.library)
@@ -942,7 +1028,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   /// Slots from the weekly times, on the phone's own clock.
   List<CallSlot> _slots(String scholarId, DateTime from, DateTime to) {
     final s = DemoScholarStore.scholars.where((x) => x.id == scholarId && x.active).firstOrNull;
-    if (s == null) return [];
+    if (s == null || !DemoModuleStore.isOn(scholarId, 'scholar_calls')) return [];
     final out = <CallSlot>[];
     final first = from.toLocal();
     for (var day = DateTime(first.year, first.month, first.day - 1); day.isBefore(to.toLocal()); day = DateTime(day.year, day.month, day.day + 1)) {
@@ -980,9 +1066,17 @@ class DemoScholarsRepository implements ScholarsRepository {
     return slot;
   }
 
+  /// The ways a call may run: the switches, narrowed by the caller's and
+  /// the scholar's video modules (as the server's private.call_video_on).
+  static VideoOptions _callVideo(String bookerId, String scholarId) => DemoVideoStore.options.narrow(
+        meet: DemoModuleStore.isOn(bookerId, 'video_meet') && DemoModuleStore.isOn(scholarId, 'video_meet'),
+        inApp: DemoModuleStore.isOn(bookerId, 'video_livekit') && DemoModuleStore.isOn(scholarId, 'video_livekit'),
+      );
+
   ScholarCall _view(ScholarCall c, String bookerId) {
     final now = clock.now().toUtc();
-    final provider = DemoVideoStore.options.effective(DemoScholarStore.callProviders[c.id]);
+    final video = _callVideo(bookerId, c.scholarId);
+    final provider = video.effective(DemoScholarStore.callProviders[c.id]);
     return ScholarCall(
       id: c.id,
       scholarId: c.scholarId,
@@ -1004,12 +1098,14 @@ class DemoScholarsRepository implements ScholarsRepository {
           !c.cancelled &&
           !now.isAfter(c.startsAt.subtract(Duration(hours: DemoScholarStore.settings.cancelHours))),
       cancelReason: c.cancelReason,
+      meetOn: video.meetEnabled,
+      inAppOn: video.inAppEnabled,
     );
   }
 
   (ScholarCall, String) _call(String id) {
     final c = DemoScholarStore.calls.where((x) => x.$1.id == id).firstOrNull;
-    if (c == null || !(c.$2 == userId || c.$1.scholarId == userId || _isOffice)) throw StateError('Not your call');
+    if (c == null || !(c.$2 == userId || (c.$1.scholarId == userId && _activeScholar) || _isOffice)) throw StateError('Not your call');
     return c;
   }
 
@@ -1021,6 +1117,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   @override
   Future<String> book(CallRequest r) async {
     if (!DemoScholarStore.settings.bookEnabled) throw StateError('Booking a call with a scholar is turned off');
+    DemoModuleStore.require(userId, 'book_scholar');
     _checkUser(r.adult, 'book a call');
     if (r.studentId != null && !r.parentPresent) throw StateError('A parent must be present for the whole call with a child');
     if (DemoScholarStore.settings.isPaid('GBP')) throw StateError('Paid calls are not open yet. Please check again later.');
@@ -1052,7 +1149,9 @@ class DemoScholarsRepository implements ScholarsRepository {
   @override
   Future<List<ScholarCall>> calls(DateTime from, DateTime to) async => [
         for (final c in DemoScholarStore.calls)
-          if ((c.$2 == userId || c.$1.scholarId == userId || _isOffice) && !c.$1.endsAt.isBefore(from) && c.$1.startsAt.isBefore(to))
+          if ((c.$2 == userId || (c.$1.scholarId == userId && _activeScholar) || _isOffice) &&
+              !c.$1.endsAt.isBefore(from) &&
+              c.$1.startsAt.isBefore(to))
             _view(c.$1, c.$2),
       ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
@@ -1065,19 +1164,7 @@ class DemoScholarsRepository implements ScholarsRepository {
     if (bookerId == userId && c.scholarId != userId && !_isOffice && !_view(c, bookerId).canChange) {
       throw StateError('Calls can be cancelled up to ${DemoScholarStore.settings.cancelHours} hours before. Contact the academy.');
     }
-    _replace(bookingId, (x) => ScholarCall(
-          id: x.id,
-          scholarId: x.scholarId,
-          scholarName: x.scholarName,
-          bookerName: x.bookerName,
-          studentName: x.studentName,
-          startsAt: x.startsAt,
-          endsAt: x.endsAt,
-          status: 'cancelled',
-          topic: x.topic,
-          parentPresent: x.parentPresent,
-          cancelReason: reason.trim().isEmpty ? null : reason.trim(),
-        ));
+    _replace(bookingId, (x) => DemoScholarStore.cancelled(x, reason.trim().isEmpty ? null : reason.trim()));
     for (final who in {bookerId, c.scholarId}..remove(userId)) {
       DemoNotificationsRepository.addFor(who, kind: 'scholar_call', title: 'Call cancelled', body: 'A call with a scholar was cancelled.');
     }
@@ -1087,6 +1174,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   Future<void> reschedule(String bookingId, DateTime startsAt) async {
     final (c, bookerId) = _call(bookingId);
     if (bookerId != userId) throw StateError('Not your call');
+    DemoModuleStore.require(userId, 'book_scholar');
     if (!_view(c, bookerId).canChange) {
       throw StateError('Calls can be moved up to ${DemoScholarStore.settings.cancelHours} hours before. Contact the academy.');
     }
@@ -1108,14 +1196,17 @@ class DemoScholarsRepository implements ScholarsRepository {
 
   void _checkScholarOfCall(ScholarCall c) {
     if (c.scholarId != userId && !_isOffice) throw StateError('Only the call\'s scholar can do this');
+    DemoModuleStore.require(userId, 'scholar_calls');
     if (c.cancelled || clock.now().toUtc().isAfter(c.endsAt)) throw StateError('This call is cancelled or over');
   }
 
   @override
   Future<String> setCallLink(String bookingId, String url) async {
-    final (c, _) = _call(bookingId);
+    final (c, bookerId) = _call(bookingId);
     _checkScholarOfCall(c);
-    if (!DemoVideoStore.options.meetEnabled) throw StateError('Google Meet is switched off. Start the call in the app instead.');
+    if (!_callVideo(bookerId, c.scholarId).meetEnabled) {
+      throw StateError('Google Meet is switched off for this call. Start it in the app instead.');
+    }
     final clean = cleanMeetLink(url);
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
     DemoScholarStore.callLinks[bookingId] = clean;
@@ -1127,7 +1218,9 @@ class DemoScholarsRepository implements ScholarsRepository {
   Future<void> startInApp(String bookingId) async {
     final (c, bookerId) = _call(bookingId);
     _checkScholarOfCall(c);
-    if (!DemoVideoStore.options.inAppEnabled) throw StateError('In-app video is switched off. Use Google Meet instead.');
+    if (!_callVideo(bookerId, c.scholarId).inAppEnabled) {
+      throw StateError('In-app video is switched off for this call. Use Google Meet instead.');
+    }
     if (clock.now().toUtc().isBefore(c.startsAt.subtract(const Duration(minutes: 30)))) {
       throw StateError('The call can be started from 30 minutes before');
     }
@@ -1154,6 +1247,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   @override
   Future<void> setAvailability(List<AvailabilityWindow> windows) async {
     if (_me == null) throw StateError('Only a scholar sets call times');
+    DemoModuleStore.require(userId, 'scholar_calls');
     for (final w in windows) {
       if (w.weekday < 1 || w.weekday > 7 || w.endMinute <= w.startMinute) throw StateError('Each time needs a day and an end after its start');
     }
@@ -1165,6 +1259,7 @@ class DemoScholarsRepository implements ScholarsRepository {
       required int slotMinutes, required String timezone}) async {
     final me = _me;
     if (me == null) throw StateError('Only a scholar has a scholar profile');
+    DemoModuleStore.require(userId, 'scholar_calls');
     if (slotMinutes != 15 && slotMinutes != 30) throw StateError('Calls are 15 or 30 minutes');
     if (!timezone.contains('/')) throw StateError('Pick a time zone, like Europe/London or Asia/Karachi');
     final i = DemoScholarStore.scholars.indexOf(me);
@@ -1177,7 +1272,9 @@ class DemoScholarsRepository implements ScholarsRepository {
     if (!_isAdmin) throw StateError('Only the Admin manages scholars');
     final i = DemoScholarStore.scholars.indexWhere((s) => s.id == scholarId);
     if (i < 0) throw StateError('No such scholar');
+    final was = DemoScholarStore.scholars[i].active;
     DemoScholarStore.scholars[i] = DemoScholarStore.scholars[i].copyWith(active: active, isLead: isLead);
+    if (was && active == false) DemoScholarStore.handBack(scholarId);
   }
 
   @override
@@ -1225,15 +1322,24 @@ final scholarsRepositoryProvider = Provider<ScholarsRepository>((ref) {
   return SupabaseScholarsRepository();
 });
 
+/// The Admin's switches for everyone (Settings, Scholars; also the modules'
+/// switch for everyone).
 final scholarSettingsProvider = FutureProvider<ScholarSettings>((ref) => ref.watch(scholarsRepositoryProvider).settings());
 
+/// What the signed-in person may use: the switches for everyone narrowed by
+/// their modules. Every asker screen reads this one.
+final myScholarSettingsProvider = FutureProvider<ScholarSettings>((ref) async {
+  final s = await ref.watch(scholarSettingsProvider.future);
+  return s.narrow(await ref.watch(myModulesProvider.future));
+});
+
 /// Who may open "Scholars" (ask, book, library): parents and readers, while
-/// the Admin has any part on. Learners don't (the server lets adult learners
+/// any part is on for them. Learners don't (the server lets adult learners
 /// ask and book; their entry point is not in the app yet).
 final scholarsOpenProvider = Provider<bool>((ref) {
   final user = ref.watch(sessionProvider);
   if (user == null || (user.role != AppRole.parent && user.role != AppRole.reader)) return false;
-  return ref.watch(scholarSettingsProvider).value?.any ?? false;
+  return ref.watch(myScholarSettingsProvider).value?.any ?? false;
 });
 
 final scholarsListProvider = FutureProvider<List<Scholar>>((ref) => ref.watch(scholarsRepositoryProvider).scholars());
@@ -1263,6 +1369,7 @@ void refreshScholars(WidgetRef ref) {
   ref.invalidate(scholarSlotsProvider);
   ref.invalidate(scholarLibraryProvider);
   ref.invalidate(scholarSettingsProvider);
+  ref.invalidate(myModulesProvider);
   ref.invalidate(scholarsListProvider);
   ref.invalidate(scholarConcernsProvider);
   ref.invalidate(myAvailabilityProvider);

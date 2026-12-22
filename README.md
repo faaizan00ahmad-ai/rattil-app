@@ -154,7 +154,9 @@ gift paid at once. For the same on a real test project, run
 ## Scholars
 
 Off until the Admin turns it on: Admin → Settings → Scholars has three
-switches (Ask a scholar, Book a call, Q&A library), the answer time
+switches for everyone (Ask a scholar, Book a call, Q&A library; the same
+switches as those modules in Modules & permissions, which can also turn each
+one off for a role or one person), the answer time
 (hours), how late a call can be moved or cancelled, and a price per call per
 currency. Paid calls are not built yet: while a price is set, booking in that
 currency is refused, so leave prices at 0. Scholars are invited from Staff
@@ -169,7 +171,15 @@ formal fatwa" note; the asker is notified and can ask one follow-up. Calls
 run on Google Meet (the scholar pastes a link) or in the app (LiveKit),
 following How classes run; they are not recorded, have a reminder 15 minutes
 before (pg_cron) and a "Report a concern" button that goes to the Admin. A
-double booking is impossible (exclusion constraint). Demo: scholar
+double booking is impossible (exclusion constraint). Each call follows the
+caller's and the scholar's own video settings (Modules, Google Meet or
+In-app video for one person). Switching a scholar off (Settings, Scholars)
+puts their unanswered questions back in the queue, cancels their booked calls
+(the callers are told, in their own time zone) and tells the Admin; a
+switched-off scholar sees no questions or calls. When a caller deletes their
+account, the scholar is told and the time is free again. Known limit: a
+reader confirms they are 18 or over with a tick box only (no date of birth
+check); under-18s should ask through a parent. Demo: scholar
 `scholar@rattil.demo` (Shaykh Hamza) with open times and two answered
 questions. `supabase/tests/scholars_check.sql` checks the rules.
 
@@ -203,9 +213,19 @@ From everyone, Default). Search and the role chips narrow the list.
   every participant's role must allow it. If that leaves no way, the global
   switches decide. The QC's Start sheet, Join class and the in-app room
   follow (`class_video_options`, `private.class_provider`).
-- **Scholars**: `ask_scholar`, `book_scholar`, `qa_library`,
-  `scholar_questions`, `scholar_calls` are in the catalogue already, with the
-  role stored as text, so they work once the Scholar role exists.
+- **Scholars**: Ask a scholar, Book a call and Q&A library have Settings,
+  Scholars as their switch for everyone; role and person settings narrow
+  them (also for adult learners on the server). A scholar's own Answer
+  questions and Calls and availability modules stop them taking questions or
+  calls (no free slots shown while Calls is off). Every scholar RPC checks
+  its module.
+- **Islamic companion**: Prayer times, Qibla, Hijri calendar, Zakat, 99 Names
+  and Hadith are modules whose switch for everyone is Settings, Islamic
+  companion; "Explore without an account" has only that switch (guests have
+  no role). Signed-in people's Explore Islam hub, Search and Pages follow
+  their own modules; guests follow the switches for everyone. A guest's
+  bookmarks, notes and reading place move into the account when they sign in
+  or sign up (merged, no duplicates).
 - **Server**: `public.modules` (catalogue), `public.module_settings`
   (choices; RLS, no direct writes; every change in `audit_log`).
   `admin_set_module(key, scope, role, person_id, enabled)` and
@@ -214,8 +234,11 @@ From everyone, Default). Search and the role chips narrow the list.
   signed-in person's map. Triggers refuse with "This feature is turned off for
   your account" (42501) when the person doing it has the module off: messages,
   change time, cancel a class, complaints, "I've done it", accept, remarks,
-  daily and weekly reports, assessments, Meet rooms, learner logins,
-  bookmarks, donations, and Meet/in-app per class. The office acting for a
+  daily and weekly reports, assessments, Meet rooms, learner logins (also
+  through the learner-login Edge Function, which checks the parent's module
+  with `module_on_for`), bookmarks and Quran notes, team attendance, Learn
+  with a teacher (`become_parent`), donations, the scholar features, and
+  Meet/in-app per class and per scholar call. The office acting for a
   family is not blocked by a family module. Push tokens and class reminders
   are skipped quietly. `supabase/tests/modules_check.sql` checks all of this.
 - **Demo mode**: the same rules in `DemoModuleStore`; the demo repositories
@@ -231,14 +254,13 @@ The database itself enforces the spec's rules, whichever app is used:
 - Recordings are visible to the QC, office staff and the family, not the Teacher.
 - A free reading account ("Read Quran free") sees no family, class or staff data: only plans and prices, and its own bookmarks and reading place. "Learn with a teacher" turns it into a parent account once (`become_parent`), keeping both. Reading, listening and Adhkar stay off on a real server until an Admin records which qualified Teacher reviewed the text (Settings, Read side); the Quran text, its source and checksums are in `app/assets/quran/SOURCE.md`, the Adhkar in `app/assets/adhkar/SOURCE.md`. `supabase/tests/reader_check.sql` checks this.
 - A reader can delete their own account (Account → Delete my account): bookmarks, reading place and notices are erased; gifts stay in the accounts without their name (`supabase/tests/account_deletion_check.sql`).
-- Scholars see only the open question queue (respecting "female scholar" requests and "keep my name private"), questions given to them and their own calls; the Admin sees all. Nobody reads the Q&A library table directly: only approved, anonymised answers, through `qa_library()`.
-
+- Scholars see the open question queue (respecting "female scholar" requests; askers who chose "keep my name private" show without a name in the app), questions given to them and their own calls. A lead scholar, the Coordinator and the Admin see every question, including the text of private ones. A switched-off scholar sees none. Nobody reads the Q&A library table directly: only approved, anonymised answers, through `qa_library()`.
 - Anyone, without an account ("Explore Islam free"), can use the Islamic companion: prayer times, Qibla and Hijri calendar (worked out on the phone; location never leaves it), Zakat calculator, and the Quran, Listen, Adhkar and Tasbeeh parts the Admin has on. A guest only calls `companion_settings()`, which returns a fixed list of non-secret switches; notes sync for signed-in people (`companion_notes`, owner only). Admin, Settings, Islamic companion switches each section and sets the Hijri correction and Zakat metal prices. Sources and licences: `app/assets/companion/SOURCE.md`; checks: `supabase/tests/companion_check.sql`.
 - Coordinators and Admins see everything. Only Admins change roles, prices, settings and pay.
 - A team cannot be double-booked, and a learner can change class time twice a month before a Coordinator is needed.
 - Changes to schedules, subscriptions and roles are written to an audit log.
 
-`supabase/tests/rls_check.sql` checks these rules. CI runs it on every push.
+`supabase/tests/rls_check.sql` checks these rules, including that a signed-out caller (anon) can run only `companion_settings()`. CI runs it on every push.
 
 ## Build plan
 

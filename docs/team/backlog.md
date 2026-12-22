@@ -560,7 +560,7 @@ Acceptance:
 - [ ] Admin Settings explains Meet vs in-app video and shows whether LiveKit secrets are set before allowing the switch.
 - [ ] Meet stays the default until the Admin switches.
 
-### B-067 (R1-67) · P1 · M · DONE — Google Meet and in-app video (LiveKit), each switchable by the Admin  ← OWNER REQUEST, this round
+### B-067 (R1-67) · P1 · M · VERIFIED (QA r2) — Google Meet and in-app video (LiveKit), each switchable by the Admin  ← OWNER REQUEST, this round
 Source: owner request, round 1 ("both functionality should be there; Admin can turn on/off or select between both").
 Today: one global `video_provider` setting, Meet or LiveKit, nothing in between.
 Design:
@@ -577,7 +577,7 @@ Acceptance:
 - [x] Flutter test: Admin switches → QC Start sheet shows only Meet / only in-app / both; learner Join opens Meet URL vs in-app room accordingly.
 - [x] README and docs/RELEASE.md updated; dist/rattil_database.sql rebuilt; db_checks.sh + CI run the new check.
 
-### B-068 (R1-68) · P1 · L · DONE — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
+### B-068 (R1-68) · P1 · L · DONE (QA r2 reopen fixed: probe HOLES 20-29 closed, app/test/qa_verify_r2_test.dart passes, one switch per scholar feature; see dev_log "QA verify round 2 fixes") — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
 Source: owner request, round 1 ("Admin can fully customize every module with toggles for each staff member, learner, teacher or parent; everything customizable through Admin").
 Model:
 - `public.modules` catalogue (key, name, description, roles it applies to, default_on, locked boolean). Locked = safety-critical and cannot be turned off (e.g. sign-in, safeguarding "Report a concern", consent, account deletion/data export, billing records). Seed it.
@@ -629,7 +629,7 @@ Acceptance:
 - [ ] SQL: donor isolation, Admin-only causes management, webhook-only status change, Zakat ledger separate.
 - [ ] Flutter: Admin turns donations on and adds a cause → parent donates £10 one-off in demo → appears in My donations and Admin totals; module off → Donate hidden and RPC refuses.
 
-### B-071 (R2-3) · P1 · L · DONE — Scholars: "Ask a scholar" and "Book a call with a scholar"  ← OWNER REQUEST (after B-067 video switches)
+### B-071 (R2-3) · P1 · L · VERIFIED (QA r2; new findings QA-R2-06, -07, -09) — Scholars: "Ask a scholar" and "Book a call with a scholar"  ← OWNER REQUEST (after B-067 video switches)
 Source: owner request, round 1 ("schedule a call with scholar or ask scholar").
 - New staff role `scholar` (Admin creates them via invite-staff, like Teacher/QC; profile: name, gender, languages, specialities, short bio, photo optional).
 - **Ask a scholar**: any signed-in user (reader, parent, adult learner) submits a question (category: Quran/Tajweed, Salah, Fasting, Zakat, Family, Other; text ≤ 2000 chars; "keep my name private" option). Admin/Coordinator or a lead scholar assigns it (or scholars pick from a queue). Scholar answers; asker is notified and can ask one follow-up. Optional "publish anonymised" → Admin approves → appears in a public **Q&A library** (searchable by category). Disclaimer on every answer: general guidance, not a formal fatwa for complex personal matters. Learners under 18 can't ask directly; their parent asks.
@@ -644,16 +644,16 @@ Acceptance:
 Done: paid calls (Stripe) not built yet; booking is refused while a price is set. See dev_log.
 
 ## From QA verify, round 1 (docs/team/qa_verify_r1.md)
-### B-072 · P1 · S · DONE — Free reader accounts can be deleted (QV-01)
+### B-072 · P1 · S · VERIFIED (QA r2) — Free reader accounts can be deleted (QV-01)
 Readers get "Delete my account" in Account; delete-account Edge Function accepts readers (deletes bookmarks/progress, keeps donation records as required for accounting, anonymised). GDPR erasure and store rules. Test + SQL check.
-### B-073 · P1 · S · DONE — dist/rattil_database.sql runs as one transaction (QV-11)
+### B-073 · P1 · S · VERIFIED (QA r2) — dist/rattil_database.sql runs as one transaction (QV-11)
 Fix "unsafe use of new value" (enum value added and used in the same transaction): split enum additions so the one-file install works pasted into the Supabase SQL editor; CI runs the dist file with `psql --single-transaction`.
 ### B-074 · P2 · S — Add supabase/tests/qa_verify_r1_probe.sql to db_checks.sh and CI (after donations).
 ### B-075 · P2 · M — Donation refunds recorded for one-off and monthly gifts (QV-02); donors stop a monthly gift in-app (QV-04).
 ### B-076 · P2 · S — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
 ### B-077 · P3 · S — QV-05 currency default by market, QV-06 CSV formula escaping, QV-07 data export includes gifts and reading data, QV-08 use app clock, QV-09 parent can still open Read side, QV-10 receipt fonts for € and Arabic.
 
-### B-078 · P1 · L · DONE (translations, 99 Names, Hadith pending licensed sources; prayer notifications next) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
+### B-078 · P1 · L · DONE (QA r2 PARTIAL fixed: hub, Search and Pages follow the person's modules; sections are B-068 modules; a guest's notes, bookmarks and place move into the account at sign-in) (translations, 99 Names, Hadith pending licensed sources; prayer notifications next) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
 Source: owner asked for "an exact copy of Islam 360". We do NOT copy any other app's name, branding, layout, artwork, or its own translations/tafsir/audio. We build the same kind of features in Rattil's design with content we are licensed to use.
 Access: open without login (guest) from the first screen ("Explore Islam free"); signing in (free reader account, B-069) adds sync of bookmarks, notes and progress. Each section is a module (B-068) the Admin can switch off.
 Sections:
@@ -675,3 +675,13 @@ Acceptance:
 - [ ] Hijri conversion tests on known dates; Zakat calculator tests.
 - [ ] Asset tests for every dataset shipped (counts, checksums, licences listed on an "About the content" screen).
 - [ ] 360x780, works offline except audio.
+
+## From QA verify, round 2 (docs/team/qa_verify_r2.md)
+### B-079 · P1 · S · DONE — No function open to signed-out callers through PUBLIC (QA-R2-08)
+Revoke execute from public and anon on the 27 functions that only revoked from anon (including `pause_overdue_families()`), grant to authenticated and service_role. `companion_settings()` stays the one anon function. rls_check.sql fails on any other function anon can run; the r2 probe (HOLE 30) checks it too.
+### B-080 · P2 · S · DONE — A switched-off scholar loses questions and calls; their work goes back (QA-R2-06)
+No questions or calls visible once inactive; unanswered questions back to the queue, booked calls cancelled with a notice to the caller (their time zone) and the Admin.
+### B-081 · P2 · S · DONE — Scholar calls follow per-person video settings (QA-R2-07)
+A way is used only if the caller's and the scholar's video modules allow it (global switches decide if none would be left). The scholar's buttons follow each call.
+### B-082 · P3 · S · DONE — Scholar P3s (QA-R2-09, -10, -12, -13, -14, -15)
+README merge break and scholar visibility text; cancel notices in each person's time zone; a deleted caller's booking tells the scholar and frees the slot; demo notes forgotten on deletion; notes use the app clock. QA-R2-09 (18+ is a tick box) recorded as a known limit in the README, not changed. QA-R2-11 (reviewer name in `companion_settings()`) and QA-R2-16 (reference independence) left for the owner / QA.

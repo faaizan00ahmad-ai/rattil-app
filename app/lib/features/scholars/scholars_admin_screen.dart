@@ -75,6 +75,10 @@ class _SettingsTab extends ConsumerWidget {
 
           final paid = s.prices.entries.where((e) => e.value > 0).map((e) => '${e.key} ${(e.value / 100).toStringAsFixed(2)}').toList();
           return ListView(padding: const EdgeInsets.all(12), children: [
+            Text(
+              'These are the switches for everyone. Modules & permissions can turn each one off for a role or one person.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             SwitchListTile(
               title: const Text('Ask a scholar'),
               subtitle: const Text('Parents and adult readers send questions'),
