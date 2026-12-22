@@ -25,6 +25,7 @@ import 'attendance_sheet.dart';
 import 'class_report_screen.dart';
 import 'meeting_links_screen.dart';
 import 'start_class_sheet.dart';
+import '../../shared/async_view.dart';
 
 /// Where a class stands on the QC's day.
 enum ClassStage {
@@ -51,7 +52,7 @@ Color stageColor(BuildContext context, ClassStage s) {
   final scheme = Theme.of(context).colorScheme;
   return switch (s) {
     ClassStage.upcoming => scheme.outline,
-    ClassStage.startNow => scheme.error,
+    ClassStage.startNow => RattilColors.warn,
     ClassStage.live => RattilColors.ink,
     ClassStage.reportDue => RattilColors.warn,
     ClassStage.done => RattilColors.good,
@@ -87,7 +88,11 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      // New complaints and reports from elsewhere show without a pull.
+      ref.invalidate(complaintsProvider);
+      ref.invalidate(reportProvider);
     });
   }
 
@@ -111,7 +116,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       onRefresh: _refresh,
       child: classes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}'))]),
         data: (items) => _body(context, items),
       ),
     );
@@ -143,7 +148,12 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
       Row(children: [
-        Expanded(child: Text(DateFormat('EEEE d MMMM').format(now), style: text.titleLarge)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(DateFormat('EEE d MMMM').format(now), style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('Your time zone (${now.timeZoneName})', style: text.bodySmall),
+          ]),
+        ),
         // Meet links (rooms prepared ahead) only while Google Meet is on.
         if ((ref.watch(videoOptionsProvider).value?.meetEnabled ?? true) && ref.watch(moduleAccessProvider).on('qc_meet_links'))
           OutlinedButton.icon(
@@ -184,7 +194,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
             segments: const [
               ButtonSegment(value: _Filter.all, label: Text('All')),
               ButtonSegment(value: _Filter.toStart, label: Text('To start')),
-              ButtonSegment(value: _Filter.reportDue, label: Text('In class / report')),
+              ButtonSegment(value: _Filter.reportDue, label: Text('To report')),
               ButtonSegment(value: _Filter.done, label: Text('Done')),
             ],
             selected: {_filter},
@@ -217,7 +227,7 @@ class _Stat extends StatelessWidget {
           child: Column(children: [
             Icon(icon, size: 18, color: scheme.primary),
             Text(value, style: Theme.of(context).textTheme.titleLarge),
-            Text(label, style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center, maxLines: 1),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Theme.of(context).textTheme.labelSmall, maxLines: 1)),
           ]),
         ),
       ),

@@ -145,7 +145,7 @@ class _CausesSection extends ConsumerWidget {
       ]),
       ...ref.watch(donationCausesProvider).when(
             loading: () => [const LinearProgressIndicator()],
-            error: (e, _) => [Text('Could not load causes: $e')],
+            error: (e, _) => [Text('Could not load causes. ${friendlyError(e)}')],
             data: (list) => [
               if (list.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No causes yet.')),
               for (final c in list)
@@ -290,7 +290,7 @@ class _TotalsSection extends ConsumerWidget {
       ]),
       ...ref.watch(donationTotalsProvider).when(
             loading: () => [const LinearProgressIndicator()],
-            error: (e, _) => [Text('Could not load totals: $e')],
+            error: (e, _) => [Text('Could not load totals. ${friendlyError(e)}')],
             data: (list) {
               if (list.isEmpty) return [const Padding(padding: EdgeInsets.all(8), child: Text('No paid gifts yet.'))];
               // Each fund on its own: Zakat is never added to general gifts.

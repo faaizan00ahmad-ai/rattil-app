@@ -17,6 +17,7 @@ import '../scholars/scholars_screen.dart';
 import 'billing_screens.dart';
 import 'consents_card.dart';
 import '../../shared/text_dialog.dart';
+import '../../shared/async_view.dart';
 
 String _errorText(Object e) => switch (e) {
       PostgrestException(:final message) => message,
@@ -53,7 +54,7 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           ...learners.when(
             loading: () => [const Center(child: CircularProgressIndicator())],
-            error: (e, _) => [Text('Could not load learners: $e')],
+            error: (e, _) => [Text('Could not load learners. ${friendlyError(e)}')],
             data: (items) => [
               for (final l in items) _LearnerCard(learner: l),
               if (items.isEmpty) const Text('No learners yet.'),
@@ -130,7 +131,8 @@ class _LearnerCard extends ConsumerWidget {
       context,
       title: username == null ? 'Login for ${learner.fullName}' : 'New PIN for ${learner.fullName}',
       message: '${learner.fullName} signs in on their own phone or tablet with "I am a Learner", a username and this PIN. '
-          'They see only their own classes, homework and lessons: no billing or messages.',
+          'They see only their own classes, homework, lessons and reports, and can message their Teacher and QC '
+          '(you see those messages too). Billing and requests stay with you.',
       label: 'PIN (6 to 12 digits)',
       actions: const [('Save', true)],
     );
@@ -159,7 +161,8 @@ class _LearnerCard extends ConsumerWidget {
       builder: (context) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
           Text('New time for ${learner.fullName}', style: Theme.of(context).textTheme.titleMedium),
-          const Text('Applies to all remaining classes this month and next month.'),
+          Text('Applies to all remaining classes this month and next month. '
+              'Times are in your time zone (${clock.now().timeZoneName}).'),
           const SizedBox(height: 8),
           if (slots.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No other times are free right now.')),
           for (final s in slots)
@@ -171,7 +174,22 @@ class _LearnerCard extends ConsumerWidget {
         ]),
       ),
     );
-    if (chosen == null) return;
+    if (chosen == null || !context.mounted) return;
+    // A change is limited each month, so a mis-tap must not use one up.
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Change to weekdays at ${DateFormat.jm().format(chosen.nextStart.toLocal())}?'),
+        content: Text('${learner.fullName}\'s classes move to this time'
+            '${chosen.sameTeam ? '' : ' with a different teacher and QC'}. '
+            'You have ${learner.timeChangesLeft - 1} ${learner.timeChangesLeft - 1 == 1 ? 'change' : 'changes'} left after this.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep the time')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Change time')),
+        ],
+      ),
+    );
+    if (sure != true) return;
     try {
       await repo.changeTime(learner.enrollmentId, chosen.slotId);
       ref.invalidate(myLearnersProvider);
@@ -204,7 +222,23 @@ class _LearnerCard extends ConsumerWidget {
         ]),
       ),
     );
-    if (chosen == null) return;
+    if (chosen == null || !context.mounted) return;
+    final cls = upcoming.firstWhere((c) => c.id == chosen);
+    final makeup = cls.startsAt.difference(clock.now()) >= const Duration(hours: 12);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Cancel ${learner.fullName}\'s class on ${format.format(cls.startsAt.toLocal())}?'),
+        content: Text(makeup
+            ? 'With 12 or more hours\' notice a coordinator books a makeup class (up to 2 a month).'
+            : 'This class is less than 12 hours away, so it counts as taken and there is no makeup.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep the class')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel class')),
+        ],
+      ),
+    );
+    if (sure != true) return;
     try {
       final result = await ref.read(accountRepositoryProvider).cancelClass(chosen, '');
       ref.invalidate(upcomingClassesProvider);
@@ -232,7 +266,7 @@ class _BillingCard extends ConsumerWidget {
     final learners = ref.watch(myLearnersProvider).value ?? const <MyLearner>[];
     return billing.when(
       loading: () => const Card(child: Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator())),
-      error: (e, _) => Card(child: ListTile(title: const Text('Billing'), subtitle: Text('Could not load: $e'))),
+      error: (e, _) => Card(child: ListTile(title: const Text('Billing'), subtitle: Text('Could not load. ${friendlyError(e)}'))),
       data: (b) {
         if (b == null) return const SizedBox.shrink();
         final money = NumberFormat.simpleCurrency(name: b.currency);
@@ -371,10 +405,12 @@ class _PrivacyCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Card(
         child: Column(children: [
-          const ListTile(
-            leading: Icon(Icons.privacy_tip_outlined),
-            title: Text('Your data'),
-            subtitle: Text('Class recordings are deleted after 30 days. Staff never see your phone number or email.'),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Your data'),
+            // Only promise about recordings while the academy records classes.
+            subtitle: Text('${ref.watch(moduleAccessProvider).on('class_recordings') ? 'Class recordings are deleted after 30 days. ' : 'Classes are not recorded. '}'
+                'Staff never see your phone number or email.'),
           ),
           ListTile(
             leading: const Icon(Icons.download_outlined),

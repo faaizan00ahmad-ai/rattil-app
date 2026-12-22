@@ -4,6 +4,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/notifications_repository.dart';
 import 'async_view.dart';
+import 'role_shell.dart' show shellTabRequestProvider;
+
+/// The tabs a notice opens, by kind: the first one the person has is used.
+List<String> tabsForNotice(String kind) => switch (kind) {
+      'class_reminder' || 'reminder' || 'class_link' || 'allotment' => const ['Today', 'Home', 'Classes', 'Timetable'],
+      'report' || 'daily_report' || 'weekly_report' || 'assessment' => const ['Reports', 'Progress', 'Today', 'Home'],
+      'homework' => const ['Homework', 'Reports', 'Today'],
+      'billing' || 'refund' || 'consent_withdrawn' => const ['Account', 'Dashboard', 'Settings'],
+      'chat' => const ['Messages'],
+      'complaint' || 'request' || 'request_update' => const ['Complaints', 'Requests', 'Account'],
+      'attendance_submitted' => const ['Payroll', 'Team'],
+      'scholar_question' || 'scholar_answer' => const ['Questions'],
+      'scholar_call' => const ['Calls'],
+      _ => const [],
+    };
 
 /// Every notice the server sent: class reminders, reports, payments, chat.
 class NotificationsScreen extends ConsumerWidget {
@@ -13,7 +28,7 @@ class NotificationsScreen extends ConsumerWidget {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()));
 
   static IconData iconFor(String kind) => switch (kind) {
-        'class_reminder' => Icons.alarm,
+        'class_reminder' || 'reminder' => Icons.alarm,
         'report' => Icons.fact_check_outlined,
         'billing' => Icons.credit_card,
         'chat' => Icons.chat_bubble_outline,
@@ -38,7 +53,13 @@ class NotificationsScreen extends ConsumerWidget {
           builder: (items) => RefreshIndicator(
             onRefresh: () => ref.refresh(notificationsProvider.future),
             child: items.isEmpty
-                ? ListView(children: const [ListTile(title: Text('Nothing yet'))])
+                ? ListView(children: const [
+                    ListTile(
+                      leading: Icon(Icons.notifications_none),
+                      title: Text('No notifications yet'),
+                      subtitle: Text('Class reminders, reports and messages from the academy show here.'),
+                    ),
+                  ])
                 : ListView.separated(
                     itemCount: items.length,
                     separatorBuilder: (_, _) => const Divider(height: 1),
@@ -48,13 +69,19 @@ class NotificationsScreen extends ConsumerWidget {
                         leading: Icon(iconFor(n.kind)),
                         title: Text(n.title, style: TextStyle(fontWeight: n.read ? FontWeight.normal : FontWeight.bold)),
                         subtitle: Text(n.body),
-                        trailing: Text(DateFormat('d MMM, HH:mm').format(n.createdAt.toLocal())),
-                        onTap: n.read
-                            ? null
-                            : () async {
-                                await ref.read(notificationsRepositoryProvider).markRead(n.id);
-                                ref.invalidate(notificationsProvider);
-                              },
+                        trailing: Text(DateFormat('d MMM, h:mm a').format(n.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
+                        // Opens the screen the notice is about (and marks it read).
+                        onTap: () async {
+                          final navigator = Navigator.of(context);
+                          if (!n.read) {
+                            await ref.read(notificationsRepositoryProvider).markRead(n.id);
+                            ref.invalidate(notificationsProvider);
+                          }
+                          final tabs = tabsForNotice(n.kind);
+                          if (tabs.isEmpty) return;
+                          ref.read(shellTabRequestProvider.notifier).open(tabs);
+                          navigator.pop();
+                        },
                       );
                     },
                   ),

@@ -10,8 +10,9 @@ import '../../core/domain.dart';
 import '../../data/class_link_repository.dart';
 import '../../shared/meet_start.dart';
 import '../../shared/text_dialog.dart';
+import '../../shared/async_view.dart';
 
-String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : '$e';
+String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
 Future<void> _openLink(ScaffoldMessengerState messenger, String url) async {
   if (!await openFirstThatWorks(Uri.parse(url), const [LaunchMode.externalApplication, LaunchMode.platformDefault])) {
@@ -158,7 +159,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
                     child: FilledButton.tonalIcon(
                       onPressed: () => _make(app: true),
                       icon: const Icon(Icons.video_call_outlined),
-                      label: const Text('Meet app', maxLines: 1),
+                      label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Meet app', maxLines: 1)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -166,7 +167,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
                     child: OutlinedButton.icon(
                       onPressed: () => _make(app: false),
                       icon: const Icon(Icons.open_in_browser),
-                      label: const Text('Chrome in app', maxLines: 1),
+                      label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Chrome in app', maxLines: 1)),
                     ),
                   ),
                 ]),

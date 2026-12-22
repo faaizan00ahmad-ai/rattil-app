@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme.dart';
 import '../../core/roles.dart';
 import '../../core/session.dart';
 import '../../data/class_item.dart';
@@ -204,7 +205,7 @@ class RoomFrame extends StatelessWidget {
                   IconButton.filled(
                     tooltip: 'Leave class',
                     iconSize: 28,
-                    style: IconButton.styleFrom(backgroundColor: Colors.red),
+                    style: IconButton.styleFrom(backgroundColor: RattilColors.bad, foregroundColor: Colors.white),
                     icon: const Icon(Icons.call_end),
                     onPressed: onLeave,
                   ),
@@ -227,7 +228,7 @@ class PlaceholderTile extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(12),
     child: Container(
-      color: const Color(0xFF1E2B27),
+      color: const Color(0xFF2C2C2E),
       child: Stack(
         fit: StackFit.expand,
         children: [

@@ -9,9 +9,15 @@ import '../data/qc_repository.dart';
 import '../data/homework_repository.dart';
 import '../data/modules_repository.dart';
 import '../data/reports_repository.dart';
+import '../core/roles.dart';
+import '../core/learner_focus.dart';
+import '../core/session.dart';
+import '../data/class_item.dart';
 import '../features/qc/assessment_screen.dart';
+import '../features/qc/class_report_screen.dart';
 import '../features/qc/weekly_report_screen.dart';
 import 'report_pdf.dart';
+import 'async_view.dart';
 
 const _markLabels = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 const _homeworkLabels = {'done': 'Done', 'partly': 'Partly done', 'not_done': 'Not done', 'none': 'No homework set'};
@@ -79,12 +85,13 @@ class _DailyList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reports = ref.watch(recentReportsProvider(forParent));
+    final qc = ref.watch(sessionProvider)?.role == AppRole.qc;
     final date = DateFormat('EEE d MMM');
     return RefreshIndicator(
       onRefresh: () => ref.refresh(recentReportsProvider(forParent).future),
       child: reports.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load reports: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load reports. ${friendlyError(e)}'))]),
         data: (items) => items.isEmpty
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No reports yet. A report arrives here after each class.'))])
             : ListView.builder(
@@ -113,9 +120,22 @@ class _DailyList extends ConsumerWidget {
                               Icon(Icons.star, size: 16, color: RattilColors.ink),
                               Text('${r.recitation}'),
                             ]),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: forParent),
-                      )),
+                      // The QC's own draft opens the report form, so it can be
+                      // finished and sent; everything else opens read-only.
+                      onTap: () => !forParent && !r.isSent && !r.isAssessment && qc
+                          ? ClassReportScreen.open(
+                              context,
+                              ClassItem(
+                                id: r.sessionId,
+                                studentName: r.studentName,
+                                course: r.course,
+                                startsAt: r.startsAt,
+                                endsAt: r.endsAt ?? r.startsAt.add(const Duration(minutes: 30)),
+                                status: 'scheduled',
+                              ))
+                          : Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: forParent),
+                            )),
                     ),
                   );
                 },
@@ -136,7 +156,7 @@ class _FamilyWeeklyList extends ConsumerWidget {
       onRefresh: () => ref.refresh(weeklyReportsProvider.future),
       child: weekly.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
         data: (items) {
           final sent = items.where((w) => w.isSent).toList();
           return sent.isEmpty
@@ -171,7 +191,7 @@ class _AssessmentList extends ConsumerWidget {
       onRefresh: () => ref.refresh(assessmentsProvider.future),
       child: list.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load: $e'))]),
+        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
         data: (items) {
           final shown = forParent ? items.where((a) => a.isSent).toList() : items;
           return shown.isEmpty
@@ -215,7 +235,11 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.forParent) {
+    // Only the parent, in their own view, marks a report read: a child
+    // reading it (own login or the parent's Learner view) leaves it unread
+    // for the parent.
+    final parentView = ref.read(sessionProvider)?.role == AppRole.parent && ref.read(learnerFocusProvider) == null;
+    if (widget.forParent && parentView) {
       Future.microtask(() async {
         await ref.read(reportsRepositoryProvider).markRead(widget.sessionId);
         ref.invalidate(recentReportsProvider(true));
@@ -260,7 +284,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
       ]),
       body: report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load: $e')),
+        error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
         data: (r) => ListView(
           padding: const EdgeInsets.all(20),
           children: [

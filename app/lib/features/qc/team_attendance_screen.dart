@@ -11,6 +11,7 @@ import '../../data/reports_repository.dart';
 import '../../shared/my_pay_screen.dart';
 import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
+import '../../shared/async_view.dart';
 
 /// The QC is the team's HR: the month's attendance for every class (the
 /// learner's mark with join and leave times, and the Teacher's mark), totals
@@ -98,7 +99,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
         ]),
         ...status.when(
           loading: () => [const LinearProgressIndicator()],
-          error: (e, _) => [Text('Could not load: $e')],
+          error: (e, _) => [Text('Could not load. ${friendlyError(e)}')],
           data: (teams) => [
             for (final m in teams)
               Card(
@@ -108,7 +109,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
                   title: Text(m.teamName),
                   subtitle: Text(m.submitted
                       ? 'Submitted ${DateFormat('d MMM, h:mm a').format(m.submittedAt!.toLocal())}'
-                      : '${m.classes} classes so far · ${m.unmarked == 0 ? 'all marked' : '${m.unmarked} not marked'}'),
+                      : '${plural(m.classes, 'class', 'classes')} so far · ${m.unmarked == 0 ? 'all marked' : '${m.unmarked} not marked'}'),
                   trailing: widget.admin
                       ? (m.submitted ? OutlinedButton(onPressed: () => _reopen(m), child: const Text('Reopen')) : null)
                       : m.submitted
@@ -120,7 +121,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
         ),
         ...sheet.when(
           loading: () => [const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
-          error: (e, _) => [Text('Could not load the sheet: $e')],
+          error: (e, _) => [Text('Could not load the sheet. ${friendlyError(e)}')],
           data: (rows) => _sheet(context, rows.where((r) => r.startsAt.isBefore(clock.now().toUtc())).toList()),
         ),
       ]),

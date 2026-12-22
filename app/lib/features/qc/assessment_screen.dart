@@ -11,6 +11,7 @@ import '../../data/reports_repository.dart';
 import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
+import '../../shared/async_view.dart';
 
 /// The placement assessment in a new learner's first class.
 ///
@@ -132,7 +133,7 @@ class _AssessmentScreenState extends ConsumerState<AssessmentScreen> {
     } on StateError catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Could not save: $e');
+      setState(() => _error = 'Could not save. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -161,7 +162,7 @@ class _AssessmentScreenState extends ConsumerState<AssessmentScreen> {
       ),
       body: existing.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load: $e')),
+        error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
         data: (a) {
           _load(a);
           final avg = _activeScores.isEmpty ? null : _activeScores.values.reduce((x, y) => x + y) / _activeScores.length;

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/video_repository.dart';
 import '../../shared/text_dialog.dart';
+import '../../shared/async_view.dart';
 
 /// Admin Settings, "How classes run": Google Meet and in-app video can each
 /// be switched on or off; with both on, the Admin picks the default for new
@@ -29,7 +30,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
       ? e.message
       : e is StateError
       ? e.message
-      : '$e';
+      : friendlyError(e);
 
   Future<void> _save(VideoOptions now, {bool? meet, bool? inApp, String? defaultProvider}) async {
     final m = meet ?? now.meetEnabled;
@@ -98,7 +99,20 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
                 'The QC marks attendance by hand.',
               ),
               value: o.meetEnabled,
-              onChanged: _saving ? null : (v) => _save(o, meet: v),
+              onChanged: _saving
+                  ? null
+                  : (v) async {
+                      // Off stops every QC starting classes on Meet: ask first.
+                      if (!v &&
+                          !await confirmAction(context,
+                              title: 'Turn off Google Meet?',
+                              message: 'QCs can no longer start classes on Google Meet; new classes use in-app video. '
+                                  'Classes already started on Meet are not moved.',
+                              confirm: 'Turn off')) {
+                        return;
+                      }
+                      await _save(o, meet: v);
+                    },
             ),
             SwitchListTile(
               key: const Key('video-inapp-switch'),
@@ -116,6 +130,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SegmentedButton<String>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: googleMeet, label: Text('Google Meet')),
                     ButtonSegment(value: inAppVideo, label: Text('In-app video')),

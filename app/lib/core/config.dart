@@ -29,6 +29,11 @@ class AppConfig {
   /// version, or pass --dart-define=RATTIL_APP_VERSION=... when building.
   static const appVersion = String.fromEnvironment('RATTIL_APP_VERSION', defaultValue: '1.0.0+1');
 
+  /// The full terms and privacy policy on the academy's website, shown from
+  /// sign-up. Left out, the app shows the key points only.
+  static const termsUrl = String.fromEnvironment('RATTIL_TERMS_URL');
+  static const privacyUrl = String.fromEnvironment('RATTIL_PRIVACY_URL');
+
   static bool get hasPush =>
       hasBackend && firebaseApiKey.isNotEmpty && firebaseAppId.isNotEmpty &&
       firebaseSenderId.isNotEmpty && firebaseProjectId.isNotEmpty;

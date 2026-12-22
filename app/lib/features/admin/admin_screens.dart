@@ -33,7 +33,7 @@ String _errorText(Object e) => e is PostgrestException
         ? '${e.details ?? e.reasonPhrase ?? e.status}'
         : e is StateError
             ? e.message
-            : '$e';
+            : friendlyError(e);
 
 // ------------------------------------------------------------------ Dashboard
 class AdminDashboardScreen extends ConsumerWidget {
@@ -49,7 +49,9 @@ class AdminDashboardScreen extends ConsumerWidget {
           return RefreshIndicator(
             onRefresh: () => ref.refresh(dashboardProvider.future),
             child: ListView(padding: const EdgeInsets.all(12), children: [
-              Wrap(spacing: 8, runSpacing: 8, children: [
+              // Two even columns on a phone, so the tiles fill the width.
+              LayoutBuilder(builder: (context, box) => Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final t in [
                 _Tile('Active learners', '${d['active_learners']}'),
                 _Tile('Waiting for a team', '${d['awaiting_team']}'),
                 _Tile('Paused', '${d['paused_learners']}'),
@@ -59,7 +61,9 @@ class AdminDashboardScreen extends ConsumerWidget {
                 _Tile('Open complaints', '${d['open_complaints']}', warn: (d['open_complaints'] as num? ?? 0) > 0),
                 if ((d['refunds_to_issue'] as num? ?? 0) > 0)
                   _Tile('Refunds to issue', '${d['refunds_to_issue']}', warn: true),
-              ]),
+                ])
+                  SizedBox(width: box.maxWidth >= 560 ? (box.maxWidth - 16) / 3 : (box.maxWidth - 8) / 2, child: t),
+              ])),
               const SizedBox(height: 12),
               Card(
                 child: Column(children: [
@@ -126,17 +130,15 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 160,
-      child: Card(
-        color: warn ? scheme.errorContainer : null,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: Theme.of(context).textTheme.headlineSmall),
-            Text(label),
-          ]),
-        ),
+    return Card(
+      margin: EdgeInsets.zero,
+      color: warn ? scheme.errorContainer.withValues(alpha: 0.7) : null,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: warn ? RattilColors.bad : null)),
+          SizedBox(height: 40, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis)),
+        ]),
       ),
     );
   }
@@ -172,7 +174,7 @@ class StaffScreen extends ConsumerWidget {
                     leading: const Icon(Icons.groups_outlined),
                     title: Text(t.name),
                     subtitle: Text('${t.teacherName} (teacher) · ${t.qcName} (QC)'),
-                    trailing: Text('${t.learners} learners'),
+                    trailing: Text(plural(t.learners, 'learner')),
                     onTap: () => _editTeam(context, ref, t, people),
                   ),
                 ),
@@ -247,7 +249,28 @@ class StaffScreen extends ConsumerWidget {
       context: context,
       builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, initial: team),
     );
-    if (result == null) return;
+    if (result == null || !context.mounted) return;
+    // A new Teacher or QC changes every learner's classes: say so, and warn
+    // when the gender changes (families may have asked for a female teacher).
+    if (result.$2 != team.teacherId || result.$3 != team.qcId) {
+      StaffMember? byId(String id) => people.where((p) => p.id == id).firstOrNull;
+      final changes = [
+        if (result.$2 != team.teacherId) ('Teacher', byId(team.teacherId), byId(result.$2)),
+        if (result.$3 != team.qcId) ('QC', byId(team.qcId), byId(result.$3)),
+      ];
+      final lines = [
+        for (final (role, from, to) in changes)
+          '$role: ${from?.name ?? 'none'} → ${to?.name ?? '?'}'
+              '${from != null && to != null && from.gender != to.gender ? ' (now ${to.gender}; check families who asked for a ${from.gender} $role)' : ''}',
+      ];
+      final ok = await confirmAction(
+        context,
+        title: 'Change ${team.name}?',
+        message: '${lines.join('\n')}\n\n${plural(team.learners, 'learner')} get the new staff from their next class.',
+        confirm: 'Change team',
+      );
+      if (!ok) return;
+    }
     try {
       await ref.read(adminRepositoryProvider).updateTeam(team.id, result.$1, result.$2, result.$3);
       ref.invalidate(teamsProvider);
@@ -334,8 +357,9 @@ class _PayDialogState extends State<PayDialog> {
         content: Form(
           key: _form,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'monthly', label: Text('Monthly')),
                   ButtonSegment(value: 'per_class', label: Text('Per class')),
@@ -353,7 +377,6 @@ class _PayDialogState extends State<PayDialog> {
                 validator: (v) => _cents(v ?? '') == null ? 'Enter an amount' : null,
               ),
               if (_payType == 'monthly') ...[
-                const SizedBox(height: 12),
                 const Text('A missed class that is not made up deducts:'),
                 RadioGroup<_Deduction>(
                   groupValue: _deduction,
@@ -382,10 +405,7 @@ class _PayDialogState extends State<PayDialog> {
                   ]),
                 ),
               ] else
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Text('Only classes taken are paid, so nothing else is deducted.'),
-                ),
+                const Text('Only classes taken are paid, so nothing else is deducted.'),
             ]),
           ),
         ),
@@ -451,7 +471,9 @@ class _InviteDialogState extends State<_InviteDialog> {
         content: Form(
           key: _form,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // 12 between fields, so each floating label clears the field above.
+            child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+              const SizedBox.shrink(),
               TextFormField(
                 controller: _name,
                 decoration: const InputDecoration(labelText: 'Full name'),
@@ -548,7 +570,8 @@ class _TeamDialogState extends State<_TeamDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(widget.initial == null ? 'New team' : 'Change ${widget.initial!.name}'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+          const SizedBox.shrink(),
           TextField(controller: _name, decoration: const InputDecoration(labelText: 'Team name')),
           DropdownButtonFormField<String>(
             initialValue: _teacher,
@@ -635,7 +658,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               for (final l in items)
                 ListTile(
                   title: Text(l.name),
-                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${l.classesTaken} classes · ${l.absences} absences · ${l.makeups} makeups'
+                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${plural(l.classesTaken, 'class', 'classes')} · ${plural(l.absences, 'absence')} · ${plural(l.makeups, 'makeup')}'
                       '${l.adjustmentCents == 0 ? '' : ' · adjusted ${l.adjustmentCents > 0 ? '+' : '−'}${money(l.adjustmentCents.abs(), payCurrency)}'}'),
                   trailing: Text(money(l.amountCents, payCurrency)),
                   onTap: () => _details(l, status),
@@ -754,10 +777,10 @@ class _SheetsReadiness extends ConsumerWidget {
         final done = items.where((s) => s.submitted).length;
         final scheme = Theme.of(context).colorScheme;
         return Card(
-          color: done == items.length ? null : scheme.tertiaryContainer,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ListTile(
-              leading: Icon(done == items.length ? Icons.check_circle : Icons.pending_actions),
+              leading: Icon(done == items.length ? Icons.check_circle : Icons.pending_actions,
+                  color: done == items.length ? RattilColors.good : RattilColors.warn),
               title: Text('Attendance sheets: $done of ${items.length} submitted'),
               subtitle: const Text('Each QC submits their team\'s month before you approve pay.'),
               trailing: const Icon(Icons.chevron_right),
@@ -771,7 +794,7 @@ class _SheetsReadiness extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${s.teamName} · ${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${s.unmarked} classes unmarked' : ''}'}',
+                      '${s.teamName} · ${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${plural(s.unmarked, 'class', 'classes')} unmarked' : ''}'}',
                     ),
                   ),
                 ]),
@@ -904,8 +927,8 @@ String payrollCsv(List<PayLine> items) {
 const settingLabels = {
   'cancel_notice_hours': 'Hours notice to cancel without losing the class',
   'grace_days': 'Days to pay before classes pause',
-  'late_after_minutes': 'Minutes after start that count as late',
-  'absent_after_minutes': 'Minutes after start that count as absent',
+  'late_after_minutes': 'Learner or Teacher counts as late after (minutes)',
+  'absent_after_minutes': 'Learner or Teacher counts as absent after (minutes, no join)',
   'makeup_credits_per_month': 'Makeup classes per learner per month',
   'time_changes_per_month': 'Class time changes per month',
   'sibling_discount_pct': 'Sibling discount (%)',
@@ -918,7 +941,7 @@ const settingLabels = {
   'complaint_resolve_hours': 'Hours to resolve a complaint before it moves up a level',
   'complaint_reopen_days': 'Days a family can reopen a resolved complaint',
   'report_due_hours': 'Hours after class for the QC to send the daily report',
-  'late_start_minutes': 'Minutes after start before a class counts as started late',
+  'late_start_minutes': 'QC started the class late after (minutes)',
   'team_hold_hours': 'Hours a team is held for a family to pay',
   'team_wait_days': 'Days we promise to find a team in',
 };
@@ -983,7 +1006,7 @@ class SettingsScreen extends ConsumerWidget {
           Text('  Plans and prices', style: text.titleMedium),
           ...plans.when(
             loading: () => [const LinearProgressIndicator()],
-            error: (e, _) => [ListTile(title: Text('Could not load plans: $e'))],
+            error: (e, _) => [ListTile(title: Text('Could not load plans. ${friendlyError(e)}'))],
             data: (list) => [
               for (final p in list)
                 ListTile(
@@ -1051,7 +1074,15 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _editPlan(BuildContext context, WidgetRef ref, Plan plan) async {
     final messenger = ScaffoldMessenger.of(context);
     final result = await showDialog<(Map<String, int>, Map<String, int>)>(context: context, builder: (_) => _PlanDialog(plan: plan));
-    if (result == null) return;
+    if (result == null || !context.mounted) return;
+    final ok = await confirmAction(
+      context,
+      title: 'Change the prices of ${plan.name}?',
+      message: 'New sign-ups pay the new price now. Families already paying get a notice and pay it from their '
+          'first renewal 30 or more days later.',
+      confirm: 'Save prices',
+    );
+    if (!ok) return;
     try {
       await ref.read(adminRepositoryProvider).savePlanPrices(plan.id, result.$1, result.$2);
       ref.invalidate(plansProvider);
@@ -1102,8 +1133,8 @@ class _PlanDialogState extends State<_PlanDialog> {
         content: Form(
           key: _form,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('A month, per learner'),
+            child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+              const Text('A month, per learner. "Extra" is added when the family asks for a female teacher.'),
               for (final c in _currencies)
                 Row(children: [
                   SizedBox(width: 48, child: Text(c)),
@@ -1119,7 +1150,7 @@ class _PlanDialogState extends State<_PlanDialog> {
                   Expanded(
                     child: TextFormField(
                       controller: _female[c],
-                      decoration: const InputDecoration(labelText: 'Female teacher +'),
+                      decoration: const InputDecoration(labelText: 'Extra'),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       validator: _check,
                     ),

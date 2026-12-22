@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../core/domain.dart';
 import '../data/class_item.dart';
 import '../data/classes_repository.dart';
+import 'async_view.dart';
 
 /// A colour per course, so a week reads at a glance.
 Color courseColor(String course) => switch (course) {
@@ -78,7 +79,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
               Expanded(
                 child: Text(week.isLoading
                     ? 'Loading the week...'
-                    : 'This week: ${items.length} classes · ${minutes ~/ 60}h ${minutes % 60}m'),
+                    : 'This week: ${plural(items.length, 'class', 'classes')} · ${minutes ~/ 60}h ${minutes % 60}m'),
               ),
             ]),
           ),
@@ -89,7 +90,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
           onRefresh: () => ref.refresh(weekClassesProvider(_monday).future),
           child: week.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load the timetable: $e'))]),
+            error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load the timetable. ${friendlyError(e)}'))]),
             data: (_) => dayItems.isEmpty
                 ? ListView(children: [
                     Padding(
@@ -177,7 +178,7 @@ class _ClassRow extends StatelessWidget {
     final past = now.isAfter(end);
     final color = courseColor(item.course);
     final (badge, badgeColor) = switch (item.status) {
-      'assessment' => ('Assessment', Colors.purple),
+      'assessment' => ('Assessment', RattilColors.ink),
       'done' => ('Done', RattilColors.good),
       'missed' => ('Missed', scheme.error),
       'cancelled' => ('Cancelled', scheme.outline),
@@ -202,7 +203,7 @@ class _ClassRow extends StatelessWidget {
           child: Card(
             margin: const EdgeInsets.only(bottom: 8),
             clipBehavior: Clip.antiAlias,
-            shape: live ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: RattilColors.ink, width: 1.5)) : null,
+            shape: live ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: RattilColors.ink, width: 1.5)) : null,
             child: IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Container(width: 5, color: color),
@@ -215,8 +216,13 @@ class _ClassRow extends StatelessWidget {
                         if (badge.isNotEmpty)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(color: badgeColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                            child: Text(badge, style: TextStyle(color: badgeColor, fontSize: 12, fontWeight: FontWeight.w600)),
+                            // "Now" is a solid black pill; the others are tinted.
+                            decoration: BoxDecoration(
+                              color: live && badge == 'Now' ? RattilColors.ink : badgeColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(badge,
+                                style: TextStyle(color: live && badge == 'Now' ? Colors.white : badgeColor, fontSize: 12, fontWeight: FontWeight.w600)),
                           ),
                       ]),
                       const SizedBox(height: 2),
