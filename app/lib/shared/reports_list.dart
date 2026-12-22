@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme.dart';
+
 import '../core/domain.dart';
 import '../data/qc_repository.dart';
 import '../data/homework_repository.dart';
@@ -49,10 +51,10 @@ class _ReportsListState extends ConsumerState<ReportsList> {
               segments: [
                 for (final k in kinds)
                   switch (k) {
-                    _Kind.daily => const ButtonSegment(value: _Kind.daily, label: Text('Daily'), icon: Icon(Icons.today)),
-                    _Kind.weekly => const ButtonSegment(value: _Kind.weekly, label: Text('Weekly'), icon: Icon(Icons.date_range)),
+                    _Kind.daily => const ButtonSegment(value: _Kind.daily, label: Text('Daily')),
+                    _Kind.weekly => const ButtonSegment(value: _Kind.weekly, label: Text('Weekly')),
                     _Kind.assessment =>
-                      const ButtonSegment(value: _Kind.assessment, label: Text('Assessment'), icon: Icon(Icons.assignment_ind_outlined)),
+                      const ButtonSegment(value: _Kind.assessment, label: Text('Assessment')),
                   },
               ],
               selected: {kind},
@@ -108,7 +110,7 @@ class _DailyList extends ConsumerWidget {
                       trailing: r.recitation == null
                           ? null
                           : Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.star, size: 16, color: Colors.amber.shade700),
+                              Icon(Icons.star, size: 16, color: RattilColors.ink),
                               Text('${r.recitation}'),
                             ]),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -242,7 +244,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: [
               SizedBox(width: 100, child: Text(label)),
-              for (var i = 1; i <= 5; i++) Icon(i <= v ? Icons.star : Icons.star_border, size: 20, color: Colors.amber.shade700),
+              for (var i = 1; i <= 5; i++) Icon(i <= v ? Icons.star : Icons.star_border, size: 20, color: RattilColors.ink),
               Text('  ${scoreLabels[v]}'),
             ]),
           );
@@ -290,7 +292,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                     : Padding(
                         padding: const EdgeInsets.only(bottom: 16),
                         child: Row(children: [
-                          Icon(Icons.check_circle, color: Colors.green.shade700, size: 18),
+                          Icon(Icons.check_circle, color: RattilColors.good, size: 18),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text('Done · marked by ${check.byLearner ? r.studentName : 'the parent'} '

@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
@@ -184,7 +186,7 @@ class TeacherClassCard extends ConsumerWidget {
       state = live ? 'Waiting for the QC' : 'Accepted';
     }
     final stateColor = switch (state) {
-      'Done' || 'In class' => Colors.green.shade700,
+      'Done' || 'In class' => RattilColors.good,
       'Join now' || 'Write remarks' || 'Accept' => scheme.error,
       _ => scheme.outline,
     };
@@ -260,7 +262,7 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = value != null;
-    final color = done ? Colors.green.shade700 : Theme.of(context).colorScheme.outline;
+    final color = done ? RattilColors.good : Theme.of(context).colorScheme.outline;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 14, color: color),
       const SizedBox(width: 3),

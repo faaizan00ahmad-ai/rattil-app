@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme.dart';
+
 import '../../data/consents_repository.dart';
 import '../../shared/async_view.dart';
 import '../parent/consents_card.dart';
@@ -39,7 +41,7 @@ class ConsentsAdminScreen extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: Icon(c.live ? Icons.check_circle_outline : Icons.remove_circle_outline,
-                              color: c.live ? Colors.green.shade700 : Theme.of(context).colorScheme.error),
+                              color: c.live ? RattilColors.good : Theme.of(context).colorScheme.error),
                           title: Text(ConsentKind.label(c.kind)),
                           subtitle: Text('${consentLine(c)}${c.appVersion == null ? '' : ' · app ${c.appVersion}'}'),
                         ),

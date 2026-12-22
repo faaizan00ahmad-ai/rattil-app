@@ -3,17 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme.dart';
+
 import '../core/domain.dart';
 import '../data/class_item.dart';
 import '../data/classes_repository.dart';
 
 /// A colour per course, so a week reads at a glance.
 Color courseColor(String course) => switch (course) {
-      'noorani_qaida' => Colors.teal,
-      'nazra' => Colors.indigo,
-      'tajweed' => Colors.deepPurple,
-      'hifz' => Colors.orange.shade800,
-      _ => Colors.blueGrey,
+      'noorani_qaida' => RattilColors.good,
+      'nazra' => const Color(0xFF3E5C8A),
+      'tajweed' => const Color(0xFF6B4E8E),
+      'hifz' => RattilColors.warn,
+      _ => RattilColors.ink2,
     };
 
 DateTime _mondayLocal(DateTime d) {
@@ -51,7 +53,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
 
     return Column(children: [
       Material(
-        color: scheme.surfaceContainerLow,
+        color: Colors.transparent,
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
@@ -176,7 +178,7 @@ class _ClassRow extends StatelessWidget {
     final color = courseColor(item.course);
     final (badge, badgeColor) = switch (item.status) {
       'assessment' => ('Assessment', Colors.purple),
-      'done' => ('Done', Colors.green.shade700),
+      'done' => ('Done', RattilColors.good),
       'missed' => ('Missed', scheme.error),
       'cancelled' => ('Cancelled', scheme.outline),
       _ when live => ('Now', scheme.error),

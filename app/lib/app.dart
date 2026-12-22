@@ -63,6 +63,9 @@ class _RattilAppState extends ConsumerState<RattilApp> {
       debugShowCheckedModeBanner: false,
       theme: RattilTheme.light(),
       darkTheme: RattilTheme.dark(),
+      themeMode: ThemeMode.light,
+      // The blurred room behind every page (see RattilBackdrop).
+      builder: (context, child) => RattilBackdrop(child: child ?? const SizedBox.shrink()),
       routerConfig: router,
     );
   }

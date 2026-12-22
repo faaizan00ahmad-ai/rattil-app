@@ -2,6 +2,8 @@ import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/qc_repository.dart';
@@ -100,7 +102,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
           data: (teams) => [
             for (final m in teams)
               Card(
-                color: m.submitted ? Colors.green.shade50 : null,
+                color: m.submitted ? const Color(0x1F2F7D57) : null,
                 child: ListTile(
                   leading: Icon(m.submitted ? Icons.lock_outline : Icons.fact_check_outlined),
                   title: Text(m.teamName),
@@ -151,7 +153,10 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
             children: [
               TableRow(children: [
                 for (final h in ['', 'Classes', 'Present', 'Late', 'Absent', 'Avg late'])
-                  Padding(padding: const EdgeInsets.all(4), child: Text(h, style: text.labelSmall)),
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(h, style: text.labelSmall)),
+                  ),
               ]),
               for (final e in learners.entries)
                 TableRow(children: [
@@ -205,7 +210,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
             if (r.leftAt != null) 'out ${time.format(r.leftAt!.toLocal())}',
             'Teacher: ${attendanceMarks[r.teacherMark] ?? '-'}',
           ].join(' · ')),
-          trailing: Icon(missing ? Icons.error_outline : Icons.check, color: missing ? scheme.error : Colors.green),
+          trailing: Icon(missing ? Icons.error_outline : Icons.check, color: missing ? scheme.error : RattilColors.good),
           onTap: () => AttendanceSheet.open(context, r.sessionId, r.studentName),
         ),
       ));

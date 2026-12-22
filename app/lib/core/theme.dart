@@ -1,35 +1,372 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
-/// Brand colours from the prototype: emerald binding, gold accent.
+/// Rattil's look: clear frosted glass over a soft, blurred room, with
+/// near-black ink, black pill switches and chips, and the Inter font.
 class RattilColors {
-  static const emerald = Color(0xFF0E5A47);
-  static const emeraldDark = Color(0xFF093F32);
-  static const gold = Color(0xFFD4A62A);
+  /// Text and every "on" control: switches, chips, buttons, the active tab.
+  static const ink = Color(0xFF1D1D1F);
+
+  /// Secondary text.
+  static const ink2 = Color(0xFF6E6E73);
+
+  /// Tracks, dividers and "off" switches.
+  static const track = Color(0x3D787880);
+
+  /// Glass fill (top-left to bottom-right) and its bright edge.
+  static const glassTop = Color(0x8CFFFFFF);
+  static const glassBottom = Color(0x40FFFFFF);
+  static const glassEdge = Color(0xBFFFFFFF);
+
+  /// Status colours, muted so they sit on glass.
+  static const good = Color(0xFF2F7D57);
+  static const warn = Color(0xFFC2622D);
+  static const bad = Color(0xFFC4413A);
+
+  // Old brand names still used by a few screens; they now follow the ink.
+  static const emerald = ink;
+  static const emeraldDark = Color(0xFF000000);
+  static const gold = Color(0xFF3A3A3C);
 }
 
-class RattilTheme {
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+const rattilFont = 'Inter';
 
-  static ThemeData _build(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: RattilColors.emerald,
-      brightness: brightness,
-    ).copyWith(
-      primary: brightness == Brightness.light
-          ? RattilColors.emerald
-          : RattilColors.gold,
-      secondary: RattilColors.gold,
+class RattilTheme {
+  static ThemeData light() => _build();
+
+  /// The glass look is a light look; dark mode keeps it so every phone
+  /// shows the same app.
+  static ThemeData dark() => _build();
+
+  static ThemeData _build() {
+    const ink = RattilColors.ink;
+    const scheme = ColorScheme.light(
+      primary: ink,
+      onPrimary: Colors.white,
+      primaryContainer: Color(0xFFE9E7E3),
+      onPrimaryContainer: ink,
+      secondary: Color(0xFF3A3A3C),
+      onSecondary: Colors.white,
+      secondaryContainer: Color(0x99FFFFFF),
+      onSecondaryContainer: ink,
+      tertiary: Color(0xFF2F7D57),
+      onTertiary: Colors.white,
+      tertiaryContainer: Color(0xFFDCEFE4),
+      onTertiaryContainer: Color(0xFF123A27),
+      error: RattilColors.bad,
+      onError: Colors.white,
+      errorContainer: Color(0xFFF7DCDA),
+      onErrorContainer: Color(0xFF5A1612),
+      surface: Color(0xFFF7F5F2),
+      onSurface: ink,
+      onSurfaceVariant: RattilColors.ink2,
+      surfaceContainerLowest: Color(0xFFFFFFFF),
+      surfaceContainerLow: Color(0xB3FFFFFF),
+      surfaceContainer: Color(0x99FFFFFF),
+      surfaceContainerHigh: Color(0xCCFFFFFF),
+      surfaceContainerHighest: Color(0xE6FFFFFF),
+      outline: Color(0x40000000),
+      outlineVariant: Color(0x1F000000),
+      inverseSurface: ink,
+      onInverseSurface: Colors.white,
+      surfaceTint: Colors.transparent,
     );
-    return ThemeData(
-      colorScheme: scheme,
-      useMaterial3: true,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: RattilColors.emerald,
-        foregroundColor: Colors.white,
+
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: rattilFont);
+    final t = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+    final text = t.copyWith(
+      headlineLarge: t.headlineLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.8),
+      headlineMedium: t.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
+      headlineSmall: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
+      titleLarge: t.titleLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.3),
+      titleMedium: t.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      titleSmall: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      bodySmall: t.bodySmall?.copyWith(color: RattilColors.ink2),
+      labelSmall: t.labelSmall?.copyWith(color: RattilColors.ink2),
+    );
+
+    const stadium = StadiumBorder();
+    const pad = EdgeInsets.symmetric(horizontal: 18, vertical: 13);
+    const label = TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w600, fontSize: 15);
+    OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    Color onWhen(Set<WidgetState> s, Color on, Color off) => s.contains(WidgetState.selected) ? on : off;
+
+    return base.copyWith(
+      textTheme: text,
+      // The room backdrop (RattilBackdrop) shows through every page.
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: const Color(0xFFF7F5F2),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: text.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+        iconTheme: const IconThemeData(color: ink),
+        actionsIconTheme: const IconThemeData(color: ink),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
+      cardTheme: CardThemeData(
+        color: const Color(0x8CFFFFFF),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: RattilColors.glassEdge),
+        ),
+        clipBehavior: Clip.antiAlias,
+      ),
+      listTileTheme: const ListTileThemeData(iconColor: ink, textColor: ink),
+      dividerTheme: const DividerThemeData(color: Color(0x14000000), thickness: 1, space: 1),
+      iconTheme: const IconThemeData(color: ink),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((s) => onWhen(s, ink, RattilColors.track)),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((s) => onWhen(s, ink, Colors.transparent)),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+        side: const BorderSide(color: Color(0x66000000), width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      radioTheme: const RadioThemeData(fillColor: WidgetStatePropertyAll(ink)),
+      chipTheme: ChipThemeData(
+        backgroundColor: const Color(0x4DFFFFFF),
+        selectedColor: ink,
+        disabledColor: const Color(0x26FFFFFF),
+        checkmarkColor: Colors.white,
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (s) => TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w500, color: onWhen(s, Colors.white, ink)),
+        ),
+        side: WidgetStateBorderSide.resolveWith((s) => BorderSide(color: onWhen(s, ink, RattilColors.glassEdge))),
+        shape: stadium,
+        showCheckmark: false,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: ink,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0x33000000),
+          shape: stadium,
+          padding: pad,
+          textStyle: label,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: ink,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: stadium,
+          padding: pad,
+          textStyle: label,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: const Color(0x59FFFFFF),
+          foregroundColor: ink,
+          side: const BorderSide(color: RattilColors.glassEdge),
+          shape: stadium,
+          padding: pad,
+          textStyle: label,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: ink, shape: stadium, textStyle: label.copyWith(fontSize: 14)),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: ink,
+        foregroundColor: Colors.white,
+        elevation: 2,
+        shape: StadiumBorder(),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((s) => onWhen(s, ink, const Color(0x4DFFFFFF))),
+          foregroundColor: WidgetStateProperty.resolveWith((s) => onWhen(s, Colors.white, ink)),
+          iconColor: WidgetStateProperty.resolveWith((s) => onWhen(s, Colors.white, ink)),
+          side: const WidgetStatePropertyAll(BorderSide(color: RattilColors.glassEdge)),
+          textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: rattilFont, fontSize: 13, fontWeight: FontWeight.w600)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+          visualDensity: const VisualDensity(horizontal: -2, vertical: -1),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0x80FFFFFF),
+        border: field(RattilColors.glassEdge),
+        enabledBorder: field(RattilColors.glassEdge),
+        focusedBorder: field(ink, 1.4),
+        errorBorder: field(RattilColors.bad),
+        focusedErrorBorder: field(RattilColors.bad, 1.4),
+        labelStyle: const TextStyle(color: RattilColors.ink2),
+        floatingLabelStyle: const TextStyle(color: ink),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 68,
+        indicatorColor: ink,
+        indicatorShape: const StadiumBorder(),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: onWhen(s, Colors.white, ink), size: 22)),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => TextStyle(
+            fontFamily: rattilFont,
+            fontSize: 11,
+            fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            color: onWhen(s, ink, RattilColors.ink2),
+          ),
+        ),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: ink,
+        unselectedLabelColor: RattilColors.ink2,
+        indicatorColor: ink,
+        dividerColor: Colors.transparent,
+        labelStyle: TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w600),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: ink,
+        linearTrackColor: RattilColors.track,
+        circularTrackColor: RattilColors.track,
+      ),
+      badgeTheme: const BadgeThemeData(backgroundColor: ink, textColor: Colors.white),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xF5F7F5F2),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: text.titleLarge,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Color(0xF7F7F5F2),
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: Color(0x33000000),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: const Color(0xF7F7F5F2),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: ink,
+        contentTextStyle: const TextStyle(fontFamily: rattilFont, color: Colors.white),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      sliderTheme: const SliderThemeData(activeTrackColor: ink, thumbColor: ink, inactiveTrackColor: RattilColors.track),
+      datePickerTheme: const DatePickerThemeData(backgroundColor: Color(0xFFF7F5F2), surfaceTintColor: Colors.transparent),
+      timePickerTheme: const TimePickerThemeData(backgroundColor: Color(0xFFF7F5F2)),
+    );
+  }
+}
+
+/// The soft, blurred room that sits behind every page: a bright wall,
+/// a window with a tree outside, a warm lamp and a floor. Painted once.
+class RattilBackdrop extends StatelessWidget {
+  const RattilBackdrop({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const RepaintBoundary(child: CustomPaint(painter: _RoomPainter())),
+      child,
+    ],
+  );
+}
+
+class _RoomPainter extends CustomPainter {
+  const _RoomPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF7F5F1), Color(0xFFEDE9E2), Color(0xFFDDD6CB), Color(0xFFCFC6B8)],
+          stops: [0, .4, .72, 1],
+        ).createShader(rect),
+    );
+    Paint soft(Color c, double blur) => Paint()
+      ..color = c
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+    // Window on the right, sky and a tree outside.
+    final win = Rect.fromLTWH(w * .62, h * .08, w * .34, h * .36);
+    canvas.drawRRect(RRect.fromRectAndRadius(win.inflate(6), const Radius.circular(8)), soft(const Color(0x553B3B3B), 18));
+    canvas.drawRect(win, soft(const Color(0xFFD5E6F1), 16));
+    canvas.drawCircle(Offset(w * .8, h * .34), w * .17, soft(const Color(0xCC6E9E62), 34));
+    // Warm lamp glow, top left.
+    canvas.drawCircle(Offset(w * .18, h * .2), w * .16, soft(const Color(0x55E7C08A), 50));
+    // Counter and sofa shapes.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(-w * .05, h * .56, w * .5, h * .14), const Radius.circular(10)),
+      soft(const Color(0x66F6F2EC), 24),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * .55, h * .64, w * .5, h * .09), const Radius.circular(30)),
+      soft(const Color(0x55E9E2D7), 24),
+    );
+    // A light wash so text on glass always reads.
+    canvas.drawRect(rect, Paint()..color = const Color(0x1FFFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// A frosted glass panel: blurs what is behind it, with a bright edge.
+/// Used for floating bars and hero cards; plain Cards already look glassy.
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = 24, this.blur = 18, this.margin});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double radius;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: const [BoxShadow(color: Color(0x24503C28), blurRadius: 30, offset: Offset(0, 10))],
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              border: Border.all(color: RattilColors.glassEdge),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [RattilColors.glassTop, RattilColors.glassBottom],
+              ),
+            ),
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
       ),
     );
   }

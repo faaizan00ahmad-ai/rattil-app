@@ -2,6 +2,8 @@ import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
@@ -63,7 +65,7 @@ class HomeworkDoneButton extends ConsumerWidget {
     }
     return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
       Chip(
-        avatar: Icon(Icons.check_circle, color: Colors.green.shade700),
+        avatar: Icon(Icons.check_circle, color: RattilColors.good),
         label: Text('Done ${DateFormat('EEE h:mm a').format(check.doneAt.toLocal())}'),
       ),
       TextButton(onPressed: () => _markHomework(context, ref, report, false), child: const Text('Undo')),
@@ -199,7 +201,7 @@ class StarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Text('$label '),
-        for (var i = 1; i <= 5; i++) Icon(i <= stars ? Icons.star : Icons.star_border, size: 16, color: Colors.amber.shade700),
+        for (var i = 1; i <= 5; i++) Icon(i <= stars ? Icons.star : Icons.star_border, size: 16, color: RattilColors.ink),
       ]);
 }
 
@@ -238,12 +240,12 @@ class NextClassCard extends ConsumerWidget {
         : 'Today, ${DateFormat.jm().format(item.startsAt.toLocal())}';
     final status = nextClassStatus(link: link, isToday: isToday, minutesToStart: mins);
     return Card(
-      color: started ? Colors.green.shade50 : null,
+      color: started ? const Color(0x1F2F7D57) : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(started ? Icons.videocam : Icons.schedule, color: started ? Colors.green.shade700 : null),
+            Icon(started ? Icons.videocam : Icons.schedule, color: started ? RattilColors.good : null),
             const SizedBox(width: 8),
             Expanded(child: Text(status, style: text.titleMedium)),
           ]),
@@ -368,7 +370,7 @@ class LearnerProgressTab extends ConsumerWidget {
                             : path.indexOf(course) > i
                                 ? Icons.check_circle
                                 : Icons.circle_outlined,
-                    color: c == course || (course != null && path.indexOf(course) > i) ? Colors.green.shade700 : null,
+                    color: c == course || (course != null && path.indexOf(course) > i) ? RattilColors.good : null,
                   ),
                   const SizedBox(width: 8),
                   Expanded(

@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/session.dart';
@@ -173,22 +175,33 @@ class TasbeehCounter extends ConsumerWidget {
       const SizedBox(height: 12),
       Center(
         child: SizedBox.square(
-          dimension: 220,
-          child: Material(
-            key: const ValueKey('tasbeeh-tap'),
-            shape: const CircleBorder(),
-            color: s.complete ? scheme.secondaryContainer : scheme.primaryContainer,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: s.complete ? null : ctrl.tap,
-              child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('${s.count}', style: text.displayLarge),
-                  Text(s.complete ? 'Complete' : 'of ${s.currentTarget}', style: text.titleMedium),
-                ]),
+          dimension: 240,
+          // A thin dial ring round a frosted button, as in the design.
+          child: Stack(fit: StackFit.expand, children: [
+            CircularProgressIndicator(
+              value: s.currentTarget == 0 ? 0 : (s.count / s.currentTarget).clamp(0, 1).toDouble(),
+              strokeWidth: 3,
+              strokeCap: StrokeCap.round,
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Material(
+                key: const ValueKey('tasbeeh-tap'),
+                shape: const CircleBorder(side: BorderSide(color: RattilColors.glassEdge)),
+                color: s.complete ? scheme.tertiaryContainer : const Color(0x8CFFFFFF),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: s.complete ? null : ctrl.tap,
+                  child: Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('${s.count}', style: text.displayLarge?.copyWith(fontWeight: FontWeight.w300)),
+                      Text(s.complete ? 'Complete' : 'of ${s.currentTarget}', style: text.titleMedium),
+                    ]),
+                  ),
+                ),
               ),
             ),
-          ),
+          ]),
         ),
       ),
       const SizedBox(height: 8),

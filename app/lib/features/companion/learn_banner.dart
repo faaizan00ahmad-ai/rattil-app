@@ -20,18 +20,19 @@ class LearnBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionProvider);
     if (user != null && user.role != AppRole.reader) return const SizedBox.shrink();
-    return Card(
-      color: RattilColors.emerald,
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+    return Glass(
+      margin: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         key: const ValueKey('learn-with-rattil'),
-        leading: const Icon(Icons.school_outlined, color: RattilColors.gold),
-        title: const Text(
-          'Learn with Rattil',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        leading: const CircleAvatar(
+          backgroundColor: RattilColors.ink,
+          foregroundColor: Colors.white,
+          child: Icon(Icons.school_outlined),
         ),
-        subtitle: const Text('Live 1-on-1 Quran classes with a qualified teacher', style: TextStyle(color: Colors.white70)),
-        trailing: const Icon(Icons.chevron_right, color: Colors.white),
+        title: const Text('Learn with Rattil', style: TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: const Text('Live 1-on-1 Quran classes with a qualified teacher'),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () => openLearn(context, ref),
       ),
     );

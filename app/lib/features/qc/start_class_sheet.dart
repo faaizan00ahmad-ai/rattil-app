@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/class_item.dart';
@@ -260,7 +262,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                     if (inAppLive) ...[
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.check_circle, color: Colors.green),
+                        leading: Icon(Icons.check_circle, color: RattilColors.good),
                         title: Text('Class started in the app'),
                         subtitle: Text('The Teacher, learner and parent can join now. Attendance is recorded automatically.'),
                       ),
@@ -311,7 +313,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                     if (showMeet && _current != null) ...[
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.check_circle, color: Colors.green),
+                        leading: const Icon(Icons.check_circle, color: RattilColors.good),
                         title: const Text('Class started'),
                         subtitle: Text(_current!),
                       ),

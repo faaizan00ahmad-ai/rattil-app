@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
@@ -295,7 +297,7 @@ class _UpcomingTile extends ConsumerWidget {
     final ready = link.meetUrl != null;
     return Card(
       child: ListTile(
-        leading: Icon(ready ? Icons.link : Icons.link_off, color: ready ? Colors.green.shade700 : null),
+        leading: Icon(ready ? Icons.link : Icons.link_off, color: ready ? RattilColors.good : null),
         title: Text('${time.format(c.startsAt.toLocal())} · ${c.studentName}', maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(ready ? 'Link ready · ${link.meetUrl}' : '${courseLabel(c.course)} · No link yet',
             maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -2,6 +2,8 @@ import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/roles.dart';
@@ -27,9 +29,9 @@ String dueText(Complaint c, {DateTime? now}) {
 
 Color priorityColor(BuildContext context, String p) => switch (p) {
       'urgent' => Theme.of(context).colorScheme.error,
-      'high' => Colors.orange.shade800,
+      'high' => RattilColors.warn,
       'low' => Theme.of(context).colorScheme.outline,
-      _ => Colors.blue.shade700,
+      _ => RattilColors.ink,
     };
 
 class _Pill extends StatelessWidget {
@@ -142,7 +144,7 @@ class ComplaintCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(c.details ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
             Wrap(children: [
-              _Pill(complaintStatuses[c.status] ?? c.status, c.isClosed ? Colors.green.shade700 : scheme.primary),
+              _Pill(complaintStatuses[c.status] ?? c.status, c.isClosed ? RattilColors.good : scheme.primary),
               if (!forFamily) _Pill(complaintPriorities[c.priority]!, priorityColor(context, c.priority)),
               if (!forFamily && !c.isClosed) _Pill('With ${complaintLevels[c.level]}', scheme.tertiary),
               if (!forFamily && due.isNotEmpty) _Pill(due, c.isOverdue ? scheme.error : scheme.outline),

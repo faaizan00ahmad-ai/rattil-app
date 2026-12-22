@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/class_item.dart';
@@ -112,7 +114,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
                 visualDensity: VisualDensity.compact,
                 tooltip: '$i ${scoreLabels[i]}',
                 onPressed: () => onChanged(i),
-                icon: Icon(value != null && i <= value ? Icons.star : Icons.star_border, color: Colors.amber.shade700),
+                icon: Icon(value != null && i <= value ? Icons.star : Icons.star_border, color: RattilColors.ink),
               ),
           ]),
         ]),
@@ -181,7 +183,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
                 child: Text(
                   '"${prev.report.homework}" (${DateFormat('EEE d MMM').format(prev.report.startsAt.toLocal())}): '
                   '${check == null ? 'not marked done by the family' : '${check.byLearner ? widget.item.studentName : 'the parent'} marked it done ${DateFormat('EEE h:mm a').format(check.doneAt.toLocal())}'}',
-                  style: TextStyle(color: check == null ? null : Colors.green.shade800),
+                  style: TextStyle(color: check == null ? null : RattilColors.good),
                 ),
               );
             }),

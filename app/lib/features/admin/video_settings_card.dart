@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/video_repository.dart';
@@ -148,7 +150,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
                 _Note(icon: Icons.error_outline, color: scheme.error, text: 'Could not check: $_checkError')
               else if (_check != null)
                 switch (_check!.configured) {
-                  true => const _Note(icon: Icons.check_circle, color: Colors.green, text: 'In-app video is set up on the server.'),
+                  true => const _Note(icon: Icons.check_circle, color: RattilColors.good, text: 'In-app video is set up on the server.'),
                   false => _Note(
                     icon: Icons.warning_amber,
                     color: scheme.error,
@@ -158,7 +160,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
                   ),
                   null => const _Note(
                     icon: Icons.info_outline,
-                    color: Colors.blueGrey,
+                    color: RattilColors.ink2,
                     text: 'Demo mode: the in-app room is a stand-in. On the live app this checks the server\'s LiveKit settings.',
                   ),
                 },

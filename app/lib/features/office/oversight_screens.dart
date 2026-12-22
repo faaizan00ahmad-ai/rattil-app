@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/oversight_repository.dart';
@@ -18,8 +20,8 @@ Color monitorColor(BuildContext context, MonitorStage s) {
   final scheme = Theme.of(context).colorScheme;
   return switch (s) {
     MonitorStage.lateStart || MonitorStage.notStarted || MonitorStage.reportOverdue => scheme.error,
-    MonitorStage.reportDue => Colors.orange.shade800,
-    MonitorStage.live => Colors.green.shade700,
+    MonitorStage.reportDue => RattilColors.warn,
+    MonitorStage.live => RattilColors.good,
     MonitorStage.done => scheme.primary,
     MonitorStage.upcoming || MonitorStage.cancelled => scheme.outline,
   };
@@ -154,7 +156,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 24), children: [
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   _Count('Classes', all.length),
-                  _Count('Live', count[MonitorStage.live] ?? 0, color: Colors.green.shade700),
+                  _Count('Live', count[MonitorStage.live] ?? 0, color: RattilColors.good),
                   _Count('Need attention', attention, color: attention > 0 ? Theme.of(context).colorScheme.error : null),
                   _Count('Done', count[MonitorStage.done] ?? 0),
                 ]),
@@ -366,9 +368,9 @@ class _QcScorecardScreenState extends ConsumerState<QcScorecardScreen> {
 Color _scoreColor(BuildContext context, int? score) => score == null
     ? Theme.of(context).colorScheme.outline
     : score >= 90
-        ? Colors.green.shade700
+        ? RattilColors.good
         : score >= 75
-            ? Colors.orange.shade800
+            ? RattilColors.warn
             : Theme.of(context).colorScheme.error;
 
 class QcScoreCard extends ConsumerWidget {

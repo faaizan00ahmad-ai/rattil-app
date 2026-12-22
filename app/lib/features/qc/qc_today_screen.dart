@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme.dart';
+
 import '../../core/domain.dart';
 import '../../data/chat_repository.dart';
 import '../../data/class_item.dart';
@@ -50,9 +52,9 @@ Color stageColor(BuildContext context, ClassStage s) {
   return switch (s) {
     ClassStage.upcoming => scheme.outline,
     ClassStage.startNow => scheme.error,
-    ClassStage.live => Colors.blue.shade700,
-    ClassStage.reportDue => Colors.orange.shade800,
-    ClassStage.done => Colors.green.shade700,
+    ClassStage.live => RattilColors.ink,
+    ClassStage.reportDue => RattilColors.warn,
+    ClassStage.done => RattilColors.good,
   };
 }
 
@@ -168,7 +170,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       else
         const Card(
           child: ListTile(
-            leading: Icon(Icons.task_alt, color: Colors.green),
+            leading: Icon(Icons.task_alt, color: RattilColors.good),
             title: Text('All of today\'s classes are done'),
             subtitle: Text('Remember the weekly reports on Friday.'),
           ),
@@ -385,7 +387,9 @@ class _ClassCard extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Row(children: [
                   Flexible(
+                    flex: 4,
                     child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
                       onPressed: action,
                       icon: Icon(icon, size: 18),
                       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),

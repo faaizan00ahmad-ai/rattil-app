@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/session.dart';
+import '../core/theme.dart';
 import '../data/modules_repository.dart';
 import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
@@ -97,21 +98,52 @@ class _RoleShellState extends ConsumerState<RoleShell> {
           if (user?.demo ?? false)
             Container(
               width: double.infinity,
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: const Text('Demo mode: sample data, nothing is saved'),
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              decoration: BoxDecoration(
+                color: const Color(0x80FFFFFF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: RattilColors.glassEdge),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              child: Text('Demo mode: sample data, nothing is saved', style: Theme.of(context).textTheme.bodySmall),
             ),
           Expanded(child: tabs.isEmpty ? const NothingSwitchedOn() : tabs[index].body),
         ],
       ),
+      // A floating frosted pill, like the tab bars in the design.
       bottomNavigationBar: tabs.length < 2
           ? null
-          : NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: (i) => setState(() => _index = i),
-              destinations: [
-                for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.label),
-              ],
+          : SafeArea(
+              minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: Glass(
+                radius: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: NavigationBarTheme(
+                    // Six or more tabs: a smaller label so none wraps.
+                    data: tabs.length < 6
+                        ? NavigationBarTheme.of(context)
+                        : NavigationBarTheme.of(context).copyWith(
+                            labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+                                  fontFamily: rattilFont,
+                                  fontSize: 9.5,
+                                  letterSpacing: -0.2,
+                                  fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+                                  color: s.contains(WidgetState.selected) ? RattilColors.ink : RattilColors.ink2,
+                                )),
+                          ),
+                    child: NavigationBar(
+                    selectedIndex: index,
+                    onDestinationSelected: (i) => setState(() => _index = i),
+                    destinations: [
+                      for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.label),
+                    ],
+                  ),
+                  ),
+                ),
+              ),
             ),
     );
   }

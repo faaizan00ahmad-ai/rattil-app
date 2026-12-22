@@ -18,6 +18,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/admin_repository.dart';
@@ -765,7 +767,7 @@ class _SheetsReadiness extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Row(children: [
-                  Icon(s.submitted ? Icons.check : Icons.close, size: 18, color: s.submitted ? Colors.green.shade700 : scheme.error),
+                  Icon(s.submitted ? Icons.check : Icons.close, size: 18, color: s.submitted ? RattilColors.good : scheme.error),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
