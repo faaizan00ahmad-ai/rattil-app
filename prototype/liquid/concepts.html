@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rattil · Liquid glass · 3 concepts</title>
+<style>
+@font-face { font-family: Amiri; src: url(fonts/amiri-arabic-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: Amiri; src: url(fonts/amiri-arabic-700-normal.woff2) format("woff2"); font-weight: 700; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Inter, -apple-system, "SF Pro Text", system-ui, sans-serif; background: #222; -webkit-font-smoothing: antialiased; }
+
+/* ---------- three colour concepts ---------- */
+.forest { --bg:#efe8d8; --b1:#34d399; --b2:#2f6b4a; --b3:#9fd4bd; --b4:#c9a47a; --bo:.62;
+  --ink:#10241a; --ink2:rgba(16,36,26,.58); --acc:#1f7a4f; --accInk:#fff; --soft:rgba(31,122,79,.14);
+  --g:rgba(255,255,255,.42); --g2:rgba(255,255,255,.30); --gb:rgba(255,255,255,.75); --hl:rgba(255,255,255,.95);
+  --sh:rgba(40,60,40,.16); --track:rgba(16,36,26,.12); }
+.ocean { --bg:#04111f; --b1:#14b8a6; --b2:#1d4ed8; --b3:#22d3ee; --b4:#0e7490; --bo:.75;
+  --ink:#eaf6ff; --ink2:rgba(234,246,255,.6); --acc:#5eead4; --accInk:#03211d; --soft:rgba(94,234,212,.16);
+  --g:rgba(255,255,255,.10); --g2:rgba(255,255,255,.06); --gb:rgba(255,255,255,.22); --hl:rgba(255,255,255,.38);
+  --sh:rgba(0,0,0,.45); --track:rgba(255,255,255,.14); }
+.dusk { --bg:#1c0c28; --b1:#f472b6; --b2:#7c3aed; --b3:#fb7185; --b4:#c084fc; --bo:.72;
+  --ink:#fff4fa; --ink2:rgba(255,244,250,.64); --acc:#f9a8d4; --accInk:#3b0a2a; --soft:rgba(249,168,212,.18);
+  --g:rgba(255,255,255,.12); --g2:rgba(255,255,255,.07); --gb:rgba(255,255,255,.28); --hl:rgba(255,255,255,.5);
+  --sh:rgba(20,0,30,.45); --track:rgba(255,255,255,.16); }
+
+section { position: relative; overflow: hidden; color: var(--ink); background: var(--bg); margin-bottom: 20px; }
+.wall { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
+.wall b { position: absolute; border-radius: 50%; filter: blur(46px); opacity: var(--bo); }
+
+/* ---------- liquid glass ---------- */
+.g { position: relative; background: linear-gradient(155deg, var(--g), var(--g2));
+     backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%);
+     border: 1px solid var(--gb); border-radius: 26px;
+     box-shadow: inset 0 1px 0 var(--hl), inset 0 -1px 1px rgba(255,255,255,.10), 0 12px 32px var(--sh); }
+.g::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+     background: radial-gradient(120% 70% at 15% -10%, rgba(255,255,255,.28), transparent 45%); }
+.g > * { position: relative; z-index: 1; }
+
+/* ---------- phone ---------- */
+.m { width: 470px; height: 930px; display: grid; place-items: center; }
+.m > .wall b { filter: blur(70px); opacity: calc(var(--bo) * .55); }
+.ph { position: relative; width: 390px; height: 844px; border-radius: 58px; overflow: hidden; z-index: 1;
+      box-shadow: 0 0 0 10px #0c0c0e, 0 0 0 11.5px #45454b, 0 40px 90px rgba(0,0,0,.45); }
+.isl { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 9; }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 54px; padding: 0 30px 0 40px; display: flex; align-items: center; justify-content: space-between; font: 600 16px/1 Inter, sans-serif; z-index: 8; color: var(--ink); }
+.sb svg { height: 13px; }
+.scr { position: absolute; inset: 0; padding: 62px 18px 112px; display: flex; flex-direction: column; gap: 12px; }
+.tab { position: absolute; left: 18px; right: 18px; bottom: 26px; height: 66px; border-radius: 34px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 5; }
+.ti { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: var(--ink2); width: 78px; padding: 7px 0; border-radius: 26px; }
+.ti .i { width: 22px; height: 22px; }
+.ti.on { color: var(--acc); background: var(--soft); box-shadow: inset 0 1px 0 var(--hl); }
+
+/* ---------- admin ---------- */
+.a { width: 1280px; height: 820px; }
+.al { position: absolute; inset: 24px; display: grid; grid-template-columns: 232px 1fr; gap: 18px; z-index: 1; }
+.side { padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 18px; margin: 0 8px 18px; }
+.logo { width: 34px; height: 34px; border-radius: 11px; background: var(--acc); color: var(--accInk); display: grid; place-items: center; font: 700 22px/1 Amiri, serif; padding-bottom: 6px; }
+.nv { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; color: var(--ink2); font-weight: 550; }
+.nv .i { width: 18px; height: 18px; }
+.nv.on { background: var(--soft); color: var(--ink); box-shadow: inset 0 1px 0 var(--hl); }
+.nv.on .i { color: var(--acc); }
+.side .who { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--g2); font-size: 13px; font-weight: 600; }
+.mainA { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.topA { display: flex; align-items: center; gap: 12px; }
+.topA h1 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.search { width: 260px; padding: 11px 16px; border-radius: 999px; font-size: 13px; color: var(--ink2); display: flex; align-items: center; gap: 8px; }
+.search .i { width: 16px; height: 16px; }
+
+/* ---------- shared bits ---------- */
+.i { width: 20px; height: 20px; flex: none; }
+.row { display: flex; align-items: center; gap: 8px; }
+.sp { flex: 1; }
+.card { padding: 16px 18px; }
+.k { font-size: 12.5px; color: var(--ink2); }
+.h1 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+.h2 { font-size: 19px; font-weight: 650; letter-spacing: -.2px; }
+.h3 { font-size: 15px; font-weight: 650; }
+.big { font-size: 30px; font-weight: 650; letter-spacing: -.6px; }
+.ava { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none;
+       background: linear-gradient(135deg, var(--b2), var(--b1)); box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
+.cb { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 18px; border-radius: 999px; font-size: 14px; font-weight: 650;
+       background: var(--acc); color: var(--accInk); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px var(--soft); }
+.btn.gl { background: var(--g); color: var(--ink); border: 1px solid var(--gb); box-shadow: inset 0 1px 0 var(--hl); }
+.btn .i { width: 18px; height: 18px; }
+.chip { font-size: 12px; font-weight: 600; padding: 7px 13px; border-radius: 999px; background: var(--g2); border: 1px solid var(--gb); color: var(--ink); white-space: nowrap; }
+.chip.on { background: var(--acc); color: var(--accInk); border-color: transparent; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 650; padding: 5px 10px; border-radius: 999px; background: var(--g2); white-space: nowrap; }
+.pill[style*="transparent"]::before { display:none; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--ink2)); }
+.pill.live { --c: var(--acc); background: var(--soft); }
+.pill.warn { --c: #fb923c; background: rgba(251,146,60,.16); }
+.pill.bad { --c: #f87171; background: rgba(248,113,113,.16); }
+.tog { width: 46px; height: 28px; border-radius: 14px; background: var(--acc); position: relative; flex: none; box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
+.tog::after { content: ""; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.25); }
+.tog.off { background: var(--track); }
+.tog.off::after { right: auto; left: 3px; }
+.li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--track); font-size: 14px; }
+.li:last-child { border-bottom: 0; }
+.ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--track); display: grid; place-items: center; flex: none; }
+.ck.on { background: var(--acc); border-color: var(--acc); color: var(--accInk); }
+.ck .i { width: 14px; height: 14px; }
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--acc); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ar { font-family: Amiri, serif; direction: rtl; }
+.up { color: var(--acc); font-size: 12.5px; font-weight: 650; }
+table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 13px; }
+th { text-align: left; font-weight: 550; color: var(--ink2); font-size: 11.5px; padding: 0 12px; }
+td { padding: 11px 12px; background: var(--g2); white-space: nowrap; border-top: 1px solid var(--gb); border-bottom: 1px solid rgba(255,255,255,.04); }
+td:first-child { border-radius: 14px 0 0 14px; border-left: 1px solid var(--gb); }
+td:last-child { border-radius: 0 14px 14px 0; border-right: 1px solid var(--gb); }
+.av { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: #fff; margin-right: 8px; vertical-align: middle; background: linear-gradient(135deg, var(--b2), var(--b1)); }
+.stars { display: flex; gap: 3px; color: var(--acc); }
+.stars .i { width: 17px; height: 17px; }
+.stars .off { color: var(--track); }
+</style>
+</head>
+<body>
+
+<!-- ======================================================================
+     CONCEPT 1 · FOREST (light green + ivory)
+     ====================================================================== -->
+
+<!-- F1 · Learner home -->
+<section class="m forest" id="f1"><div class="ph" data-tabs="Home:home,Quran:book,Prayer:clock,Me:user" data-on="0">
+  <div class="row"><div class="ava">A</div><div><div class="k">Assalamu alaikum</div><div class="h2">Aisha</div></div><span class="sp"></span><div class="cb g"><x-i n="bell"></x-i></div></div>
+  <div class="g card" style="padding:18px">
+    <div class="row"><span class="pill live">Starts in 10 min</span><span class="sp"></span><span class="k">3:30 – 4:00 pm</span></div>
+    <div class="row" style="margin-top:14px;align-items:flex-start">
+      <div><div class="h1">Nazra class</div><div class="k" style="margin-top:3px">Al-Mulk · ayahs 6–11</div><div class="k">Ustadha Amina · QC Sana</div></div>
+      <span class="sp"></span><x-ring v=".83" s="70" t="10" l="min"></x-ring></div>
+    <div class="row" style="margin-top:16px;gap:10px"><span class="btn" style="flex:1"><x-i n="video"></x-i>Join class</span><span class="btn gl"><x-i n="chat"></x-i></span></div>
+  </div>
+  <div class="grid2">
+    <div class="g card"><div class="k">December</div><div class="big">12<span class="k" style="font-size:15px"> / 16</span></div><div class="k">classes attended</div><x-bars v="40,62,48,80,55,70,90" on="6"></x-bars></div>
+    <div class="g card"><div class="k">Practice streak</div><div class="big">6 <span style="font-size:15px;font-weight:500">days</span></div><div class="k">Best: 14 days</div>
+      <div class="row" style="gap:5px;margin-top:12px"><span class="ck on"><x-i n="check" w="3"></x-i></span><span class="ck on"><x-i n="check" w="3"></x-i></span><span class="ck on"><x-i n="check" w="3"></x-i></span><span class="ck on"><x-i n="check" w="3"></x-i></span><span class="ck"></span></div></div>
+  </div>
+  <div class="g card">
+    <div class="row"><span class="h3">Homework</span><span class="sp"></span><span class="k">1 of 3 done</span></div>
+    <div class="li"><span class="ck on"><x-i n="check" w="3"></x-i></span><span style="text-decoration:line-through;color:var(--ink2)">Revise Al-Mulk 1–5</span></div>
+    <div class="li"><span class="ck"></span><span>Read ayahs 6–11 to a parent, 3 times</span></div>
+    <div class="li"><span class="ck"></span><span>Listen to ayah 8 · Alafasy</span><span class="sp"></span><x-i n="play"></x-i></div>
+  </div>
+</div></section>
+
+<!-- F2 · Quran reader -->
+<section class="m forest" id="f2"><div class="ph" data-tabs="Home:home,Quran:book,Prayer:clock,Me:user" data-on="1">
+  <div class="row"><div class="cb g"><x-i n="back"></x-i></div><div style="text-align:center;flex:1"><div class="h2">Al-Mulk</div><div class="k">Surah 67 · Makki · 30 ayahs</div></div><div class="cb g"><x-i n="bookmark"></x-i></div></div>
+  <div class="row" style="justify-content:center"><span class="chip on">Arabic + English</span><span class="chip">Arabic</span><span class="chip">Tajweed</span></div>
+  <div class="g card" style="padding:14px 18px">
+    <div class="ar" style="font-size:23px;line-height:1.85;text-align:right">تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ <span style="color:var(--acc)">﴿١﴾</span></div>
+    <div class="k" style="font-size:13px;line-height:1.5;margin-top:4px">1 · Blessed is He in whose hand is dominion, and He is over all things competent.</div>
+  </div>
+  <div class="g card" style="padding:14px 18px;border-color:var(--acc);box-shadow:inset 0 1px 0 var(--hl),0 0 0 4px var(--soft),0 12px 32px var(--sh)">
+    <div class="row" style="margin-bottom:4px"><span class="pill live">Playing</span><span class="sp"></span><span class="k">Repeat 2 of 5</span></div>
+    <div class="ar" style="font-size:23px;line-height:1.85;text-align:right">الَّذِي خَلَقَ الْمَوْتَ وَالْحَيَاةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ الْعَزِيزُ الْغَفُورُ <span style="color:var(--acc)">﴿٢﴾</span></div>
+    <div class="k" style="font-size:13px;line-height:1.5;margin-top:4px">2 · He who created death and life to test you as to which of you is best in deed; and He is the Exalted in Might, the Forgiving.</div>
+  </div>
+  <div class="sp"></div>
+  <div class="g card" style="padding:12px 14px;border-radius:30px">
+    <div class="row"><div class="ava" style="width:38px;height:38px;font-size:13px">MA</div><div style="flex:1"><div class="h3" style="font-size:14px">Mishary Alafasy</div><div class="k">67:2 · 0:21 / 0:34</div></div>
+      <x-i n="prev"></x-i><span class="btn" style="width:44px;height:44px;padding:0"><x-i n="pause"></x-i></span><x-i n="next"></x-i></div>
+    <div class="bar" style="margin-top:10px;height:5px"><i style="width:62%"></i></div>
+  </div>
+</div></section>
+
+<!-- F3 · Prayer times -->
+<section class="m forest" id="f3"><div class="ph" data-tabs="Home:home,Quran:book,Prayer:clock,Me:user" data-on="2">
+  <div class="row"><div><div class="h1">Prayer times</div><div class="k">London · Tue 22 Dec · 2 Rajab 1448</div></div><span class="sp"></span><div class="cb g"><x-i n="pin"></x-i></div></div>
+  <div class="g card" style="padding:18px">
+    <div class="k">Next prayer</div>
+    <div class="row" style="align-items:baseline;gap:10px"><span style="font-size:40px;font-weight:700;letter-spacing:-1px">Maghrib</span><span class="h2" style="font-weight:500">3:54 pm</span></div>
+    <svg viewBox="0 0 320 100" style="width:100%;height:88px;margin-top:2px">
+      <path d="M10 82 Q160 -40 310 82" fill="none" stroke="var(--track)" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>
+      <path d="M10 82 Q160 -40 310 82" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="86 100"/>
+      <circle cx="268" cy="53" r="9" fill="#fff" stroke="var(--acc)" stroke-width="3"/>
+      <text x="10" y="97" font-size="10" fill="var(--ink2)">Sunrise 8:04</text><text x="310" y="97" font-size="10" fill="var(--ink2)" text-anchor="end">Sunset 3:54</text>
+    </svg>
+    <div class="row"><span class="pill live">in 34 min</span><span class="sp"></span><span class="k">Adhan on</span><span class="tog"></span></div>
+  </div>
+  <div class="g card" style="padding:2px 18px">
+    <div class="li" style="padding:8.5px 0"><b style="width:76px">Fajr</b><span>6:22 am</span><span class="sp"></span><span class="tog"></span></div>
+    <div class="li" style="padding:8.5px 0"><b style="width:76px">Sunrise</b><span>8:04 am</span><span class="sp"></span><span class="tog off"></span></div>
+    <div class="li" style="padding:8.5px 0"><b style="width:76px">Dhuhr</b><span>11:59 am</span><span class="sp"></span><span class="tog"></span></div>
+    <div class="li" style="padding:8.5px 0"><b style="width:76px">Asr</b><span>1:52 pm</span><span class="sp"></span><span class="tog"></span></div>
+    <div class="li" style="color:var(--acc);padding:8.5px 0"><b style="width:76px">Maghrib</b><span>3:54 pm</span><span class="sp"></span><span class="tog"></span></div>
+    <div class="li" style="padding:8.5px 0"><b style="width:76px">Isha</b><span>5:35 pm</span><span class="sp"></span><span class="tog"></span></div>
+  </div>
+  <div class="grid2">
+    <div class="g card row"><x-i n="compass"></x-i><div><div class="h3">Qibla 119°</div><div class="k">south-east</div></div></div>
+    <div class="g card row"><x-i n="moon"></x-i><div><div class="h3">Hanafi Asr</div><div class="k">Karachi method</div></div></div>
+  </div>
+</div></section>
+
+<!-- F4 · Admin dashboard -->
+<section class="a forest" id="f4"><div class="al">
+  <aside class="side g" data-on="Dashboard"></aside>
+  <main class="mainA">
+    <div class="topA"><div><h1>Dashboard</h1><div class="k">Tuesday 22 December 2026 · 3:20 pm London</div></div><span class="sp"></span><div class="search g"><x-i n="search"></x-i>Search families, staff…</div><div class="cb g"><x-i n="bell"></x-i></div></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+      <div class="g card"><div class="k">Revenue · December</div><div class="big">£14,400</div><div class="up">+8.2% on November</div></div>
+      <div class="g card"><div class="k">Active learners</div><div class="big">42</div><div class="k">5 waiting for a team</div></div>
+      <div class="g card"><div class="k">Classes today</div><div class="big">31</div><div class="up">4 live now</div></div>
+      <div class="g card"><div class="k">Refunds to issue</div><div class="big">2</div><div class="k">cooling-off · £86 total</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.9fr 1fr;gap:14px">
+      <div class="g card">
+        <div class="row"><span class="h3">Attendance</span><span class="sp"></span><span class="chip on">Month</span><span class="chip">Year</span></div>
+        <svg viewBox="0 0 600 190" style="width:100%;height:190px;margin-top:6px">
+          <defs><linearGradient id="fa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.35"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs>
+          <g stroke="var(--track)"><line x1="34" y1="20" x2="600" y2="20"/><line x1="34" y1="70" x2="600" y2="70"/><line x1="34" y1="120" x2="600" y2="120"/><line x1="34" y1="170" x2="600" y2="170"/></g>
+          <g font-size="10" fill="var(--ink2)"><text x="0" y="24">100%</text><text x="6" y="74">90%</text><text x="6" y="124">80%</text><text x="6" y="174">70%</text></g>
+          <path d="M40 120 C90 110,120 130,170 95 S260 70,310 82 S400 45,450 50 S540 30,600 28 L600 170 L40 170Z" fill="url(#fa)"/>
+          <path d="M40 120 C90 110,120 130,170 95 S260 70,310 82 S400 45,450 50 S540 30,600 28" fill="none" stroke="var(--acc)" stroke-width="3"/>
+          <circle cx="450" cy="50" r="6" fill="#fff" stroke="var(--acc)" stroke-width="3"/>
+          <rect x="420" y="12" width="60" height="24" rx="12" fill="var(--acc)"/><text x="450" y="28" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">93.4%</text>
+        </svg>
+      </div>
+      <div class="g card">
+        <span class="h3">Families by country</span>
+        <div class="row" style="margin-top:14px;gap:18px"><x-donut v="55,22,13,10" s="130" c="31" l="families"></x-donut>
+          <div style="display:flex;flex-direction:column;gap:9px;font-size:13px"><span>🇬🇧 UK · 55%</span><span>🇺🇸 US · 22%</span><span>🇨🇦 CA · 13%</span><span>🇮🇪 IE · 10%</span></div></div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:14px;flex:1">
+      <div class="g card">
+        <div class="row"><span class="h3">Live now</span><span class="sp"></span><span class="pill live">4 classes</span></div>
+        <div class="li"><span class="av">AK</span><div style="flex:1"><b>Aisha Khan</b><div class="k">Nazra · Amina · Sana</div></div><span class="k">Meet</span></div>
+        <div class="li"><span class="av">IR</span><div style="flex:1"><b>Ibrahim Rahman</b><div class="k">Hifz · Bilal · Usman</div></div><span class="k">In-app</span></div>
+        <div class="li"><span class="av">HA</span><div style="flex:1"><b>Hafsa Ali</b><div class="k">Qaida · Bilal · Usman</div></div><span class="k">In-app</span></div>
+        <div class="li"><span class="av">ZM</span><div style="flex:1"><b>Zara Malik</b><div class="k">Nazra · Amina · Sana</div></div><span class="k">Meet</span></div>
+      </div>
+      <div class="g card">
+        <div class="row"><span class="h3">Recent payments</span><span class="sp"></span><span class="chip on">All</span><span class="chip">Failed</span></div>
+        <table style="margin-top:4px">
+          <tr><th>Family</th><th>Plan</th><th>Amount</th><th>Status</th></tr>
+          <tr><td>Khan · 3 learners</td><td>5 days · 30 min</td><td>£240.00</td><td><span class="pill live">Paid</span></td></tr>
+          <tr><td>Rahman · 1 learner</td><td>3 days · 30 min</td><td>£64.00</td><td><span class="pill bad">Failed · retry 3 Jan</span></td></tr>
+          <tr><td>Siddiqui · 2 learners</td><td>4 days · 30 min</td><td>C$150.00</td><td><span class="pill live">Paid</span></td></tr>
+        </table>
+      </div>
+    </div>
+  </main>
+</div></section>
+
+<!-- F5 · Admin classes monitor -->
+<section class="a forest" id="f5"><div class="al">
+  <aside class="side g" data-on="Classes"></aside>
+  <main class="mainA">
+    <div class="topA"><div><h1>Classes monitor</h1><div class="k">Today · 31 classes · updates live</div></div><span class="sp"></span><span class="chip on">All</span><span class="chip">Live</span><span class="chip">Needs attention</span><span class="chip">Done</span></div>
+    <div style="display:grid;grid-template-columns:1.75fr 1fr;gap:14px;flex:1">
+      <div class="g card">
+        <table>
+          <tr><th>Time (UK)</th><th>Learner</th><th>Team</th><th>Video</th><th>Stage</th><th></th></tr>
+          <tr><td>3:15 pm</td><td><span class="av">AK</span>Aisha Khan</td><td>Amina · Sana</td><td>Meet</td><td><span class="pill live">Live · 5 min</span></td><td><x-i n="eye"></x-i></td></tr>
+          <tr><td>3:15 pm</td><td><span class="av">IR</span>Ibrahim Rahman</td><td>Bilal · Usman</td><td>In-app</td><td><span class="pill live">Live · 5 min</span></td><td><x-i n="eye"></x-i></td></tr>
+          <tr><td>3:15 pm</td><td><span class="av">YK</span>Yusuf Khan</td><td>Amina · Sana</td><td>Meet</td><td><span class="pill warn">No link yet</span></td><td><x-i n="bell"></x-i></td></tr>
+          <tr><td>2:30 pm</td><td><span class="av">MK</span>Maryam Khan</td><td>Amina · Sana</td><td>Meet</td><td><span class="pill bad">Report overdue</span></td><td><x-i n="bell"></x-i></td></tr>
+          <tr><td>3:30 pm</td><td><span class="av">HA</span>Hafsa Ali</td><td>Bilal · Usman</td><td>In-app</td><td><span class="pill">Upcoming</span></td><td><x-i n="eye"></x-i></td></tr>
+          <tr><td>1:00 pm</td><td><span class="av">OS</span>Omar Siddiqui</td><td>Amina · Sana</td><td>Meet</td><td><span class="pill">Report sent</span></td><td><x-i n="doc"></x-i></td></tr>
+          <tr><td>12:30 pm</td><td><span class="av">ZB</span>Zainab Byrne</td><td>Bilal · Usman</td><td>In-app</td><td><span class="pill">Report sent</span></td><td><x-i n="doc"></x-i></td></tr>
+          <tr><td>4:00 pm</td><td><span class="av">NA</span>Noor Ali</td><td>Bilal · Usman</td><td>In-app</td><td><span class="pill">Upcoming</span></td><td><x-i n="eye"></x-i></td></tr>
+          <tr><td>4:30 pm</td><td><span class="av">AR</span>Adam Rahman</td><td>Amina · Sana</td><td>Meet</td><td><span class="pill">Upcoming</span></td><td><x-i n="eye"></x-i></td></tr>
+          <tr><td>5:00 pm</td><td><span class="av">SS</span>Sumayya Siddiqui</td><td>Amina · Sana</td><td>Meet</td><td><span class="pill">Upcoming</span></td><td><x-i n="eye"></x-i></td></tr>
+        </table>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="g card">
+          <div class="row"><span class="h3">Needs attention</span><span class="sp"></span><span class="pill warn">2</span></div>
+          <div class="g" style="padding:12px 14px;margin-top:12px;border-radius:18px;font-size:13px;line-height:1.5">Yusuf's 3:15 class has no Meet link 5 minutes after start.<div class="row" style="margin-top:10px"><span class="btn" style="padding:8px 14px;font-size:12.5px">Remind QC Sana</span><span class="btn gl" style="padding:8px 14px;font-size:12.5px">Call</span></div></div>
+          <div class="g" style="padding:12px 14px;margin-top:10px;border-radius:18px;font-size:13px;line-height:1.5">Maryam's 2:30 report is 20 minutes late.<div class="row" style="margin-top:10px"><span class="btn" style="padding:8px 14px;font-size:12.5px">Nudge QC</span></div></div>
+        </div>
+        <div class="g card" style="flex:1">
+          <span class="h3">Video</span><div class="k">Switch providers for everyone</div>
+          <div class="li" style="margin-top:6px"><x-i n="video"></x-i><div style="flex:1"><b>Google Meet</b><div class="k">22 classes today</div></div><span class="tog"></span></div>
+          <div class="li"><x-i n="video"></x-i><div style="flex:1"><b>In-app (LiveKit)</b><div class="k">9 classes today</div></div><span class="tog"></span></div>
+          <div class="li"><x-i n="rec"></x-i><div style="flex:1"><b>Recordings</b><div class="k">Off until consent is signed</div></div><span class="tog off"></span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div></section>
+
+<!-- ======================================================================
+     CONCEPT 2 · OCEAN (dark navy + teal)
+     ====================================================================== -->
+
+<!-- O1 · Parent home -->
+<section class="m ocean" id="o1"><div class="ph" data-tabs="Home:home,Classes:cal,Reports:chart,Chat:chat" data-on="0">
+  <div class="row"><div class="ava">AK</div><div><div class="k">Good afternoon</div><div class="h2">Ahmed Khan</div></div><span class="sp"></span><div class="cb g"><x-i n="bell"></x-i></div></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+    <div class="g card" style="padding:14px 10px;text-align:center"><x-ring v=".72" s="62" t="72%"></x-ring><div class="h3" style="margin-top:8px">Aisha</div><div class="k">Nazra</div></div>
+    <div class="g card" style="padding:14px 10px;text-align:center"><x-ring v=".48" s="62" t="Juz 29"></x-ring><div class="h3" style="margin-top:8px">Yusuf</div><div class="k">Hifz</div></div>
+    <div class="g card" style="padding:14px 10px;text-align:center"><x-ring v=".3" s="62" t="L 14"></x-ring><div class="h3" style="margin-top:8px">Maryam</div><div class="k">Qaida</div></div>
+  </div>
+  <div class="g card">
+    <div class="row"><span class="h3">Today</span><span class="sp"></span><span class="k">3 classes</span></div>
+    <div class="li"><b style="width:66px">3:30 pm</b><div style="flex:1">Aisha · Nazra<div class="k">Ustadha Amina</div></div><span class="btn" style="padding:8px 14px;font-size:13px">Join</span></div>
+    <div class="li"><b style="width:66px">4:15 pm</b><div style="flex:1">Yusuf · Hifz<div class="k">Ustadha Amina</div></div><span class="pill">Upcoming</span></div>
+    <div class="li"><b style="width:66px">5:00 pm</b><div style="flex:1">Maryam · Qaida<div class="k">Ustadha Amina</div></div><span class="pill">Upcoming</span></div>
+  </div>
+  <div class="g card">
+    <div class="row"><span class="pill live">Weekly report</span><span class="sp"></span><span class="h2" style="color:var(--acc)">A+</span></div>
+    <div style="font-size:14px;line-height:1.5;margin-top:8px">Aisha read Al-Mulk 1–11 with clear makharij. Practise ayah 8 at home.</div>
+    <div class="k" style="margin-top:6px">QC Sana · Sunday</div>
+  </div>
+  <div class="g card row"><x-i n="wallet"></x-i><div style="flex:1"><div class="h3">£240 on 1 January</div><div class="k">3 learners · 5 days a week</div></div><x-i n="chev"></x-i></div>
+</div></section>
+
+<!-- O2 · Tasbeeh -->
+<section class="m ocean" id="o2"><div class="ph" data-tabs="Home:home,Quran:book,Tasbeeh:beads,Me:user" data-on="2">
+  <div class="row"><div><div class="h1">Tasbeeh</div><div class="k">Today 233 · 7-day streak</div></div><span class="sp"></span><div class="cb g"><x-i n="refresh"></x-i></div></div>
+  <div class="g card" style="text-align:center;padding:18px">
+    <div class="ar" style="font-size:38px;line-height:1.5">سُبْحَانَ اللَّهِ</div>
+    <div class="h3">SubhanAllah</div><div class="k">Glory be to Allah</div>
+  </div>
+  <div style="display:grid;place-items:center;flex:1;position:relative">
+    <x-ring v=".818" s="290" t="" w="10"></x-ring>
+    <div class="g" style="position:absolute;width:224px;height:224px;border-radius:50%;display:grid;place-items:center;text-align:center">
+      <div><div style="font-size:72px;font-weight:300;letter-spacing:-3px;line-height:1">27</div><div class="k" style="font-size:14px">of 33 · tap anywhere</div></div></div>
+  </div>
+  <div class="row" style="justify-content:center"><span class="chip on">33</span><span class="chip">99</span><span class="chip">100</span><span class="chip">Custom</span></div>
+  <div class="g card" style="padding:6px 18px">
+    <div class="li"><x-i n="phone"></x-i><span style="flex:1">Vibrate on each count</span><span class="tog"></span></div>
+    <div class="li"><x-i n="beads"></x-i><span style="flex:1">Next: Alhamdulillah ×33</span><x-i n="chev"></x-i></div>
+  </div>
+</div></section>
+
+<!-- O3 · Ask a scholar -->
+<section class="m ocean" id="o3"><div class="ph" data-tabs="Home:home,Quran:book,Scholars:chat,Me:user" data-on="2">
+  <div class="row"><div class="cb g"><x-i n="back"></x-i></div><div class="ava" style="width:38px;height:38px;font-size:13px">MY</div><div style="flex:1"><div class="h3">Mufti Yusuf</div><div class="k">Usually answers within 2 days</div></div><div class="cb g"><x-i n="video"></x-i></div></div>
+  <div class="row" style="justify-content:center"><span class="pill" style="--c:transparent;gap:6px"><x-i n="lock" style="width:12px;height:12px"></x-i>Private · only you and the scholar</span></div>
+  <div class="g" style="align-self:flex-end;max-width:84%;padding:12px 14px;border-radius:20px 20px 6px 20px;background:var(--soft);border-color:rgba(94,234,212,.35);font-size:14px;line-height:1.5">My 9-year-old forgets her hifz after a few days. How can we help her keep it at home?<div class="k" style="text-align:right;margin-top:4px">Sun 2:10 pm</div></div>
+  <div class="g" style="align-self:flex-start;max-width:88%;padding:12px 14px;border-radius:20px 20px 20px 6px;font-size:14px;line-height:1.5">Little and often works best. Ask her to recite the new lines to you before school and the older pages after Maghrib, 10 minutes each. Let her lead salah at home with what she knows. Praise effort, not only speed.<div class="k" style="margin-top:4px">Today 11:05 am</div></div>
+  <div class="g card" style="padding:14px">
+    <div class="row"><x-i n="cal"></x-i><span class="h3" style="flex:1">Talk it through on a call</span><span class="k">15 min · free</span></div>
+    <div class="row" style="margin-top:10px"><span class="chip">Wed 4:00</span><span class="chip on">Thu 6:30</span><span class="chip">Sat 11:00</span></div>
+  </div>
+  <div class="sp"></div>
+  <div class="g row" style="border-radius:28px;padding:8px 8px 8px 18px"><span class="k" style="flex:1;font-size:14px">Ask a follow-up…</span><div class="cb" style="width:38px;height:38px"><x-i n="mic"></x-i></div><span class="btn" style="width:40px;height:40px;padding:0"><x-i n="send"></x-i></span></div>
+</div></section>
+
+<!-- O4 · Admin payroll -->
+<section class="a ocean" id="o4" style="height:770px"><div class="al">
+  <aside class="side g" data-on="Payroll"></aside>
+  <main class="mainA">
+    <div class="topA"><div><h1>Payroll</h1><div class="k">December 2026 · pays on 5 January</div></div><span class="sp"></span><span class="chip">Export PDF</span><span class="btn">Approve all</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:14px">
+      <div class="g card"><div class="k">Total pay</div><div class="big">PKR 412,000</div><div class="k">4 staff · 364 classes</div></div>
+      <div class="g card"><div class="k">Bonuses</div><div class="big">PKR 18,000</div><div class="up">Ustadh Bilal · no absences</div></div>
+      <div class="g card"><div class="row"><span class="h3">Pay by role</span></div>
+        <div class="row" style="gap:6px;margin-top:14px;height:14px"><i style="flex:58;height:100%;border-radius:7px;background:var(--acc)"></i><i style="flex:30;height:100%;border-radius:7px;background:#93c5fd"></i><i style="flex:12;height:100%;border-radius:7px;background:var(--b3)"></i></div>
+        <div class="row k" style="gap:16px;margin-top:10px"><span>Teachers 58%</span><span>QCs 30%</span><span>Bonus 12%</span></div></div>
+    </div>
+    <div class="g card">
+      <table>
+        <tr><th>Staff</th><th>Role</th><th>Classes</th><th>Absent / late</th><th>Base</th><th>Deductions</th><th>Bonus</th><th>Total</th><th></th></tr>
+        <tr><td><span class="av">UA</span>Ustadha Amina</td><td>Teacher</td><td>118</td><td>0 / 2</td><td>120,000</td><td>−2,000</td><td>—</td><td><b>118,000</b></td><td><span class="pill live">Ready</span></td></tr>
+        <tr><td><span class="av">UB</span>Ustadh Bilal</td><td>Teacher</td><td>64</td><td>0 / 0</td><td>110,000</td><td>—</td><td style="color:var(--acc)">+18,000</td><td><b>128,000</b></td><td><span class="pill live">Ready</span></td></tr>
+        <tr><td><span class="av">S</span>Sana</td><td>QC</td><td>118</td><td>1 / 0</td><td>85,000</td><td>−4,000</td><td>—</td><td><b>81,000</b></td><td><span class="pill warn">1 flag</span></td></tr>
+        <tr><td><span class="av">U</span>Usman</td><td>QC</td><td>64</td><td>0 / 1</td><td>85,000</td><td>—</td><td>—</td><td><b>85,000</b></td><td><span class="pill live">Ready</span></td></tr>
+      </table>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:14px;flex:1">
+      <div class="g card" style="border-color:rgba(251,146,60,.5)">
+        <div class="row"><span class="pill warn">Check</span><span class="h3">Marked present, no join record</span></div>
+        <div style="font-size:13.5px;line-height:1.6;margin-top:10px">Maryam Khan · 18 Dec · 2:30 pm<br><span class="k">Teacher marked present · no Meet link · no join tap</span></div>
+        <div class="row" style="margin-top:14px"><span class="btn" style="padding:9px 15px;font-size:13px">Ask for a reason</span><span class="btn gl" style="padding:9px 15px;font-size:13px">Open class</span></div>
+      </div>
+      <div class="g card">
+        <div class="row"><span class="h3">Classes taught per week</span><span class="sp"></span><span class="k">— Team Amina &nbsp; ··· Team Bilal</span></div>
+        <svg viewBox="0 0 520 120" style="width:100%;height:130px;margin-top:8px">
+          <g stroke="var(--track)"><line x1="0" y1="20" x2="520" y2="20"/><line x1="0" y1="65" x2="520" y2="65"/><line x1="0" y1="110" x2="520" y2="110"/></g>
+          <polyline points="10,64 135,50 260,56 385,40 510,34" fill="none" stroke="var(--acc)" stroke-width="3"/>
+          <polyline points="10,92 135,88 260,82 385,78 510,80" fill="none" stroke="var(--b3)" stroke-width="3" stroke-dasharray="4 6" stroke-linecap="round"/>
+          <g fill="var(--acc)"><circle cx="10" cy="64" r="4.5"/><circle cx="135" cy="50" r="4.5"/><circle cx="260" cy="56" r="4.5"/><circle cx="385" cy="40" r="4.5"/><circle cx="510" cy="34" r="4.5"/></g>
+        </svg>
+      </div>
+    </div>
+  </main>
+</div></section>
+
+<!-- O5 · Admin families -->
+<section class="a ocean" id="o5"><div class="al">
+  <aside class="side g" data-on="Families"></aside>
+  <main class="mainA">
+    <div class="topA"><div><h1>Families</h1><div class="k">31 families · 42 learners · UK, IE, US, CA</div></div><span class="sp"></span><div class="search g"><x-i n="search"></x-i>Search by name or email</div><span class="btn"><x-i n="plus"></x-i>Add family</span></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+      <div class="g card"><div class="k">Paying</div><div class="big">28</div></div>
+      <div class="g card"><div class="k">Waiting for a team</div><div class="big">2</div><div class="k">48h hold before paying</div></div>
+      <div class="g card"><div class="k">Failed payments</div><div class="big">1</div><div class="k">retry on 3 Jan</div></div>
+      <div class="g card"><div class="k">In cooling-off</div><div class="big">1</div><div class="k">14 days · can refund</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:14px;flex:1">
+      <div class="g card">
+        <div class="row"><span class="chip on">All</span><span class="chip">Paying</span><span class="chip">Waiting</span><span class="chip">Failed</span><span class="chip">Paused</span></div>
+        <table style="margin-top:6px">
+          <tr><th>Family</th><th>Country</th><th>Learners</th><th>Monthly</th><th>Status</th></tr>
+          <tr><td style="background:var(--soft)"><span class="av">AK</span><b>Khan</b></td><td style="background:var(--soft)">🇬🇧 UK</td><td style="background:var(--soft)">3</td><td style="background:var(--soft)">£240</td><td style="background:var(--soft)"><span class="pill live">Paid</span></td></tr>
+          <tr><td><span class="av">FR</span>Rahman</td><td>🇬🇧 UK</td><td>1</td><td>£64</td><td><span class="pill bad">Failed</span></td></tr>
+          <tr><td><span class="av">SA</span>Ali</td><td>🇺🇸 US</td><td>1</td><td>$95</td><td><span class="pill live">Paid</span></td></tr>
+          <tr><td><span class="av">OS</span>Siddiqui</td><td>🇨🇦 CA</td><td>2</td><td>C$150</td><td><span class="pill live">Paid</span></td></tr>
+          <tr><td><span class="av">ZB</span>Byrne</td><td>🇮🇪 IE</td><td>1</td><td>€70</td><td><span class="pill warn">Cooling-off</span></td></tr>
+          <tr><td><span class="av">NM</span>Malik</td><td>🇬🇧 UK</td><td>2</td><td>—</td><td><span class="pill">Waiting for team</span></td></tr>
+          <tr><td><span class="av">HQ</span>Qureshi</td><td>🇺🇸 US</td><td>1</td><td>$95</td><td><span class="pill live">Paid</span></td></tr>
+          <tr><td><span class="av">IH</span>Hussain</td><td>🇬🇧 UK</td><td>2</td><td>£128</td><td><span class="pill">Paused · back 5 Jan</span></td></tr>
+        </table>
+      </div>
+      <div class="g card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="row"><div class="ava" style="width:48px;height:48px">AK</div><div><div class="h2">Khan family</div><div class="k">Ahmed Khan · London</div></div></div>
+        <div class="row" style="flex-wrap:wrap"><span class="chip">Aisha · Nazra</span><span class="chip">Yusuf · Hifz</span><span class="chip">Maryam · Qaida</span></div>
+        <div class="g" style="padding:12px 14px;border-radius:18px">
+          <div class="li" style="padding:7px 0"><span class="k" style="flex:1">Plan</span><b>5 days · 30 min</b></div>
+          <div class="li" style="padding:7px 0"><span class="k" style="flex:1">Team</span><b>Amina · Sana</b></div>
+          <div class="li" style="padding:7px 0"><span class="k" style="flex:1">Next bill</span><b>£240 · 1 Jan</b></div>
+          <div class="li" style="padding:7px 0"><span class="k" style="flex:1">Card</span><b>Visa ··42</b></div>
+        </div>
+        <div class="sp"></div>
+        <div class="row"><span class="btn" style="flex:1"><x-i n="chat"></x-i>Message</span><span class="btn gl">Pause</span><span class="btn gl">Refund</span></div>
+      </div>
+    </div>
+  </main>
+</div></section>
+
+<!-- ======================================================================
+     CONCEPT 3 · DUSK (plum + rose)
+     ====================================================================== -->
+
+<!-- D1 · Teacher today -->
+<section class="m dusk" id="d1"><div class="ph" data-tabs="Today:home,Students:users,Pay:wallet,Chat:chat" data-on="0" data-time="8:20">
+  <div class="row"><div class="ava">UA</div><div><div class="k">Tue 22 Dec · Pakistan time</div><div class="h2">Ustadha Amina</div></div><span class="sp"></span><div class="cb g"><x-i n="bell"></x-i></div></div>
+  <div class="g card row" style="padding:14px 16px"><span class="ck on" style="width:34px;height:34px"><x-i n="check" w="3"></x-i></span><div style="flex:1"><div class="h3">Checked in at 7:58 pm</div><div class="k">6 classes today · 3 done</div></div><x-ring v=".5" s="48" t="3/6"></x-ring></div>
+  <div class="g card" style="padding:16px 18px;border-color:var(--acc);box-shadow:inset 0 1px 0 var(--hl),0 0 0 4px var(--soft),0 12px 32px var(--sh)">
+    <div class="row"><span class="pill live">Live now</span><span class="sp"></span><span class="k">8:15 pm PKT · 3:15 pm UK</span></div>
+    <div class="h2" style="margin-top:10px">Aisha Khan · Nazra</div><div class="k">Al-Mulk 6–11 · QC Sana is in the call</div>
+    <div class="row" style="margin-top:14px"><span class="btn" style="flex:1"><x-i n="video"></x-i>Open class</span><span class="btn gl">Remarks</span></div>
+  </div>
+  <div class="g card" style="padding:4px 18px">
+    <div class="li"><b style="width:64px">8:30 pm</b><div style="flex:1">Yusuf Khan<div class="k">Hifz · Juz 29</div></div><span class="pill">Next</span></div>
+    <div class="li"><b style="width:64px">9:00 pm</b><div style="flex:1">Hafsa Ali<div class="k">Qaida · lesson 9</div></div><span class="pill">Later</span></div>
+    <div class="li"><b style="width:64px">10:00 pm</b><div style="flex:1">Maryam Khan<div class="k">Qaida · lesson 14</div></div><span class="pill">Later</span></div>
+    <div class="li" style="opacity:.6"><b style="width:64px">7:30 pm</b><div style="flex:1">Omar Siddiqui<div class="k">Report sent by QC</div></div><span class="ck on"><x-i n="check" w="3"></x-i></span></div>
+  </div>
+  <div class="g card row"><x-i n="wallet"></x-i><div style="flex:1"><div class="h3">PKR 118,000 this month</div><div class="k">118 classes · pays 5 Jan</div></div><x-i n="chev"></x-i></div>
+</div></section>
+
+<!-- D2 · QC lesson report -->
+<section class="m dusk" id="d2"><div class="ph" data-tabs="Today:home,Reports:doc,Team:users,Chat:chat" data-on="1" data-time="8:52">
+  <div class="row"><div class="cb g"><x-i n="back"></x-i></div><div style="flex:1;text-align:center"><div class="h2">Lesson report</div><div class="k">Aisha Khan · Nazra · 8:15 pm</div></div><div class="cb g"><x-i n="dots"></x-i></div></div>
+  <div class="g card" style="padding:6px 18px">
+    <div class="li"><span style="flex:1">Tajweed</span><x-stars v="4"></x-stars></div>
+    <div class="li"><span style="flex:1">Fluency</span><x-stars v="5"></x-stars></div>
+    <div class="li"><span style="flex:1">Makharij</span><x-stars v="4"></x-stars></div>
+    <div class="li"><span style="flex:1">Manners & focus</span><x-stars v="5"></x-stars></div>
+  </div>
+  <div class="g card">
+    <div class="k">Lesson covered</div><div class="h3" style="margin-top:3px">Al-Mulk 6–11 · new</div>
+    <div class="k" style="margin-top:12px">Homework</div>
+    <div class="row" style="margin-top:6px;flex-wrap:wrap"><span class="chip on">Revise 6–11 ×3</span><span class="chip on">Listen ayah 8</span><span class="chip">+ Add</span></div>
+  </div>
+  <div class="g card" style="font-size:14px;line-height:1.5">
+    <div class="k">Note for parent</div>
+    <div style="margin-top:4px">Lovely reading today. Watch the heavy <span class="ar" style="font-size:18px">ر</span> in ayah 8 and hold the madd a little longer.</div>
+  </div>
+  <div class="g card" style="padding:6px 18px">
+    <div class="li"><span class="ck on"><x-i n="check" w="3"></x-i></span><span style="flex:1">Teacher on time</span><span class="k">8:14 pm</span></div>
+    <div class="li"><span class="ck on"><x-i n="check" w="3"></x-i></span><span style="flex:1">Aisha joined</span><span class="k">8:16 pm</span></div>
+  </div>
+  <span class="btn" style="padding:15px"><x-i n="send"></x-i>Send report to parent</span>
+</div></section>
+
+<!-- D3 · Adhkar -->
+<section class="m dusk" id="d3"><div class="ph" data-tabs="Home:home,Quran:book,Adhkar:moon,Me:user" data-on="2" data-time="7:42">
+  <div class="row"><div><div class="h1">Morning adhkar</div><div class="k">After Fajr · 12 of 18 done</div></div><span class="sp"></span><x-ring v=".667" s="50" t="12"></x-ring></div>
+  <div class="row"><span class="chip on">Morning</span><span class="chip">Evening</span><span class="chip">After salah</span><span class="chip">Sleep</span></div>
+  <div class="g card" style="padding:22px 18px;text-align:center">
+    <div class="ar" style="font-size:36px;line-height:1.6">سُبْحَانَ اللَّهِ وَبِحَمْدِهِ</div>
+    <div class="h3" style="margin-top:6px">SubhanAllahi wa bihamdihi</div>
+    <div class="k" style="margin-top:2px">Glory be to Allah, and praise be to Him</div>
+    <div class="k" style="margin-top:10px;font-size:11.5px">Sahih Muslim 2692 · say 100 times</div>
+    <div style="display:grid;place-items:center;margin-top:16px;position:relative">
+      <x-ring v=".37" s="150" t="" w="8"></x-ring>
+      <div class="g" style="position:absolute;width:112px;height:112px;border-radius:50%;display:grid;place-items:center"><div><div style="font-size:40px;font-weight:300;line-height:1">37</div><div class="k">of 100</div></div></div>
+    </div>
+  </div>
+  <div class="g card" style="padding:4px 18px">
+    <div class="li"><span class="ck on"><x-i n="check" w="3"></x-i></span><span style="flex:1">Ayat al-Kursi</span><span class="k">×1</span></div>
+    <div class="li"><span class="ck on"><x-i n="check" w="3"></x-i></span><span style="flex:1">Al-Ikhlas, Al-Falaq, An-Nas</span><span class="k">×3</span></div>
+    <div class="li"><span class="ck"></span><span style="flex:1">Asbahna wa asbahal-mulku lillah</span><span class="k">×1</span></div>
+  </div>
+</div></section>
+
+<!-- D4 · Admin modules -->
+<section class="a dusk" id="d4"><div class="al">
+  <aside class="side g" data-on="Modules"></aside>
+  <main class="mainA">
+    <div class="topA"><div><h1>Modules & access</h1><div class="k">Turn any feature on or off for everyone, a role, or one person</div></div><span class="sp"></span><div class="search g"><x-i n="search"></x-i>Find a person</div></div>
+    <div class="row"><span class="chip on">Everyone</span><span class="chip">Parents</span><span class="chip">Learners</span><span class="chip">Teachers</span><span class="chip">QCs</span><span class="chip">Readers</span></div>
+    <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:14px;flex:1">
+      <div class="g card" style="padding:6px 20px">
+        <div class="li"><x-i n="book"></x-i><div style="flex:1"><b>Read Quran</b><div class="k">Mushaf, translation, bookmarks</div></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="play"></x-i><div style="flex:1"><b>Quran audio</b><div class="k">Reciters, repeat, sleep timer</div></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="moon"></x-i><div style="flex:1"><b>Adhkar</b><div class="k">Morning, evening, after salah</div></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="beads"></x-i><div style="flex:1"><b>Tasbeeh counter</b></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="chat"></x-i><div style="flex:1"><b>Ask a scholar</b><div class="k">Written questions</div></div><span class="pill">Parents, Readers</span><span class="tog"></span></div>
+        <div class="li"><x-i n="video"></x-i><div style="flex:1"><b>Scholar calls</b><div class="k">15-minute video calls</div></div><span class="pill">Parents</span><span class="tog"></span></div>
+        <div class="li"><x-i n="heart"></x-i><div style="flex:1"><b>Donations</b></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="video"></x-i><div style="flex:1"><b>Google Meet</b><div class="k">Default for new classes</div></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="video"></x-i><div style="flex:1"><b>In-app video (LiveKit)</b><div class="k">Admin can pick per class</div></div><span class="pill live">All roles</span><span class="tog"></span></div>
+        <div class="li"><x-i n="rec"></x-i><div style="flex:1"><b>Class recordings</b><div class="k">Needs signed consent</div></div><span class="pill bad">Off</span><span class="tog off"></span></div>
+      </div>
+      <div class="g card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="row"><div class="ava" style="width:46px;height:46px">YK</div><div style="flex:1"><div class="h2">Yusuf Khan</div><div class="k">Learner · Khan family · age 12</div></div></div>
+        <div class="k" style="margin-top:4px">What Yusuf sees, and why</div>
+        <div class="g" style="padding:4px 14px;border-radius:18px">
+          <div class="li"><span style="flex:1">Chat with teacher</span><span class="pill warn">Person</span><span class="tog off"></span></div>
+          <div class="li"><span style="flex:1">Read Quran</span><span class="pill">Everyone</span><span class="tog"></span></div>
+          <div class="li"><span style="flex:1">Tasbeeh counter</span><span class="pill">Everyone</span><span class="tog"></span></div>
+          <div class="li"><span style="flex:1">Ask a scholar</span><span class="pill">Role · Learners</span><span class="tog off"></span></div>
+          <div class="li"><span style="flex:1">Donations</span><span class="pill">Role · Learners</span><span class="tog off"></span></div>
+          <div class="li"><span style="flex:1">Homework</span><span class="pill">Always on</span><x-i n="lock"></x-i></div>
+        </div>
+        <div class="k" style="line-height:1.5">A setting for one person beats the role setting, and the role setting beats everyone.</div>
+        <div class="sp"></div>
+        <div class="row"><span class="btn" style="flex:1">Save for Yusuf</span><span class="btn gl">Reset to role</span></div>
+      </div>
+    </div>
+  </main>
+</div></section>
+
+<!-- D5 · Admin donations -->
+<section class="a dusk" id="d5"><div class="al">
+  <aside class="side g" data-on="Donations"></aside>
+  <main class="mainA">
+    <div class="topA"><div><h1>Donations</h1><div class="k">December 2026</div></div><span class="sp"></span><span class="chip">Export</span><span class="btn"><x-i n="plus"></x-i>New appeal</span></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+      <div class="g card"><div class="k">Given this month</div><div class="big">£2,860</div><div class="up">+£640 on November</div></div>
+      <div class="g card"><div class="k">Donors</div><div class="big">64</div><div class="k">18 give monthly</div></div>
+      <div class="g card"><div class="k">Average gift</div><div class="big">£44</div><div class="k">most common £25</div></div>
+      <div class="g card" style="border-color:rgba(251,146,60,.5)"><div class="k">Gift Aid</div><div class="big">£412</div><div class="k">needs a charity number to claim</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:14px">
+      <div class="g card">
+        <div class="row"><span class="h3">Sponsor a learner</span><span class="sp"></span><span class="pill live">Open</span></div>
+        <div class="k" style="margin-top:4px">Free classes for children who can't pay</div>
+        <div class="row" style="margin-top:16px;align-items:baseline"><span class="big">£3,400</span><span class="k">of £5,000</span></div>
+        <div class="bar" style="margin-top:8px;height:10px"><i style="width:68%"></i></div><div class="k" style="margin-top:6px">6 learners sponsored</div>
+      </div>
+      <div class="g card">
+        <div class="row"><span class="h3">Ramadan Quran nights</span><span class="sp"></span><span class="pill live">Open</span></div>
+        <div class="k" style="margin-top:4px">Extra evening classes in Ramadan</div>
+        <div class="row" style="margin-top:16px;align-items:baseline"><span class="big">£1,260</span><span class="k">of £3,000</span></div>
+        <div class="bar" style="margin-top:8px;height:10px"><i style="width:42%"></i></div><div class="k" style="margin-top:6px">starts 18 Feb</div>
+      </div>
+      <div class="g card">
+        <div class="row"><span class="h3">Given per week</span><span class="sp"></span><span class="k">£</span></div>
+        <x-bars v="38,52,46,70,58,64,88,74" on="6" h="110"></x-bars>
+      </div>
+    </div>
+    <div class="g card" style="flex:1">
+      <div class="row"><span class="h3">Recent gifts</span><span class="sp"></span><span class="chip on">All</span><span class="chip">Monthly</span><span class="chip">One-off</span></div>
+      <table style="margin-top:4px">
+        <tr><th>Date</th><th>Donor</th><th>Appeal</th><th>Type</th><th>Gift Aid</th><th>Amount</th></tr>
+        <tr><td>22 Dec</td><td><span class="av">AK</span>Ahmed Khan</td><td>Sponsor a learner</td><td>Monthly</td><td><span class="pill live">Yes</span></td><td><b>£25.00</b></td></tr>
+        <tr><td>21 Dec</td><td><span class="av">?</span>Anonymous</td><td>Sponsor a learner</td><td>One-off</td><td><span class="pill">No</span></td><td><b>£100.00</b></td></tr>
+        <tr><td>21 Dec</td><td><span class="av">SA</span>Sara Ali</td><td>Ramadan Quran nights</td><td>One-off</td><td><span class="pill">US donor</span></td><td><b>$50.00</b></td></tr>
+        <tr><td>20 Dec</td><td><span class="av">FR</span>Fatima Rahman</td><td>Sponsor a learner</td><td>Monthly</td><td><span class="pill live">Yes</span></td><td><b>£10.00</b></td></tr>
+        <tr><td>19 Dec</td><td><span class="av">OS</span>Omar Siddiqui</td><td>Ramadan Quran nights</td><td>One-off</td><td><span class="pill">CA donor</span></td><td><b>C$75.00</b></td></tr>
+        <tr><td>18 Dec</td><td><span class="av">ZB</span>Zainab Byrne</td><td>Sponsor a learner</td><td>One-off</td><td><span class="pill">IE donor</span></td><td><b>€40.00</b></td></tr>
+      </table>
+    </div>
+  </main>
+</div></section>
+
+<script>
+const P = {
+  home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', book:'<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', play:'<path d="M7 4v16l13-8z" fill="currentColor"/>', pause:'<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>',
+  prev:'<path d="M19 5 9 12l10 7zM5 5v14" fill="currentColor"/>', next:'<path d="m5 5 10 7-10 7zM19 5v14" fill="currentColor"/>',
+  check:'<path d="m5 12 5 5 9-10"/>', moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/>',
+  cal:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', chart:'<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/>', users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  heart:'<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>', search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', star:'<path d="M12 3l2.8 6 6.2.5-4.8 4.1 1.6 6.4L12 16.6 6.2 20l1.6-6.4L3 9.5 9.2 9z" fill="currentColor" stroke="none"/>',
+  refresh:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>', chev:'<path d="m9 6 6 6-6 6"/>', back:'<path d="m15 6-6 6 6 6"/>',
+  send:'<path d="M4 12 20 4l-6 16-3-7z"/>', beads:'<circle cx="12" cy="4.5" r="2"/><circle cx="17.5" cy="8" r="2"/><circle cx="17.5" cy="14.5" r="2"/><circle cx="12" cy="18.5" r="2"/><circle cx="6.5" cy="14.5" r="2"/><circle cx="6.5" cy="8" r="2"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>', bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>', pin:'<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', rec:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
+  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>', dots:'<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+  out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
+};
+const svg = (n, w) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 1.8}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+
+// blob layouts (left, top, size, colour var) — different per screen
+const BL = [
+  [[-80,-60,300,'b1'],[230,180,280,'b2'],[-60,520,300,'b3'],[240,640,240,'b4']],
+  [[200,-80,320,'b2'],[-90,240,300,'b1'],[220,520,280,'b3'],[-40,700,220,'b4']],
+  [[-60,80,280,'b3'],[220,-40,260,'b1'],[160,420,320,'b2'],[-80,660,260,'b4']],
+];
+const BA = [[-120,-120,520,'b1'],[700,-160,560,'b2'],[300,480,520,'b3'],[960,460,480,'b4']];
+let n = 0;
+const wall = (spec, scale=1) => '<div class="wall">' + spec.map(([l,t,s,c]) => `<b style="left:${l*scale}px;top:${t*scale}px;width:${s*scale}px;height:${s*scale}px;background:var(--${c})"></b>`).join('') + '</div>';
+
+document.querySelectorAll('section').forEach(sec => {
+  if (sec.classList.contains('m')) {
+    const lay = BL[n++ % 3];
+    sec.insertAdjacentHTML('afterbegin', wall(lay.map(([l,t,s,c]) => [l*1.2, t*1.1, s*1.3, c])));
+    const ph = sec.querySelector('.ph');
+    const inner = ph.innerHTML;
+    const tabs = ph.dataset.tabs.split(',').map((t, i) => { const [label, ic] = t.split(':'); return `<div class="ti${i == ph.dataset.on ? ' on' : ''}">${svg(ic, 2)}${label}</div>`; }).join('');
+    ph.innerHTML = wall(lay) + `<div class="isl"></div><div class="sb"><span>${ph.dataset.time || '3:20'}</span><span class="row" style="gap:6px"><svg viewBox="0 0 18 12"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></g></svg><svg viewBox="0 0 16 12"><path d="M8 11.5 1 4a10 10 0 0 1 14 0z" fill="currentColor"/></svg><svg viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2.5" y="2.5" width="16" height="8" rx="2" fill="currentColor"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg></span></div><div class="scr">${inner}</div><nav class="tab g">${tabs}</nav>`;
+  } else {
+    sec.insertAdjacentHTML('afterbegin', wall(BA));
+    const side = sec.querySelector('.side');
+    const items = [['Dashboard','home'],['Classes','video'],['Families','users'],['Payroll','wallet'],['Donations','heart'],['Scholars','chat'],['Modules','shield'],['Settings','gear']];
+    side.innerHTML = `<div class="brand"><span class="logo">ر</span>Rattil</div>` +
+      items.map(([t, ic]) => `<div class="nv${t === side.dataset.on ? ' on' : ''}">${svg(ic)}${t}</div>`).join('') +
+      `<div class="who"><div class="ava" style="width:34px;height:34px;font-size:12px">AD</div><div style="flex:1">Admin<div class="k" style="font-weight:400;font-size:11px">Rattil Academy</div></div>${svg('out')}</div>`;
+  }
+});
+
+document.querySelectorAll('x-i').forEach(e => { const t = document.createElement('template'); t.innerHTML = svg(e.getAttribute('n'), e.getAttribute('w')); const s = t.content.firstChild; if (e.getAttribute('style')) s.setAttribute('style', e.getAttribute('style')); e.replaceWith(s); });
+
+document.querySelectorAll('x-ring').forEach(e => {
+  const s = +e.getAttribute('s'), v = +e.getAttribute('v'), w = +(e.getAttribute('w') || Math.max(5, s / 11)), r = (s - w) / 2, c = 2 * Math.PI * r;
+  const txt = e.getAttribute('t') || '', lab = e.getAttribute('l') || '';
+  e.outerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="flex:none"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${w}"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(--acc)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c*v} ${c}" transform="rotate(-90 ${s/2} ${s/2})"/>` +
+    (txt ? `<text x="50%" y="${lab ? '47%' : '54%'}" text-anchor="middle" dominant-baseline="middle" font-size="${Math.max(12, s/4.6)}" font-weight="700" fill="var(--ink)">${txt}</text>` : '') +
+    (lab ? `<text x="50%" y="70%" text-anchor="middle" font-size="10.5" fill="var(--ink2)">${lab}</text>` : '') + '</svg>';
+});
+
+document.querySelectorAll('x-bars').forEach(e => {
+  const v = e.getAttribute('v').split(',').map(Number), on = +e.getAttribute('on'), h = +(e.getAttribute('h') || 46), mx = Math.max(...v);
+  e.outerHTML = `<div style="display:flex;align-items:flex-end;gap:6px;height:${h}px;margin-top:10px">` + v.map((x, i) =>
+    `<div style="flex:1;height:${x / mx * 100}%;border-radius:6px;background:${i === on ? 'var(--acc)' : 'var(--track)'};${i === on ? 'box-shadow:0 0 14px var(--soft)' : ''}"></div>`).join('') + '</div>';
+});
+
+document.querySelectorAll('x-donut').forEach(e => {
+  const v = e.getAttribute('v').split(',').map(Number), s = +e.getAttribute('s'), w = 18, r = (s - w) / 2, c = 2 * Math.PI * r, cols = ['var(--acc)','var(--b2)','var(--b1)','var(--b4)'];
+  let off = 0; const segs = v.map((x, i) => { const len = c * x / 100 - 3; const seg = `<circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="${cols[i]}" stroke-width="${w}" stroke-dasharray="${len} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 ${s/2} ${s/2})"/>`; off += c * x / 100; return seg; }).join('');
+  e.outerHTML = `<svg width="${s}" height="${s}" style="flex:none">${segs}<text x="50%" y="47%" text-anchor="middle" dominant-baseline="middle" font-size="26" font-weight="700" fill="var(--ink)">${e.getAttribute('c')}</text><text x="50%" y="64%" text-anchor="middle" font-size="11" fill="var(--ink2)">${e.getAttribute('l')}</text></svg>`;
+});
+
+document.querySelectorAll('x-stars').forEach(e => { const v = +e.getAttribute('v'); e.outerHTML = '<span class="stars">' + [1,2,3,4,5].map(i => svg('star').replace('class="i"', `class="i${i > v ? ' off' : ''}"`)).join('') + '</span>'; });
+</script>
+</body>
+</html>
