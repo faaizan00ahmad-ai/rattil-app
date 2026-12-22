@@ -1,19 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
 import '../../core/session.dart';
+import '../../core/theme.dart';
 import '../../data/catalog.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import '../parent/onboarding/learner_draft.dart';
 import '../parent/onboarding/onboarding_controller.dart';
 
-/// "Learn with a teacher": courses and prices, then Enroll. Enrolling turns
-/// the reading account into a parent account (same login, so bookmarks and
-/// the reading place stay) and opens the normal onboarding. An adult
-/// enrolling themselves is a parent account with one adult learner: them.
+/// "Learn with a teacher": courses and prices, then Enroll. Enrolling opens
+/// the normal parent onboarding; the reading account becomes a parent
+/// account (same login, so bookmarks and the reading place stay) only when
+/// the onboarding is sent (B-118). Until then "Back to reading" brings the
+/// reading tabs back. An adult enrolling themselves is a parent account with
+/// one adult learner: them.
 class LearnWithTeacherTab extends ConsumerWidget {
   const LearnWithTeacherTab({super.key});
 
@@ -56,7 +58,8 @@ class LearnWithTeacherTab extends ConsumerWidget {
           label: const Text('Enroll myself (adult)'),
         ),
         const SizedBox(height: 8),
-        const Text('Your account becomes a parent account. Your bookmarks and reading place stay.'),
+        const Text('Your account becomes a parent account when you send your family details. '
+            'Your bookmarks and reading place stay.'),
       ]),
     );
   }
@@ -67,8 +70,8 @@ class LearnWithTeacherTab extends ConsumerWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(adult ? 'Enroll yourself' : 'Enroll your children'),
-        content: const Text('Your reading account becomes a parent account, then you add the family details and learners. '
-            'Your bookmarks and reading place stay.'),
+        content: const Text('Next you add the family details and learners. Your account becomes a parent account only when '
+            'you send them. Until then you can go back to reading at any time. Your bookmarks and reading place stay.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue')),
@@ -82,13 +85,52 @@ class LearnWithTeacherTab extends ConsumerWidget {
       if (adult && ref.read(onboardingProvider).learners.isEmpty) {
         onboarding.addLearner(LearnerDraft(fullName: name, category: LearnerCategory.adult, level: 'Reads slowly'));
       }
-      await ref.read(sessionProvider.notifier).becomeParent();
-    } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      ref.read(sessionProvider.notifier).startEnrolment();
     } on StateError catch (e) {
       showMessage(messenger, e.message);
-    } catch (_) {
-      showMessage(messenger, 'Could not continue. Check your connection and try again.');
     }
+  }
+}
+
+/// The onboarding pages for a reader who is enrolling (B-118): a strip on
+/// top says they are still a reader and offers "Back to reading".
+class EnrolFrame extends ConsumerWidget {
+  const EnrolFrame({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    return Column(children: [
+      Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Glass(
+              radius: 18,
+              padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+              child: Row(children: [
+                const Icon(Icons.menu_book_outlined, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('You keep your reading account until you send this.',
+                      style: text.bodySmall?.copyWith(color: RattilColors.ink)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    ref.read(sessionProvider.notifier).stopEnrolment();
+                    ref.invalidate(onboardingProvider);
+                  },
+                  child: const Text('Back to reading'),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+    ]);
   }
 }

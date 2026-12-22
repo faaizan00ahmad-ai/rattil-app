@@ -106,11 +106,11 @@ class SessionController extends Notifier<AppUser?> {
   @override
   AppUser? build() {
     listenSelf((_, next) {
-      DemoWorld.useId(next?.demo == true ? next!.id : null);
+      DemoWorld.useId(next?.demo == true ? next!.id : null, role: next?.role);
       unawaited(_saveUser(next));
     });
     final initial = ref.read(initialUserProvider);
-    DemoWorld.useId(initial?.demo == true ? initial!.id : null);
+    DemoWorld.useId(initial?.demo == true ? initial!.id : null, role: initial?.role);
     return initial;
   }
 
@@ -216,18 +216,29 @@ class SessionController extends Notifier<AppUser?> {
     state = AppUser(id: 'demo-reader', name: fullName, role: AppRole.reader, demo: true);
   }
 
-  /// "Learn with a teacher": the reading account becomes a parent account
-  /// (same login, so bookmarks and the reading place stay), then onboarding.
-  Future<void> becomeParent() async {
+  /// "Learn with a teacher" (B-118): opens the parent onboarding while the
+  /// account stays a reading account, so the reading tabs, bookmarks and
+  /// notes stay if the person stops. The role becomes parent only when the
+  /// onboarding is sent ([completeOnboarding]; on the server,
+  /// submit_onboarding does both in one transaction).
+  void startEnrolment() {
     final user = state;
     if (user == null || user.role != AppRole.reader) throw StateError('Only a reading account can do this.');
-    if (!user.demo) await Supabase.instance.client.rpc('become_parent');
-    state = user.copyWith(role: AppRole.parent, needsOnboarding: true);
+    state = user.copyWith(needsOnboarding: true);
   }
 
+  /// "Back to reading": the reader stops enrolling and keeps their tabs.
+  void stopEnrolment() {
+    final user = state;
+    if (user != null && user.role == AppRole.reader) state = user.copyWith(needsOnboarding: false);
+  }
+
+  /// Onboarding was sent: a reader who enrolled is now a parent.
   void completeOnboarding() {
     final user = state;
-    if (user != null) state = user.copyWith(needsOnboarding: false);
+    if (user != null) {
+      state = user.copyWith(needsOnboarding: false, role: user.role == AppRole.reader ? AppRole.parent : null);
+    }
   }
 
   /// Demo mode: no backend configured, sign in as any role with sample data.

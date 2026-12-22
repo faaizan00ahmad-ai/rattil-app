@@ -13,6 +13,7 @@ import '../features/coordinator/coordinator_home_screen.dart';
 import '../features/learner/learner_home_screen.dart';
 import '../features/parent/parent_home_screen.dart';
 import '../features/qc/qc_home_screen.dart';
+import '../features/reader/enroll_screen.dart';
 import '../features/reader/reader_home_screen.dart';
 import '../features/reader/reader_signup_screen.dart';
 import '../features/scholars/scholar_home_screen.dart';
@@ -56,7 +57,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: resetPasswordPath, builder: (_, _) => const SetNewPasswordScreen()),
       GoRoute(path: '/signup/reader', builder: (_, _) => const ReaderSignUpScreen()),
-      GoRoute(path: onboardingPath, builder: (_, _) => const OnboardingScreen()),
+      // A reader who is enrolling keeps "Back to reading" on top (B-118).
+      GoRoute(
+        path: onboardingPath,
+        builder: (_, _) => ref.read(sessionProvider)?.role == AppRole.reader
+            ? const EnrolFrame(child: OnboardingScreen())
+            : const OnboardingScreen(),
+      ),
       GoRoute(path: AppRole.parent.homePath, builder: (_, _) => const ParentHomeScreen()),
       // A parent's view of one child's learner app (the child is chosen first).
       GoRoute(path: '${AppRole.parent.homePath}/learner', builder: (_, _) => const LearnerHomeScreen(fromParent: true)),

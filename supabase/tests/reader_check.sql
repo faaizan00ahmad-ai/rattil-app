@@ -181,11 +181,14 @@ begin
   end;
   v := public.export_my_data();
   assert coalesce(v -> 'family', 'null'::jsonb) = 'null'::jsonb, 'no family in the reader''s own data';
+  -- B-118: a reader may send the onboarding (it makes them a parent), but
+  -- a refused one changes nothing: still a reader.
   begin
     perform public.submit_onboarding('GB', 'Europe/London', '', '[{"full_name":"X","category":"child","class_minutes":30}]');
-    raise exception 'FAIL: a reader ran onboarding without becoming a parent';
-  exception when insufficient_privilege then null;
+    raise exception 'FAIL: a reader ran an incomplete onboarding';
+  exception when invalid_parameter_value then null;
   end;
+  assert (select role from public.profiles where id = auth.uid()) = 'reader', 'a refused onboarding leaves a reader';
 end $$;
 
 -- ---------------------------------------------------------------- Learn with a teacher

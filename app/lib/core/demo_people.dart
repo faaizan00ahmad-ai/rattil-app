@@ -112,8 +112,11 @@ class DemoWorld {
   static String get teacherName => isBilal ? 'Ustadh Bilal' : 'Ustadha Amina';
   static String get qcName => isBilal ? 'Usman' : 'Sana';
 
-  static void useId(String? userId) {
-    if (userId == demoNewParentId) {
+  /// [role] is the signed-in role, when known: a demo reader who enrolled
+  /// (B-118) is a parent of a new family, not of the Khan family.
+  static void useId(String? userId, {AppRole? role}) {
+    final enrolledReader = role == AppRole.parent && userId != null && demoPersonById(userId)?.role == AppRole.reader;
+    if (userId == demoNewParentId || enrolledReader) {
       DemoWorld.userId = userId;
       team = 'none';
       family = 'new';
