@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rattil · Style A · Clear glass over photo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif; background: #ddd; color: #1d1d1f; }
+  .screen { position: relative; width: 800px; height: 600px; overflow: hidden; margin: 0 0 20px; }
+
+  /* ---------- the "photo": a bright room with windows, blurred ---------- */
+  .room { position: absolute; inset: -30px; filter: blur(7px) saturate(105%);
+          background:
+            linear-gradient(180deg, #f6f4f0 0%, #ece8e1 38%, #d9d2c7 62%, #cfc6b8 100%); }
+  .room .ceiling { position: absolute; left: 0; right: 0; top: 0; height: 150px;
+          background: linear-gradient(170deg, #ffffff 0%, #efebe4 70%, transparent 100%); }
+  .room .beam { position: absolute; top: 40px; height: 14px; width: 520px; background: #e4ded4; transform: rotate(-12deg); left: 80px; opacity: .8; }
+  .room .win { position: absolute; background: linear-gradient(180deg, #cfe3f2, #e9f2f8 60%, #b9d1a8 100%); border: 6px solid #3b3b3b; }
+  .room .w1 { right: 40px; top: 70px; width: 230px; height: 300px; }
+  .room .w2 { right: 290px; top: 110px; width: 120px; height: 260px; opacity: .9; }
+  .room .tree { position: absolute; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #7fae6a, #3f6b3a); }
+  .room .t1 { right: 90px; top: 210px; width: 140px; height: 140px; }
+  .room .t2 { right: 300px; top: 240px; width: 90px; height: 90px; }
+  .room .counter { position: absolute; left: 30px; top: 330px; width: 360px; height: 140px; background: linear-gradient(180deg, #f3efe9, #d8d0c4); border-radius: 6px; }
+  .room .sofa { position: absolute; right: 60px; top: 380px; width: 220px; height: 70px; background: #e7e1d7; border-radius: 18px; }
+  .room .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(180deg, #c9bfb0, #b7ab99); }
+  .room .lamp { position: absolute; left: 230px; top: 0; width: 2px; height: 170px; background: #666; }
+  .room .lamp::after { content: ""; position: absolute; left: -34px; top: 170px; width: 70px; height: 34px; border-radius: 35px 35px 6px 6px; background: linear-gradient(180deg, #e9c98f, #b88a4c); }
+
+  .bigword { position: absolute; left: 0; right: 0; top: 215px; text-align: center; font-size: 150px; font-weight: 800;
+             letter-spacing: 6px; color: rgba(255,255,255,.55); }
+  .brand { position: absolute; left: 28px; top: 26px; width: 30px; height: 30px; }
+  .tag { position: absolute; bottom: 26px; padding: 8px 16px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .5px;
+         color: #fff; border: 1px solid rgba(255,255,255,.75); background: rgba(255,255,255,.12); backdrop-filter: blur(8px); }
+  .tag.l { left: 28px; } .tag.r { right: 28px; }
+
+  /* ---------- glass ---------- */
+  .glass { background: linear-gradient(140deg, rgba(255,255,255,.55), rgba(255,255,255,.22));
+           backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+           border: 1px solid rgba(255,255,255,.75);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 10px 30px rgba(60,50,40,.16); }
+  .widget { position: absolute; border-radius: 20px; padding: 14px 16px; font-size: 12px; }
+  .widget .t { font-size: 11.5px; color: #3a3a3c; font-weight: 600; }
+  .widget .s { font-size: 11px; color: #6e6e73; }
+
+  .bars { display: flex; gap: 9px; align-items: flex-end; height: 62px; margin-top: 12px; }
+  .bars div { width: 13px; border-radius: 7px; background: rgba(120,120,128,.28); }
+  .bars div.on { background: #1d1d1f; }
+  .months { display: flex; gap: 9px; font-size: 9px; color: #6e6e73; margin-top: 5px; }
+  .months span { width: 13px; text-align: center; }
+  .bubble { position: absolute; padding: 3px 7px; border-radius: 8px; background: #1d1d1f; color: #fff; font-size: 9.5px; font-weight: 600; }
+
+  .toggle { width: 42px; height: 24px; border-radius: 12px; background: #1d1d1f; position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .toggle.inv { background: #fff; }
+  .toggle.inv::after { background: #1d1d1f; }
+  .toggle.off { background: rgba(120,120,128,.25); }
+  .toggle.off::after { left: 3px; right: auto; }
+  .tl { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #3a3a3c; }
+
+  .round { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+           border: 1px solid rgba(255,255,255,.85); background: rgba(255,255,255,.35); }
+  .round svg { width: 17px; height: 17px; }
+
+  /* ---------- phone + hand ---------- */
+  .hand { position: absolute; left: 270px; top: 230px; width: 280px; height: 420px; border-radius: 120px 120px 40px 40px;
+          background: radial-gradient(120% 80% at 50% 20%, #d9a88a, #b9805f 70%); filter: blur(.4px); }
+  .thumb { position: absolute; left: 228px; top: 270px; width: 70px; height: 150px; border-radius: 35px;
+           background: linear-gradient(180deg, #e0b295, #c48d6c); transform: rotate(-28deg); z-index: 3; }
+  .finger { position: absolute; width: 56px; height: 44px; border-radius: 22px; background: linear-gradient(90deg, #c88f6e, #ddb092); z-index: 3; right: 232px; }
+  .phone { position: absolute; left: 262px; top: 30px; width: 276px; height: 560px; border-radius: 44px; z-index: 2;
+           background: transparent; border: 7px solid #1c1c1e; box-shadow: 0 30px 60px rgba(40,30,20,.35), inset 0 0 0 1px #3a3a3c; }
+  .screen-in { position: relative; width: 100%; height: 100%; border-radius: 37px; overflow: hidden;
+               background: rgba(255,255,255,.05); backdrop-filter: blur(16px) saturate(120%); -webkit-backdrop-filter: blur(16px) saturate(120%); }
+  .screen-in::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.12)); }
+  .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 88px; height: 26px; border-radius: 14px; background: #000; z-index: 5; }
+  .pad { position: relative; padding: 44px 12px 0; display: flex; flex-direction: column; gap: 9px; z-index: 1; }
+
+  .top { display: flex; align-items: center; gap: 8px; }
+  .ava { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #2f6b4a, #8ac0a0); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .hi { font-size: 10px; color: #3a3a3c; line-height: 1.25; flex: 1; }
+  .hi b { display: block; font-size: 12px; color: #1d1d1f; }
+  .chips { display: flex; gap: 5px; }
+  .chip { padding: 6px 11px; border-radius: 999px; font-size: 10px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.3); white-space: nowrap; }
+  .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+  .card { border-radius: 20px; padding: 11px 12px; position: relative; overflow: hidden; }
+  .card h4 { font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .dial { position: relative; width: 150px; height: 150px; margin: 6px auto 0; }
+  .dial svg { position: absolute; inset: 0; }
+  .dial .mid { position: absolute; inset: 34px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+               background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 8px 20px rgba(0,0,0,.08); }
+  .dial .mid b { font-size: 26px; font-weight: 500; display: block; line-height: 1; }
+  .dial .mid span { font-size: 8.5px; color: #6e6e73; }
+  .dial .ends { position: absolute; bottom: -2px; left: 8px; right: 8px; display: flex; justify-content: space-between; font-size: 8.5px; color: #6e6e73; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini { border-radius: 18px; padding: 10px; height: 118px; position: relative; overflow: hidden; }
+  .mini h5 { font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+  .mini .foot { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; font-size: 9.5px; }
+  .mini .big { font-size: 26px; font-weight: 300; margin-top: 8px; }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 9px; z-index: 2; }
+  .tabs .round.on { background: #1d1d1f; border-color: #1d1d1f; }
+  .tabs .round.on svg { stroke: #fff; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 14px; font-size: 11px; }
+  .li b { font-weight: 600; width: 54px; }
+  .li span { flex: 1; color: #3a3a3c; }
+  .li.now { background: #1d1d1f; color: #fff; }
+  .li.now span { color: #e5e5ea; }
+  .ar { font-family: "Amiri Quran", "Amiri", "Noto Naskh Arabic", serif; }
+</style>
+</head>
+<body>
+
+<!-- ======================= A1 · Learner Home ======================= -->
+<section class="screen" id="a1">
+  <div class="room"><div class="ceiling"></div><div class="beam"></div><div class="win w1"></div><div class="win w2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="counter"></div><div class="sofa"></div><div class="floor"></div><div class="lamp"></div></div>
+  <div class="bigword">RATTIL</div>
+  <div class="brand" style="font:800 34px/30px serif;color:#fff;letter-spacing:1px">ر</div>
+
+  <div class="widget glass" style="left:64px;top:84px;width:178px">
+    <div class="t">Classes attended</div>
+    <div class="bars"><div style="height:34px"></div><div style="height:44px"></div><div style="height:38px"></div><div class="on" style="height:58px"></div><div style="height:30px"></div><div style="height:40px"></div></div>
+    <div class="bubble" style="left:78px;top:42px">12 of 16</div>
+    <div class="months"><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div>
+  </div>
+
+  <div class="widget glass" style="right:66px;top:120px;width:166px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><path d="M12 3a7 7 0 1 0 7 9 5.5 5.5 0 1 1-7-9Z"/></svg></div>
+      <div class="tl">On <div class="toggle"></div></div>
+    </div>
+    <div class="t" style="margin-top:12px">Prayer reminders</div>
+    <div class="s">Maghrib 3:54 pm · London</div>
+  </div>
+
+  <div class="widget glass" style="left:30px;top:372px;width:150px">
+    <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
+    <div class="t" style="margin-top:10px">Homework</div>
+    <div class="s">1 of 3 done</div>
+    <div style="display:flex;gap:6px;margin-top:10px"><div class="round" style="width:26px;height:26px;background:#1d1d1f"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></div><div class="round" style="width:26px;height:26px"></div><div class="round" style="width:26px;height:26px"></div></div>
+  </div>
+
+  <div class="widget glass" style="right:30px;top:378px;width:166px;display:flex;align-items:center;gap:10px">
+    <div><div style="font-size:30px;font-weight:300;line-height:1">2<span style="font-size:13px"> Rajab</span></div><div class="s">1448 AH · Tuesday</div></div>
+    <svg width="46" height="46" viewBox="0 0 46 46"><circle cx="24" cy="22" r="15" fill="#f1e3c2"/><circle cx="31" cy="17" r="14" fill="rgba(255,255,255,.85)"/></svg>
+  </div>
+
+  <div class="phone"><div class="screen-in"><div class="island"></div>
+    <div class="pad">
+      <div class="top"><div class="ava">A</div><div class="hi">Salaam<b>Aisha</b></div>
+        <div class="round" style="width:30px;height:30px"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4"/></svg></div>
+        <div class="round" style="width:30px;height:30px"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg></div></div>
+      <div class="chips"><span class="chip on">Today</span><span class="chip">Homework</span><span class="chip">Progress</span></div>
+      <div class="card glass">
+        <h4>Next class <span class="tl">Live <div class="toggle"></div></span></h4>
+        <div class="dial">
+          <svg viewBox="0 0 150 150"><g stroke="#8e8e93" stroke-width="1.2">
+            <line x1="75" y1="8" x2="75" y2="16"/><line x1="122" y1="28" x2="117" y2="34"/><line x1="142" y1="75" x2="134" y2="75"/><line x1="122" y1="122" x2="117" y2="116"/><line x1="28" y1="122" x2="33" y2="116"/><line x1="8" y1="75" x2="16" y2="75"/><line x1="28" y1="28" x2="33" y2="34"/></g>
+            <circle cx="75" cy="75" r="52" fill="none" stroke="rgba(120,120,128,.2)" stroke-width="3"/>
+            <circle cx="75" cy="75" r="52" fill="none" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round" stroke-dasharray="55 400" transform="rotate(-90 75 75)"/>
+            <circle cx="117" cy="44" r="5" fill="#1d1d1f"/></svg>
+          <div class="mid"><div><span>Join in</span><b>05</b><span>minutes</span></div></div>
+          <div class="ends"><span>3:15</span><span>3:45</span></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="mini glass"><h5>Nazra<br>Al-Mulk</h5>
+          <svg style="position:absolute;right:6px;top:36px" width="62" height="52" viewBox="0 0 62 52"><rect x="4" y="6" width="54" height="36" rx="6" fill="#2c2c2e"/><rect x="8" y="10" width="46" height="28" rx="3" fill="#5b7f69"/><circle cx="31" cy="22" r="7" fill="#e7c9ad"/><rect x="22" y="44" width="18" height="4" rx="2" fill="#2c2c2e"/></svg>
+          <div class="foot">Join <div class="toggle"></div></div></div>
+        <div class="mini glass"><h5>Teacher</h5><div class="s" style="font-size:10px;color:#3a3a3c">Ustadha Amina<br>QC: Sana</div>
+          <div class="foot"><div class="toggle off"></div> Chat</div></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="round on"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+    </div>
+  </div></div>
+  <div class="tag l">LEARNER APP</div><div class="tag r">RATTIL · QURAN ACADEMY</div>
+</section>
+
+<!-- ======================= A2 · Prayer times ======================= -->
+<section class="screen" id="a2">
+  <div class="room"><div class="ceiling"></div><div class="beam"></div><div class="win w1"></div><div class="win w2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="counter"></div><div class="sofa"></div><div class="floor"></div><div class="lamp"></div></div>
+  <div class="bigword">SALAH</div>
+  <div class="brand" style="font:800 34px/30px serif;color:#fff;letter-spacing:1px">ر</div>
+
+  <div class="widget glass" style="left:56px;top:90px;width:180px;text-align:center">
+    <div class="t" style="text-align:left">Qibla</div>
+    <svg width="110" height="110" viewBox="0 0 110 110" style="margin-top:6px">
+      <circle cx="55" cy="55" r="48" fill="rgba(255,255,255,.35)" stroke="rgba(255,255,255,.9)"/>
+      <g font-size="9" fill="#6e6e73" text-anchor="middle"><text x="55" y="18">N</text><text x="96" y="58">E</text><text x="55" y="99">S</text><text x="14" y="58">W</text></g>
+      <path d="M55 55 L88 34" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round"/><circle cx="55" cy="55" r="5" fill="#1d1d1f"/>
+      <rect x="84" y="26" width="10" height="10" rx="2" fill="#1d1d1f" transform="rotate(30 89 31)"/></svg>
+    <div class="s">119° from true north</div>
+  </div>
+
+  <div class="widget glass" style="right:60px;top:96px;width:170px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg></div>
+      <div class="tl">Auto <div class="toggle"></div></div></div>
+    <div class="t" style="margin-top:12px">London, UK</div>
+    <div class="s">Karachi method · Hanafi Asr</div>
+  </div>
+
+  <div class="widget glass" style="left:40px;top:380px;width:166px">
+    <div class="t">Night rule</div><div class="s">For short summer nights</div>
+    <div style="display:flex;gap:5px;margin-top:10px"><span class="chip on" style="font-size:9.5px">1/7 night</span><span class="chip" style="font-size:9.5px">Middle</span></div>
+  </div>
+
+  <div class="widget glass" style="right:34px;top:386px;width:200px;display:flex;align-items:center;gap:12px">
+    <div style="font-size:30px;font-weight:300;white-space:nowrap">3:54<span style="font-size:12px"> pm</span></div>
+    <div><div class="t">Maghrib</div><div class="s">Sunset · in 34 min</div></div>
+  </div>
+
+  <div class="phone"><div class="screen-in"><div class="island"></div>
+    <div class="pad">
+      <div class="top"><div class="ava">A</div><div class="hi">Prayer times<b>Tue 22 Dec</b></div>
+        <div class="round" style="width:30px;height:30px"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div></div>
+      <div class="chips"><span class="chip on">Today</span><span class="chip">Week</span><span class="chip">Ramadan</span></div>
+      <div class="card glass">
+        <h4>Next prayer <span class="tl">Alert <div class="toggle"></div></span></h4>
+        <div class="dial" style="width:112px;height:112px;margin-top:2px">
+          <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="56" fill="none" stroke="rgba(120,120,128,.2)" stroke-width="3"/>
+            <circle cx="75" cy="75" r="56" fill="none" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round" stroke-dasharray="290 400" transform="rotate(-90 75 75)"/></svg>
+          <div class="mid" style="inset:22px"><div><span>Maghrib in</span><b style="font-size:19px">34:12</b></div></div>
+        </div>
+      </div>
+      <div class="list">
+        <div class="li glass"><b>Fajr</b><span>6:22 am</span><div class="toggle"></div></div>
+        <div class="li glass"><b>Dhuhr</b><span>11:59 am</span><div class="toggle"></div></div>
+        <div class="li glass"><b>Asr</b><span>1:52 pm</span><div class="toggle off"></div></div>
+        <div class="li now"><b>Maghrib</b><span>3:54 pm · next</span><div class="toggle inv"></div></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></div>
+      <div class="round on"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><path d="M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+    </div>
+  </div></div>
+  <div class="tag l">EXPLORE ISLAM</div><div class="tag r">WORKS OFFLINE</div>
+</section>
+
+<!-- ======================= A3 · Listen to Quran ======================= -->
+<section class="screen" id="a3">
+  <div class="room"><div class="ceiling"></div><div class="beam"></div><div class="win w1"></div><div class="win w2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="counter"></div><div class="sofa"></div><div class="floor"></div><div class="lamp"></div></div>
+  <div class="bigword">QURAN</div>
+  <div class="brand" style="font:800 34px/30px serif;color:#fff;letter-spacing:1px">ر</div>
+
+  <div class="widget glass" style="left:60px;top:92px;width:176px">
+    <div class="t">Continue reading</div>
+    <div style="font-size:20px;font-weight:300;margin-top:6px">Al-Mulk · 11</div>
+    <div style="height:5px;border-radius:3px;background:rgba(120,120,128,.25);margin-top:10px"><div style="width:37%;height:100%;border-radius:3px;background:#1d1d1f"></div></div>
+    <div class="s" style="margin-top:6px">11 of 30 ayahs · page 563</div>
+  </div>
+
+  <div class="widget glass" style="right:62px;top:104px;width:160px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></div>
+      <div class="tl">On <div class="toggle"></div></div></div>
+    <div class="t" style="margin-top:12px">Repeat ayah</div><div class="s">Ayah 11 · 5 times</div>
+  </div>
+
+  <div class="widget glass" style="left:36px;top:380px;width:150px">
+    <div class="t">Tasbeeh</div>
+    <div style="font-size:30px;font-weight:300">33<span style="font-size:12px;color:#6e6e73"> / 33</span></div>
+    <div class="s">SubhanAllah · done</div>
+  </div>
+
+  <div class="widget glass" style="right:34px;top:382px;width:172px">
+    <div class="t">Sleep timer</div>
+    <div style="display:flex;gap:5px;margin-top:9px"><span class="chip" style="font-size:9.5px">15</span><span class="chip on" style="font-size:9.5px">30 min</span><span class="chip" style="font-size:9.5px">End</span></div>
+  </div>
+
+  <div class="phone"><div class="screen-in"><div class="island"></div>
+    <div class="pad">
+      <div class="top"><div class="ava">A</div><div class="hi">Listening<b>Surah Al-Mulk</b></div>
+        <div class="round" style="width:30px;height:30px"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.6"><path d="M6 4h12v17l-6-4-6 4z"/></svg></div></div>
+      <div class="chips"><span class="chip on">Alafasy</span><span class="chip">Husary</span><span class="chip">Abdul Basit</span></div>
+      <div class="card glass" style="text-align:center">
+        <h4>Ayah 11 <span class="tl">Repeat <div class="toggle"></div></span></h4>
+        <div class="dial" style="width:150px;height:150px">
+          <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="56" fill="none" stroke="rgba(120,120,128,.2)" stroke-width="3"/>
+            <circle cx="75" cy="75" r="56" fill="none" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round" stroke-dasharray="130 400" transform="rotate(-90 75 75)"/>
+            <circle cx="131" cy="80" r="5" fill="#1d1d1f"/></svg>
+          <div class="mid"><div><span>played</span><b>2/5</b><span>times</span></div></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="mini glass" style="height:70px;display:grid;place-items:center">
+          <div style="display:flex;gap:10px;align-items:center">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path d="M18 5 8 12l10 7zM6 5v14" stroke="#1d1d1f" stroke-width="2" fill="#1d1d1f"/></svg>
+            <div class="round" style="background:#1d1d1f;border-color:#1d1d1f;width:38px;height:38px"><svg viewBox="0 0 24 24" fill="#fff"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg></div>
+            <svg width="18" height="18" viewBox="0 0 24 24"><path d="m6 5 10 7-10 7zM18 5v14" stroke="#1d1d1f" stroke-width="2" fill="#1d1d1f"/></svg></div></div>
+        <div class="mini glass" style="height:70px"><h5>Range</h5><div class="s" style="font-size:10px">Ayah 11 – 20</div><div class="foot"><div class="toggle off"></div></div></div>
+      </div>
+      <div class="card glass" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;font-size:10.5px"><b>Al-Mulk 67:11</b><span style="color:#6e6e73">0:42 / 1:10</span></div><div style="height:4px;border-radius:2px;background:rgba(120,120,128,.25);margin-top:8px"><div style="width:60%;height:100%;border-radius:2px;background:#1d1d1f"></div></div><div style="font-size:9.5px;color:#6e6e73;margin-top:6px">Next: ayah 12 · Mishary Alafasy</div></div>
+    </div>
+    <div class="tabs">
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+      <div class="round on"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><path d="M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7"/></svg></div>
+      <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+    </div>
+  </div></div>
+  <div class="tag l">READ · LISTEN · MEMORISE</div><div class="tag r">EXPLORE ISLAM FREE</div>
+</section>
+
+</body>
+</html>

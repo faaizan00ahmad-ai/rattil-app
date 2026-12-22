@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rattil · Style B · Dark glass dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif; background: #111; color: #f2f2f2; }
+  :root { --lime: #a3e635; --lime-d: #65a30d; --muted: rgba(255,255,255,.55); --line: rgba(255,255,255,.10); }
+  .screen { position: relative; width: 1200px; height: 860px; overflow: hidden; margin-bottom: 20px; }
+
+  /* dark room behind */
+  .room { position: absolute; inset: -40px; filter: blur(5px);
+          background: linear-gradient(180deg, #2a2a2a 0%, #1b1b1b 55%, #141210 100%); }
+  .room .slats { position: absolute; left: 0; top: 0; width: 520px; height: 640px;
+                 background: repeating-linear-gradient(90deg, #232323 0 26px, #2e2e2e 26px 30px); opacity: .9; }
+  .room .light { position: absolute; left: 430px; top: 0; width: 380px; height: 60px; background: radial-gradient(50% 100% at 50% 0, rgba(255,240,220,.25), transparent); }
+  .room .mirror { position: absolute; right: 70px; top: 220px; width: 150px; height: 320px; border-radius: 75px; border: 6px solid #3a3a3a; background: radial-gradient(circle at 40% 30%, #3b3b3b, #1a1a1a); }
+  .room .rug { position: absolute; left: 260px; right: 200px; bottom: 60px; height: 110px; border-radius: 50%; background: radial-gradient(#5a5650, #2b2926 70%); opacity: .8; }
+  .room .floor { position: absolute; left: 0; right: 0; bottom: 0; height: 200px;
+                 background: repeating-linear-gradient(90deg, #1d1a17 0 90px, #24201c 90px 92px); }
+
+  .glass { background: linear-gradient(145deg, rgba(70,70,70,.55), rgba(30,30,30,.45));
+           backdrop-filter: blur(22px) saturate(130%); -webkit-backdrop-filter: blur(22px) saturate(130%);
+           border: 1px solid rgba(255,255,255,.14); border-radius: 22px;
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 20px 40px rgba(0,0,0,.35); }
+  .inner { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 16px; }
+
+  .app { position: absolute; inset: 70px 60px 60px; display: grid; grid-template-columns: 230px 1fr; gap: 16px; }
+  .side { padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 18px; margin: 2px 6px 18px; }
+  .logo i { width: 30px; height: 30px; border-radius: 9px; background: var(--lime); color: #142200; display: grid; place-items: center; font: 800 18px/1 serif; font-style: normal; }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; font-size: 13px; color: rgba(255,255,255,.8);
+         background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.06); }
+  .nav .ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); }
+  .nav .ic svg { width: 13px; height: 13px; }
+  .nav.on { background: rgba(163,230,53,.12); border-color: rgba(163,230,53,.35); color: #fff; }
+  .nav.on .ic { background: var(--lime); }
+  .nav.on .ic svg { stroke: #142200; }
+  .sec { font-size: 11px; color: var(--muted); margin: 12px 8px 2px; }
+  .person { display: flex; align-items: center; gap: 9px; padding: 6px 8px; font-size: 12px; }
+  .person i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; }
+  .person small { display: block; color: var(--muted); font-size: 10.5px; }
+  .logout { margin-top: auto; }
+
+  .main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .topbar { display: flex; align-items: center; gap: 10px; }
+  .search { width: 250px; padding: 10px 14px; border-radius: 14px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+  .search kbd { font: 600 10px sans-serif; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.1); color: #ddd; }
+  .grow { flex: 1; }
+  .iconbtn { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; }
+  .iconbtn svg { width: 16px; height: 16px; }
+  .me { display: flex; align-items: center; gap: 9px; padding: 5px 12px 5px 5px; border-radius: 14px; font-size: 12px; }
+  .me i { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #3f6b4f, #a3e635); }
+  .me small { display: block; color: var(--muted); font-size: 10px; }
+
+  .grid { display: grid; gap: 14px; }
+  .card { padding: 16px 18px; }
+  .card h3 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .card h3 .sp { flex: 1; }
+  .k { font-size: 11.5px; color: var(--muted); }
+  .num { font-size: 30px; font-weight: 600; letter-spacing: -.5px; margin-top: 6px; }
+  .up { color: var(--lime); font-size: 12px; font-weight: 600; }
+  .pill { font-size: 11px; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--line); color: #ddd; }
+  .pill.on { background: #fff; color: #111; border-color: #fff; }
+  .pill.lime { background: var(--lime); color: #142200; border-color: var(--lime); font-weight: 650; }
+  .legend { display: flex; gap: 14px; font-size: 11.5px; margin-top: 10px; color: #ddd; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 12px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; padding: 0 12px 2px; }
+  td { white-space: nowrap; padding: 10px 12px; background: rgba(255,255,255,.05); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  td:first-child { border-left: 1px solid var(--line); border-radius: 12px 0 0 12px; }
+  td:last-child { border-right: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.08); }
+  .st i { width: 7px; height: 7px; border-radius: 50%; }
+  .act { width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.1); display: inline-grid; place-items: center; margin-left: 4px; }
+  .act svg { width: 12px; height: 12px; }
+</style>
+</head>
+<body>
+
+<!-- shared sidebar builder -->
+<template id="side">
+  <aside class="side glass">
+    <div class="logo"><i>ر</i>Rattil Admin</div>
+    <div class="nav" data-k="dash"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 11 12 4l8 7v9H4z"/></svg></span>Dashboard</div>
+    <div class="nav" data-k="classes"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span>Classes monitor</div>
+    <div class="nav" data-k="pay"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span>Payroll</div>
+    <div class="nav" data-k="fam"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6M21 20a6 6 0 0 0-4-5.6"/></svg></span>Families</div>
+    <div class="nav" data-k="refunds"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></span>Refunds</div>
+    <div class="sec">Teams</div>
+    <div class="person"><i style="background:#2f6b4a">TA</i><div>Team Amina<small>Ustadha Amina · Sana</small></div></div>
+    <div class="person"><i style="background:#3b4a6b">TB</i><div>Team Bilal<small>Ustadh Bilal · Usman</small></div></div>
+    <div class="nav logout"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></span>Sign out</div>
+  </aside>
+</template>
+<template id="top">
+  <div class="topbar">
+    <div class="search glass">Search families, staff, classes <kbd>⌘K</kbd></div>
+    <div class="grow"></div>
+    <div class="iconbtn glass"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4"/></svg></div>
+    <div class="iconbtn glass"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+    <div class="me glass"><i></i><div>Admin<small>admin@rattil.demo</small></div></div>
+  </div>
+</template>
+
+<!-- ======================= B1 · Dashboard ======================= -->
+<section class="screen" id="b1">
+  <div class="room"><div class="slats"></div><div class="light"></div><div class="mirror"></div><div class="rug"></div><div class="floor"></div></div>
+  <div class="app" data-on="dash">
+    <div data-side></div>
+    <main class="main">
+      <div data-top></div>
+      <div class="grid" style="grid-template-columns: 1.05fr 1.25fr 1.1fr;">
+        <div class="grid" style="grid-template-rows:auto auto">
+          <div class="card glass"><div class="k" style="display:flex;justify-content:space-between">Revenue · December <span class="pill" style="padding:3px 8px">GBP</span></div><div class="num">£14,400</div><div class="up">+8.2% on November</div></div>
+          <div class="grid" style="grid-template-columns:1fr 1fr">
+            <div class="card inner"><div class="k">Active learners</div><div class="num" style="font-size:24px">42</div><div class="k">5 waiting</div></div>
+            <div class="card inner" style="background:rgba(163,230,53,.12);border-color:rgba(163,230,53,.35)"><div class="k">Classes today</div><div class="num" style="font-size:24px">31</div><div class="up">4 live now</div></div>
+          </div>
+        </div>
+        <div class="card glass">
+          <h3>Attendance <span class="sp"></span><span class="pill">Monthly</span></h3>
+          <svg viewBox="0 0 400 150" style="width:100%;height:150px;margin-top:8px">
+            <g stroke="rgba(255,255,255,.08)"><line x1="30" y1="20" x2="400" y2="20"/><line x1="30" y1="60" x2="400" y2="60"/><line x1="30" y1="100" x2="400" y2="100"/><line x1="30" y1="140" x2="400" y2="140"/></g>
+            <g fill="rgba(255,255,255,.45)" font-size="10"><text x="0" y="24">100</text><text x="4" y="64">90</text><text x="4" y="104">80</text><text x="4" y="144">70</text></g>
+            <path d="M30 110 C70 100,90 120,130 90 S200 70,240 80 S310 40,350 45 S390 30,400 28" fill="none" stroke="var(--lime)" stroke-width="2.5"/>
+            <circle cx="240" cy="80" r="5" fill="#fff"/><rect x="214" y="50" width="54" height="20" rx="6" fill="#fff"/><text x="241" y="64" text-anchor="middle" font-size="10.5" fill="#111" font-weight="700">93.4%</text>
+          </svg>
+          <div class="legend"><span><i style="background:var(--lime)"></i>Learners present</span><span><i style="background:#fff"></i>This month</span></div>
+        </div>
+        <div class="card glass">
+          <h3>Families by country</h3>
+          <svg viewBox="0 0 200 160" style="width:100%;height:170px;margin-top:4px">
+            <g transform="translate(100 82)">
+              <path d="M0 0 L0 -70 A70 70 0 0 1 66.6 21.6 Z" fill="rgba(163,230,53,.75)" stroke="#1b1b1b"/>
+              <path d="M0 0 L66.6 21.6 A70 70 0 0 1 -20 67 Z" fill="rgba(255,255,255,.55)" stroke="#1b1b1b"/>
+              <path d="M0 0 L-20 67 A70 70 0 0 1 -62 -32 Z" fill="rgba(110,160,130,.75)" stroke="#1b1b1b"/>
+              <path d="M0 0 L-62 -32 A70 70 0 0 1 0 -70 Z" fill="rgba(120,130,170,.75)" stroke="#1b1b1b"/>
+              <circle r="26" fill="#1e1e1e"/><text y="5" text-anchor="middle" font-size="14" fill="#fff" font-weight="700">31</text></g></svg>
+          <div class="legend" style="flex-wrap:wrap;gap:8px 14px"><span><i style="background:var(--lime)"></i>UK 55%</span><span><i style="background:#ddd"></i>US 22%</span><span><i style="background:#6ea082"></i>CA 13%</span><span><i style="background:#7882aa"></i>IE 10%</span></div>
+        </div>
+      </div>
+
+      <div class="card glass">
+        <h3>Classes per month <span class="sp"></span><span class="pill">2026</span></h3>
+        <svg viewBox="0 0 860 140" style="width:100%;height:140px;margin-top:6px">
+          <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="var(--lime)"/></pattern></defs>
+          <g stroke="rgba(255,255,255,.08)"><line x1="0" y1="20" x2="860" y2="20"/><line x1="0" y1="60" x2="860" y2="60"/><line x1="0" y1="100" x2="860" y2="100"/></g>
+          <path d="M20 110 L95 100 L170 104 L245 88 L320 92 L395 76 L470 70 L545 72 L620 56 L695 50 L770 40 L845 34 L845 120 L20 120Z" fill="url(#hatch)" opacity=".85"/>
+          <path fill-opacity="1" style="fill:rgba(255,255,255,.35)" d="M20 128 L95 124 L170 126 L245 118 L320 120 L395 110 L470 108 L545 106 L620 96 L695 92 L770 86 L845 80 L845 128 L20 128Z" fill="url(#hatch)" opacity=".85"/>
+          <g fill="#a3e635"><circle cx="20" cy="110" r="4"/><circle cx="245" cy="88" r="4"/><circle cx="470" cy="70" r="4"/><circle cx="695" cy="50" r="4"/><circle cx="845" cy="34" r="4"/></g>
+          <rect x="745" y="8" width="54" height="20" rx="6" fill="#fff"/><text x="772" y="22" text-anchor="middle" font-size="10.5" fill="#111" font-weight="700">612</text>
+          <g fill="rgba(255,255,255,.45)" font-size="10"><text x="12" y="138">Jan</text><text x="160" y="138">Mar</text><text x="310" y="138">May</text><text x="460" y="138">Jul</text><text x="610" y="138">Sep</text><text x="760" y="138">Nov</text></g>
+        </svg>
+      </div>
+
+      <div class="card glass" style="padding-bottom:8px">
+        <h3>Recent payments <span class="sp"></span><span class="pill on">All</span><span class="pill">Paid</span><span class="pill">Failed</span><span class="pill">Refunds</span></h3>
+        <table style="margin-top:6px">
+          <tr><th>Date</th><th>Family</th><th>Learners</th><th>Plan</th><th>Amount</th><th>Status</th><th></th></tr>
+          <tr><td>1 Dec 2026</td><td>Khan</td><td>3</td><td>5 days · 30 min</td><td>£240.00</td><td><span class="st"><i style="background:var(--lime)"></i>Paid</span></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 4h9l3 3v13H6z"/></svg></span></td></tr>
+          <tr><td>1 Dec 2026</td><td>Rahman</td><td>1</td><td>3 days · 30 min</td><td>£64.00</td><td><span class="st"><i style="background:#f87171"></i>Failed · retry 3 Dec</span></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></span></td></tr>
+        </table>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ======================= B2 · Classes monitor ======================= -->
+<section class="screen" id="b2" style="height:740px">
+  <div class="room"><div class="slats"></div><div class="light"></div><div class="mirror"></div><div class="rug"></div><div class="floor"></div></div>
+  <div class="app" data-on="classes">
+    <div data-side></div>
+    <main class="main">
+      <div data-top></div>
+      <div class="grid" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="card glass"><div class="k">Live now</div><div class="num">4</div><div class="up">all on time</div></div>
+        <div class="card glass"><div class="k">Late start</div><div class="num">1</div><div class="k">no link 5 min after start</div></div>
+        <div class="card glass"><div class="k">Reports due</div><div class="num">6</div><div class="k">2 overdue</div></div>
+        <div class="card glass" style="background:linear-gradient(145deg, rgba(163,230,53,.25), rgba(40,60,20,.35));border-color:rgba(163,230,53,.4)"><div class="k" style="color:#e7f9c8">Done today</div><div class="num">20</div><div class="up">of 31 classes</div></div>
+      </div>
+      <div class="grid" style="grid-template-columns: 1.65fr 1fr;flex:1">
+        <div class="card glass">
+          <h3>Today's classes <span class="sp"></span><span class="pill on">All</span><span class="pill">Live</span><span class="pill">Needs attention</span></h3>
+          <table style="margin-top:8px">
+            <tr><th>Time</th><th>Learner</th><th>Team</th><th>Video</th><th>Stage</th><th></th></tr>
+            <tr><td>3:15 pm</td><td>Aisha Khan</td><td>Amina · Sana</td><td>Meet</td><td><span class="st"><i style="background:var(--lime)"></i>Live</span></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/></svg></span></td></tr>
+            <tr><td>3:15 pm</td><td>Ibrahim Rahman</td><td>Bilal · Usman</td><td>In-app</td><td><span class="st"><i style="background:var(--lime)"></i>Live</span></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/></svg></span></td></tr>
+            <tr><td>3:30 pm</td><td>Yusuf Khan</td><td>Amina · Sana</td><td>Meet</td><td><span class="st"><i style="background:#fb923c"></i>Late start</span></td><td><span class="act" style="background:var(--lime)"><svg viewBox="0 0 24 24" fill="none" stroke="#142200" stroke-width="2.4"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/></svg></span></td></tr>
+            <tr><td>2:30 pm</td><td>Maryam Khan</td><td>Amina · Sana</td><td>Meet</td><td><span class="st"><i style="background:#f87171"></i>Report overdue</span></td><td><span class="act" style="background:var(--lime)"><svg viewBox="0 0 24 24" fill="none" stroke="#142200" stroke-width="2.4"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/></svg></span></td></tr>
+            <tr><td>4:00 pm</td><td>Hafsa Ali</td><td>Bilal · Usman</td><td>In-app</td><td><span class="st"><i style="background:#9ca3af"></i>Upcoming</span></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/></svg></span></td></tr>
+            <tr><td>1:00 pm</td><td>Omar Siddiqui</td><td>Amina · Sana</td><td>Meet</td><td><span class="st"><i style="background:#fff"></i>Report sent</span></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 4h9l3 3v13H6z"/></svg></span></td></tr>
+          </table>
+        </div>
+        <div class="grid" style="grid-template-rows:auto 1fr">
+          <div class="card glass">
+            <h3>Remind QC</h3>
+            <div class="inner" style="padding:12px;margin-top:10px;font-size:12px;line-height:1.5;color:#ddd">“Assalamu alaikum Sana, Yusuf's 3:30 class has no Meet link yet. Please start it now.”</div>
+            <div style="display:flex;gap:8px;margin-top:12px"><span class="pill lime">Send reminder</span><span class="pill">Call QC</span></div>
+          </div>
+          <div class="card glass">
+            <h3>On-time starts · 7 days</h3>
+            <svg viewBox="0 0 300 140" style="width:100%;height:170px;margin-top:6px">
+              <g fill="rgba(255,255,255,.12)"><rect x="10" y="30" width="26" height="100" rx="8"/><rect x="52" y="30" width="26" height="100" rx="8"/><rect x="94" y="30" width="26" height="100" rx="8"/><rect x="136" y="30" width="26" height="100" rx="8"/><rect x="178" y="30" width="26" height="100" rx="8"/><rect x="220" y="30" width="26" height="100" rx="8"/><rect x="262" y="30" width="26" height="100" rx="8"/></g>
+              <g fill="var(--lime)"><rect x="10" y="44" width="26" height="86" rx="8"/><rect x="52" y="38" width="26" height="92" rx="8"/><rect x="94" y="52" width="26" height="78" rx="8"/><rect x="136" y="36" width="26" height="94" rx="8"/><rect x="178" y="40" width="26" height="90" rx="8"/><rect x="220" y="34" width="26" height="96" rx="8"/><rect x="262" y="62" width="26" height="68" rx="8" fill="#fff"/></g>
+              <text x="275" y="22" text-anchor="middle" font-size="10" fill="#fff">today</text></svg>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ======================= B3 · Payroll ======================= -->
+<section class="screen" id="b3">
+  <div class="room"><div class="slats"></div><div class="light"></div><div class="mirror"></div><div class="rug"></div><div class="floor"></div></div>
+  <div class="app" data-on="pay">
+    <div data-side></div>
+    <main class="main">
+      <div data-top></div>
+      <div class="grid" style="grid-template-columns: 1fr 1fr 1.25fr;">
+        <div class="card glass"><div class="k">December payroll</div><div class="num">PKR 412,000</div><div class="k">4 staff · paid on 5 Jan</div></div>
+        <div class="card glass"><div class="k">Bonuses</div><div class="num">PKR 18,000</div><div class="up">Ustadh Bilal · 100% attendance</div></div>
+        <div class="card glass">
+          <h3>Pay by role <span class="sp"></span><span class="pill">Dec</span></h3>
+          <div style="display:flex;gap:6px;margin-top:12px;height:14px;border-radius:7px;overflow:hidden">
+            <div style="flex:58;background:var(--lime)"></div><div style="flex:30;background:#fff"></div><div style="flex:12;background:#6ea082"></div></div>
+          <div class="legend"><span><i style="background:var(--lime)"></i>Teachers 58%</span><span><i style="background:#fff"></i>QCs 30%</span><span><i style="background:#6ea082"></i>Bonus 12%</span></div>
+        </div>
+      </div>
+      <div class="card glass">
+        <h3>Staff pay · December 2026 <span class="sp"></span><span class="pill on">All</span><span class="pill">Teachers</span><span class="pill">QCs</span><span class="pill lime">Approve all</span></h3>
+        <table style="margin-top:8px">
+          <tr><th>Staff</th><th>Role</th><th>Classes taught</th><th>Absent / late</th><th>Base</th><th>Deductions</th><th>Bonus</th><th>Total</th><th></th></tr>
+          <tr><td>Ustadha Amina</td><td>Teacher</td><td>118</td><td>0 / 2</td><td>120,000</td><td>−2,000</td><td>—</td><td><b>118,000</b></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></span></td></tr>
+          <tr><td>Ustadh Bilal</td><td>Teacher</td><td>64</td><td>0 / 0</td><td>110,000</td><td>—</td><td style="color:var(--lime)">+18,000</td><td><b>128,000</b></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></span></td></tr>
+          <tr><td>Sana</td><td>QC</td><td>118</td><td>1 / 0</td><td>85,000</td><td>−4,000</td><td>—</td><td><b>81,000</b></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></span></td></tr>
+          <tr><td>Usman</td><td>QC</td><td>64</td><td>0 / 1</td><td>85,000</td><td>—</td><td>—</td><td><b>85,000</b></td><td><span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg></span></td></tr>
+        </table>
+      </div>
+      <div class="grid" style="grid-template-columns: 1fr 1.3fr;flex:1">
+        <div class="card glass" style="border-color:rgba(251,146,60,.45)">
+          <h3><span class="st" style="background:rgba(251,146,60,.18)"><i style="background:#fb923c"></i>1 flag</span> Marked present, no join record</h3>
+          <div class="inner" style="padding:12px;margin-top:10px;font-size:12px;line-height:1.55;color:#ddd">Maryam Khan · 18 Dec · 2:30 pm<br><span style="color:var(--muted)">Teacher marked present · no Meet link · no join tap</span></div>
+          <div style="display:flex;gap:8px;margin-top:12px"><span class="pill">Ask for a reason</span><span class="pill">Open class</span></div>
+        </div>
+        <div class="card glass">
+          <h3>Classes taught per week <span class="sp"></span><span class="legend" style="margin:0"><span><i style="background:var(--lime)"></i>Team Amina</span><span><i style="background:#fff"></i>Team Bilal</span></span></h3>
+          <svg viewBox="0 0 420 110" style="width:100%;height:150px;margin-top:8px" preserveAspectRatio="none">
+            <g stroke="rgba(255,255,255,.08)"><line x1="0" y1="20" x2="420" y2="20"/><line x1="0" y1="60" x2="420" y2="60"/><line x1="0" y1="100" x2="420" y2="100"/></g>
+            <polyline points="10,60 110,48 210,52 310,40 410,36" fill="none" stroke="var(--lime)" stroke-width="2.5"/>
+            <polyline points="10,84 110,80 210,76 310,72 410,74" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 5"/>
+            <g fill="var(--lime)"><circle cx="10" cy="60" r="4"/><circle cx="110" cy="48" r="4"/><circle cx="210" cy="52" r="4"/><circle cx="310" cy="40" r="4"/><circle cx="410" cy="36" r="4"/></g>
+          </svg>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll('.app').forEach(app => {
+    const side = document.getElementById('side').content.cloneNode(true);
+    side.querySelectorAll('.nav').forEach(n => { if (n.dataset.k === app.dataset.on) n.classList.add('on'); });
+    app.querySelector('[data-side]').replaceWith(side);
+    app.querySelector('[data-top]').replaceWith(document.getElementById('top').content.cloneNode(true));
+  });
+</script>
+</body>
+</html>
