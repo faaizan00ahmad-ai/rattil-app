@@ -87,7 +87,7 @@ class _LearnerCard extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(l.fullName, style: Theme.of(context).textTheme.titleMedium),
-          Text(courseLabel(l.course)),
+          if (l.course.isNotEmpty) Text(courseLabel(l.course)),
           const SizedBox(height: 4),
           Text(switch (l) {
             _ when l.isActive => 'Weekdays at ${time ?? '—'}',

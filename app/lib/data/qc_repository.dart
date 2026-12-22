@@ -313,9 +313,74 @@ class DemoQcRepository implements QcRepository {
   static final _assessments = <String, Assessment>{};
   static final _weekly = <String, WeeklyReport>{};
 
+  static final _seededFor = <String>{};
+
   static void resetForTests() {
     _assessments.clear();
     _weekly.clear();
+    _seededFor.clear();
+  }
+
+  /// Sample scores for the placement each learner had on their first class.
+  static const _sampleScores = {
+    'Aisha': {'letters': 2, 'makharij': 2, 'harakat': 1, 'fluency': 1, 'tajweed': 1, 'memorisation': 1},
+    'Yusuf': {'letters': 5, 'makharij': 4, 'harakat': 4, 'fluency': 3, 'tajweed': 2, 'memorisation': 2},
+    'Ibrahim': {'letters': 5, 'makharij': 4, 'harakat': 4, 'fluency': 3, 'tajweed': 2, 'memorisation': 3},
+  };
+
+  /// Sample data (B-242): each learner who started before today has a sent
+  /// placement assessment from their first class and a sent weekly report
+  /// for the week before last (last week is left for the QC to write).
+  /// Maryam starts today: her assessment is today's class. Added the first
+  /// time the learner's own team looks, so the numbers match its reports.
+  Future<void> _seedSamples() async {
+    for (final name in SampleData.learnerNames) {
+      final scores = _sampleScores[name];
+      if (scores == null || !_seededFor.add(name)) continue;
+      final first = SampleData.recentClasses().where((c) => c.studentName == name).firstOrNull;
+      if (first == null) continue;
+      final placed = suggestPlacement(scores);
+      _assessments[first.id] ??= Assessment(
+        sessionId: first.id,
+        studentId: first.studentId,
+        studentName: name,
+        scores: scores,
+        course: placed.course,
+        level: placed.level,
+        startPoint: placed.start,
+        strengths: '$name listens carefully and is keen to learn.',
+        focusAreas: 'Steady daily practice of the letters and vowels.',
+        notes: '$name had a good first class. We start from ${placed.start}.',
+        assessedBy: SampleData.isBilalLearner(name) ? 'Usman' : 'Sana',
+        when: first.startsAt,
+        sentAt: first.endsAt.add(const Duration(hours: 1)),
+        readAt: first.endsAt.add(const Duration(hours: 5)),
+      );
+      final weekStart = mondayOf(clock.now().toUtc()).subtract(const Duration(days: 14));
+      final key = '${first.studentId}|${_date(weekStart)}';
+      if (_weekly.containsKey(key)) continue;
+      final stats = await weekly(first.studentId, name, weekStart);
+      final sentAt = weekStart.add(const Duration(days: 4, hours: 18));
+      _weekly[key] = WeeklyReport(
+        id: key,
+        studentId: first.studentId,
+        studentName: name,
+        course: stats.course,
+        weekStart: weekStart,
+        classesHeld: stats.classesHeld,
+        attended: stats.attended,
+        late: stats.late,
+        absent: stats.absent,
+        covered: stats.covered,
+        avgRecitation: stats.avgRecitation,
+        avgFocus: stats.avgFocus,
+        summary: '$name had a steady week and practised at home most days.',
+        nextTarget: 'Read the new page twice each day before class.',
+        sentBy: SampleData.isBilalLearner(name) ? 'Usman' : 'Sana',
+        sentAt: sentAt,
+        readAt: sentAt.add(const Duration(hours: 2)),
+      );
+    }
   }
 
   static String get teamId => DemoWorld.isBilal ? 'tm2' : 'tm1';
@@ -347,10 +412,18 @@ class DemoQcRepository implements QcRepository {
   Future<void> reopenMonth(String teamId, DateTime month) async => DemoAttendanceMonths.reopen(DateTime.utc(month.year, month.month));
 
   @override
-  Future<Assessment?> assessment(String sessionId) async => _assessments[sessionId];
+  Future<Assessment?> assessment(String sessionId) async {
+    await _seedSamples();
+    return _assessments[sessionId];
+  }
 
+  /// The signed-in person's team's or family's learners only.
   @override
-  Future<List<Assessment>> assessments() async => _assessments.values.toList();
+  Future<List<Assessment>> assessments() async {
+    await _seedSamples();
+    return _assessments.values.where((a) => SampleData.learnerNames.contains(a.studentName)).toList()
+      ..sort((a, b) => (b.when ?? b.sentAt ?? DateTime(0)).compareTo(a.when ?? a.sentAt ?? DateTime(0)));
+  }
 
   @override
   Future<void> saveAssessment(Assessment a, {required bool send}) async {
@@ -420,8 +493,10 @@ class DemoQcRepository implements QcRepository {
   }
 
   @override
-  Future<List<WeeklyReport>> weeklyReports() async =>
-      _weekly.values.where((w) => SampleData.learnerNames.contains(w.studentName)).toList()..sort((a, b) => b.weekStart.compareTo(a.weekStart));
+  Future<List<WeeklyReport>> weeklyReports() async {
+    await _seedSamples();
+    return _weekly.values.where((w) => SampleData.learnerNames.contains(w.studentName)).toList()..sort((a, b) => b.weekStart.compareTo(a.weekStart));
+  }
 
   @override
   Future<void> sendWeekly(String studentId, DateTime weekStart, String summary, String? nextTarget) async {

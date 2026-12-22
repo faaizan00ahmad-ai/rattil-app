@@ -88,6 +88,10 @@ DemoPerson? findDemoLogin(String login, String password) {
   return null;
 }
 
+/// A parent who signs up in the demo (B-241): a new family with no team and
+/// no classes yet, not the Khan family.
+const demoNewParentId = 'demo-parent-new';
+
 /// Which part of the demo academy the signed-in person sees. The office
 /// (Coordinator, Admin) sees Team Amina in full and Team Bilal through the
 /// class monitor and scorecards.
@@ -100,12 +104,21 @@ class DemoWorld {
 
   static bool get isBilal => team == 'bilal';
 
+  /// A family that signed up in this demo run: no team, classes or bills yet.
+  static bool get isNewFamily => family == 'new';
+
   /// Team Bilal is Ustadh Bilal and QC Usman; Team Amina is Ustadha Amina and QC Sana.
   static String get teamName => isBilal ? 'Team Bilal' : 'Team Amina';
   static String get teacherName => isBilal ? 'Ustadh Bilal' : 'Ustadha Amina';
   static String get qcName => isBilal ? 'Usman' : 'Sana';
 
   static void useId(String? userId) {
+    if (userId == demoNewParentId) {
+      DemoWorld.userId = userId;
+      team = 'none';
+      family = 'new';
+      return;
+    }
     final p = userId == null ? null : demoPersonById(userId);
     DemoWorld.userId = p?.id;
     team = p?.team ?? 'amina';

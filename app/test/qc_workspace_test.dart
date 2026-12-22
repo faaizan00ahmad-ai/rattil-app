@@ -110,7 +110,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Aisha · week of'));
+    // The sample report from the week before is there too (B-242); the new one is first.
+    expect(find.textContaining('Aisha · week of'), findsNWidgets(2));
+    await tester.tap(find.textContaining('Aisha · week of').first);
     await tester.pumpAndSettle();
     expect(find.text('Finish Qaida lesson 9'), findsOneWidget);
   });

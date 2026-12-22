@@ -156,8 +156,9 @@ class SessionController extends Notifier<AppUser?> {
     return SignUpResult.signedIn;
   }
 
+  /// A new demo family (B-241): its own empty world, not the Khan family.
   void signUpDemo(String fullName) {
-    state = AppUser(id: 'demo-parent', name: fullName, role: AppRole.parent, demo: true, needsOnboarding: true);
+    state = AppUser(id: demoNewParentId, name: fullName, role: AppRole.parent, demo: true, needsOnboarding: true);
   }
 
   /// Creates a free reading account (Quran and Adhkar). The server makes it

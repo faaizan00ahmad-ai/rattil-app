@@ -258,7 +258,9 @@ class DemoAccountRepository implements AccountRepository {
     return _logins[studentId] ??= '${name}4821';
   }
 
-  final _learners = DemoWorld.family == 'rahman'
+  final _learners = DemoWorld.isNewFamily
+      ? _newFamilyLearners()
+      : DemoWorld.family == 'rahman'
       ? <MyLearner>[
           MyLearner(studentId: 'demo-Ibrahim', enrollmentId: 'demo-en-i', fullName: 'Ibrahim', course: 'nazra',
               status: 'active', nextSlotStart: nextWeekdayUtc(15, 15), timeChangesLeft: 2),
@@ -273,11 +275,19 @@ class DemoAccountRepository implements AccountRepository {
     MyLearner(studentId: 'demo-Maryam', enrollmentId: 'demo-en-m', fullName: 'Maryam', course: 'tajweed',
         status: 'active', nextSlotStart: nextWeekdayUtc(17, 30), timeChangesLeft: 2),
   ];
-  final _requests = DemoWorld.family == 'rahman' ? <RequestItem>[] : <RequestItem>[
+  /// A family that signed up in this demo run (B-241): the learners it gave
+  /// consent for at onboarding, all waiting for a team.
+  static List<MyLearner> _newFamilyLearners() => [
+        for (final name in {for (final c in DemoConsentStore.forParent(DemoWorld.userId)) c.learner})
+          MyLearner(studentId: 'demo-new-$name', enrollmentId: 'demo-new-en-$name', fullName: name, course: '',
+              status: 'awaiting_team', timeChangesLeft: 2),
+      ];
+
+  final _requests = DemoWorld.family != 'khan' ? <RequestItem>[] : <RequestItem>[
     RequestItem(id: 'demo-r1', type: 'complaint', status: 'open', studentName: 'Maryam',
         details: 'The class started 10 minutes late twice this week.', createdAt: clock.now().subtract(const Duration(hours: 3))),
   ];
-  final _credits = DemoWorld.family == 'rahman' ? <MakeupCredit>[] : <MakeupCredit>[
+  final _credits = DemoWorld.family != 'khan' ? <MakeupCredit>[] : <MakeupCredit>[
     MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: clock.now().add(const Duration(days: 9))),
   ];
   var _cancels = 0;

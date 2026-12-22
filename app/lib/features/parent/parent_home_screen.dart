@@ -31,7 +31,11 @@ class ParentHomeScreen extends ConsumerWidget {
             ),
         ],
         tabs: const [
-          ShellTab(modules: ['parent_today'], label: 'Today', icon: Icons.today, body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass)),
+          ShellTab(
+              modules: ['parent_today'],
+              label: 'Today',
+              icon: Icons.today,
+              body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass, empty: ParentTodayEmpty())),
           ShellTab(modules: ['parent_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
           ShellTab(modules: ['parent_reports'], label: 'Reports', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
           ShellTab(modules: ['parent_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
@@ -64,5 +68,38 @@ class ParentHomeScreen extends ConsumerWidget {
     if (name == null || !context.mounted) return;
     ref.read(learnerFocusProvider.notifier).show(name);
     context.go('/parent/learner');
+  }
+}
+
+/// Today with no classes: a family whose learners are all still waiting
+/// for a team is told so (B-241), not just "No classes today".
+class ParentTodayEmpty extends ConsumerWidget {
+  const ParentTodayEmpty({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final learners = ref.watch(myLearnersProvider).value ?? const <MyLearner>[];
+    final waiting = learners.isNotEmpty && learners.every((l) => !l.isActive);
+    if (!waiting) return const Padding(padding: EdgeInsets.all(24), child: Text('No classes today'));
+    final names = [for (final l in learners) l.fullName].join(', ');
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.hourglass_empty),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Waiting for a team', style: text.titleMedium)),
+            ]),
+            const SizedBox(height: 8),
+            Text('A coordinator is choosing a Teacher and a QC for $names. We will tell you when your team is ready. '
+                'Nothing to pay until then.'),
+          ]),
+        ),
+      ),
+    );
   }
 }

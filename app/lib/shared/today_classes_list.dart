@@ -15,6 +15,7 @@ class TodayClassesList extends ConsumerWidget {
     this.onAction,
     this.secondaryLabel,
     this.onSecondary,
+    this.empty,
   });
   final String actionLabel;
   final void Function(BuildContext context, ClassItem item)? onAction;
@@ -22,6 +23,9 @@ class TodayClassesList extends ConsumerWidget {
   /// Optional second button, e.g. the Teacher's lesson log next to Join.
   final String? secondaryLabel;
   final void Function(BuildContext context, ClassItem item)? onSecondary;
+
+  /// Shown instead of "No classes today" (a family waiting for a team).
+  final Widget? empty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,7 +37,7 @@ class TodayClassesList extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes: $e'))]),
         data: (items) => items.isEmpty
-            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No classes today'))])
+            ? ListView(children: [empty ?? const Padding(padding: EdgeInsets.all(24), child: Text('No classes today'))])
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length,

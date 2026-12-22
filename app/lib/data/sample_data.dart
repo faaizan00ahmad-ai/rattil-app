@@ -15,7 +15,9 @@ class SampleData {
     ('Ibrahim', 'Nazra', 15, 15, 30),
   ];
 
-  static List<(String, String, int, int, int)> get _learners => DemoWorld.isBilal ? _bilal : _amina;
+  /// A new family (B-241) has no team, so no classes yet.
+  static List<(String, String, int, int, int)> get _learners =>
+      DemoWorld.isNewFamily ? const [] : (DemoWorld.isBilal ? _bilal : _amina);
 
   /// Team Bilal teaches Ibrahim; Team Amina the Khan children.
   static bool isBilalLearner(String name) => _bilal.any((l) => l.$1 == name);

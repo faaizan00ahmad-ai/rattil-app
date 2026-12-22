@@ -531,6 +531,8 @@ class DemoBillingRepository implements BillingRepository {
   Future<BillingOverview?> overview() async {
     final family = _family;
     final ended = DemoBillingStore.ended.contains(family);
+    // A new family (B-241): nothing is charged until a team is confirmed.
+    if (DemoWorld.isNewFamily) return const BillingOverview(currency: 'GBP', monthlyTotalCents: 0);
     if (family == 'rahman') {
       // Zaid is charged only once his team is held or active (B-013).
       final zaidCharged = DemoBillingStore.zaid != 'waiting';
