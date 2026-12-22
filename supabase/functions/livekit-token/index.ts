@@ -2,6 +2,9 @@
 // they may join it now (class_join_info checks the caller may see the class
 // and gives the class's own provider: only in-app classes get a token).
 //
+// {booking_id}: the same for a call with a scholar (B-071), checked by
+// scholar_call_join_info; the room is 'scholar-<booking id>'.
+//
 // {check: true}: for the Admin's "Check in-app video" button. Says whether
 // LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are set. Never returns
 // their values.
@@ -31,7 +34,7 @@ Deno.serve(async (req) => {
   if (!authorization) return json({ error: "Sign in first" }, 401);
 
   const body = await req.json().catch(() => ({}));
-  const { session_id, check } = body as { session_id?: unknown; check?: unknown };
+  const { session_id, booking_id, check } = body as { session_id?: unknown; booking_id?: unknown; check?: unknown };
 
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), {
     global: { headers: { Authorization: authorization } },
@@ -49,18 +52,26 @@ Deno.serve(async (req) => {
     return json({ configured: liveKitConfigured() });
   }
 
-  if (typeof session_id !== "string") return json({ error: "session_id is required" }, 400);
+  const forCall = typeof booking_id === "string";
+  if (typeof session_id !== "string" && !forCall) return json({ error: "session_id or booking_id is required" }, 400);
   if (!liveKitConfigured()) {
     return json({ error: "In-app video is not set up yet. Ask the office to check the in-app video settings." }, 503);
   }
 
-  const { data, error } = await db.rpc("class_join_info", { p_session_id: session_id });
+  const { data, error } = forCall
+    ? await db.rpc("scholar_call_join_info", { p_booking_id: booking_id })
+    : await db.rpc("class_join_info", { p_session_id: session_id });
   if (error) return json({ error: error.message }, error.code === "42501" ? 403 : 500);
   const info = (data as JoinInfo[])[0];
-  if (!info) return json({ error: "Not your class" }, 403);
-  if (info.provider !== "livekit") return json({ error: "This class runs on Google Meet. Use Join class." }, 409);
+  if (!info) return json({ error: forCall ? "Not your call" : "Not your class" }, 403);
+  if (info.provider !== "livekit") {
+    return json({ error: forCall ? "This call runs on Google Meet. Use Join call." : "This class runs on Google Meet. Use Join class." }, 409);
+  }
   if (!info.can_join) {
-    return json({ error: "The class room opens 10 minutes before the start.", opens_at: info.opens_at }, 409);
+    return json({
+      error: forCall ? "The call opens 10 minutes before the start." : "The class room opens 10 minutes before the start.",
+      opens_at: info.opens_at,
+    }, 409);
   }
 
   const token = new AccessToken(env("LIVEKIT_API_KEY"), env("LIVEKIT_API_SECRET"), {

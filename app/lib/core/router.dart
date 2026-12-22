@@ -13,6 +13,7 @@ import '../features/parent/parent_home_screen.dart';
 import '../features/qc/qc_home_screen.dart';
 import '../features/reader/reader_home_screen.dart';
 import '../features/reader/reader_signup_screen.dart';
+import '../features/scholars/scholar_home_screen.dart';
 import '../features/teacher/teacher_home_screen.dart';
 import 'roles.dart';
 import 'session.dart';
@@ -58,6 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRole.coordinator.homePath, builder: (_, _) => const CoordinatorHomeScreen()),
       GoRoute(path: AppRole.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
       GoRoute(path: AppRole.reader.homePath, builder: (_, _) => const ReaderHomeScreen()),
+      GoRoute(path: AppRole.scholar.homePath, builder: (_, _) => const ScholarHomeScreen()),
     ],
   );
 });

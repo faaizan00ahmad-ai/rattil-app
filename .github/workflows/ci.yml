@@ -91,6 +91,23 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/donations_check.sql
       - name: QA verify probes (round 1)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_verify_r1_probe.sql
+      - name: Check free reading accounts can be deleted
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/account_deletion_check.sql
+      - name: Check scholars (ask a scholar, book a call)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/scholars_check.sql
+      - name: The one-file install is up to date
+        run: |
+          bash scripts/build_database_file.sh /tmp/rattil_database.sql
+          cmp /tmp/rattil_database.sql dist/rattil_database.sql || {
+            echo "dist/rattil_database.sql is out of date: run scripts/build_database_file.sh"; exit 1; }
+      - name: The one-file install runs as ONE transaction on a fresh database
+        env:
+          PGOPTIONS: -c client_min_messages=warning
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -c "create database dist_check"
+          psql -v ON_ERROR_STOP=1 -q -d dist_check -f supabase/tests/supabase_stub.sql
+          psql -v ON_ERROR_STOP=1 -q -d dist_check --single-transaction -f dist/rattil_database.sql
+          psql -v ON_ERROR_STOP=1 -q -d dist_check -tAc "select count(*) || ' tables' from pg_tables where schemaname = 'public'"
 
   functions:
     name: Edge Functions type check

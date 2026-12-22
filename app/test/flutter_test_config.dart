@@ -14,6 +14,7 @@ import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
 import 'package:rattil/data/teacher_repository.dart';
+import 'package:rattil/data/scholars_repository.dart';
 import 'package:rattil/data/video_repository.dart';
 
 /// Run the whole suite at another time of day, to check nothing depends on
@@ -44,6 +45,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoNotificationsRepository.resetForTests();
     DemoDonationsRepository.resetForTests();
     DemoVideoStore.resetForTests();
+    DemoScholarStore.resetForTests();
   });
   await testMain();
 }

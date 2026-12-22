@@ -88,7 +88,7 @@ The demo sign-in screens list these accounts (tap one to fill it in), and "Conti
    supabase db push                 # creates every table, rule and job
    supabase functions deploy        # Stripe, LiveKit, staff invites, learner logins, push, account deletion
    ```
-   No CLI? Run `scripts/build_database_file.sh` (or use the ready-made `dist/rattil_database.sql`), turn on **pg_cron** and **pg_net**, then paste the file into the dashboard's SQL editor and run it once on the empty project: it holds every migration and the starter data.
+   No CLI? Run `scripts/build_database_file.sh` (or use the ready-made `dist/rattil_database.sql`), turn on **pg_cron** and **pg_net**, then paste the file into the dashboard's SQL editor and run it once on the empty project: it holds every migration and the starter data. It runs as one transaction (the build script folds `alter type ... add value` lines into each type's `create type`, so nothing fails with "unsafe use of new value"); CI and `docs/team/db_checks.sh` load it with `psql --single-transaction` into an empty database and check it matches the migrations.
 
    Then load the starter data (placeholder prices, settings, two shifts) by running `supabase/seed.sql` in the dashboard's SQL editor. In the dashboard, also turn on the **pg_cron** and **pg_net** extensions (Database → Extensions) before `db push`, so the monthly, daily and per-minute jobs are scheduled.
 3. Run the app against it:
@@ -127,7 +127,7 @@ The demo sign-in screens list these accounts (tap one to fill it in), and "Conti
    - Notices are always in the app's bell list too, so a missed push loses nothing.
 8. Recordings (when the add-on is switched on): in the Cloudflare R2 bucket, add a lifecycle rule that deletes objects after 30 days. The database also removes expired recording rows daily.
 9. Releasing to Google Play: see `docs/RELEASE.md`.
-10. New sign-ups are always parents. To make someone staff, an Admin invites them from the Staff tab (or calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`). Set the very first Admin in the Supabase SQL editor:
+10. New sign-ups are always parents. To make someone staff, an Admin invites them from the Staff tab (Teacher, QC, Coordinator or Scholar; or calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`). Set the very first Admin in the Supabase SQL editor:
    ```sql
    update profiles set role = 'admin' where id = '<user id>';
    ```
@@ -151,6 +151,28 @@ gift paid at once. For the same on a real test project, run
 `supabase/demo_donations.sql` after `supabase/demo_people.sql`.
 `supabase/tests/donations_check.sql` checks the rules.
 
+## Scholars
+
+Off until the Admin turns it on: Admin → Settings → Scholars has three
+switches (Ask a scholar, Book a call, Q&A library), the answer time
+(hours), how late a call can be moved or cancelled, and a price per call per
+currency. Paid calls are not built yet: while a price is set, booking in that
+currency is refused, so leave prices at 0. Scholars are invited from Staff
+with the role Scholar (no pay); a lead scholar can hand questions to others.
+
+Parents (Account tab, Scholars) and readers (the Scholars button in the top
+bar, adults only) ask questions (topic, up to 2000 characters, optionally
+name kept private, a female scholar, or allowed in the library) and book a
+free call in their own time zone. Learners under 18 never ask or book (adult learners may on the server, but have no Scholars screen yet); a parent books
+for a learner and must confirm they will be present. Answers carry a "not a
+formal fatwa" note; the asker is notified and can ask one follow-up. Calls
+run on Google Meet (the scholar pastes a link) or in the app (LiveKit),
+following How classes run; they are not recorded, have a reminder 15 minutes
+before (pg_cron) and a "Report a concern" button that goes to the Admin. A
+double booking is impossible (exclusion constraint). Demo: scholar
+`scholar@rattil.demo` (Shaykh Hamza) with open times and two answered
+questions. `supabase/tests/scholars_check.sql` checks the rules.
+
 ## Who can see what
 
 The database itself enforces the spec's rules, whichever app is used:
@@ -160,6 +182,8 @@ The database itself enforces the spec's rules, whichever app is used:
 - Teachers and QCs see only learners allotted to their team. They never see a parent's phone number, and see billing status but not payments.
 - Recordings are visible to the QC, office staff and the family, not the Teacher.
 - A free reading account ("Read Quran free") sees no family, class or staff data: only plans and prices, and its own bookmarks and reading place. "Learn with a teacher" turns it into a parent account once (`become_parent`), keeping both. Reading, listening and Adhkar stay off on a real server until an Admin records which qualified Teacher reviewed the text (Settings, Read side); the Quran text, its source and checksums are in `app/assets/quran/SOURCE.md`, the Adhkar in `app/assets/adhkar/SOURCE.md`. `supabase/tests/reader_check.sql` checks this.
+- A reader can delete their own account (Account → Delete my account): bookmarks, reading place and notices are erased; gifts stay in the accounts without their name (`supabase/tests/account_deletion_check.sql`).
+- Scholars see only the open question queue (respecting "female scholar" requests and "keep my name private"), questions given to them and their own calls; the Admin sees all. Nobody reads the Q&A library table directly: only approved, anonymised answers, through `qa_library()`.
 - Coordinators and Admins see everything. Only Admins change roles, prices, settings and pay.
 - A team cannot be double-booked, and a learner can change class time twice a month before a Coordinator is needed.
 - Changes to schedules, subscriptions and roles are written to an audit log.

@@ -2,8 +2,8 @@
 -- one can see. Runs in a transaction and rolls back.
 begin;
 do $$ begin
-  assert (select count(*) from auth.users where id::text like 'd0000000-%') = 14, '14 demo logins';
-  assert (select count(*) from auth.identities where user_id::text like 'd0000000-%') = 14, 'each has an email identity';
+  assert (select count(*) from auth.users where id::text like 'd0000000-%') = 15, '15 demo logins';
+  assert (select count(*) from auth.identities where user_id::text like 'd0000000-%') = 15, 'each has an email identity';
   assert (select encrypted_password = extensions.crypt('Rattil@123', encrypted_password) from auth.users where email = 'sana@rattil.demo'),
     'staff password works';
   assert (select encrypted_password = extensions.crypt('123456', encrypted_password) from auth.users where email = 'yusuf@learners.rattil.app'),
@@ -11,6 +11,10 @@ do $$ begin
   assert (select encrypted_password <> extensions.crypt('wrong', encrypted_password) from auth.users where email = 'sana@rattil.demo'),
     'a wrong password does not';
   assert (select role from public.profiles where full_name = 'Nadia') = 'coordinator', 'Nadia coordinates';
+  assert (select role from public.profiles where id = 'd0000000-0000-4000-8000-0000000000d1') = 'scholar', 'Shaykh Hamza is a scholar';
+  assert (select encrypted_password = extensions.crypt('Rattil@123', encrypted_password) from auth.users where email = 'scholar@rattil.demo'),
+    'scholar password works';
+  assert (select count(*) from public.scholar_qa_library) = 2, 'two answers in the Q&A library';
   assert (select count(*) from public.enrollments where status = 'active') = 4, 'four learners allotted';
   assert (select e.status from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zaid') = 'awaiting_team',
     'Zaid waits for a team';
@@ -46,11 +50,13 @@ rollback;
 
 -- The removal steps at the end of demo_people.sql work.
 begin;
+delete from public.scholar_qa_library where question_id::text like 'd0000000-0000-4000-8000-%';
 delete from public.families where id::text like 'd0000000-0000-4000-8000-%';
 delete from public.teams where id::text like 'd0000000-0000-4000-8000-%';
 delete from auth.users where id::text like 'd0000000-0000-4000-8000-%';
 do $$ begin
   assert (select count(*) from public.profiles where id::text like 'd0000000-%') = 0, 'demo people removed';
+  assert (select count(*) from public.scholar_qa_library) = 0, 'demo Q&A removed';
 end $$;
 rollback;
 select 'DEMO PEOPLE CHECKS PASSED';

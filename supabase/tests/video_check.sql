@@ -206,6 +206,26 @@ do $$ begin
   assert (select provider from public.class_join_info((select ibrahim from vc))) = 'livekit', 'Teacher: Ibrahim in the app';
 end $$;
 
+-- The office's class monitor: an in-app class counts as started without a
+-- Meet link (B-067 follow-up), a Meet class by its link, Maryam's not yet.
+select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000c1', true); -- Nadia (Coordinator)
+do $$
+declare m record;
+begin
+  select * into m from public.class_monitor(now() - interval '1 day', now() + interval '2 days') where session_id = (select ibrahim from vc);
+  assert m.provider = 'livekit' and m.started and m.meet_url is null and m.started_at is not null,
+         'monitor: Ibrahim''s in-app class has started';
+  select * into m from public.class_monitor(now() - interval '1 day', now() + interval '2 days') where session_id = (select aisha from vc);
+  assert m.provider = 'google_meet' and m.started and m.started_at = m.meet_url_set_at, 'monitor: Aisha''s Meet class has started';
+  select * into m from public.class_monitor(now() - interval '1 day', now() + interval '2 days') where session_id = (select maryam from vc);
+  assert not m.started and m.started_at is null, 'monitor: Maryam''s class not started';
+end $$;
+-- Nobody but the office reads the in-app start time directly.
+do $$ begin
+  assert not has_column_privilege('authenticated', 'public.class_sessions', 'in_app_started_at', 'select'),
+         'in_app_started_at is not granted';
+end $$;
+
 -- In-app class started early: Join opens as soon as the QC starts it.
 reset role;
 update public.class_sessions set starts_at = now() + interval '25 minutes', ends_at = now() + interval '55 minutes'
@@ -269,6 +289,17 @@ do $$ begin
          'in-app class: no-shows marked';
   assert not exists (select 1 from public.attendance where session_id = (select aisha from vc)),
          'Meet class: left to the QC';
+end $$;
+
+-- QC scorecard: Ibrahim's in-app class counts as started, not "not started".
+create temp table sc_before as
+select not_started from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal';
+reset role;
+update public.class_sessions set in_app_started_at = null where id = (select ibrahim from vc);
+set local role authenticated;
+do $$ begin
+  assert (select not_started from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal')
+         = (select not_started from sc_before) + 1, 'scorecard counts the in-app start';
 end $$;
 
 reset role;

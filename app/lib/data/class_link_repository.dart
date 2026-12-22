@@ -199,7 +199,14 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     }
     _checkNotEnded(sessionId);
     _providers[sessionId] = inAppVideo;
+    _inAppStartedAt.putIfAbsent(sessionId, () => clock.now().toUtc());
   }
+
+  /// When the QC first started each class in the app (as the server keeps it).
+  static final _inAppStartedAt = <String, DateTime>{};
+
+  /// When a demo class was started in the app, for the office's monitor.
+  static DateTime? inAppStartedAt(String sessionId) => _inAppStartedAt[sessionId];
 
   /// Today's sample classes stay startable all day, so the demo works at any hour.
   static void _checkNotEnded(String sessionId) {
@@ -265,6 +272,7 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     _rooms.clear();
     _links.clear();
     _providers.clear();
+    _inAppStartedAt.clear();
     _last = null;
     DemoVideoStore.resetForTests();
   }

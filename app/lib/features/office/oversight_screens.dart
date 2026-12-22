@@ -63,7 +63,9 @@ Future<void> remindQc(BuildContext context, WidgetRef ref, {required String team
 }
 
 String? _suggestion(MonitorClass c, MonitorStage s) => switch (s) {
-      MonitorStage.lateStart => '${c.studentName}\'s class started at ${DateFormat.jm().format(c.startsAt.toLocal())}. Please start the Meet and paste the link now.',
+      MonitorStage.lateStart => c.inApp
+          ? '${c.studentName}\'s class started at ${DateFormat.jm().format(c.startsAt.toLocal())}. Please start it in the app now.'
+          : '${c.studentName}\'s class started at ${DateFormat.jm().format(c.startsAt.toLocal())}. Please start the Meet and paste the link now.',
       MonitorStage.notStarted => '${c.studentName}\'s class at ${DateFormat.jm().format(c.startsAt.toLocal())} was not started. Please mark attendance and tell us what happened.',
       MonitorStage.reportDue || MonitorStage.reportOverdue =>
         'Please send ${c.studentName}\'s ${c.isAssessment ? 'assessment result' : 'daily report'} for ${DateFormat('EEE d MMM').format(c.startsAt.toLocal())}.',
@@ -218,8 +220,11 @@ class MonitorCard extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final facts = <String>[
       if (c.teacherAcceptedAt != null) 'Teacher accepted',
-      if (c.meetUrlSetAt != null)
-        'Started ${_hm(c.meetUrlSetAt)}${(c.startDelayMinutes ?? 0) > 5 ? ' (${c.startDelayMinutes} min late)' : ''}',
+      if (c.started && (c.startedAt ?? c.meetUrlSetAt) != null)
+        'Started ${c.inApp ? 'in the app ' : ''}${_hm(c.startedAt ?? c.meetUrlSetAt)}'
+            '${(c.startDelayMinutes ?? 0) > 5 ? ' (${c.startDelayMinutes} min late)' : ''}'
+      else if (c.started && c.inApp)
+        'Started in the app',
       if (c.teacherCheckinAt != null) 'Teacher joined ${_hm(c.teacherCheckinAt)}',
       if (c.studentCheckinAt != null) 'Learner joined ${_hm(c.studentCheckinAt)}',
       if (c.studentMark != null) 'Learner ${c.studentMark}',

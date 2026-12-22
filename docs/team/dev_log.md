@@ -106,3 +106,45 @@ Checks after the round: `flutter analyze` clean; `flutter test` 80 passed (also 
 - The office class monitor (`class_monitor`) still counts a class as started only when it has a Meet link, so an in-app class can show "Late start"; it needs `started`/provider from the server (small follow-up).
 - The learner Home still says "Your QC will start it" before an in-app class (in-app Join opens 10 minutes before on its own).
 - `dart format` reflowed start_class_sheet.dart, class_room_screen.dart and join_class.dart (line width 140), so their diffs are larger than the change.
+
+## B-067 leftovers · the class monitor and the learner Home know about in-app classes
+
+**What changed**
+- Migration 20261232000200_monitor_in_app_start.sql: `class_sessions.in_app_started_at` (not granted to anyone; backfilled for live in-app classes), set by `start_in_app_class`. `private.class_started_at(session)` = the in-app start for an in-app class, else when the Meet link was set. `class_monitor` gains `provider`, `started`, `started_at`; `qc_scorecard` counts "not started" with the same rule. An in-app class started without a Meet link is no longer "Late start".
+- App: `MonitorClass.started` / `inApp` / `startedAt` (falls back to "has a Meet link" for old servers); the late-start hint for an in-app class says "Please start it in the app now", facts show "Started in the app HH:MM". The learner Home uses `nextClassStatus(...)`: before an in-app class it says the room opens 10 minutes before, never "Your QC will start it".
+- **Files**: the migration; supabase/tests/video_check.sql (monitor and scorecard checks); app/lib/data/oversight_repository.dart, class_link_repository.dart; app/lib/features/office/oversight_screens.dart; app/lib/features/learner/learner_tabs.dart; app/test/video_options_test.dart (3 new tests).
+- **Demo**: Admin turns In-app video on; QC → Start class → Start in-app video; Coordinator/Admin → Classes monitor shows the class as started (no "Late start").
+
+## B-072 · Free reader accounts can be deleted
+
+**What changed**
+- Migration 20261232000300_reader_deletion.sql: `public.erase_reader(uid)` (service_role only; refuses anyone who is not a reader) deletes bookmarks, reading place, notices, device tokens and private contacts and anonymises the reader's gifts (`private.anonymise_gifts`: donor name blank, message cleared, anonymous). `erase_parent` now anonymises gifts too. Gift amounts stay for the accounts.
+- delete-account Edge Function: readers and parents may delete themselves (`SELF_DELETE_ROLES`); any running monthly gift is cancelled in Stripe first; readers go through `erase_reader`, then the auth user is deleted. `deno check` passes.
+- App: Account → "Delete my account" for readers (type DELETE), then the reading data on the phone is forgotten (`forgetReadingOnPhone`).
+- **Files**: the migration; supabase/functions/delete-account/index.ts; supabase/tests/account_deletion_check.sql (new; in db_checks.sh and CI); app/lib/data/reader_repository.dart; app/lib/features/reader/reader_home_screen.dart; app/test/reader_flow_test.dart.
+- **Demo**: sign in as reader@rattil.demo → Account → Delete my account → type DELETE.
+- **Left**: Gift Aid declarations of a deleted donor are not handled (Gift Aid claims are not built).
+
+## B-073 · dist/rattil_database.sql runs as one transaction
+
+**What changed**
+- No applied migration was changed. `scripts/build_database_file.sh` now folds every `alter type public.X add value if not exists 'v';` into that type's `create type ... as enum (...)` line (it stops with an error on any other add-value form, or if a value cannot be folded), so the file never uses a new enum value in the transaction that added it. It also takes an optional output path.
+- db_checks.sh and CI: rebuild to a temp file and fail if `dist/` is out of date; then load the stub and `dist/rattil_database.sql` with `psql --single-transaction` into a fresh database ("ONE-FILE INSTALL PASSED (52 tables)"). The old file failed there with "unsafe use of new value"; the new one passes.
+- **Files**: scripts/build_database_file.sh, dist/rattil_database.sql, docs/team/db_checks.sh, .github/workflows/ci.yml, README.md.
+
+## B-071 · Scholars: Ask a scholar and Book a call with a scholar
+
+**What changed**
+- Migrations 20261233000000_scholar_role.sql (`scholar` role, alone in its file so the new value is committed before use) and 20261233000100_scholars.sql: switches `ask_scholar_enabled`, `book_scholar_enabled`, `qa_library_enabled` (off on a new server), `scholar_answer_due_hours` (72), `scholar_cancel_hours` (12), `scholar_call_prices` (all 0). Tables `scholar_profiles`, `scholar_availability`, `scholar_questions`, `scholar_answers`, `scholar_qa_library`, `scholar_bookings` (exclusion constraint: no double booking; under-18 call needs `parent_present`; Meet link format check), `scholar_call_concerns`. RLS on all: asker sees own, the given scholar sees given, active scholars see the open queue (female-scholar requests only to female scholars; private names hidden), Admin/Coordinator all; the library table is office-only and everyone else reads approved, anonymised entries via `qa_library()`; no direct writes. RPCs (revoked from public/anon, granted to authenticated and service_role): ask, follow-up (one, same scholar), assign/claim/answer, publish request/approve/reject, open slots (scholar's own time zone, at least 1 hour ahead, under 29 days), book/reschedule/cancel (up to N hours before), Meet link (same check as class links) or start in the app, join info, reminders 15 minutes before (pg_cron each minute), report/close a concern. `setup_staff` creates scholars without pay; invite-staff accepts `scholar`; livekit-token accepts `{booking_id}` (room `scholar-<id>`).
+- App: `lib/data/scholars_repository.dart` (Supabase + demo), `features/scholars/scholars_screen.dart` (Questions, Calls, Library tabs as switched on; ask form; booking: scholar → day/time in the phone's time zone → confirm with topic, who it is for, "I will be present", "I am 18 or over"; Join call opens Meet or the in-app room; Move, Cancel, Report a concern), `scholar_home_screen.dart` (Scholar: Questions to take and answer, Calls with Add Meet link / Start in the app, Profile with weekly times), `scholars_admin_screen.dart` (Admin → Settings → Scholars: switches, hours, prices, scholars on/off and lead, queue with overdue and assign, library approvals, calls, concerns). Entry: Scholars button in the reader's top bar and a card on the reader and parent Account tabs. Readers now have the notification bell (answers and calls arrive there). Admin invite has the role Scholar (no pay fields).
+- Demo: Shaykh Hamza, scholar@rattil.demo / Rattil@123 (demo_people.dart and demo_people.sql), lead scholar, open 09:00 to 21:00 every day, two answered questions in the library; demo account tests count 15 logins.
+- **Files**: the two migrations; supabase/tests/scholars_check.sql (new; in db_checks.sh and CI), demo_people_check.sql, reader_check.sql; supabase/demo_people.sql; supabase/functions/invite-staff, livekit-token; app/lib/core/roles.dart, session.dart, router.dart, demo_people.dart; app/lib/data/scholars_repository.dart, notifications_repository.dart, video_repository.dart, admin_repository.dart; app/lib/features/scholars/*; admin_screens.dart, account_screen.dart, reader_home_screen.dart, login_screen.dart, live_room.dart; tests app/test/scholars_flow_test.dart (4 tests, 360 x 780), demo_accounts_test.dart, reader_flow_test.dart, flutter_test_config.dart.
+- **Demo**: Read Quran free → reader@rattil.demo → Scholars (top bar) → Ask a question / Calls → Book a call. Then Staff → Continue as Scholar: Take this question → Answer; Calls → Add Meet link or (with In-app video on) Start in the app. Admin → Settings → Scholars for everything else.
+- **Checks**: `flutter analyze` clean; `flutter test` 115 passed, also with `RATTIL_TEST_CLOCK=2026-12-21T23:50:00Z`; `docs/team/db_checks.sh` → SCHOLARS CHECKS PASSED … DB CHECKS OK; `deno check` on delete-account, livekit-token, invite-staff.
+
+**Left**
+- Paid calls (Stripe Checkout + webhook) are not built: the Admin price is stored and booking is refused while a price is set.
+- Adult learners are allowed on the server but have no Scholars screen in the learner app.
+- Demo slots use the phone's time zone, not the scholar's; the server uses the scholar's.
+- Scholar photo upload, languages/specialities editing in the app, and the full safeguarding workflow (concerns are a simple Admin list with close).
+- The three switches become modules when B-068 lands.

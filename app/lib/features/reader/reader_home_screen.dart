@@ -1,10 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../core/roles.dart';
 import '../../core/session.dart';
+import '../../data/account_repository.dart';
 import '../../data/reader_repository.dart';
 import '../../shared/role_shell.dart';
+import '../../shared/text_dialog.dart';
+import '../scholars/scholars_screen.dart';
 import 'adhkar_screens.dart';
 import 'enroll_screen.dart';
 import 'quran_screens.dart';
@@ -18,7 +23,8 @@ class ReaderHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const RoleShell(
         title: 'Rattil',
-        showNotifications: false,
+        // Readers are told when a scholar answers or a call is near.
+        actions: [ScholarsAction()],
         tabs: [
           ShellTab(label: 'Quran', icon: Icons.menu_book_outlined, body: QuranTab()),
           ShellTab(label: 'Adhkar', icon: Icons.wb_twilight_outlined, body: AdhkarTab()),
@@ -41,6 +47,7 @@ class ReaderAccountTab extends ConsumerWidget {
         title: Text(user?.name.isNotEmpty == true ? user!.name : 'Reader'),
         subtitle: const Text('Free reading account'),
       ),
+      const ScholarsCard(),
       ListTile(
         leading: const Icon(Icons.info_outline),
         title: const Text('About the text'),
@@ -57,7 +64,44 @@ class ReaderAccountTab extends ConsumerWidget {
         title: const Text('Sign out'),
         onTap: () => ref.read(sessionProvider.notifier).signOut(),
       ),
+      ListTile(
+        leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.error),
+        title: Text('Delete my account', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        subtitle: const Text('Erases your bookmarks and reading place. Gifts are kept for the accounts, without your name.'),
+        onTap: () => _delete(context, ref),
+      ),
     ]);
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showTextDialog<bool>(
+      context,
+      title: 'Delete my account?',
+      message: 'Your login, bookmarks and reading place are erased and any monthly gift is stopped. '
+          'Gifts already made stay in the academy\'s accounts without your name. '
+          'This cannot be undone. Type DELETE to confirm.',
+      label: 'Type DELETE',
+      actions: const [('Delete my account', true)],
+    );
+    if (result == null) return;
+    if (result.$2.trim() != 'DELETE') {
+      showMessage(messenger, 'Not deleted: type DELETE in capitals to confirm.');
+      return;
+    }
+    final userId = ref.read(sessionProvider)?.id;
+    try {
+      await ref.read(accountRepositoryProvider).deleteAccount();
+      if (userId != null) await forgetReadingOnPhone(userId);
+      showMessage(messenger, 'Your account has been deleted.');
+      await ref.read(sessionProvider.notifier).forgetDeletedAccount();
+    } on FunctionException catch (e) {
+      showMessage(messenger, '${(e.details as Map?)?['error'] ?? 'Could not delete. Try again.'}');
+    } on StateError catch (e) {
+      showMessage(messenger, e.message);
+    } catch (_) {
+      showMessage(messenger, 'Could not delete. Check your connection and try again.');
+    }
   }
 }
 

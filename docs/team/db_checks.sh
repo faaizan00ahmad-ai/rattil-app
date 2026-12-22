@@ -23,4 +23,21 @@ $P -d "$DB" -f supabase/tests/video_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/demo_donations.sql >/dev/null
 $P -d "$DB" -f supabase/tests/donations_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/qa_verify_r1_probe.sql | grep -E "PASSED"
+$P -d "$DB" -f supabase/tests/account_deletion_check.sql | grep -E "PASSED"
+$P -d "$DB" -f supabase/tests/scholars_check.sql | grep -E "PASSED"
+# B-073: dist/rattil_database.sql is up to date and loads as ONE transaction
+# into a fresh database (as the Supabase SQL editor runs it).
+TMP_DIST="$(mktemp)"
+trap 'rm -f "$TMP_DIST"' EXIT
+bash scripts/build_database_file.sh "$TMP_DIST" >/dev/null
+if ! cmp -s "$TMP_DIST" dist/rattil_database.sql; then
+  echo "dist/rattil_database.sql is out of date: run scripts/build_database_file.sh" >&2
+  exit 1
+fi
+Q="env PGOPTIONS=-cclient_min_messages=warning $P"
+$Q -c "drop database if exists ${DB}_dist" -c "create database ${DB}_dist"
+$Q -d "${DB}_dist" -f supabase/tests/supabase_stub.sql
+$Q -d "${DB}_dist" --single-transaction -f dist/rattil_database.sql
+$Q -d "${DB}_dist" -tAc "select 'ONE-FILE INSTALL PASSED (' || count(*) || ' tables)' from pg_tables where schemaname = 'public'"
+$P -c "drop database ${DB}_dist"
 echo "DB CHECKS OK"

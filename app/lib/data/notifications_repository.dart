@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/sample_data.dart';
+import '../core/roles.dart';
 import '../core/session.dart';
 
 class AppNotification {
@@ -62,8 +63,15 @@ class SupabaseNotificationsRepository implements NotificationsRepository {
 }
 
 class DemoNotificationsRepository implements NotificationsRepository {
-  DemoNotificationsRepository() {
+  /// [userId] sees the notices sent to them; [classNotices] adds the sample
+  /// class, report and billing notices (not for readers and scholars, who
+  /// have no classes).
+  DemoNotificationsRepository({this.userId, bool classNotices = true}) {
     final now = clock.now();
+    if (!classNotices) {
+      _items = [];
+      return;
+    }
     final names = SampleData.learnerNames;
     final soon = names.length > 1 ? names[1] : names.first;
     final first = names.first;
@@ -77,13 +85,24 @@ class DemoNotificationsRepository implements NotificationsRepository {
     ];
   }
   late List<AppNotification> _items;
+  final String? userId;
 
-  /// Notices sent during the demo (homework done...), shown to everyone.
+  /// Notices sent during the demo (homework done...): to everyone (null) or
+  /// to one person.
   static final _sent = <AppNotification>[];
+  static final _sentTo = <String, String>{};
   static final _readSent = <String>{};
   static void resetForTests() {
     _sent.clear();
+    _sentTo.clear();
     _readSent.clear();
+  }
+
+  /// A notice for one person (the demo's stand-in for private.notify).
+  static void addFor(String userId, {required String kind, required String title, required String body}) {
+    final id = 'sent-${_sent.length}';
+    _sent.insert(0, AppNotification(id: id, kind: kind, title: title, body: body, createdAt: clock.now(), read: false));
+    _sentTo[id] = userId;
   }
 
   static void addForEveryone({required String kind, required String title, required String body}) => _sent.insert(
@@ -92,8 +111,11 @@ class DemoNotificationsRepository implements NotificationsRepository {
   static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   @override
-  Future<List<AppNotification>> recent() async =>
-      [for (final n in _sent) _readSent.contains(n.id) ? n.markedRead() : n, ..._items];
+  Future<List<AppNotification>> recent() async => [
+        for (final n in _sent)
+          if (_sentTo[n.id] == null || _sentTo[n.id] == userId) _readSent.contains(n.id) ? n.markedRead() : n,
+        ..._items,
+      ];
 
   @override
   Future<void> markRead(String id) async {
@@ -110,7 +132,11 @@ class DemoNotificationsRepository implements NotificationsRepository {
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>((ref) {
   final user = ref.watch(sessionProvider);
-  return (user?.demo ?? true) ? DemoNotificationsRepository() : SupabaseNotificationsRepository();
+  if (user?.demo ?? true) {
+    final classes = user == null || (user.role != AppRole.reader && user.role != AppRole.scholar);
+    return DemoNotificationsRepository(userId: user?.id, classNotices: classes);
+  }
+  return SupabaseNotificationsRepository();
 });
 
 final notificationsProvider =

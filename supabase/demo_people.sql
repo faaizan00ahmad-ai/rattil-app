@@ -16,6 +16,7 @@
 --   Aisha, Yusuf, Maryam (Khan)      username aisha / yusuf / maryam   PIN 123456
 --   Ibrahim, Zaid (Rahman)           username ibrahim / zaid           PIN 123456
 --   Hamza (free reading account)     reader@rattil.demo        Rattil@123
+--   Shaykh Hamza (scholar, lead)     scholar@rattil.demo       Rattil@123
 --
 -- Team Amina (Ustadha Amina + Sana) teaches the Khan children, who asked for a
 -- female teacher. Team Bilal (Ustadh Bilal + Usman) teaches Ibrahim. Zaid has
@@ -67,6 +68,8 @@ select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000b1', 'ibrahim@learn
 select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000b2', 'zaid@learners.rattil.app', '123456', 'Zaid');
 -- A free reading account (Quran and Adhkar only, no family or classes).
 select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000e1', 'reader@rattil.demo', 'Rattil@123', 'Hamza');
+-- A scholar: answers questions and takes calls (B-071).
+select pg_temp.demo_login('d0000000-0000-4000-8000-0000000000d1', 'scholar@rattil.demo', 'Rattil@123', 'Shaykh Hamza');
 
 -- Every sign-up starts as a parent; give the others their roles.
 update public.profiles set role = 'admin' where id = 'd0000000-0000-4000-8000-0000000000ad';
@@ -80,6 +83,17 @@ update public.profiles set role = 'learner'
               'd0000000-0000-4000-8000-0000000000b1', 'd0000000-0000-4000-8000-0000000000b2');
 
 update public.profiles set role = 'reader' where id = 'd0000000-0000-4000-8000-0000000000e1';
+update public.profiles set role = 'scholar' where id = 'd0000000-0000-4000-8000-0000000000d1';
+
+-- Shaykh Hamza: lead scholar, open every day 09:00 to 21:00 London time,
+-- 30-minute calls. Scholars on in the demo (a new server starts with them off).
+insert into public.scholar_profiles (user_id, gender, languages, specialities, bio, timezone, slot_minutes, is_lead) values
+  ('d0000000-0000-4000-8000-0000000000d1', 'male', '{English,Arabic,Urdu}', '{Tajweed,Salah,Family}',
+   'Teaches Tajweed and answers everyday questions on prayer and family life.', 'Europe/London', 30, true);
+insert into public.scholar_availability (scholar_id, weekday, start_time, end_time)
+select 'd0000000-0000-4000-8000-0000000000d1', d, '09:00', '21:00' from generate_series(1, 7) d;
+update public.app_settings set value = 'true', updated_at = now()
+ where key in ('ask_scholar_enabled', 'book_scholar_enabled', 'qa_library_enabled');
 
 -- Staff: gender (families choose), monthly pay of $250.
 insert into public.staff_profiles (user_id, gender, languages, pay_type, pay_rate_cents) values
@@ -148,9 +162,34 @@ from (values
 join lateral (select en.id, a.team_id, en.preferred_slot_id from public.enrollments en where en.id = a.enrollment_id) e on true;
 select set_config('request.jwt.claim.sub', '', true);
 
+-- Two questions Ahmed asked and Shaykh Hamza answered, both in the Q&A
+-- library (Ahmed allowed it; the wording there has no names).
+insert into public.scholar_questions (id, asker_id, category, body, keep_private, allow_publish, scholar_id, status,
+                                      publish_status, created_at, assigned_at, due_at, answered_at) values
+  ('d0000000-0000-4000-8000-0000000009a1', 'd0000000-0000-4000-8000-0000000000a0', 'quran_tajweed',
+   'My daughter is learning Noorani Qaida. How long should she practise each day?', false, true,
+   'd0000000-0000-4000-8000-0000000000d1', 'answered', 'approved', now() - interval '6 days', now() - interval '6 days',
+   now() - interval '3 days', now() - interval '5 days'),
+  ('d0000000-0000-4000-8000-0000000009a2', 'd0000000-0000-4000-8000-0000000000a0', 'salah',
+   'Can I pray in the car when travelling on a long journey?', true, true,
+   'd0000000-0000-4000-8000-0000000000d1', 'answered', 'approved', now() - interval '4 days', now() - interval '4 days',
+   now() - interval '1 day', now() - interval '3 days');
+insert into public.scholar_answers (question_id, scholar_id, body, created_at) values
+  ('d0000000-0000-4000-8000-0000000009a1', 'd0000000-0000-4000-8000-0000000000d1',
+   'A short, steady practice is best: ten to fifteen minutes every day, ideally soon after her class, is better than one long session a week.',
+   now() - interval '5 days'),
+  ('d0000000-0000-4000-8000-0000000009a2', 'd0000000-0000-4000-8000-0000000000d1',
+   'For obligatory prayers, stop and pray on the ground facing the qiblah when you safely can. Your local scholar can advise on your exact situation.',
+   now() - interval '3 days');
+insert into public.scholar_qa_library (question_id, category, question, answer, approved_by, approved_at)
+select q.id, q.category, q.body, a.body, 'd0000000-0000-4000-8000-0000000000ad', now() - interval '2 days'
+from public.scholar_questions q join public.scholar_answers a on a.question_id = q.id
+where q.id in ('d0000000-0000-4000-8000-0000000009a1', 'd0000000-0000-4000-8000-0000000009a2');
+
 commit;
 
 -- To remove every demo person and everything of theirs later, run (in this order):
+--   delete from public.scholar_qa_library where question_id::text like 'd0000000-0000-4000-8000-%';
 --   delete from public.families where id::text like 'd0000000-0000-4000-8000-%';
 --   delete from public.teams where id::text like 'd0000000-0000-4000-8000-%';
 --   delete from auth.users where id::text like 'd0000000-0000-4000-8000-%';

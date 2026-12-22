@@ -233,7 +233,7 @@ class SessionController extends Notifier<AppUser?> {
   static bool _entryAllows(LoginEntry entry, AppRole role) => switch (entry) {
         LoginEntry.parent => role == AppRole.parent,
         LoginEntry.learner => role == AppRole.learner,
-        LoginEntry.staff => role == AppRole.teacher || role == AppRole.qc || role == AppRole.coordinator,
+        LoginEntry.staff => role == AppRole.teacher || role == AppRole.qc || role == AppRole.coordinator || role == AppRole.scholar,
         LoginEntry.admin => role == AppRole.admin,
         LoginEntry.reader => role == AppRole.reader,
       };

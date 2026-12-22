@@ -9,6 +9,7 @@ import 'demo_attendance.dart';
 import 'reports_repository.dart';
 import 'sample_data.dart';
 import 'teacher_repository.dart';
+import 'video_repository.dart';
 
 /// How the office sees a class right now.
 enum MonitorStage { upcoming, lateStart, live, notStarted, reportDue, reportOverdue, done, cancelled }
@@ -49,7 +50,10 @@ class MonitorClass {
     this.teacherAcceptedAt,
     this.teacherCheckinAt,
     this.studentCheckinAt,
-  });
+    this.provider,
+    bool? started,
+    this.startedAt,
+  }) : _started = started; // ignore: prefer_initializing_formals
 
   final String sessionId;
   final DateTime startsAt;
@@ -78,12 +82,23 @@ class MonitorClass {
   final DateTime? teacherCheckinAt;
   final DateTime? studentCheckinAt;
 
-  bool get started => meetUrl != null;
+  /// google_meet or livekit: how the class runs (null from an old server).
+  final String? provider;
+
+  /// The server's answer: a Meet class has its link, an in-app class was
+  /// started in the app. Null (an old server): "has a Meet link".
+  final bool? _started;
+
+  /// When the QC started it (the Meet link was set, or the in-app start).
+  final DateTime? startedAt;
+
+  bool get started => _started ?? meetUrl != null;
+  bool get inApp => provider == 'livekit';
   bool get attendanceMarked => studentMark != null;
   DateTime? get resultSentAt => isAssessment ? assessmentSentAt : reportSentAt;
 
-  /// Minutes after the start that the QC pasted the Meet link.
-  int? get startDelayMinutes => meetUrlSetAt?.difference(startsAt).inMinutes;
+  /// Minutes after the start that the QC started the class.
+  int? get startDelayMinutes => (startedAt ?? meetUrlSetAt)?.difference(startsAt).inMinutes;
 
   ClassItem toItem() => ClassItem(
         id: sessionId,
@@ -216,6 +231,9 @@ class SupabaseOversightRepository implements OversightRepository {
           teacherAcceptedAt: _ts(r['teacher_accepted_at']),
           teacherCheckinAt: _ts(r['teacher_checkin_at']),
           studentCheckinAt: _ts(r['student_checkin_at']),
+          provider: r['provider'] as String?,
+          started: r['started'] as bool?,
+          startedAt: _ts(r['started_at']),
         ),
     ];
   }
@@ -291,6 +309,10 @@ class DemoOversightRepository implements OversightRepository {
       final r = reports[c.id];
       final link = DemoClassLinkRepository.linkFor(c.id);
       final past = c.id.startsWith('past-');
+      // How the QC started it, as the server's class_monitor tells it.
+      final provider = DemoVideoStore.options.effective(DemoClassLinkRepository.providerFor(c.id));
+      final inAppAt = DemoClassLinkRepository.inAppStartedAt(c.id);
+      final meetStarted = link != null || (past && r?.studentMark != null);
       return MonitorClass(
         sessionId: c.id,
         startsAt: c.startsAt,
@@ -317,6 +339,11 @@ class DemoOversightRepository implements OversightRepository {
         studentCheckinAt: DemoClassCheckInRepository.joinedFor(c.id, 'learner') ??
             DemoClassCheckInRepository.joinedFor(c.id, 'parent') ??
             (past ? r?.joinedAt : null),
+        provider: provider,
+        started: provider == inAppVideo ? inAppAt != null : meetStarted,
+        startedAt: provider == inAppVideo && inAppAt != null
+            ? inAppAt
+            : (link != null ? c.startsAt : (past && r?.studentMark != null ? c.startsAt.add(const Duration(minutes: 1)) : null)),
       );
     }
 

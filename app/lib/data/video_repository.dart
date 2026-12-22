@@ -59,6 +59,9 @@ abstract class VideoRepository {
   /// A LiveKit ticket for this class, or null in demo mode.
   Future<RoomTicket?> ticket(String sessionId);
 
+  /// A LiveKit ticket for a call with a scholar, or null in demo mode.
+  Future<RoomTicket?> callTicket(String bookingId);
+
   /// The Admin's video settings.
   Future<VideoOptions> options();
 
@@ -75,9 +78,14 @@ class SupabaseVideoRepository implements VideoRepository {
   SupabaseClient get _db => Supabase.instance.client;
 
   @override
-  Future<RoomTicket?> ticket(String sessionId) async {
+  Future<RoomTicket?> ticket(String sessionId) => _ticket({'session_id': sessionId});
+
+  @override
+  Future<RoomTicket?> callTicket(String bookingId) => _ticket({'booking_id': bookingId});
+
+  Future<RoomTicket?> _ticket(Map<String, String> body) async {
     try {
-      final res = await _db.functions.invoke('livekit-token', method: HttpMethod.post, body: {'session_id': sessionId});
+      final res = await _db.functions.invoke('livekit-token', method: HttpMethod.post, body: body);
       final d = res.data as Map<String, dynamic>;
       return RoomTicket(url: d['url'] as String, token: d['token'] as String, role: d['role'] as String);
     } on FunctionException catch (e) {
@@ -123,6 +131,9 @@ class DemoVideoStore {
 class DemoVideoRepository implements VideoRepository {
   @override
   Future<RoomTicket?> ticket(String sessionId) async => null;
+
+  @override
+  Future<RoomTicket?> callTicket(String bookingId) async => null;
 
   @override
   Future<VideoOptions> options() async => DemoVideoStore.options;

@@ -201,6 +201,22 @@ class StarRow extends StatelessWidget {
       ]);
 }
 
+/// The line at the top of the next-class card. With Google Meet the QC
+/// starts the meeting and Join opens it; the in-app room opens on its own 10
+/// minutes before the start (or when the QC starts it early).
+String nextClassStatus({required ClassLink? link, required bool isToday, required int minutesToStart}) {
+  final mins = minutesToStart;
+  if (link?.started ?? false) return 'Your class has started. Join now!';
+  if (!isToday) return 'Your next class';
+  final inApp = link != null && !link.isMeet;
+  if (inApp && link.canJoin) return 'Your class room is open. Join now!';
+  if (mins > 60) return 'Starts in ${mins ~/ 60} h ${mins % 60} min';
+  if (inApp) {
+    return mins > 0 ? 'Starts in $mins min. The class room opens 10 minutes before.' : 'Waiting for the class room to open';
+  }
+  return mins > 0 ? 'Starts in $mins min. Your QC will start it.' : 'Waiting for your QC to start the class';
+}
+
 /// The next class: when, whether the QC has started it, and Join.
 class NextClassCard extends ConsumerWidget {
   const NextClassCard({super.key, required this.item, required this.isToday});
@@ -218,15 +234,7 @@ class NextClassCard extends ConsumerWidget {
     final when = !isToday
         ? DateFormat('EEEE, h:mm a').format(item.startsAt.toLocal())
         : 'Today, ${DateFormat.jm().format(item.startsAt.toLocal())}';
-    final status = started
-        ? 'Your class has started. Join now!'
-        : !isToday
-            ? 'Your next class'
-            : mins > 60
-                ? 'Starts in ${mins ~/ 60} h ${mins % 60} min'
-                : mins > 0
-                    ? 'Starts in $mins min. Your QC will start it.'
-                    : 'Waiting for your QC to start the class';
+    final status = nextClassStatus(link: link, isToday: isToday, minutesToStart: mins);
     return Card(
       color: started ? Colors.green.shade50 : null,
       child: Padding(

@@ -155,6 +155,19 @@ abstract class ReaderRepository {
 /// offline and the server is only a copy.
 String _placeKey(String userId) => 'reader.$userId.place';
 
+/// After the account is deleted: removes what this phone keeps for the
+/// person (reading place, bookmarks in demo mode, Tasbeeh counts).
+Future<void> forgetReadingOnPhone(String userId) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in prefs.getKeys().toList()) {
+      if (k.startsWith('reader.$userId.') || k.startsWith('tasbeeh.$userId.')) await prefs.remove(k);
+    }
+  } catch (_) {
+    // Nothing kept on this phone.
+  }
+}
+
 class SupabaseReaderRepository implements ReaderRepository {
   SupabaseReaderRepository(this.userId);
   final String userId;

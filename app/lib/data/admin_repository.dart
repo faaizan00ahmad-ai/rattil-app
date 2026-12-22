@@ -1,3 +1,4 @@
+import 'scholars_repository.dart';
 import 'package:rattil/core/clock.dart';
 import 'demo_attendance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -425,6 +426,11 @@ class DemoAdminRepository implements AdminRepository {
 
   @override
   Future<void> inviteStaff({required String email, required String name, required String role, required String gender, required int payRateCents, required String payType}) async {
+    // A scholar is not paid staff: they appear under Settings, Scholars.
+    if (role == 'scholar') {
+      DemoScholarStore.scholars.add(Scholar(id: 'demo-scholar-${DemoScholarStore.scholars.length + 1}', name: name, gender: gender));
+      return;
+    }
     _staff.add(StaffMember(id: 'n${_staff.length}', name: name, role: role, gender: gender, payType: payType, payRateCents: payRateCents));
   }
 

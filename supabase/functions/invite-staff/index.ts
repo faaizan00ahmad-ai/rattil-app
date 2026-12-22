@@ -1,8 +1,9 @@
 // Admin invites a staff member by email: creates the login (Supabase sends
-// the invite email), then sets role, gender and pay in the database.
+// the invite email), then sets role, gender and pay in the database. A
+// scholar gets a scholar profile (no pay; B-071).
 import { admin, callingUser, json } from "../_shared/clients.ts";
 
-const ROLES = ["teacher", "qc", "coordinator", "admin"];
+const ROLES = ["teacher", "qc", "coordinator", "admin", "scholar"];
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -17,7 +18,7 @@ Deno.serve(async (req) => {
   const { email, full_name, role, gender, pay_type = "monthly", pay_rate_cents = 0 } = body;
   if (typeof email !== "string" || !email.includes("@")) return json({ error: "A valid email is required" }, 400);
   if (typeof full_name !== "string" || full_name.trim().length < 2) return json({ error: "A name is required" }, 400);
-  if (!ROLES.includes(role)) return json({ error: "Role must be teacher, qc, coordinator or admin" }, 400);
+  if (!ROLES.includes(role)) return json({ error: "Role must be teacher, qc, coordinator, admin or scholar" }, 400);
   if (gender !== "male" && gender !== "female") return json({ error: "Gender must be male or female" }, 400);
 
   const { data: invited, error } = await db.auth.admin.inviteUserByEmail(email, { data: { full_name } });

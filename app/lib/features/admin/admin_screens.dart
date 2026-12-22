@@ -7,6 +7,7 @@ import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
 import 'video_settings_card.dart';
+import '../scholars/scholars_admin_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -190,7 +191,7 @@ class StaffScreen extends ConsumerWidget {
     );
   }
 
-  static String _roleLabel(String r) => const {'teacher': 'Teacher', 'qc': 'QC', 'coordinator': 'Coordinator', 'admin': 'Admin'}[r] ?? r;
+  static String _roleLabel(String r) => const {'teacher': 'Teacher', 'qc': 'QC', 'coordinator': 'Coordinator', 'admin': 'Admin', 'scholar': 'Scholar'}[r] ?? r;
 
   Future<void> _invite(BuildContext context, WidgetRef ref) async {
     final result = await showDialog<_Invite>(context: context, builder: (_) => const _InviteDialog());
@@ -459,6 +460,7 @@ class _InviteDialogState extends State<_InviteDialog> {
                   DropdownMenuItem(value: 'teacher', child: Text('Teacher')),
                   DropdownMenuItem(value: 'qc', child: Text('QC')),
                   DropdownMenuItem(value: 'coordinator', child: Text('Coordinator')),
+                  DropdownMenuItem(value: 'scholar', child: Text('Scholar')),
                 ],
                 onChanged: (v) => setState(() => _role = v!),
               ),
@@ -471,7 +473,12 @@ class _InviteDialogState extends State<_InviteDialog> {
                 ],
                 onChanged: (v) => setState(() => _gender = v!),
               ),
-              DropdownButtonFormField<String>(
+              if (_role == 'scholar')
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Scholars answer questions and take calls. They are not on payroll.'),
+                ),
+              if (_role != 'scholar') DropdownButtonFormField<String>(
                 initialValue: _payType,
                 decoration: const InputDecoration(labelText: 'Pay'),
                 items: const [
@@ -480,7 +487,7 @@ class _InviteDialogState extends State<_InviteDialog> {
                 ],
                 onChanged: (v) => setState(() => _payType = v!),
               ),
-              TextFormField(
+              if (_role != 'scholar') TextFormField(
                 controller: _pay,
                 decoration: const InputDecoration(labelText: 'Amount (US\$)', prefixText: r'$'),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -496,7 +503,8 @@ class _InviteDialogState extends State<_InviteDialog> {
               if (!_form.currentState!.validate()) return;
               Navigator.pop(
                 context,
-                _Invite(_email.text.trim(), _name.text.trim(), _role, _gender, _payType, (double.parse(_pay.text.trim()) * 100).round()),
+                _Invite(_email.text.trim(), _name.text.trim(), _role, _gender, _payType,
+                    _role == 'scholar' ? 0 : (double.parse(_pay.text.trim()) * 100).round()),
               );
             },
             child: const Text('Send invite'),
@@ -880,7 +888,8 @@ class SettingsScreen extends ConsumerWidget {
       value: ref.watch(settingsProvider),
       onRetry: () => ref.invalidate(settingsProvider),
       builder: (items) {
-        final numbers = items.where((s) => s.value is num).toList();
+        // Scholar hours are set under Scholars.
+        final numbers = items.where((s) => s.value is num && !s.key.startsWith('scholar_')).toList();
         return ListView(padding: const EdgeInsets.all(12), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -894,6 +903,13 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Turn on, causes, Zakat, receipts and totals'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => DonationsAdminScreen.open(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.mosque_outlined),
+            title: const Text('Scholars'),
+            subtitle: const Text('Ask a scholar, calls, library, scholars and concerns'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => ScholarsAdminScreen.open(context),
           ),
           const SizedBox(height: 16),
           Text('  Plans and prices', style: text.titleMedium),

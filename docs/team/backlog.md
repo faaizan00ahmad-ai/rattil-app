@@ -629,7 +629,7 @@ Acceptance:
 - [ ] SQL: donor isolation, Admin-only causes management, webhook-only status change, Zakat ledger separate.
 - [ ] Flutter: Admin turns donations on and adds a cause → parent donates £10 one-off in demo → appears in My donations and Admin totals; module off → Donate hidden and RPC refuses.
 
-### B-071 (R2-3) · P1 · L — Scholars: "Ask a scholar" and "Book a call with a scholar"  ← OWNER REQUEST (after B-067 video switches)
+### B-071 (R2-3) · P1 · L · DONE — Scholars: "Ask a scholar" and "Book a call with a scholar"  ← OWNER REQUEST (after B-067 video switches)
 Source: owner request, round 1 ("schedule a call with scholar or ask scholar").
 - New staff role `scholar` (Admin creates them via invite-staff, like Teacher/QC; profile: name, gender, languages, specialities, short bio, photo optional).
 - **Ask a scholar**: any signed-in user (reader, parent, adult learner) submits a question (category: Quran/Tajweed, Salah, Fasting, Zakat, Family, Other; text ≤ 2000 chars; "keep my name private" option). Admin/Coordinator or a lead scholar assigns it (or scholars pick from a queue). Scholar answers; asker is notified and can ask one follow-up. Optional "publish anonymised" → Admin approves → appears in a public **Q&A library** (searchable by category). Disclaimer on every answer: general guidance, not a formal fatwa for complex personal matters. Learners under 18 can't ask directly; their parent asks.
@@ -639,15 +639,39 @@ Source: owner request, round 1 ("schedule a call with scholar or ask scholar").
 - DB: `scholar_profiles`, `scholar_availability`, `scholar_questions`, `scholar_answers`, `scholar_bookings`; RLS: asker sees own, assigned scholar sees assigned, Admin all, public sees only approved anonymised Q&A; all writes via RPCs; slot double-booking prevented by an exclusion constraint.
 - Demo: demo scholar `scholar@rattil.demo` / Rattil@123 (Shaykh Hamza), a few answered Q&A, open availability.
 Acceptance:
-- [ ] SQL: isolation, no double booking, under-18 rules, publish-only-after-approval.
-- [ ] Flutter: reader asks → scholar answers → reader notified and sees answer; reader books a slot in their time zone → scholar sees booking → Join works with Meet and with in-app per Admin setting; 360x780.
+- [x] SQL: isolation, no double booking, under-18 rules, publish-only-after-approval.
+- [x] Flutter: reader asks → scholar answers → reader notified and sees answer; reader books a slot in their time zone → scholar sees booking → Join works with Meet and with in-app per Admin setting; 360x780.
+Done: paid calls (Stripe) not built yet; booking is refused while a price is set. See dev_log.
 
 ## From QA verify, round 1 (docs/team/qa_verify_r1.md)
-### B-072 · P1 · S — Free reader accounts can be deleted (QV-01)
+### B-072 · P1 · S · DONE — Free reader accounts can be deleted (QV-01)
 Readers get "Delete my account" in Account; delete-account Edge Function accepts readers (deletes bookmarks/progress, keeps donation records as required for accounting, anonymised). GDPR erasure and store rules. Test + SQL check.
-### B-073 · P1 · S — dist/rattil_database.sql runs as one transaction (QV-11)
+### B-073 · P1 · S · DONE — dist/rattil_database.sql runs as one transaction (QV-11)
 Fix "unsafe use of new value" (enum value added and used in the same transaction): split enum additions so the one-file install works pasted into the Supabase SQL editor; CI runs the dist file with `psql --single-transaction`.
 ### B-074 · P2 · S — Add supabase/tests/qa_verify_r1_probe.sql to db_checks.sh and CI (after donations).
 ### B-075 · P2 · M — Donation refunds recorded for one-off and monthly gifts (QV-02); donors stop a monthly gift in-app (QV-04).
 ### B-076 · P2 · S — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
 ### B-077 · P3 · S — QV-05 currency default by market, QV-06 CSV formula escaping, QV-07 data export includes gifts and reading data, QV-08 use app clock, QV-09 parent can still open Read side, QV-10 receipt fonts for € and Arabic.
+
+### B-078 · P1 · L — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
+Source: owner asked for "an exact copy of Islam 360". We do NOT copy any other app's name, branding, layout, artwork, or its own translations/tafsir/audio. We build the same kind of features in Rattil's design with content we are licensed to use.
+Access: open without login (guest) from the first screen ("Explore Islam free"); signing in (free reader account, B-069) adds sync of bookmarks, notes and progress. Each section is a module (B-068) the Admin can switch off.
+Sections:
+1. **Quran** (extends B-069): surah/juz/page/hizb navigation, search Arabic text and surah names, tap ayah → copy/share/bookmark/note, translations panel supporting multiple languages (Urdu and English first) — ship only translations whose licence allows redistribution, record each in SOURCE.md; reading themes (light/sepia/dark), font size, last-read sync.
+2. **Listen**: reciter choice (B-069 sources), whole surah playback, repeat range, sleep timer.
+3. **Prayer times**: computed on the phone with the `adhan` Dart package (MIT) — location (GPS or chosen city), calculation method (Karachi default for PK, MWL/ISNA/Umm al-Qura/Moonsighting selectable), Hanafi/Shafi Asr, high-latitude rule (important for UK/IE/CA), next-prayer countdown, optional local notifications for each prayer. No network needed.
+4. **Qibla**: bearing to the Kaaba computed from location; compass via a maintained sensor package; calibration hint; works offline.
+5. **Hijri calendar**: today's Hijri date (with Admin ±1/2 day adjustment for local moon sighting), month view, key Islamic dates (Ramadan, Eid, Ashura, etc.).
+6. **Hadith**: collections browser (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah) with Arabic + English/Urdu, search, bookmarks — ONLY from an openly licensed dataset with source recorded; if none is licensed for redistribution, build the screens and data format and show "coming soon" (same rule as Adhkar).
+7. **Duas & Adhkar** (B-069) + **Tasbeeh** (B-069).
+8. **99 Names of Allah**: Arabic, transliteration, meaning — from a licensed dataset.
+9. **Zakat calculator**: cash, gold, silver, business assets, debts; nisab by gold or silver with Admin-set prices per currency; disclaimer + "Ask a scholar" link (B-071).
+10. **Learn with Rattil** banner on every section → enroll (B-069), and **Donate** (B-070) when on.
+Rules: never hand-type or generate religious text; all Arabic/translations from verifiable licensed sources with checksums and spot-check tests; Admin "content reviewed" gate (B-069) covers Quran translations, Hadith, Duas, Names before production. Location stays on the phone (privacy notice).
+Acceptance:
+- [ ] Guest can open every section without an account; sign-in syncs bookmarks.
+- [ ] Prayer-time tests against known reference values for London, Dublin, Toronto, New York, Karachi on fixed dates (tolerance ±2 min); high-latitude rule tested for Dublin in June.
+- [ ] Qibla bearing tests for the same cities (±0.5°).
+- [ ] Hijri conversion tests on known dates; Zakat calculator tests.
+- [ ] Asset tests for every dataset shipped (counts, checksums, licences listed on an "About the content" screen).
+- [ ] 360x780, works offline except audio.

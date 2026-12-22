@@ -7,12 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
 import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/data/video_repository.dart';
 import 'package:rattil/features/class_room/class_room_screen.dart';
+import 'package:rattil/features/learner/learner_tabs.dart';
 import 'package:rattil/features/qc/start_class_sheet.dart';
 import 'package:rattil/shared/join_class.dart';
 import 'package:url_launcher_platform_interface/link.dart';
@@ -242,5 +245,53 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.byType(DemoRoom), findsNothing);
+  });
+
+  test('the learner\'s next-class line follows how the class runs', () {
+    const meet = ClassLink(provider: googleMeet, role: 'family');
+    const inAppShut = ClassLink(provider: inAppVideo, role: 'family');
+    const inAppOpen = ClassLink(provider: inAppVideo, role: 'family', canJoin: true);
+    const inAppLive = ClassLink(provider: inAppVideo, role: 'family', canJoin: true, started: true);
+    expect(nextClassStatus(link: meet, isToday: true, minutesToStart: 20), 'Starts in 20 min. Your QC will start it.');
+    expect(nextClassStatus(link: meet, isToday: true, minutesToStart: -2), 'Waiting for your QC to start the class');
+    expect(nextClassStatus(link: inAppShut, isToday: true, minutesToStart: 20), 'Starts in 20 min. The class room opens 10 minutes before.');
+    expect(nextClassStatus(link: inAppShut, isToday: true, minutesToStart: 20), isNot(contains('QC')));
+    expect(nextClassStatus(link: inAppOpen, isToday: true, minutesToStart: 8), 'Your class room is open. Join now!');
+    expect(nextClassStatus(link: inAppLive, isToday: true, minutesToStart: 25), 'Your class has started. Join now!');
+    expect(nextClassStatus(link: inAppShut, isToday: true, minutesToStart: 90), 'Starts in 1 h 30 min');
+    expect(nextClassStatus(link: null, isToday: false, minutesToStart: 3000), 'Your next class');
+  });
+
+  test('the office monitor counts an in-app start as started', () {
+    final start = DateTime.utc(2026, 12, 21, 16);
+    MonitorClass c({String? provider, bool? started, DateTime? at, String? url}) => MonitorClass(
+        sessionId: 'x', startsAt: start, endsAt: start.add(const Duration(minutes: 30)), status: 'live',
+        studentName: 'Aisha', course: 'Nazra', teamId: 't', teamName: 'T',
+        provider: provider, started: started, startedAt: at, meetUrl: url);
+    final tenIn = start.add(const Duration(minutes: 10));
+    // Started in the app, no Meet link: live, not a late start.
+    expect(c(provider: inAppVideo, started: true, at: start.add(const Duration(minutes: 1))).stage(tenIn), MonitorStage.live);
+    expect(c(provider: inAppVideo, started: true, at: start.add(const Duration(minutes: 8))).startDelayMinutes, 8);
+    expect(c(provider: inAppVideo, started: false).stage(tenIn), MonitorStage.lateStart);
+    expect(c(provider: inAppVideo, started: false).stage(start.add(const Duration(hours: 1))), MonitorStage.notStarted);
+    // A Meet class still goes by its link; an old server (no flag) too.
+    expect(c(provider: googleMeet, started: true, url: 'u', at: start).stage(tenIn), MonitorStage.live);
+    expect(c(url: 'u').stage(tenIn), MonitorStage.live);
+    expect(c().stage(tenIn), MonitorStage.lateStart);
+  });
+
+  testWidgets('demo: a class the QC starts in the app shows as started in the office monitor', (tester) async {
+    DemoVideoStore.options = const VideoOptions(meetEnabled: true, inAppEnabled: true, defaultProvider: googleMeet);
+    await start(tester);
+    await signIn(tester, 'Staff', 'QC');
+    final aisha = SampleData.todayClasses().first;
+    await ProviderScope.containerOf(tester.element(find.byType(NavigationBar))).read(classLinkRepositoryProvider).startInApp(aisha.id);
+    final now = clock.now().toUtc();
+    final classes = await DemoOversightRepository().classes(now.subtract(const Duration(days: 1)), now.add(const Duration(days: 1)));
+    final m = classes.firstWhere((c) => c.sessionId == aisha.id);
+    expect(m.inApp, isTrue);
+    expect(m.started, isTrue);
+    expect(m.meetUrl, isNull);
+    expect(m.stage(now), isNot(MonitorStage.lateStart));
   });
 }

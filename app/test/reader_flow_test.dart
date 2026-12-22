@@ -84,7 +84,7 @@ void main() {
     for (final t in ['Quran', 'Adhkar', 'Tasbeeh', 'Learn', 'Account']) {
       expect(tab(t), findsOneWidget);
     }
-    expect(find.byTooltip('Notifications'), findsNothing);
+    expect(find.byTooltip('Notifications'), findsOneWidget); // scholar answers arrive here (B-071)
     expect(find.text('Al-Faatiha · The Opening'), findsOneWidget);
     expect(find.text('7 ayahs · Makki'), findsOneWidget);
 
@@ -114,6 +114,49 @@ void main() {
     await tester.tap(find.text('Continue reading'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Remove bookmark'), findsOneWidget);
+  });
+
+  testWidgets('B-072: a reader deletes the account; bookmarks and place go with it', (tester) async {
+    await open(tester);
+    await signInReader(tester);
+    await tester.tap(find.text('Al-Faatiha · The Opening'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Bookmark').first);
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Continue reading'), findsOneWidget);
+
+    await tester.tap(tab('Account'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Delete my account'), 200);
+    expect(tester.takeException(), isNull); // fits 360 x 780
+    await tester.tap(find.text('Delete my account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'delete');
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not deleted'), findsOneWidget);
+    expect(tab('Account'), findsOneWidget); // still signed in
+
+    await tester.tap(find.text('Delete my account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'DELETE');
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read Quran free'), findsOneWidget); // back at the start
+    expect(find.text('Your account has been deleted.'), findsOneWidget);
+    ScaffoldMessenger.of(tester.element(find.text('Read Quran free'))).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    // Signing in again (the demo account still exists) shows nothing kept.
+    await signInReader(tester);
+    expect(find.text('Continue reading'), findsNothing);
+    await tester.tap(tab('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bookmarks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Al-Faatiha 1:1'), findsNothing);
   });
 
   testWidgets('a reader finds a surah, opens a juz, and reads About the text', (tester) async {

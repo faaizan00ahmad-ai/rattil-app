@@ -32,7 +32,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   List<AppRole> get _demoRoles => switch (widget.entry) {
         LoginEntry.parent => [AppRole.parent],
         LoginEntry.learner => [AppRole.learner],
-        LoginEntry.staff => [AppRole.teacher, AppRole.qc, AppRole.coordinator],
+        LoginEntry.staff => [AppRole.teacher, AppRole.qc, AppRole.coordinator, AppRole.scholar],
         LoginEntry.admin => [AppRole.admin],
         LoginEntry.reader => [AppRole.reader],
       };

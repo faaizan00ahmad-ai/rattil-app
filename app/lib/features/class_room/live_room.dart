@@ -70,7 +70,7 @@ class _LiveRoomState extends State<LiveRoom> {
       final String m when m.isNotEmpty => (jsonDecode(m) as Map<String, dynamic>)['role'] as String?,
       _ => null,
     };
-    final suffix = switch (role) { 'teacher' => ' (Teacher)', 'qc' => ' (QC)', _ => '' };
+    final suffix = switch (role) { 'teacher' => ' (Teacher)', 'qc' => ' (QC)', 'scholar' => ' (Scholar)', _ => '' };
     return '${p.name.isEmpty ? p.identity : p.name}$suffix';
   }
 
