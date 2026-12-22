@@ -1,7 +1,7 @@
 # Rattil backlog
 
 Owner: project-manager. This is the single source of what to build next.
-Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the docs/03 table) and `qa_report.md` (R1-QA-01 to R1-QA-18). No earlier backlog or `dev_log.md` existed, so every item below is new in round 1.
+Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the docs/03 table) and `qa_report.md` (R1-QA-01 to R1-QA-18). Round 3 adds QA verify r1 to r3 (`qa_verify_r1.md`, `qa_verify_r2.md`, `qa_verify_r3.md`) and `dev_log.md`; its new items are B-083 to B-098 (R3-1 to R3-16) at the end, and the plan is in "This round (R3)" below.
 
 **Ids.** Each item has a backlog id `B-nnn`, and the charter's round id `R1-n` (the order the item was added in round 1). Later rounds keep both: new items get the next `B-nnn` and `R<round>-n`.
 
@@ -15,34 +15,76 @@ Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the do
 - Database: `docs/team/db_checks.sh` ends with `DB CHECKS OK`.
 - Access probes: `supabase/tests/qa_round1_probe.sql`. When an item fixes a hole, the developer turns that probe's `HOLE n` notice into a raised exception (so a regression fails the run). B-002 adds the probe file to `db_checks.sh`.
 - Demo mode: the app run with no Supabase config, signed in as the demo people (`lib/core/demo_people.dart`).
-- Every new migration is a new file dated after `20261222000400`, then `scripts/build_database_file.sh` is run. Applied migrations are never edited.
+- Every new migration is a new file dated after the newest one in `supabase/migrations` (`20261254000100` at the start of R3), then `scripts/build_database_file.sh` is run. Applied migrations are never edited.
 - Every changed screen fits 360 x 780 with no overflow (`app/test/qa_phone_fit_test.dart` or the screen's own test).
 
 ---
 
-## This round (R1)
+## This round (R3)
 
-Do these in this order. Each one is about half a day to a day. Stop and log in `dev_log.md` if one turns out bigger.
+Updated by the project manager on 2026-12-22, at HEAD 04da5d4. Inputs: `business_review.md` (G1 to G22, R1 to R8), `qa_verify_r1.md`, `qa_verify_r2.md`, `qa_verify_r3.md` and `dev_log.md` (up to "QA verify round 3 fixes").
 
-| Order | Id | Title | Priority | Size |
-|---|---|---|---|---|
-| 1 | B-001 (R1-1) | Tests pass at any time of day (CI and APK unblocked) | P0 | S |
-| 2 | B-002 (R1-2) | Staff and parents can't change who a learner is or which family they belong to | P1 | S |
-| 3 | B-003 (R1-3) | Only the class's QC or the office writes attendance | P1 | S |
-| 4 | B-004 (R1-4) | No direct writes to classes and daily reports; only the RPCs | P1 | S |
-| 5 | B-005 (R1-5) | Female Teacher and QC choices are protected on every team change | P1 | S |
-| 6 | B-006 (R1-6) | Complaints go only through the RPCs; a QC can't see or close complaints about herself | P1 | M |
-| 7 | B-007 (R1-7) | Families and learners can't read unsent reports or early Meet links | P1 | M |
-| 8 | B-008 (R1-8) | Recording add-on is off and not charged until it exists | P1 | S |
-| 9 | B-009 (R1-9) | A Meet room belongs to one family | P1 | S |
-| 10 | B-010 (R1-10) | Consent is stored, required and visible | P1 | M |
-| 11 | B-011 (R1-11) | Girls 10+ and women: required teacher choice, female recommended | P1 | S |
-| 12 | B-012 (R1-12) | Payroll flags "present" classes with no evidence | P1 | S |
+**Before the developer starts, QA re-verifies** the items fixed after its last pass: B-009, B-016, B-017, B-018, B-020, B-021 (QA-R3 fixes), B-068 and B-078 (QA-R2 fixes), and B-079 to B-082. These are not developer work, so they are not counted below. **The app must not take UK payments until B-016, B-017 and B-021 are verified** and the owner has done the Stripe test-mode runs listed under "Needs the owner".
 
-Why some asked-for items are not in this round:
-- **G2 (don't bill waiting learners)** is not small. Today a family must pay before a team is confirmed (`require_paid_before_allotment`), so leaving waiting learners out of `quote_family` would make a new family's first checkout £0 and block their allotment. It also needs the Stripe subscription to change after checkout (G7). It is split into B-013 and B-014 and is first in line for round 2. See Decision D2.
-- **R1-QA-06 (payroll follows the current team)** is P1 but M and not a security hole; it is second in line for round 2 (B-015).
-- **G5 (lawful cancellation)** is a launch blocker for UK families from 1 January 2027. It is M and split into B-016 to B-019, next after B-015. **The app should not take UK payments before B-016 and B-017 are verified.**
+The developer builds these in this order. There are no open P0 items. The list puts safeguarding first (children are taught by staff with no vetting gate and no way to report a concern), then revenue (a paying family cannot add a child), then law and money. Each item is one sitting (S is half a day, M is about a day). If an item turns out bigger, stop, log it in `dev_log.md` and go on to the next one.
+
+| Order | Id | Title | Priority | Size | Source |
+|---|---|---|---|---|---|
+| 1 | B-026 (R1-26) | Report a safeguarding concern, to a named lead | P1 | M | Consultant G8 |
+| 2 | B-028 (R1-28) | Staff vetting checks on record | P1 | M | Consultant G9 |
+| 3 | B-029 (R1-29) | No team placement without completed checks | P1 | S | Consultant G9 |
+| 4 | B-030 (R1-30) | Deactivate a staff member: sign-in and data access stop | P1 | M | Consultant G20 |
+| 5 | B-023 (R1-23) | Add a learner after sign-up | P1 | M | Consultant G7 |
+| 6 | B-024 (R1-24) | A new learner of a paying family joins the Stripe subscription | P1 | M | Consultant G7, R5 |
+| 7 | B-033 (R1-33) | Account deletion keeps invoices and records the academy must keep | P1 | M | Consultant G12 |
+| 8 | B-037 (R1-37) | Academy-side cancellation gives a makeup credit | P1 | S | Consultant G10 |
+| 9 | B-031 (R1-31) | A reason is required when attendance differs from the join record | P2 | S | Consultant R1 |
+| 10 | B-083 (R3-1) | Prayer-time notifications | P2 | M | Owner request (B-078) |
+
+That is about 8.5 days of work. If time runs short, B-083 moves to R4 first, then B-031.
+
+**First in line for R4** (in this order): B-027 safeguarding case handling, B-098 deactivation hands teams to a replacement, B-035 and B-036 staff leave and cover, B-084 next bill from Stripe, B-085 price change reaches Stripe on its date, B-039 makeup credits, B-041 holidays (needed before Ramadan, about 8 February 2027), B-034 deletion at period end, B-044 pause for travel, B-040 VAT.
+
+Why some candidates are not in R3:
+- **G10 leave and cover (B-035, B-036)** are two M items that depend on each other. B-037 (academy cancellation credit) is in R3, so a family that loses a class to staff absence is made whole now; cover comes next round.
+- **G11 makeup booking (B-039)** is P2 and M. B-037 gives the credit; parents booking it themselves can wait a round.
+- **G13 VAT (B-040)** is not needed until UK turnover nears £90k.
+- **G17 pause for travel (B-044)** changes the Stripe subscription, so it waits for B-024's sync function.
+- **G20 replacement step (B-098)** is split out of B-030. Until it lands, the Admin moves a leaver off their teams with the existing team edit, then deactivates.
+
+---
+
+## Needs the owner
+
+These are decisions or accounts only the owner can give. Each blocks the item named. The lead should raise them all at once.
+
+| # | Decision | Blocks | What we need |
+|---|---|---|---|
+| O1 | **Pickthall English translation: yes or no.** Pickthall (1930) is public domain in the UK, IE, US and CA. Tanzil's translations are non-commercial only. | B-078 (translations panel) | Yes or no. If yes, the source file to use (not from Tanzil) is recorded in `app/assets/companion/SOURCE.md`. |
+| O2 | **Reviewer's name shown publicly: yes or no.** `companion_settings()` gives signed-out guests the name in `content_reviewed_by` (QA-R2-11). | B-094 | Yes (keep), or no (show "Reviewed by a qualified teacher" and the date only). |
+| O3 | **everyayah.com terms.** Listening streams recitations from everyayah.com. Its terms could not be checked from here. | B-069 listening (keep it off in production until confirmed) | Confirmation that streaming in a paid academy's app is allowed, or another source. |
+| O4 | **Adhkar English source.** Only morning and evening adhkar ship (MIT dataset). After prayer, before sleep, waking, home and travel show "Content pending review". | B-069 Adhkar | A licensed dataset (Arabic, transliteration, English, hadith source) the owner approves. |
+| O5 | **Content reviewer sign-off.** A qualified Teacher must set `content_reviewed_by` before the Read side is on in production, and decide how the Basmala shows on ayah 1 (QV-03). | B-076, Read side in production | The reviewer's name, and the Basmala decision. |
+| O6 | **Email provider and sending domain.** In-app notices alone may not count as a durable medium in the UK (D5). | B-019 | An email provider account and a verified sending domain. |
+| O7 | **Stripe dashboard webhook events.** The endpoint must also send `customer.subscription.updated`, `refund.created`, `refund.updated` and `checkout.session.expired` (and the donation events listed in the README). | B-016, B-018, B-021, B-070, QA-R3-04 fix | Tick them on the webhook endpoint, test mode first. |
+| O8 | **Stripe test-mode runs** (from `dev_log.md`), before any real payment: (a) one checkout, to confirm the one-off first-period line with `billing_cycle_anchor` / `trial_end`; (b) the duplicate flow end to end: two Checkout pages paid, the second subscription cancelled and refunded; (c) a multi-part refund (the first payment plus the renewal on the 1st); (d) `refunds.list` by `payment_intent` returns the earlier attempt's metadata; (e) when B-024 lands, adding a learner to a live test subscription. | B-013, B-016, B-021, B-024, UK launch | The runs done, and the results sent to the lead. Also: do not upgrade the `stripe` package past 17.7.0 before B-095 (newer API versions remove `invoice.payment_intent` and `invoice.charge`). |
+| O9 | **Lawyer review of the legal wording**: the pre-contract summary, the cancel and refund screens, the notices, the express-start choice. | UK launch (B-016 to B-021) | A lawyer's (or the owner's) sign-off, or changed wording. |
+| O10 | **Gift Aid.** Gift Aid shows only with a registered charity number, and no HMRC claim is built. | B-070 Gift Aid | Is the academy (or a linked charity) registered? If yes, the number; Gift Aid claims would then be a new item. |
+| O11 | Also still open: the privacy notice, retention policy and DPIA text (B-059); licensed Hadith and 99 Names sources (B-078); whether to rent a server for in-app video (B-066). | B-059, B-078, B-066 | The texts, the sources, a yes or no. |
+
+---
+
+## Status at the start of R3
+
+| Status | Items |
+|---|---|
+| verified | B-001 to B-008, B-010 to B-015 (QA verify r1 and r3); B-067, B-070, B-071, B-072, B-073 (QA verify r1 and r2) |
+| done, waiting for QA re-verify | B-009, B-016, B-017, B-018, B-020, B-021 (after QA verify r3); B-068, B-078 (after QA verify r2); B-074 (wired into `db_checks.sh` and CI); B-079, B-080, B-081, B-082 |
+| done, partly | B-069 (QA r1 partial: translation, other Adhkar and listening wait on O1, O3, O4); B-078 (translations, Names and Hadith wait on O1 and O11; prayer notifications are B-083) |
+| rejected | B-019 (O6), B-092 (see the Rejected table) |
+| todo | everything else |
+
+Round 1 built B-001 to B-007 and the owner requests B-067 to B-073. Round 2 built B-008 to B-021 and B-078 to B-082. The round-1 plan table is kept in git history.
 
 ---
 
@@ -67,7 +109,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 ## P0: broken
 
 ### B-001 (R1-1) Tests pass at any time of day
-- Source: R1-QA-01, R1-QA-15 (the "today in UTC" part). Priority P0. Size S. Status: **done**. Round: R1.
+- Source: R1-QA-01, R1-QA-15 (the "today in UTC" part). Priority P0. Size S. Status: **verified** (QA verify r1). Round: R1.
 - Files: `app/lib/data/sample_data.dart`, `app/lib/data/classes_repository.dart`, `test/learner_flow_test.dart`, `test/learner_app_test.dart`, `test/demo_accounts_test.dart`, `test/class_room_test.dart`, possibly a small clock provider in `app/lib/core/`.
 - Acceptance:
   - [x] Demo "today" classes are built relative to now (or an injected clock): at any moment, Aisha has one class that can be joined (started or starting within 10 minutes) and one later today.
@@ -79,7 +121,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 ## P1: business-critical
 
 ### B-002 (R1-2) Staff and parents can't change who a learner is or which family they belong to
-- Source: R1-QA-02 (probe HOLE 1). Priority P1. Size S. Status: **done**. Round: R1.
+- Source: R1-QA-02 (probe HOLE 1). Priority P1. Size S. Status: **verified** (QA verify r1). Round: R1.
 - Files: new migration (policy on `students` plus a column guard trigger or column grants), `supabase/tests/qa_round1_probe.sql`, `docs/team/db_checks.sh`.
 - Acceptance:
   - [x] As a Teacher or QC, updating `family_id`, `full_name`, `birth_year`/date of birth, `gender`, `status` or `category` on a learner is refused. Updating `level` and `course` still works.
@@ -89,7 +131,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] `db_checks.sh` ends with `DB CHECKS OK`.
 
 ### B-003 (R1-3) Only the class's QC or the office writes attendance
-- Source: R1-QA-03 (HOLE 2). Priority P1. Size S. Status: **done**. Round: R1.
+- Source: R1-QA-03 (HOLE 2). Priority P1. Size S. Status: **verified** (QA verify r1). Round: R1.
 - Files: new migration (drop "team marks attendance" / "team edits attendance" policies on `attendance`, keep writes through `record_attendance` / `mark_attendance`), probe file.
 - Acceptance:
   - [x] As the Teacher, a direct insert or update on `attendance` (own mark or the learner's) is refused.
@@ -98,7 +140,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Existing Flutter tests for the QC attendance sheet still pass.
 
 ### B-004 (R1-4) No direct writes to classes and daily reports
-- Source: R1-QA-04 (HOLES 3 and 4). Priority P1. Size S. Status: **done**. Round: R1.
+- Source: R1-QA-04 (HOLES 3 and 4). Priority P1. Size S. Status: **verified** (QA verify r1). Round: R1.
 - Files: new migration (replace "team or office updates session", "team writes report", "team edits report" so the team has no direct write; office keeps it), probe file. Check that the Teacher's lesson log and `accept_class` / `check_in` RPCs still work.
 - Acceptance:
   - [x] As the Teacher or the QC, a direct update of `class_sessions` (`status`, `starts_at`, `ends_at`, `meet_url`) is refused.
@@ -107,7 +149,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Probes HOLE 3 and HOLE 4 raise exceptions.
 
 ### B-005 (R1-5) Female Teacher and QC choices are protected on every team change
-- Source: R1-QA-07 (HOLES 10 and 11), README rule. Priority P1. Size S. Status: **done**. Round: R1.
+- Source: R1-QA-07 (HOLES 10 and 11), README rule. Priority P1. Size S. Status: **verified** (QA verify r1). Round: R1.
 - Files: new migration (`admin_update_team` checks `qc_gender` too; a trigger on `teams` checks every active or awaiting enrollment's `teacher_gender` and `qc_gender` against the new people, so direct updates are covered), `app/lib/features/admin/admin_screens.dart` (show the error in plain English).
 - Acceptance:
   - [x] `admin_update_team` putting a male QC on a team where any learner asked for a female QC is refused with "A learner on this team asked for a female QC."
@@ -118,7 +160,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Demo mode: Admin changing Team Amina's QC to Usman shows the error message and keeps the old QC.
 
 ### B-006 (R1-6) Complaints go only through the RPCs; a QC can't see or close complaints about herself
-- Source: R1-QA-05 (HOLES 5 and 6), R1-QA-10 (HOLE 9). Priority P1. Size M. Status: **done**. Round: R1.
+- Source: R1-QA-05 (HOLES 5 and 6), R1-QA-10 (HOLE 9). Priority P1. Size M. Status: **verified** (QA verify r1). Round: R1.
 - Files: new migration (`requests` policies: no direct insert by parent or Teacher, no direct update by QC; `request_events` staff-only notes limited to office; `request_action` refuses a QC on a complaint with category `qc` or level 2+), `app/lib/data/complaints_repository.dart` if it inserts directly, probe file.
 - Acceptance:
   - [x] As a parent, a direct insert into `requests` is refused. `raise_complaint` and the other request RPCs the app uses still work (requests flow tests pass).
@@ -131,7 +173,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Demo mode: Sana (QC) does not see Ahmed's complaint about her in her requests list.
 
 ### B-007 (R1-7) Families and learners can't read unsent reports or early Meet links
-- Source: R1-QA-08 (HOLE 12), R1-QA-09 (HOLE 7), R1-QA-11 (HOLE 8). Priority P1 (QA-09 and QA-11 were P2; bundled because they are the same kind of read leak and the same migration). Size M. Status: **done**. Round: R1.
+- Source: R1-QA-08 (HOLE 12), R1-QA-09 (HOLE 7), R1-QA-11 (HOLE 8). Priority P1 (QA-09 and QA-11 were P2; bundled because they are the same kind of read leak and the same migration). Size M. Status: **verified** (QA verify r1). Round: R1.
 - Files: new migration (`lesson_logs` read policy: family and learner only when the class's daily report has `sent_at`; `monthly_reports` read rule uses `not in ('parent','learner')`; `meet_url` hidden from family, learner and Teacher on `class_sessions` until the `class_join_info` rule allows it, for example via a column grant plus a security-definer read function, or by moving the link to a side table), `app/lib/data/class_link_repository.dart` / `classes_repository.dart` if they read `meet_url` from the table.
 - Acceptance:
   - [x] As Ahmed (parent) and as Aisha (learner), `lesson_logs` and `class_reports` rows for a class with no sent daily report are not returned. After `send_daily_report`, they are.
@@ -151,7 +193,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] `pricing_test.dart` covers the app preview with the setting off and on, matching the SQL.
 
 ### B-009 (R1-9) A Meet room belongs to one family
-- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **done** (QA-R3 fixes). Round: R1.
+- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **done** (QA-R3 fixes). Round: R1. Awaiting QA re-verify (R3).
 - QA verify r3: reopened (todo). The room check compares the link text, so `?pli=1` or capitals give the same Meet room to another family (QA-R3-01, probe HOLE 1; demo too). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): links are stored as the room (`https://meet.google.com/<code>`, lower case, no query) and the trigger compares meeting codes (`private.meet_room_code`); the app's `cleanMeetLink` does the same. Probe HOLE 1 and QA's app test pass.
 - Files: new migration (`last_class_link` only returns links used by the same family; `set_class_link` refuses a URL set on another family's class in the last 60 days), `app/lib/features/qc/start_class_sheet.dart`, `app/lib/features/qc/meeting_links_screen.dart`, `app/lib/data/class_link_repository.dart` (demo version applies the same rule), `test/meet_start_test.dart`, `test/meeting_links_test.dart`, a new SQL check in `rls_check.sql` (or a new `supabase/tests/meet_links_check.sql` added to `db_checks.sh`).
@@ -214,7 +256,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] A waiting learner shows on the Billing card as "Starts when a team is confirmed, not charged yet" with £0.
   - [x] Account shows "Waiting for a team. We will tell you within N days", N from the setting.
   - [x] Demo mode: the Rahman family shows Zaid this way.
-  - [ ] Adding a learner to an already-paying family's Stripe subscription on confirmation is B-024 (G7). (Not in this item: today a paying family's new learner starts at once and the Stripe subscription is not changed.)
+  - Not in this item (moved, not a failure): adding a learner to an already-paying family's Stripe subscription on confirmation is B-023 and B-024 (G7), both in R3. Until then a paying family's new learner starts at once and Stripe is not changed.
 
 ### B-015 (R1-15) Payroll and history follow who actually taught the class
 - Source: R1-QA-06. Priority P1. Size M. Status: **verified** (QA verify r3). Round: R2 candidate.
@@ -225,7 +267,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Existing payroll tests pass.
 
 ### B-016 (R1-16) Cancel subscription at the end of the paid month
-- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done** (QA-R3 fixes). Round: R2 candidate.
+- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done** (QA-R3 fixes). Round: R2 candidate. Awaiting QA re-verify (R3).
 - QA verify r3: reopened (todo), partial. A stale or retried Stripe event (invoice.paid, subscription.updated) restores a cancelled subscription or clears cancel_at (QA-R3-06, HOLE 12); Coordinator/Admin can update subscriptions directly (QA-R3-07, HOLE 5). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): events older than the stored one (Stripe `event.created`) are ignored, a cancelled subscription is never reopened, `subscription.updated` re-reads Stripe; nobody writes `subscriptions` or `payments` directly (policy dropped, grants revoked; no Admin RPC was needed, the app never wrote them).
 - Files: new edge function (or extend `billing-portal`) calling Stripe `cancel_at_period_end`, `stripe-webhook` (store `cancel_at`), `account_screen.dart`, `billing_repository.dart`, `subscriptions` column `cancel_at`, `cancel_subscription` request type.
@@ -237,7 +279,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] An optional reason picker (price, time, teacher, moving, other) creates a `cancel_subscription` request for the Coordinator.
 
 ### B-017 (R1-17) Pre-contract summary before payment
-- Source: G5 (part 4). Priority P1 (law). Size S. Status: **done** (QA-R3 fixes; QA-R3-14, P3, left). Round: R2 candidate.
+- Source: G5 (part 4). Priority P1 (law). Size S. Status: **done** (QA-R3 fixes; QA-R3-14, P3, is now B-087). Round: R2 candidate. Awaiting QA re-verify (R3).
 - QA verify r3: reopened (todo). agree_to_pay after payment overwrites the stored agreement (given_at, policy_version) (QA-R3-08, HOLE 3); the charged first payment can differ from the summary agreed just before midnight (QA-R3-14). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): QA-R3-08 fixed (under contract the stored agreement is never changed; before a new contract a used agreement is kept, marked replaced, and a new row added). QA-R3-14 (P3) is not done.
 - Files: `onboarding_screen.dart` (summary step before checkout), `test/onboarding_flow_test.dart`.
@@ -247,7 +289,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Fits 360 x 780.
 
 ### B-018 (R1-18) In-app notices for renewal, price change, cancellation and failed payment
-- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **done** (QA-R3 fixes). Round: R2 or R3.
+- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **done** (QA-R3 fixes). Round: R2 or R3. Awaiting QA re-verify (R3).
 - QA verify r3: reopened (todo). A price that comes back (80→85→80→85) gives no notice the second time: dedupe key is md5 of the prices (QA-R3-10, HOLE 13); only the 5 newest notices can be opened (QA-R3-11). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): a new notice key for every price change; Account → Notices → See all notices (pages of 20, Show older notices); Copy my data includes notices and refunds.
 - Files: new migration (a `notices` record per family, kept, readable by the family), a daily job (renewal in 7 days), `stripe-webhook` (payment failed, cancellation confirmed), Admin price change (30 days' notice; new price applies only from the first renewal 30+ days later), `account_screen.dart` (Notices list with download as PDF).
@@ -261,7 +303,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 - Source: G5 (part 3). Priority P1. Size M. Status: **rejected (for now)**: needs an email provider account and a verified sending domain, which we do not have (Resend is only "planned"). Reopen when the owner provides them; until then B-018 stores the notices. The lead should raise this with the owner before UK launch (Decision D5).
 
 ### B-020 (R1-20) Cooling-off: express start choice for GB and IE
-- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done** (QA-R3 fixes). Round: R2 candidate.
+- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done** (QA-R3 fixes). Round: R2 candidate. Awaiting QA re-verify (R3).
 - QA verify r3: reopened (todo). The express_start record can be withdrawn after classes ran (QA-R3-12, HOLE 2); the parent can change families.country, which decides the cooling-off right (QA-R3-13, HOLE 4). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): express start cannot be withdrawn while the family is under contract or once classes ran under it (the app shows no Withdraw for it); a parent cannot change the country once billing started, the office can (audited).
 - Files: `onboarding_screen.dart`, `submit_onboarding` (stores `express_start` consent), test.
@@ -271,7 +313,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Families in US and CA do not see the choice.
 
 ### B-021 (R1-21) Cooling-off refund amount and Admin Refunds screen
-- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **done** (QA-R3 fixes).
+- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **done** (QA-R3 fixes). Awaiting QA re-verify (R3).
 - QA verify r3: reopened (todo). P1: after the subscription ends the refund ignores classes taken and a second refund can be asked (QA-R3-02, HOLES 10-11); a refund can be issued twice when the Stripe cancel fails after the refund (QA-R3-03); the renewal on the 1st ends the 14 days early and only the first payment is refundable (QA-R3-05, HOLE 8). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): QA-R3-02, -03, -05, -17 fixed: 14 days from the first payment of the current Stripe subscription, covering every payment in them; classes held only (done or marked present/late), at the price paid, whatever the status; one refund per payment period (unique index; a failed one can be asked again); amount fixed at the request; refund split into parts with idempotency keys, steps stored, Try again never refunds twice.
 - Files: SQL function for the refund amount, new edge function to refund through Stripe, `stripe-webhook` (`charge.refunded`), Admin Refunds screen, payments list.
@@ -286,35 +328,46 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] Cancelling within 7 days of the first class shows "Full refund minus the assessment class", and B-021 uses that amount.
 
 ### B-023 (R1-23) Add a learner after sign-up
-- Source: G7 (part 1). Priority P1 (revenue). Size M. Status: **todo**.
-- Files: `router.dart`, Account **Add a learner** reusing `learner_form_screen.dart`, an `add_learner` RPC (5-learner limit, consents).
+- Source: G7 (part 1). Priority P1 (revenue). Size M. Status: **todo**. Round: R3 (5).
+- Files: `router.dart`, Account **Add a learner** reusing `learner_form_screen.dart`, a new `add_learner` RPC (new migration), demo account repository. Module `parent_add_learner` already exists in the B-068 catalogue.
 - Acceptance:
-  - [ ] Account → **Add a learner** opens the learner form; saving creates the student, enrollment (`awaiting_team`) and consents.
-  - [ ] SQL: a sixth learner is refused.
-  - [ ] The learner appears in the Coordinator allotment queue (demo and database).
+  - [ ] Account → **Add a learner** opens the learner form with the onboarding rules: learner gender required, the D1 team choice for girls 10+ and women, data-processing consent required, and for GB and IE families the express-start choice for this learner (B-020).
+  - [ ] SQL: `add_learner` creates the student, an `awaiting_team` enrollment and the consents rows. It refuses a sixth learner, a caller who is not the family's parent, a missing consent, and (42501) a parent with `parent_add_learner` off.
+  - [ ] The new learner is in the Coordinator allotment queue (demo and database).
+  - [ ] The Billing card shows the new learner as "Starts when a team is confirmed, not charged yet" with £0 (B-014 rule).
+  - [ ] SQL: for a family that has not paid yet, the learner follows the normal team-first-then-pay flow (B-013).
+  - [ ] SQL: for a family already paying, confirming the new learner's team holds the seat and generates **no** classes; B-024 starts them. (Today such a learner starts at once and is never charged; this item must close that.)
+  - [ ] With `parent_add_learner` off, the button is not shown. The form fits 360 x 780.
 
-### B-024 (R1-24) Keep the Stripe subscription in step with the family
-- Source: G7 (part 2), R5. Priority P1. Size M. Depends on B-023 and B-013. Status: **todo**.
-- Files: new edge function `sync-subscription` (Stripe subscription items with pro-rating, billing anchor on the 1st), called after allotment, learner added or stopped, plan or teacher-gender change and Admin price change (from the notice date); Billing card "Next bill: {amount} on {date}" from Stripe's upcoming invoice.
+### B-024 (R1-24) A new learner of a paying family joins the Stripe subscription
+- Source: G7 (part 2), R5. Priority P1 (revenue). Size M. Depends on B-023 and B-013. Status: **todo**. Round: R3 (6).
+- Split in R3: this item adds a held learner to a paying family's subscription. "Next bill" on the Billing card is now B-084, and price changes reaching Stripe are B-085. Stopping one learner stays B-025.
+- Files: new migration (`subscription_changes` outbox: family, enrollment, kind, amount, status, Stripe ids; service role writes only), new edge function `sync-subscription` (Stripe subscription item with `proration_behavior: always_invoice`, `billing_cycle_anchor` unchanged, `idempotencyKey: sub-change-<id>`), `stripe-webhook` (proration invoice paid or failed), `confirm_allotment`, Billing card text, demo fake Stripe.
 - Acceptance:
-  - [ ] With Stripe test mode, confirming a second learner's team adds a pro-rated item; the upcoming invoice amount equals `quote_family` total plus the pro-rated part.
-  - [ ] The Billing card shows Stripe's next bill, not our quote.
-  - [ ] Demo mode shows a computed next bill.
-  - [ ] New subscriptions renew on the 1st of the month.
+  - [ ] SQL: confirming a team for a learner of an active family writes one pending `subscription_changes` row with that learner's monthly line from `quote_family`, keeps the seat held, and generates no classes.
+  - [ ] SQL: a parent, Teacher, QC or Coordinator cannot read another family's rows or write any row directly.
+  - [ ] Deno test with a mocked Stripe: a pending change adds one subscription item with pro-rating; running it twice makes one item (idempotency key); a Stripe error leaves the row pending with the error stored.
+  - [ ] SQL: when the proration invoice is paid (webhook function called with a sample event), the learner's classes are generated from the next free day; when it fails, the hold is released as today and the parent gets a notice.
+  - [ ] Subscriptions still renew on the 1st: met by B-013's checkout anchor (QA verify r3 pro-rata table) and not changed by this item.
+  - [ ] Demo: as a paying demo parent, add a learner (B-023); as the Coordinator, confirm a team; the parent sees "Added to your plan: £X now for the rest of this month, then £Y a month" and the learner's classes appear.
+  - [ ] The Stripe test-mode run is O8 (e) under "Needs the owner".
 
 ### B-025 (R1-25) Stop classes for one learner at month end
 - Source: G7 (part 3). Priority P2. Size S. Depends on B-024. Status: **todo**.
 - Acceptance:
   - [ ] Account → learner → **Stop classes for this learner** sets the enrollment to end at the end of the paid month; no classes are generated after it; B-024 removes the item from the next invoice.
 
-### B-026 (R1-26) Report a safeguarding concern
-- Source: G8 (part 1), R3 (alerts part). Priority P1 (safeguarding). Size M. Status: **todo**.
-- Files: new migration (`safeguarding_concerns` table and `report_concern` RPC; RLS: only the DSL and deputy read; reporter can't edit after sending; no cascade delete from families), Admin Settings (name DSL and deputy), buttons on QC Today, Teacher class card, chat menu, learner app "Tell someone you trust".
+### B-026 (R1-26) Report a safeguarding concern, to a named lead
+- Source: G8 (part 1), R3 (alerts part). Priority P1 (safeguarding). Size M. Status: **todo**. Round: R3 (1).
+- Files: new migration (`safeguarding_concerns` table, `report_concern` RPC, `app_settings` keys for the DSL and deputy; RLS: only the DSL and deputy read; no direct writes; no cascade delete from families or students; the existing `scholar_call_concerns` rows copied in and the scholar call's Report a concern switched to `report_concern`), Admin Settings (name the DSL and deputy), buttons on QC Today, the Teacher class card, the chat menu, the learner app ("Tell someone you trust") and the scholar call screen. The `safeguarding` module stays locked (B-068).
 - Acceptance:
-  - [ ] SQL: a QC, Teacher, Coordinator or learner can report a concern; only the DSL and deputy can read it. The family, the team, other staff and the reporter (after sending) can't read it.
-  - [ ] SQL: deleting the family does not delete the concern.
-  - [ ] The DSL and deputy get a notification at once.
-  - [ ] Every listed button opens the form in demo mode; the form fits 360 x 780.
+  - [ ] SQL: a QC, Teacher, Coordinator, scholar, parent, learner and reader can each call `report_concern` (learner optional, what was seen, when). The row stores the reporter and the time.
+  - [ ] SQL: only the named DSL and deputy can read concerns. The family, the team, other staff (the Admin too, unless named) and the reporter after sending get 0 rows. Direct insert, update and delete are refused for every signed-in role.
+  - [ ] SQL: deleting the family or the learner does not delete the concern; the concern keeps the learner's name as written at the time.
+  - [ ] SQL: with no DSL named, the concern is still stored and every Admin is told "A concern was reported. Name a safeguarding lead in Settings." The Admin dashboard shows "Name a safeguarding lead" until one is set.
+  - [ ] The DSL and deputy get a notification at once. Its text names no learner ("New safeguarding concern"), because it shows on a lock screen.
+  - [ ] Demo: every listed button opens the form; after sending, the reporter sees "Sent to the safeguarding lead" and cannot open it again; signed in as the demo DSL (the demo Admin is named DSL in demo data), the concern is listed. Old scholar call concerns are in the same list, and the old Admin list of scholar concerns is gone.
+  - [ ] The form fits 360 x 780.
 
 ### B-027 (R1-27) Safeguarding case handling for the DSL
 - Source: G8 (part 2). Priority P1. Size M. Depends on B-026. Status: **todo**.
@@ -324,45 +377,57 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] The DSL screen lists concerns by status (demo and database).
 
 ### B-028 (R1-28) Staff vetting checks on record
-- Source: G9 (part 1). Priority P1 (safeguarding). Size M. Status: **todo**.
-- Files: new migration (`staff_checks`: ID, reference 1, reference 2, teaching test, police certificate date and expiry, safeguarding training date; probation end = start + 3 months), Admin → Staff → person → **Checks**.
+- Source: G9 (part 1). Priority P1 (safeguarding). Size M. Status: **todo**. Round: R3 (2).
+- Files: new migration (`staff_checks`: ID seen, reference 1, reference 2, teaching test, police certificate issue date and expiry, safeguarding training date and expiry, each with who recorded it and when; probation end = start + 3 months; the old `staff_profiles.vetting_checked_at` and `vetting_notes` moved in, so there is one place), `admin_save_staff_checks` RPC, Admin → Staff → person → **Checks**, `demo_people.sql`, demo people.
 - Acceptance:
-  - [ ] Admin can record each check; Teachers, QCs and Coordinators can't write them (SQL check).
-  - [ ] Demo people have complete checks except one demo Teacher with no training.
+  - [ ] Admin can record each check and sees the probation end date (demo and database).
+  - [ ] SQL: only the Admin writes, through the RPC. Direct writes are refused for everyone; a Coordinator, Teacher or QC calling the RPC is refused. A staff member reads only their own checks; the Coordinator reads all (needed for B-029 messages); parents, learners and readers read none.
+  - [ ] Demo and `demo_people.sql`: every demo Teacher and QC has complete checks except one demo Teacher with no safeguarding training, chosen so the demo teams keep working. `demo_people_check.sql` passes.
+  - [ ] The Checks screen fits 360 x 780.
 
 ### B-029 (R1-29) No team placement without completed checks
-- Source: G9 (part 2). Priority P1. Size S. Depends on B-028. Status: **todo**.
+- Source: G9 (part 2). Priority P1. Size S. Depends on B-028. Status: **todo**. Round: R3 (3).
 - Acceptance:
-  - [ ] SQL: `admin_update_team`, new team creation and `confirm_allotment` refuse a Teacher or QC with any missing or expired check, with "Ustadh X has not finished safeguarding training" (names the missing check).
-  - [ ] Admin dashboard lists checks expiring within 30 days.
+  - [ ] SQL: `admin_update_team`, new team creation and `confirm_allotment` refuse a Teacher or QC with a missing or expired check, with a message that names the person and the check ("Ustadh X has not finished safeguarding training").
+  - [ ] SQL: a team whose person's check expires later keeps running (classes are not cancelled); the check applies to placements only.
+  - [ ] Admin dashboard lists "Checks expiring within 30 days" and "Expired checks" (demo and database).
+  - [ ] Demo: Admin putting the untrained demo Teacher on a team shows the message and keeps the old Teacher.
+  - [ ] Note for B-036: cover assignment must use the same check.
 
-### B-030 (R1-30) Deactivate a staff member
-- Source: G20 (part 1). Priority P1 (former staff keep access to children's data). Size M. Status: **todo**.
-- Files: new edge function (Supabase Auth ban, delete device tokens), Admin → Staff → **Deactivate**, replacement picker per team using the B-005 gender rule.
+### B-030 (R1-30) Deactivate a staff member: sign-in and data access stop
+- Source: G20 (part 1). Priority P1 (former staff keep access to children's data). Size M. Status: **todo**. Round: R3 (4).
+- Split in R3: this item blocks access. Choosing replacements in the same step is B-098. Until B-098, a person still on a team can't be deactivated ("Move them off their teams first"), and the Admin uses the existing team edit. Scholars already have their own switch-off (B-080).
+- Files: new migration (`profiles.active`, checked in the `private` access helpers and `my_team_ids`; `admin_set_staff_active` RPC, Admin only, audited), new edge function `deactivate-staff` (Supabase Auth ban through the admin API, delete device tokens; service role), Admin → Staff → **Deactivate** / **Reactivate**, sign-in message.
 - Acceptance:
-  - [ ] After deactivation the person can't sign in, and a direct query with their old token returns no rows (SQL: `profiles.active = false` is checked in the access helpers).
-  - [ ] Deactivation can't finish until every team they are on has a replacement of the right gender.
-  - [ ] Future classes move to the replacement (with B-015, past classes stay theirs); families get a notice.
+  - [ ] SQL: with `active = false`, the person's existing token returns 0 rows from learners, classes, attendance, reports, complaints and chats, and their RPCs refuse.
+  - [ ] SQL: deactivating someone who is still the Teacher or QC of a team is refused with "Move them off their teams first". A Coordinator calling it is refused. Each change is in `audit_log`.
+  - [ ] Deno test with a mocked admin API: the function bans the user and deletes their device tokens; reactivating lifts the ban.
+  - [ ] Payroll for that month still shows the classes they taught (B-015); nothing after.
+  - [ ] Demo: Admin deactivates a demo Teacher with no team; signing in as that person shows "This account is turned off. Contact the academy." Reactivate brings them back.
 
 ### B-031 (R1-31) A reason is required when attendance differs from the join record
-- Source: business risk R1 (second part), docs/03 "with a reason". Priority P2. Size S. Status: **todo**.
+- Source: business risk R1 (second part), docs/03 "with a reason". Priority P2. Size S. Status: **todo**. Round: R3 (9).
 - Acceptance:
-  - [ ] SQL: `mark_attendance` / `record_attendance` setting present with no `check_in` (or absent with one) without a reason raises an error; with a reason it stores it.
-  - [ ] The QC sheet asks for the reason in that case.
-  - [ ] B-012's list shows the reason.
+  - [ ] SQL: `mark_attendance` / `record_attendance` setting present with no `check_in` by that person (or absent with one), without a reason, raises an error; with a reason it is stored with the mark.
+  - [ ] The QC attendance sheet asks for the reason in that case (demo and database), and fits 360 x 780.
+  - [ ] B-012's Admin Payroll list shows the reason next to each flagged class.
+  - [ ] Demo: as the QC of Ibrahim's flagged class, marking the Teacher present asks for a reason.
 
 ### B-032 (R1-32) Coordinator spot-check list
 - Source: business risk R1 (third part). Priority P3. Size S. Status: **todo**.
 - Acceptance:
   - [ ] Each month the Coordinator sees 5 random past classes per team to check, and can mark each "checked, fine" or "raise with QC".
 
-### B-033 (R1-33) Account deletion keeps what the academy must keep
-- Source: G12 (part 1), R4. Priority P1 (law). Size M. Status: **todo**.
-- Files: new migration (`erase_parent` anonymises instead of cascading: names, DOB and chat text removed; families, payments and invoices kept under the family id with no personal data; attendance totals kept; safeguarding concerns kept), `delete-account` function, `audit_log` entry.
+### B-033 (R1-33) Account deletion keeps invoices and records the academy must keep
+- Source: G12 (part 1), R4. Priority P1 (law). Size M. Status: **todo**. Round: R3 (7).
+- Files: new migration (`erase_parent` anonymises instead of cascading: names, DOB, email, phone and chat text removed; families, payments, refunds, notices, consents and contract records kept under the family id with no personal data; attendance kept; safeguarding concerns kept), `delete-account` function, `audit_log` entry, Delete account screen. Related: B-088 (QA-R3-16) fixes the same loss when the Admin deletes a learner; do it in the same migration if there is time.
 - Acceptance:
-  - [ ] SQL: after erase, no row in any table holds the parent's or learners' names, email, phone, DOB or chat text; payment rows and attendance counts remain; safeguarding concerns remain.
-  - [ ] The run is logged in `audit_log`.
-  - [ ] Demo and database: the Delete account screen lists what is kept and why before the confirm.
+  - [ ] SQL: after erase, no text column in any public table holds the parent's or the learners' names, email, phone or date of birth, or any chat text (the check loops over every text column for the demo values).
+  - [ ] SQL: payments, refunds, notices (amounts and dates), consents and contract records (with personal fields removed), attendance and safeguarding concerns remain. Gifts follow the existing donations rule (donor set to null).
+  - [ ] The run is in `audit_log` with who and when, and the log row holds no personal data.
+  - [ ] The Stripe customer is not deleted (needed for refunds and disputes).
+  - [ ] Demo and database: the Delete account screen lists what is kept and why before the confirm, and fits 360 x 780.
+  - [ ] Readers' deletion (`erase_reader`) is unchanged: `account_deletion_check.sql` passes.
 
 ### B-034 (R1-34) Deletion takes effect at the end of the paid period
 - Source: G12 (part 2). Priority P2. Size S. Depends on B-016 and B-033. Status: **todo**.
@@ -382,10 +447,12 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] SQL: the cover person can see and run that class only; payroll credits them for it (with B-015).
 
 ### B-037 (R1-37) Academy-side cancellation gives a makeup credit
-- Source: G10 (part 3), docs/03 table. Priority P1 (money, trust). Size S. Status: **todo**.
+- Source: G10 (part 3), docs/03 table. Priority P1 (money, trust). Size S. Status: **todo**. Round: R3 (8).
 - Acceptance:
-  - [ ] Office **Cancel by academy** on a class creates a `makeup_credits` row with reason `academy`, expiring in 7 days, and a notice to the family (SQL check).
-  - [ ] A class still Not started 20 minutes after its start is marked missed by the academy with the same credit (job, SQL check).
+  - [ ] SQL: office **Cancel by academy** on a class creates a `makeup_credits` row with reason `academy`, expiring in 7 days, and a notice to the family. Teachers, QCs and parents can't call it.
+  - [ ] SQL: a class still not started 20 minutes after its start (no Meet link and not started in the app) is marked missed by the academy with the same credit (job, SQL check). A class that started is not touched.
+  - [ ] SQL: an academy-cancelled class is not paid in payroll and is not counted as taken in a cooling-off refund (B-021).
+  - [ ] Demo: Coordinator → class → Cancel by academy; the parent's Account shows the credit and the notice.
 
 ### B-038 (R1-38) Teacher not joined alerts
 - Source: G10 (part 4), docs/03 table ("Start class warns Teacher has not joined"). Priority P2. Size S. Status: **todo**.
@@ -484,10 +551,11 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] "Will be started soon" only for a scheduled class not yet started; widget test covers all four.
 
 ### B-054 (R1-54) Month and week boundaries in the family's local time
-- Source: R1-QA-13. Priority P2. Size M. Status: **todo**.
-- Files: `reports_repository.dart`, `team_attendance_screen.dart`, `qc_repository.dart` (`mondayOf`), server `attendance_locked`, `attendance_month_status`, `weekly_report_stats`.
+- Source: R1-QA-13, QA-R3-15 (payroll months are UTC months; same fix). Priority P2. Size M. Status: **todo**.
+- Files: `reports_repository.dart`, `team_attendance_screen.dart`, `qc_repository.dart` (`mondayOf`), server `attendance_locked`, `attendance_month_status`, `weekly_report_stats`, `staff_month_activity` (QA-R3-15: uses `date_trunc('month', cs.starts_at)` in UTC).
 - Acceptance:
   - [ ] SQL and Dart tests: a Toronto class at 19:30 local on 30 November counts in November's sheet and payroll month; a Sunday-evening class in Los Angeles counts in that week.
+  - [ ] SQL: `staff_month_activity` puts a Toronto class on the evening of the 31st in that month's payroll (QA-R3-15).
   - [ ] Learner Home "this month" and the QC sheet give the same number.
 
 ### B-055 (R1-55) Update docs/03 to match decisions
@@ -551,21 +619,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 
 ---
 
-## Rejected
-
-| Id / source | Reason |
-|---|---|
-| B-019 (G5 email part) | Needs an email provider account and verified domain we do not have. Reopen when provided. B-018 covers the notices in the app. |
-| B-040, Stripe Tax option (G13) | Needs Stripe Tax turned on in the Stripe account, outside our control. Manual rate built instead. |
-| B-059, writing DPIA and privacy text (R8) | Legal content for the owner, not code. We build the links. |
-| B-060, Workspace enforcement (R2) | Needs a Google Workspace admin account we do not have; set outside the app. |
-| R4 (deletion evidence) | Duplicate of G12 (B-033, B-034). |
-| R5 (Stripe price drift) | Duplicate of G7 (B-024). |
-| R6 (store billing rules) | Covered by B-008: recordings are off and not sold. Reopen when recordings are built. |
-| docs/03 table rows for G10, G11, G14, G15, G17, G5, G1/G4, R1, renewal on the 1st | Duplicates of the items already listed (B-037/B-038, B-039, B-011, B-041, B-044, B-016 to B-018, B-008/B-010, B-012/B-031, B-024). |
-| Recording feature itself (README next step 1) | Not in the review as a gap to build now; out of scope until the business decides to build recordings. |
-
-### B-066 (R1-66) · P2 · M — Self-hosted LiveKit as the default video
+### B-066 (R1-66) · P2 · M · todo (owner to say whether to rent a server, O11) — Self-hosted LiveKit as the default video
 Source: owner discussion on free video calls (round 1).
 Why: Google Meet on QCs' personal accounts gives no join/leave evidence, no recordings and weak safeguarding. LiveKit (already built) can run on one small server at no per-minute cost.
 Files: README.md, docs/RELEASE.md, a new docs/video_self_host.md, admin settings screen.
@@ -591,7 +645,7 @@ Acceptance:
 - [x] Flutter test: Admin switches → QC Start sheet shows only Meet / only in-app / both; learner Join opens Meet URL vs in-app room accordingly.
 - [x] README and docs/RELEASE.md updated; dist/rattil_database.sql rebuilt; db_checks.sh + CI run the new check.
 
-### B-068 (R1-68) · P1 · L · DONE (QA r2 reopen fixed: probe HOLES 20-29 closed, app/test/qa_verify_r2_test.dart passes, one switch per scholar feature; see dev_log "QA verify round 2 fixes") — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
+### B-068 (R1-68) · P1 · L · DONE, awaiting QA re-verify (QA r2 reopen fixed: probe HOLES 20-29 closed, app/test/qa_verify_r2_test.dart passes, one switch per scholar feature; see dev_log "QA verify round 2 fixes") — Admin "Modules & permissions": switch every module on/off globally, per role, and per person  ← OWNER REQUEST, this round (after B-067)
 Source: owner request, round 1 ("Admin can fully customize every module with toggles for each staff member, learner, teacher or parent; everything customizable through Admin").
 Model:
 - `public.modules` catalogue (key, name, description, roles it applies to, default_on, locked boolean). Locked = safety-critical and cannot be turned off (e.g. sign-in, safeguarding "Report a concern", consent, account deletion/data export, billing records). Seed it.
@@ -617,7 +671,7 @@ Acceptance:
 - [ ] Flutter tests: Admin turns "Messages" off for Learners → learner has no Messages tab; turns it on for one learner (person override) → that learner has it, another doesn't; Teacher "Pay" off for one Teacher only; a parent with "Requests" off sees no change-time buttons; locked module shows no switch.
 - [ ] Fits 360x780; README section "Modules & permissions"; dist SQL rebuilt; db_checks.sh and CI run the new check.
 
-### B-069 (R2-1) · P1 · L · DONE (merged round 1) — Free "Read" side: Quran and Adhkar for anyone who signs up, with Enroll  ← OWNER REQUEST
+### B-069 (R2-1) · P1 · L · DONE, partly (QA r1 PARTIAL: the 3 acceptance boxes pass; QV-01 became B-072, verified; translation, other Adhkar and listening wait on the owner, O1, O3, O4; QV-03 is B-076) — Free "Read" side: Quran and Adhkar for anyone who signs up, with Enroll  ← OWNER REQUEST
 Source: owner request, round 1 ("a login side for Quran, Adhkar, so anyone can read Quran if they log in and wants to learn Quran; they can enroll also").
 - New role `reader` (free account, email + password, also Google sign-in if already supported). Sign-up from the login screen: "Read Quran free". No payment, no team.
 - Reader home tabs: **Quran**, **Adhkar**, **Learn with a teacher** (Enroll), **Account**. Existing roles (parent, learner, staff) also get Quran and Adhkar as tabs/screens, each a module in B-068 (`read_quran`, `read_adhkar`, `donations`).
@@ -627,11 +681,11 @@ Source: owner request, round 1 ("a login side for Quran, Adhkar, so anyone can r
 - Enroll: "Learn with a teacher" explains courses and prices (from plans) and offers "Enroll my children" or "Enroll myself (adult)"; both run the existing parent onboarding, upgrading the reader account to parent (adult learner = parent account with one learner who is themselves, if onboarding already supports adults; else record a gap). Reading progress and bookmarks are kept.
 - Database: role `reader` in role checks; `reader_bookmarks` (user_id, surah, ayah, created_at) and `reader_progress` (user_id, surah, ayah, updated_at) with RLS owner-only; RPC `become_parent()` for the upgrade; readers see no family/class/staff data (rls_check must prove it). Demo: a demo reader account (reader@rattil.demo / Rattil@123).
 Acceptance:
-- [ ] Asset tests (counts, spot checks, checksum matches SOURCE.md); licence/attribution shown on an "About the text" screen.
-- [ ] SQL: reader can read/write only own bookmarks/progress; sees nothing else; become_parent works once.
-- [ ] Flutter: sign up as reader → open Al-Fatiha → bookmark → reopen app continues; Adhkar counter; Enroll → onboarding → becomes parent and keeps bookmarks. 360x780.
+- [x] Asset tests (counts, spot checks, checksum matches SOURCE.md); licence/attribution shown on an "About the text" screen.
+- [x] SQL: reader can read/write only own bookmarks/progress; sees nothing else; become_parent works once.
+- [x] Flutter: sign up as reader → open Al-Fatiha → bookmark → reopen app continues; Adhkar counter; Enroll → onboarding → becomes parent and keeps bookmarks. 360x780.
 
-### B-070 (R2-2) · P1 · M · DONE (merged round 1) — Donations module  ← OWNER REQUEST
+### B-070 (R2-2) · P1 · M · VERIFIED (QA r1; follow-ups B-075, B-077, B-086, B-097) — Donations module  ← OWNER REQUEST
 Source: owner request, round 1 ("there should be a donation module also").
 - Module `donations` (B-068), off by default; Admin turns it on and manages **causes** (name, description, optional target and currency, active, sort) e.g. "Sponsor a learner", "General Sadaqah", "Zakat".
 - Anyone signed in (reader, parent, learner's parent, staff) sees **Donate**: pick a cause, amount presets + custom, currency per market (GBP/EUR/USD/CAD), one-off or monthly, optional anonymous and message. Payment through Stripe Checkout (new Edge Function `create-donation`, mode payment or subscription), confirmed by the existing `stripe-webhook` (new event branch) — never trust the client.
@@ -640,8 +694,8 @@ Source: owner request, round 1 ("there should be a donation module also").
 - UK Gift Aid / tax receipts: OFF and hidden unless Admin enters a registered charity number; no Gift Aid claim logic this round (record as a gap). Receipts say "Not tax deductible" unless a charity number is set.
 - Demo: fake checkout that marks paid; Admin causes seeded.
 Acceptance:
-- [ ] SQL: donor isolation, Admin-only causes management, webhook-only status change, Zakat ledger separate.
-- [ ] Flutter: Admin turns donations on and adds a cause → parent donates £10 one-off in demo → appears in My donations and Admin totals; module off → Donate hidden and RPC refuses.
+- [x] SQL: donor isolation, Admin-only causes management, webhook-only status change, Zakat ledger separate.
+- [x] Flutter: Admin turns donations on and adds a cause → parent donates £10 one-off in demo → appears in My donations and Admin totals; module off → Donate hidden and RPC refuses.
 
 ### B-071 (R2-3) · P1 · L · VERIFIED (QA r2; new findings QA-R2-06, -07, -09) — Scholars: "Ask a scholar" and "Book a call with a scholar"  ← OWNER REQUEST (after B-067 video switches)
 Source: owner request, round 1 ("schedule a call with scholar or ask scholar").
@@ -662,12 +716,32 @@ Done: paid calls (Stripe) not built yet; booking is refused while a price is set
 Readers get "Delete my account" in Account; delete-account Edge Function accepts readers (deletes bookmarks/progress, keeps donation records as required for accounting, anonymised). GDPR erasure and store rules. Test + SQL check.
 ### B-073 · P1 · S · VERIFIED (QA r2) — dist/rattil_database.sql runs as one transaction (QV-11)
 Fix "unsafe use of new value" (enum value added and used in the same transaction): split enum additions so the one-file install works pasted into the Supabase SQL editor; CI runs the dist file with `psql --single-transaction`.
-### B-074 · P2 · S — Add supabase/tests/qa_verify_r1_probe.sql to db_checks.sh and CI (after donations).
-### B-075 · P2 · M — Donation refunds recorded for one-off and monthly gifts (QV-02); donors stop a monthly gift in-app (QV-04).
-### B-076 · P2 · S — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
-### B-077 · P3 · S — QV-05 currency default by market, QV-06 CSV formula escaping, QV-07 data export includes gifts and reading data, QV-08 use app clock, QV-09 parent can still open Read side, QV-10 receipt fonts for € and Arabic.
+### B-074 · P2 · S · DONE (QA to confirm) — Add supabase/tests/qa_verify_r1_probe.sql to db_checks.sh and CI (after donations).
+PM check at 04da5d4: it runs in `docs/team/db_checks.sh` (line 27) and `.github/workflows/ci.yml`, after `donations_check.sql`.
 
-### B-078 · P1 · L · DONE (QA r2 PARTIAL fixed: hub, Search and Pages follow the person's modules; sections are B-068 modules; a guest's notes, bookmarks and place move into the account at sign-in) (translations, 99 Names, Hadith pending licensed sources; prayer notifications next) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
+### B-075 (R1 QV-02) Donation refunds are recorded for one-off and monthly gifts
+- Source: QA verify r1 QV-02. Priority P2 (money: totals, Zakat totals and receipts overstate). Size S. Status: **todo**.
+- Split in R3: stopping a monthly gift (QV-04) is now B-086.
+- Files: `supabase/functions/stripe-webhook/index.ts` (`charge.refunded` for donations), `stripe_donation_renewed` and `stripe_donation_refunded` (new migration).
+- Acceptance:
+  - [ ] SQL: rows for later months of a monthly gift store the invoice's `payment_intent`; `stripe_donation_refunded` finds a gift by payment intent or invoice, whatever the charge's metadata.
+  - [ ] SQL: a full refund sets the row `refunded`; a partial refund stores the refunded amount; Admin totals, cause progress and Zakat totals use the amount kept.
+  - [ ] Deno test with sample events: a refund of the second month's charge of a £10 monthly gift marks that month's row refunded.
+  - [ ] Demo: Admin → Donations → a gift → Mark refunded (fake Stripe) drops it from the totals; the donor's receipt for it says "Refunded".
+
+### B-076 · P2 · S · todo, blocked on the owner (O5) — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
+Acceptance:
+- [ ] The Admin Read side card shows "Basmala display: decision needed" until the reviewer records a choice; the choice is stored with the reviewer and date.
+- [ ] The reader follows the choice (for example, the Basmala as a header line above ayah 1 of every surah but 1 and 9), with the text kept verbatim; `quran_asset_test.dart` still passes.
+
+### B-077 (R1 QV-06, QV-07) Donations CSV is safe, and Copy my data includes gifts and reading
+- Source: QA verify r1 QV-06, QV-07. Priority P3. Size S. Status: **todo**.
+- Split in R3: QV-05, QV-08, QV-09 and QV-10 are now B-097.
+- Acceptance:
+  - [ ] The Admin donations CSV prefixes any cell starting with `=`, `+`, `-` or `@` with `'` (test with a donor named `=HYPERLINK("http://x","click")`).
+  - [ ] SQL: `export_my_data()` includes the person's donations, `reader_bookmarks`, `reader_progress` and `companion_notes` (it already has notices and refunds). Demo Copy my data matches.
+
+### B-078 · P1 · L · DONE, partly, awaiting QA re-verify (prayer notifications are now B-083; QA r2 PARTIAL fixed: hub, Search and Pages follow the person's modules; sections are B-068 modules; a guest's notes, bookmarks and place move into the account at sign-in) (translations, 99 Names, Hadith pending licensed sources; prayer notifications next) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
 Source: owner asked for "an exact copy of Islam 360". We do NOT copy any other app's name, branding, layout, artwork, or its own translations/tafsir/audio. We build the same kind of features in Rattil's design with content we are licensed to use.
 Access: open without login (guest) from the first screen ("Explore Islam free"); signing in (free reader account, B-069) adds sync of bookmarks, notes and progress. Each section is a module (B-068) the Admin can switch off.
 Sections:
@@ -691,11 +765,142 @@ Acceptance:
 - [ ] 360x780, works offline except audio.
 
 ## From QA verify, round 2 (docs/team/qa_verify_r2.md)
-### B-079 · P1 · S · DONE — No function open to signed-out callers through PUBLIC (QA-R2-08)
+### B-079 · P1 · S · DONE, awaiting QA verify — No function open to signed-out callers through PUBLIC (QA-R2-08)
 Revoke execute from public and anon on the 27 functions that only revoked from anon (including `pause_overdue_families()`), grant to authenticated and service_role. `companion_settings()` stays the one anon function. rls_check.sql fails on any other function anon can run; the r2 probe (HOLE 30) checks it too.
-### B-080 · P2 · S · DONE — A switched-off scholar loses questions and calls; their work goes back (QA-R2-06)
+### B-080 · P2 · S · DONE, awaiting QA verify — A switched-off scholar loses questions and calls; their work goes back (QA-R2-06)
 No questions or calls visible once inactive; unanswered questions back to the queue, booked calls cancelled with a notice to the caller (their time zone) and the Admin.
-### B-081 · P2 · S · DONE — Scholar calls follow per-person video settings (QA-R2-07)
+### B-081 · P2 · S · DONE, awaiting QA verify — Scholar calls follow per-person video settings (QA-R2-07)
 A way is used only if the caller's and the scholar's video modules allow it (global switches decide if none would be left). The scholar's buttons follow each call.
-### B-082 · P3 · S · DONE — Scholar P3s (QA-R2-09, -10, -12, -13, -14, -15)
+### B-082 · P3 · S · DONE, awaiting QA verify — Scholar P3s (QA-R2-09, -10, -12, -13, -14, -15)
 README merge break and scholar visibility text; cancel notices in each person's time zone; a deleted caller's booking tells the scholar and frees the slot; demo notes forgotten on deletion; notes use the app clock. QA-R2-09 (18+ is a tick box) recorded as a known limit in the README, not changed. QA-R2-11 (reviewer name in `companion_settings()`) and QA-R2-16 (reference independence) left for the owner / QA.
+
+## Round 3 items (added 2026-12-22 from QA verify r1 to r3, dev_log and the consultant's gaps)
+
+### B-083 (R3-1) Prayer-time notifications
+- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **todo**. Round: R3 (10).
+- Files: `pubspec.yaml` (`flutter_local_notifications`, `timezone`), Android desugaring and the exact-alarm permission (with an inexact fallback when it is refused), a notification scheduler behind an interface (a fake in tests and demo), Prayer times screen (a switch per prayer), `companion_prayer` module.
+- Acceptance:
+  - [ ] Prayer times → **Notifications**: one switch per prayer (Fajr, Dhuhr, Asr, Maghrib, Isha), off by default; turning one on asks for permission once.
+  - [ ] Test with the fake scheduler and a fixed clock: for London on a fixed date, the scheduled times equal the times the Prayer screen shows (same method, Asr rule and high-latitude rule), for the next 7 days, at most 35 pending (under the iOS limit of 64).
+  - [ ] Changing city, method or Asr rule, or a new day, reschedules; turning a prayer off cancels only that prayer's notifications (test).
+  - [ ] With `companion_prayer` off for the person, or the section off for everyone, nothing is scheduled and existing notifications are cancelled (test).
+  - [ ] Notification text is plain ("Asr in London: 14:02"); location stays on the phone (nothing is sent to the server).
+  - [ ] Demo: the switches work and a "Scheduled" list shows the next notifications. `flutter build apk --debug` still builds. Fits 360 x 780.
+  - Not in this item: adhan audio, times in another city's zone (dev_log B-078 "Left").
+
+### B-084 (R3-2) The Billing card shows Stripe's next bill
+- Source: G7, R5 (split from B-024). Priority P2. Size S. Depends on B-024. Status: **todo**.
+- Acceptance:
+  - [ ] The Billing card shows "Next bill: {amount} on {date}" from Stripe's upcoming invoice (through `billing-portal`, service role), and falls back to the quote with "estimate" when Stripe can't be reached.
+  - [ ] Deno test with a mocked Stripe upcoming invoice; demo mode shows a computed next bill.
+
+### B-085 (R3-3) A price change reaches Stripe on its date, and the app shows the old price until then
+- Source: QA verify r3, B-018 P2 note (`quote_family` reads the new price at once, so the Billing card and the "Renewal on …" notice show it before the date the notice promised, while Stripe keeps charging the old price); R5. Priority P2 (money, trust). Size M. Depends on B-024. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: after an Admin price change, `quote_family` and the renewal notice use the old price until the date stored in the price-change notice, then the new one (test both sides of the date).
+  - [ ] On that date a job writes a `subscription_changes` row per affected family, and `sync-subscription` (B-024) changes the Stripe item price with no pro-rating (Deno test with a mocked Stripe).
+  - [ ] Demo: change a price as the Admin; the Khan family's Billing card keeps the old price and shows "From {date}: £N".
+
+### B-086 (R3-4) A donor can stop a monthly gift in the app
+- Source: QA verify r1 QV-04 (split from B-075). Priority P2. Size M. Status: **todo**.
+- Files: `create-donation` (create or reuse a Stripe customer for the donor), new action in an edge function (service role) that cancels the donor's own donation subscription, `stripe-webhook` (`customer.subscription.deleted` for donations), My donations.
+- Acceptance:
+  - [ ] My donations → a monthly gift → **Stop this monthly gift** → confirm → status "Stopped"; no later month is charged.
+  - [ ] SQL: only the webhook (service role) changes the gift's status; a donor can stop only their own gift (another donor's id is refused by the function).
+  - [ ] Deno test with sample events; demo mode with the fake Stripe. Fits 360 x 780.
+
+### B-087 (R3-5) The charged first payment equals the agreed summary
+- Source: QA-R3-14. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `create-checkout` charges the plan stored by `agree_to_pay`, or refuses with "The price changed. Check the summary again." when the plan changed (for example at midnight); the app then reopens the summary.
+  - [ ] Test with the clock at 23:59:50 on 31 January and checkout at 00:00:30 on 1 February (SQL and app).
+
+### B-088 (R3-6) Deleting a learner keeps their consent and contract records
+- Source: QA-R3-16. Priority P3. Size S. Status: **todo**. Can be done in the B-033 migration.
+- Acceptance:
+  - [ ] SQL: `delete from students` (as the Admin) on a learner with consents does not delete the consents or the contract summary (no cascade; learner id set to null and the name kept as written); deleting an active learner is refused ("Stop classes first").
+  - [ ] The deletion is in `audit_log`.
+
+### B-089 (R3-7) Demo billing numbers match the server
+- Source: QA-R3-18, QA verify r3 B-008 P3 note. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The demo Khan family's monthly total equals `quote_family` on the demo database (QA saw £244 against £272), documented in one place, with a test that compares them.
+  - [ ] The demo renewal notice follows the recordings switch, the demo "period end" is the 1st of next month, and the demo cooling-off refund counts held classes as the server does (B-021 rule), not weekdays.
+
+### B-090 (R3-8) Seat holds change only through the system
+- Source: QA verify r3 (B-013/B-014 P3 note: a Coordinator can `update enrollments set team_held_until = …` directly, so holds can be stretched without limit); dev_log "QA verify round 3 fixes", Left. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: a direct update of `team_held_until` by the Coordinator or Admin is refused; `confirm_allotment`, `checkout_reserve` and the release job still set it.
+  - [ ] SQL: an office RPC `extend_hold(enrollment)` adds 24 hours once per hold, is audited and tells the parent; a second call is refused.
+  - [ ] Demo: Coordinator → Holds → **Give 24 more hours** works once.
+
+### B-091 (R3-9) A Teacher can't read complaints about herself
+- Source: QA verify r1 (B-006 follow-up) and dev_log B-006 "Left": complaints with category `teacher` are still readable by that Teacher (public events). Priority P2 (same rule as the QC in B-006). Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: as the Teacher, a complaint with category `teacher` about her, and its events, are not returned; `request_action` on it is refused. Coordinator and Admin still see and act on it.
+  - [ ] A probe in `qa_round1_probe.sql` (or a new check) raises if it comes back.
+  - [ ] Demo: the demo Teacher does not see a complaint about her.
+
+### B-092 (R3-10) Readers prove they are 18+ before asking or booking a scholar
+- Source: QA-R2-09. Priority P3. Status: **rejected**. A typed date of birth is as self-declared as the tick box, so it adds no assurance; real age checks need an outside identity service we do not have. The README records the limit (B-082). Reopen if the owner wants age verification.
+
+### B-093 (R3-11) Independent references for London and Dublin prayer times
+- Source: QA-R2-16. Priority P3. Size S. Owner: **qa-engineer**. Status: **todo**.
+- Acceptance:
+  - [ ] The London (Moonsighting Committee) Fajr and Isha references in `companion_logic_test.dart` come from a source independent of the adhan library (for example the published Moonsighting Committee timetable), noted in the test.
+  - [ ] The Dublin March test comment says its Fajr and Isha are the one-seventh safe bounds, not the 18 and 17 degree angles.
+
+### B-094 (R3-12) The reviewer's name shown to guests follows the owner's choice
+- Source: QA-R2-11. Priority P3. Size S. Status: **todo, blocked on the owner (O2)**.
+- Acceptance:
+  - [ ] If the owner says no: `companion_settings()` returns only whether the text was reviewed and the date; the About screen says "Reviewed by a qualified teacher on {date}"; signed-in readers see the same. SQL check as anon.
+  - [ ] If the owner says yes: close this item with the decision recorded in the README.
+
+### B-095 (R3-13) Guard against a Stripe API upgrade breaking refunds
+- Source: QA verify r3, webhook review ("`invoice.payment_intent` and `invoice.charge` are gone in Stripe API versions from 2025-03-31; the pinned `stripe@17.7.0` still has them"). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The edge functions pin the Stripe API version explicitly, and the README (Stripe section) says which fields the refund and donation code depends on.
+  - [ ] A Deno test fails if the pinned package or API version changes without that note being updated.
+
+### B-096 (R3-14) Unmarked classes are chased
+- Source: dev_log "QA verify round 3 fixes" (an unmarked class is free in a cooling-off refund, so QCs must mark attendance). Priority P2 (money). Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: classes that ended more than 2 hours ago with no learner attendance mark are listed for the class's QC (QC Today, "Mark attendance") and for the office (class monitor), and the QC gets one reminder.
+  - [ ] Admin → Refunds shows "N classes not marked" for a family with a refund to issue.
+  - [ ] Demo: QC Today shows a past class to mark.
+
+### B-097 (R3-15) Read side and donation small fixes
+- Source: QA verify r1 QV-05, QV-08, QV-09, QV-10 (split from B-077). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] QV-05: Donate starts in the currency of the person's market (family country, else the phone's region): USD, CAD, EUR or GBP (test per market).
+  - [ ] QV-08: no `DateTime.now()` left in `app/lib` (today: `reader_repository.dart` and the Tasbeeh clock provider); a test greps for it.
+  - [ ] QV-09: a reader who became a parent and left onboarding half done can sign in through "Read Quran free" (or is told to use the Parent sign-in) and can open Quran and Adhkar without finishing onboarding (test).
+  - [ ] QV-10: donation receipts use a bundled font, so € and Arabic names print offline; the "Helvetica has no Unicode support" log is gone.
+
+### B-098 (R3-16) Deactivation hands teams to a replacement
+- Source: G20 (part 1, second half; split from B-030). Priority P1. Size S. Depends on B-030, B-029. Status: **todo**. First in line for R4.
+- Acceptance:
+  - [ ] Admin → Staff → **Deactivate** on someone on teams asks for a replacement per team; the step can't finish until each has one.
+  - [ ] SQL: a replacement of the wrong gender for the team's learners (B-005 rule) or with missing checks (B-029) is refused.
+  - [ ] Future classes move to the replacement and past classes stay with the leaver (B-015); each affected family gets a notice "Your Teacher has changed" (or QC).
+  - [ ] Demo: deactivate a demo Teacher on a team, pick a replacement; the family's timetable shows the new Teacher.
+
+---
+
+## Rejected
+
+| Id / source | Reason |
+|---|---|
+| B-019 (G5 email part) | Needs an email provider account and verified domain we do not have (O6). Reopen when provided. B-018 covers the notices in the app. |
+| B-040, Stripe Tax option (G13) | Needs Stripe Tax turned on in the Stripe account, outside our control. Manual rate built instead. |
+| B-059, writing DPIA and privacy text (R8) | Legal content for the owner, not code (O11). We build the links. |
+| B-060, Workspace enforcement (R2) | Needs a Google Workspace admin account we do not have; set outside the app. |
+| B-092 (QA-R2-09, reader 18+ proof) | A typed date of birth is still self-declared; real age checks need an outside identity service we do not have. Known limit in the README. |
+| R4 (deletion evidence) | Duplicate of G12 (B-033, B-034). |
+| R5 (Stripe price drift) | Duplicate of G7 (B-024, B-084, B-085). |
+| R6 (store billing rules) | Covered by B-008: recordings are off and not sold. Reopen when recordings are built. |
+| docs/03 table rows for G10, G11, G14, G15, G17, G5, G1/G4, R1, renewal on the 1st | Duplicates of the items already listed (B-037/B-038, B-039, B-011, B-041, B-044, B-016 to B-018, B-008/B-010, B-012/B-031, B-024). |
+| QA-R3-15 (payroll months in UTC) as its own item | Duplicate of B-054, which now names it and has a criterion for `staff_month_activity`. |
+| Recording feature itself (README next step 1) | Not in the review as a gap to build now; out of scope until the business decides to build recordings. |
+| Gift Aid claims to HMRC (B-070) | Needs a registered charity number and an HMRC charities account (O10). Reopen when provided. |
+| Paid scholar calls (B-071) | Not asked for this round; booking is refused while a price is set, so nothing is charged wrongly. Reopen when the owner wants paid calls. |
