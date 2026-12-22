@@ -53,6 +53,11 @@ dependencies:
   printing: ^6.0.0
   shared_preferences: ^2.5.6
   just_audio: ^0.10.6
+  adhan: ^2.0.0+1
+  hijri: ^3.0.1
+  geomag: ^0.3.0
+  sensors_plus: ^7.1.1
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:

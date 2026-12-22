@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/clock.dart';
 import '../../data/reader_repository.dart';
 import 'quran_data.dart';
 
@@ -68,6 +69,11 @@ class QuranAudioState {
     this.played = 0,
     this.reciterId,
     this.error,
+    this.range,
+    this.rangeLoops = 1,
+    this.rangeDone = 0,
+    this.sleepAt,
+    this.sleepAtEnd = false,
   });
 
   /// The ayah playing (or paused); null when stopped.
@@ -82,10 +88,32 @@ class QuranAudioState {
   final String? reciterId;
   final String? error;
 
+  /// Repeat range (B-078): play [range] (first and last ayah) [rangeLoops]
+  /// times, then stop. null: play on to the end of the surah.
+  final (int, int)? range;
+  final int rangeLoops;
+  final int rangeDone;
+
+  /// Sleep timer: stop at this time, or at the end of the surah.
+  final DateTime? sleepAt;
+  final bool sleepAtEnd;
+
   bool get active => surah != null && ayah != null;
   bool isPlaying(int s, int a) => surah == s && ayah == a;
 
-  QuranAudioState copyWith({int? ayah, bool? playing, int? repeat, int? played, String? reciterId, String? error}) =>
+  QuranAudioState copyWith({
+    int? ayah,
+    bool? playing,
+    int? repeat,
+    int? played,
+    String? reciterId,
+    String? error,
+    (int, int)? Function()? range,
+    int? rangeLoops,
+    int? rangeDone,
+    DateTime? Function()? sleepAt,
+    bool? sleepAtEnd,
+  }) =>
       QuranAudioState(
         surah: surah,
         ayah: ayah ?? this.ayah,
@@ -95,6 +123,11 @@ class QuranAudioState {
         played: played ?? this.played,
         reciterId: reciterId ?? this.reciterId,
         error: error,
+        range: range == null ? this.range : range(),
+        rangeLoops: rangeLoops ?? this.rangeLoops,
+        rangeDone: rangeDone ?? this.rangeDone,
+        sleepAt: sleepAt == null ? this.sleepAt : sleepAt(),
+        sleepAtEnd: sleepAtEnd ?? this.sleepAtEnd,
       );
 }
 
@@ -106,10 +139,12 @@ const _reciterKey = 'reader.reciter';
 class QuranAudioController extends Notifier<QuranAudioState> {
   AyahAudioPlayer? _player;
   StreamSubscription<void>? _sub;
+  Timer? _sleep;
 
   @override
   QuranAudioState build() {
     ref.onDispose(() {
+      _sleep?.cancel();
       _sub?.cancel();
       _player?.dispose();
     });
@@ -155,8 +190,27 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       playing: true,
       repeat: state.repeat,
       reciterId: state.reciterId,
+      sleepAt: state.sleepAt,
+      sleepAtEnd: state.sleepAtEnd,
     );
     await _playCurrent();
+  }
+
+  /// Plays ayahs [from] to [to] of the current surah [loops] times, from [from].
+  Future<void> setRange(int from, int to, int loops) async {
+    if (!state.active) return;
+    final a = from.clamp(1, state.lastAyah), b = to.clamp(a, state.lastAyah);
+    state = state.copyWith(range: () => (a, b), rangeLoops: loops.clamp(1, 100), rangeDone: 0, ayah: a, played: 0);
+    await _playCurrent();
+  }
+
+  void clearRange() => state = state.copyWith(range: () => null, rangeLoops: 1, rangeDone: 0);
+
+  /// Stops after [after] (null: no timer), or at the end of the surah.
+  void setSleep({Duration? after, bool atEnd = false}) {
+    _sleep?.cancel();
+    _sleep = after == null ? null : Timer(after, stop);
+    state = state.copyWith(sleepAt: () => after == null ? null : clock.now().add(after), sleepAtEnd: atEnd);
   }
 
   Future<void> _playCurrent() async {
@@ -184,6 +238,13 @@ class QuranAudioController extends Notifier<QuranAudioState> {
     if (played < state.repeat) {
       state = state.copyWith(played: played);
       await _playCurrent();
+    } else if (state.range case (final from, final to)? when state.ayah! >= to) {
+      if (state.rangeDone + 1 < state.rangeLoops && !state.sleepAtEnd) {
+        state = state.copyWith(ayah: from, played: 0, rangeDone: state.rangeDone + 1);
+        await _playCurrent();
+      } else {
+        await stop();
+      }
     } else if (state.ayah! < state.lastAyah) {
       state = state.copyWith(ayah: state.ayah! + 1, played: 0);
       await _playCurrent();
@@ -216,6 +277,8 @@ class QuranAudioController extends Notifier<QuranAudioState> {
   }
 
   Future<void> stop() async {
+    _sleep?.cancel();
+    _sleep = null;
     state = QuranAudioState(repeat: state.repeat, reciterId: state.reciterId);
     await _player?.stop();
   }

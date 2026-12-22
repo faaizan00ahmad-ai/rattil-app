@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
 import 'modules_repository.dart';
+import 'companion/companion_repository.dart';
 
 /// A reciter whose recitation is streamed per ayah. [urlPattern] has
 /// placeholders: {sss} surah as 3 digits, {aaa} ayah as 3 digits, {surah},
@@ -352,7 +353,9 @@ final readerRepositoryProvider = Provider<ReaderRepository>((ref) {
 /// The Admin's global Read side switches (Settings, "Read side"; Modules).
 final readSideSettingsProvider = FutureProvider<ReadSide>((ref) async {
   final user = ref.watch(sessionProvider);
-  if (user == null) return ReadSide.off;
+  // Guests (Explore Islam free, B-078) get the same switches through the
+  // companion settings.
+  if (user == null) return (await ref.watch(companionProvider.future)).readSide;
   return ref.watch(readerRepositoryProvider).readSide();
 });
 

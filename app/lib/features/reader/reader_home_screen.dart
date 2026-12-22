@@ -10,6 +10,7 @@ import '../../data/reader_repository.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/text_dialog.dart';
 import '../scholars/scholars_screen.dart';
+import '../companion/companion_home_screen.dart';
 import 'adhkar_screens.dart';
 import 'enroll_screen.dart';
 import 'quran_screens.dart';
@@ -24,7 +25,7 @@ class ReaderHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => const RoleShell(
         title: 'Rattil',
         // Readers are told when a scholar answers or a call is near.
-        actions: [ScholarsAction()],
+        actions: [CompanionButton(), ScholarsAction()],
         tabs: [
           ShellTab(label: 'Quran', icon: Icons.menu_book_outlined, body: QuranTab()),
           ShellTab(label: 'Adhkar', icon: Icons.wb_twilight_outlined, body: AdhkarTab()),
@@ -130,7 +131,7 @@ class _ReadLibraryScreenState extends ConsumerState<ReadLibraryScreen> {
     ];
     final i = tabs.isEmpty ? 0 : _index.clamp(0, tabs.length - 1);
     return Scaffold(
-      appBar: AppBar(title: Text(tabs.isEmpty ? 'Read' : tabs[i].label)),
+      appBar: AppBar(title: Text(tabs.isEmpty ? 'Read' : tabs[i].label), actions: const [CompanionButton()]),
       body: tabs.isEmpty ? const ReadOffNotice('Reading') : tabs[i].body,
       bottomNavigationBar: tabs.length < 2
           ? null

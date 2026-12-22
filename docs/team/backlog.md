@@ -653,7 +653,7 @@ Fix "unsafe use of new value" (enum value added and used in the same transaction
 ### B-076 · P2 · S — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
 ### B-077 · P3 · S — QV-05 currency default by market, QV-06 CSV formula escaping, QV-07 data export includes gifts and reading data, QV-08 use app clock, QV-09 parent can still open Read side, QV-10 receipt fonts for € and Arabic.
 
-### B-078 · P1 · L — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
+### B-078 · P1 · L · DONE (translations, 99 Names, Hadith pending licensed sources; prayer notifications next) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
 Source: owner asked for "an exact copy of Islam 360". We do NOT copy any other app's name, branding, layout, artwork, or its own translations/tafsir/audio. We build the same kind of features in Rattil's design with content we are licensed to use.
 Access: open without login (guest) from the first screen ("Explore Islam free"); signing in (free reader account, B-069) adds sync of bookmarks, notes and progress. Each section is a module (B-068) the Admin can switch off.
 Sections:

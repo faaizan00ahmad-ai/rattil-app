@@ -85,6 +85,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_round1_probe.sql
       - name: Check Google Meet and in-app video switches
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/video_check.sql
+      - name: Check the Islamic companion (guest switches, notes)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/companion_check.sql
       - name: Check donations
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/demo_donations.sql
