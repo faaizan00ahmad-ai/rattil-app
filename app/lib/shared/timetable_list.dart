@@ -181,7 +181,7 @@ class _ClassRow extends StatelessWidget {
       'done' => ('Done', RattilColors.good),
       'missed' => ('Missed', scheme.error),
       'cancelled' => ('Cancelled', scheme.outline),
-      _ when live => ('Now', scheme.error),
+      _ when live => ('Now', RattilColors.ink),
       _ => ('', scheme.outline),
     };
     return Opacity(
@@ -202,7 +202,7 @@ class _ClassRow extends StatelessWidget {
           child: Card(
             margin: const EdgeInsets.only(bottom: 8),
             clipBehavior: Clip.antiAlias,
-            shape: live ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: scheme.error, width: 1.5)) : null,
+            shape: live ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: RattilColors.ink, width: 1.5)) : null,
             child: IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Container(width: 5, color: color),
