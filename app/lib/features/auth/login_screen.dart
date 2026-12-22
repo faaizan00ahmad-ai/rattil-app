@@ -7,6 +7,7 @@ import '../../core/config.dart';
 import '../../core/demo_people.dart';
 import '../../core/roles.dart';
 import '../../core/session.dart';
+import 'password_reset_screens.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, required this.entry});
@@ -102,6 +103,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               decoration: InputDecoration(labelText: learner ? 'PIN' : 'Password'),
               onSubmitted: (_) => _signIn(),
             ),
+            // B-114: parents and readers reset their own password (staff: Q-28).
+            if (widget.entry == LoginEntry.parent || widget.entry == LoginEntry.reader)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => ForgotPasswordScreen.open(context, email: _email.text),
+                  child: const Text('Forgot password?'),
+                ),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

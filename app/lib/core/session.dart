@@ -47,6 +47,13 @@ final initialUserProvider = Provider<AppUser?>((ref) => null);
 
 const _savedSessionKey = 'session.v1';
 
+/// Where the reset-password email link opens the app (B-114). Add it to the
+/// Supabase project's Auth redirect URLs.
+const passwordResetRedirect = 'rattil://app/reset-password';
+
+/// The app's page for that link.
+const resetPasswordPath = '/reset-password';
+
 /// The saved user, if their sign-in is still valid on this phone.
 Future<AppUser?> restoreSavedUser() async {
   try {
@@ -116,28 +123,58 @@ class SessionController extends Notifier<AppUser?> {
       email = '${email.toLowerCase()}@${AppConfig.learnerEmailDomain}';
     }
     final res = await client.auth.signInWithPassword(email: email, password: password);
+    await _useSignedIn(res.user!.id, entry);
+  }
+
+  /// Reads the role from `profiles` for the Supabase user now signed in.
+  /// With an [entry], the role must be one that entry allows.
+  Future<void> _useSignedIn(String userId, [LoginEntry? entry]) async {
+    final client = Supabase.instance.client;
     final profile = await client
         .from('profiles')
         .select('full_name, role')
-        .eq('id', res.user!.id)
+        .eq('id', userId)
         .single();
     final role = AppRole.fromName(profile['role'] as String);
-    if (!_entryAllows(entry, role)) {
+    if (entry != null && !_entryAllows(entry, role)) {
       await client.auth.signOut();
       throw StateError('This account cannot sign in as ${entry.name}.');
     }
     var needsOnboarding = false;
     if (role == AppRole.parent) {
-      final family = await client.from('families').select('id').eq('parent_id', res.user!.id).maybeSingle();
+      final family = await client.from('families').select('id').eq('parent_id', userId).maybeSingle();
       needsOnboarding = family == null;
     }
     state = AppUser(
-      id: res.user!.id,
+      id: userId,
       name: profile['full_name'] as String? ?? '',
       role: role,
       needsOnboarding: needsOnboarding,
     );
     unawaited(ref.read(pushServiceProvider).register());
+  }
+
+  /// B-114: emails a link to set a new password. Supabase says nothing about
+  /// whether the email has an account, and neither does the app. Demo mode
+  /// sends nothing. Sending at volume needs the email provider (Q-06).
+  Future<void> sendPasswordReset(String email) async {
+    if (!AppConfig.hasBackend) return;
+    await Supabase.instance.client.auth.resetPasswordForEmail(email.trim(), redirectTo: passwordResetRedirect);
+  }
+
+  /// B-114: the reset link opened the app with a recovery session; saves
+  /// the new password and signs the person in. Throws [StateError] when the
+  /// link has expired, [AuthException] when Supabase refuses the password.
+  Future<void> setNewPassword(String password) async {
+    if (password.length < 8) throw StateError('Use at least 8 characters');
+    if (!AppConfig.hasBackend) throw StateError('Demo mode: passwords are not changed. Sign in with a demo account.');
+    final auth = Supabase.instance.client.auth;
+    final user = auth.currentUser;
+    if (auth.currentSession == null || user == null) {
+      throw StateError('This link has expired. Ask for a new one from Forgot password.');
+    }
+    await auth.updateUser(UserAttributes(password: password));
+    await _useSignedIn(user.id);
   }
 
   /// Creates a parent account. Every new account is a parent; staff roles

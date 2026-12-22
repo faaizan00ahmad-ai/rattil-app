@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/config.dart';
 import 'core/push.dart';
 import 'core/router.dart';
 import 'core/session.dart';
@@ -20,10 +22,17 @@ class RattilApp extends ConsumerStatefulWidget {
 
 class _RattilAppState extends ConsumerState<RattilApp> {
   StreamSubscription<String>? _taps;
+  StreamSubscription<AuthState>? _auth;
 
   @override
   void initState() {
     super.initState();
+    // B-114: a reset-password link opens "Set a new password".
+    if (AppConfig.hasBackend) {
+      _auth = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
+        if (s.event == AuthChangeEvent.passwordRecovery) ref.read(routerProvider).go(resetPasswordPath);
+      }, onError: (_) {});
+    }
     // A tapped push notification opens its screen; the router's redirect
     // still keeps each role inside its own area.
     _taps = ref.read(pushServiceProvider).tapped.stream.listen((route) => ref.read(routerProvider).go(route));
@@ -32,6 +41,7 @@ class _RattilAppState extends ConsumerState<RattilApp> {
   @override
   void dispose() {
     _taps?.cancel();
+    _auth?.cancel();
     super.dispose();
   }
 
