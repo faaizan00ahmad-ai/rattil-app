@@ -94,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save and continue to payment'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save and send to a coordinator'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget, reason: 'lands on the parent home');
 

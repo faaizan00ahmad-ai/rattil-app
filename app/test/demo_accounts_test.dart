@@ -112,7 +112,7 @@ void main() {
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Zaid'), findsWidgets);
-    expect(find.textContaining('Waiting for a coordinator'), findsOneWidget);
+    expect(find.textContaining('Waiting for a team. We will tell you within 7 days'), findsOneWidget);
     await signOut(tester);
 
     await signIn(tester, 'Staff', 'bilal@rattil.demo', demoPassword);

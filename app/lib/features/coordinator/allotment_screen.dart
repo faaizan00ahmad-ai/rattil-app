@@ -40,7 +40,7 @@ class AllotmentQueueScreen extends ConsumerWidget {
                         '${q.category.label} · ${courseLabel(q.course)} · ${q.classMinutes} min',
                         '${q.teacherGender.label} teacher, ${q.qcGender.label} QC · ${q.country}',
                         if (slot != null) 'Wants ${slot.localLabel()} (${slot.shiftName})',
-                        if (!q.paid) 'Not paid yet',
+                        if (!q.paid) 'Not paid yet: team first, then pay',
                       ].join('\n')),
                       isThreeLine: true,
                       trailing: const Icon(Icons.chevron_right),
@@ -102,7 +102,11 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
       final n = await ref.read(allotmentRepositoryProvider).confirm(widget.item.enrollmentId, team.teamId, _slotId!);
       ref.invalidate(allotmentQueueProvider);
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text('${widget.item.fullName} joined ${team.teamName}. $n classes created.')));
+      messenger.showSnackBar(SnackBar(
+          content: Text(widget.item.paid
+              ? '${widget.item.fullName} joined ${team.teamName}. $n classes created.'
+              : '${team.teamName} is held for ${widget.item.fullName} for 48 hours. The family is asked to pay; '
+                  'classes are made after payment.')));
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
@@ -164,8 +168,8 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
                       title: Text('${t.teamName}${t.hasSibling ? ' · teaches a sibling' : ''}'),
                       subtitle: Text('${t.teacherName} + ${t.qcName} · ${t.learners}/${t.capacity} learners'),
                       trailing: FilledButton(
-                        onPressed: _busy || !widget.item.paid ? null : () => _confirm(t),
-                        child: const Text('Confirm'),
+                        onPressed: _busy ? null : () => _confirm(t),
+                        child: Text(widget.item.paid ? 'Confirm' : 'Hold'),
                       ),
                     ),
                 ]);
@@ -174,7 +178,8 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
             if (!widget.item.paid)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('The family has not paid yet. Teams can be confirmed after the first payment.'),
+                child: Text('The family has not paid yet. Hold keeps the team and time for 48 hours and asks them to '
+                    'pay; classes start after payment.'),
               ),
             if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],

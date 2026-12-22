@@ -14,6 +14,7 @@ import '../../data/modules_repository.dart';
 import '../../shared/complaints_screen.dart';
 import '../donations/donate_screen.dart';
 import '../scholars/scholars_screen.dart';
+import 'billing_screens.dart';
 import 'consents_card.dart';
 import '../../shared/text_dialog.dart';
 
@@ -36,6 +37,7 @@ class AccountScreen extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(billingOverviewProvider);
+        ref.invalidate(billingNoticesProvider);
         ref.invalidate(myLearnersProvider);
         await ref.read(myLearnersProvider.future);
       },
@@ -45,6 +47,7 @@ class AccountScreen extends ConsumerWidget {
           Text(user?.name ?? '', style: text.titleLarge),
           const SizedBox(height: 12),
           const _BillingCard(),
+          const NoticesCard(),
           const SizedBox(height: 8),
           Text('Learners', style: text.titleMedium),
           const SizedBox(height: 4),
@@ -78,6 +81,7 @@ class _LearnerCard extends ConsumerWidget {
     final username = ref.watch(learnerLoginsProvider).value?[l.studentId];
     final access = ref.watch(moduleAccessProvider);
     final time = l.nextSlotStart == null ? null : DateFormat.jm().format(l.nextSlotStart!.toLocal());
+    final waitDays = ref.watch(billingOverviewProvider).value?.teamWaitDays ?? 7;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -85,9 +89,12 @@ class _LearnerCard extends ConsumerWidget {
           Text(l.fullName, style: Theme.of(context).textTheme.titleMedium),
           Text(courseLabel(l.course)),
           const SizedBox(height: 4),
-          Text(l.isActive
-              ? 'Weekdays at ${time ?? '—'}'
-              : 'Waiting for a coordinator to confirm the team${time == null ? '' : ' (asked for $time)'}'),
+          Text(switch (l) {
+            _ when l.isActive => 'Weekdays at ${time ?? '—'}',
+            _ when l.isHeld => 'Your team is ready${time == null ? '' : ' (weekdays at $time)'}. Pay to start by '
+                '${DateFormat('EEE d MMM, h:mm a').format(l.teamHeldUntil!.toLocal())}.',
+            _ => 'Waiting for a team. We will tell you within $waitDays days${time == null ? '' : ' (asked for $time)'}.',
+          }),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (l.isActive && access.on('parent_change_time'))
@@ -222,6 +229,7 @@ class _BillingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final billing = ref.watch(billingOverviewProvider);
+    final learners = ref.watch(myLearnersProvider).value ?? const <MyLearner>[];
     return billing.when(
       loading: () => const Card(child: Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator())),
       error: (e, _) => Card(child: ListTile(title: const Text('Billing'), subtitle: Text('Could not load: $e'))),
@@ -230,18 +238,28 @@ class _BillingCard extends ConsumerWidget {
         final money = NumberFormat.simpleCurrency(name: b.currency);
         final date = DateFormat('d MMMM');
         final total = b.monthlyTotalCents == null ? '' : money.format(b.monthlyTotalCents! / 100);
+        // B-013 / B-014: waiting learners are not charged; held ones pay to start.
+        final waiting = [for (final l in learners) if (l.isWaiting) l];
+        final heldIds = {for (final l in learners) if (l.isHeld) l.enrollmentId};
+        final payToStart = b.lines.isNotEmpty && (b.needsPayment || heldIds.isNotEmpty);
         final (icon, line) = switch (b) {
           _ when b.isOverdue => (
               Icons.error_outline,
               'Payment failed. Update your card${b.graceUntil == null ? '' : ' by ${date.format(b.graceUntil!.toLocal())}'} to keep classes going.'
             ),
-          _ when b.needsPayment => (Icons.payment, 'Pay $total a month to start classes. No timetable until the first payment.'),
+          _ when payToStart => (Icons.payment, 'Your team is ready. Pay to start.'),
+          _ when b.needsPayment => (Icons.hourglass_empty, 'Nothing to pay yet. We will tell you when your team is ready.'),
           _ when b.status == 'paused' => (Icons.pause_circle_outline, 'Classes are paused.'),
+          _ when b.isCancelling => (
+              Icons.event_busy,
+              'Ends on ${date.format(b.cancelAt!.toLocal())}. Classes continue until then. No more payments.'
+            ),
           _ => (
               Icons.check_circle_outline,
               'Paid · $total a month${b.periodEnd == null ? '' : ' · next payment ${date.format(b.periodEnd!.toLocal())}'}'
             ),
         };
+        final small = Theme.of(context).textTheme.bodySmall;
         return Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -253,7 +271,7 @@ class _BillingCard extends ConsumerWidget {
               ]),
               const SizedBox(height: 6),
               Text(line),
-              if (b.lines.isNotEmpty) ...[
+              if (b.lines.isNotEmpty || waiting.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 for (final l in b.lines) ...[
                   Padding(
@@ -267,18 +285,30 @@ class _BillingCard extends ConsumerWidget {
                       Text(money.format(l.totalCents / 100)),
                     ]),
                   ),
+                  if (heldIds.contains(l.enrollmentId))
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 2),
+                      child: Text('Team held: starts after payment', style: small),
+                    ),
                   if (l.recordingNotCharged)
                     Padding(
                       padding: const EdgeInsets.only(left: 12, bottom: 2),
-                      child: Text('Recording: coming soon, not charged', style: Theme.of(context).textTheme.bodySmall),
+                      child: Text('Recording: coming soon, not charged', style: small),
                     )
                   else if (l.recordingRequested)
                     Padding(
                       padding: const EdgeInsets.only(left: 12, bottom: 2),
-                      child: Text('Includes recording ${money.format(l.recordingCents / 100)}',
-                          style: Theme.of(context).textTheme.bodySmall),
+                      child: Text('Includes recording ${money.format(l.recordingCents / 100)}', style: small),
                     ),
                 ],
+                for (final w in waiting)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(children: [
+                      Expanded(child: Text('${w.fullName} · Starts when a team is confirmed, not charged yet')),
+                      Text(money.format(0)),
+                    ]),
+                  ),
                 const Divider(),
                 Row(children: [
                   const Expanded(child: Text('Family total a month', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -286,12 +316,22 @@ class _BillingCard extends ConsumerWidget {
                 ]),
               ],
               const SizedBox(height: 12),
-              b.needsPayment
-                  ? FilledButton(onPressed: () => _run(context, ref, (r) => r.startCheckout()), child: Text('Pay $total'))
-                  : OutlinedButton(
-                      onPressed: () => _run(context, ref, (r) => r.openPortal()),
-                      child: const Text('Manage card and invoices'),
-                    ),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                if (payToStart)
+                  FilledButton(onPressed: () => PaymentSummaryScreen.open(context), child: const Text('Pay to start')),
+                if (b.isCancelling)
+                  FilledButton(onPressed: () => _keep(context, ref), child: const Text('Keep my subscription')),
+                if (!b.needsPayment)
+                  OutlinedButton(
+                    onPressed: () => _run(context, ref, (r) => r.openPortal()),
+                    child: const Text('Manage card and invoices'),
+                  ),
+                if (!b.needsPayment && !b.isCancelling && b.status != 'cancelled')
+                  TextButton(
+                    onPressed: () => CancelSubscriptionScreen.open(context, b),
+                    child: const Text('Cancel subscription'),
+                  ),
+              ]),
               const SizedBox(height: 4),
               const Text('Payments are handled by Stripe. We never see your card details.'),
             ]),
@@ -301,12 +341,25 @@ class _BillingCard extends ConsumerWidget {
     );
   }
 
+  Future<void> _keep(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final demo = ref.read(sessionProvider)?.demo ?? true;
+    try {
+      await ref.read(billingRepositoryProvider).keepSubscription();
+      ref.invalidate(billingOverviewProvider);
+      ref.invalidate(billingNoticesProvider);
+      showMessage(messenger, demo ? 'Your subscription continues.' : 'Sent. Billing updates once Stripe confirms.');
+    } catch (e) {
+      showMessage(messenger, billingError(e));
+    }
+  }
+
   Future<void> _run(BuildContext context, WidgetRef ref, Future<void> Function(BillingRepository) action) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await action(ref.read(billingRepositoryProvider));
     } catch (e) {
-      showMessage(messenger, _errorText(e));
+      showMessage(messenger, billingError(e));
     }
   }
 }

@@ -8820,6 +8820,1484 @@ end $$;
 revoke execute on function public.attendance_evidence_flags(date) from public, anon;
 grant execute on function public.attendance_evidence_flags(date) to authenticated, service_role;
 
+-- ===== supabase/migrations/20261253000100_team_first_then_pay.sql =====
+-- B-013 / B-014 (Decision D2): team first, then pay.
+-- B-017 / B-020 (server side): the payment summary is agreed before checkout,
+-- and GB and IE families choose an express start or a start after 14 days.
+--
+-- * The Coordinator can confirm a team for a family that has not paid. The
+--   learner's team and time are then HELD for `team_hold_hours` (48): the
+--   enrollment keeps status awaiting_team, with team_id, slot_id, the
+--   Monday-Friday pattern and team_held_until. No classes are made.
+--   The parent is told "Your team is ready. Pay to start".
+-- * A held seat counts as taken (suggest_teams), and the held learner leaves
+--   the allotment queue. Once the hold time passes, the seat is free again and
+--   the learner is back in the queue at once (the views compare with now());
+--   release_expired_holds() (hourly) then clears the hold and tells the parent.
+--   It waits one more hour, so a checkout already in flight still finds it.
+-- * Only learners with a held or active team are charged (quote_family).
+--   Waiting learners are not billed; create-checkout refuses a family with no
+--   held team ("We will tell you when your team is ready").
+-- * Classes are made only once the family has paid: private.create_sessions
+--   makes none for a family whose subscription is not active or past due.
+--   On payment (stripe webhook -> resume_family) every held learner becomes
+--   active and gets classes from the family's local today, or 14 days later
+--   for a GB or IE family who chose "Start after 14 days" (no express_start
+--   consent). If the seat was taken meanwhile, the learner goes back to the
+--   queue and the office is told.
+-- * checkout_plan(family): the payment summary the parent sees and the amounts
+--   create-checkout charges: monthly lines, the first payment pro rata from the
+--   start date to the end of that month (days in the family's time zone),
+--   renewal on the 1st, cooling-off terms. agree_to_pay() records the
+--   agreement (consents kind contract_summary, given_at = when they tapped
+--   Agree and pay) and the express start choice before checkout.
+
+alter table public.enrollments add column team_held_until timestamptz;
+
+insert into public.app_settings (key, value) values
+  ('team_hold_hours', '48'),
+  ('team_wait_days', '7')
+on conflict (key) do nothing;
+
+-- The old order (pay, then allot) goes.
+drop trigger enrollments_paid_before_allotment on public.enrollments;
+drop function private.require_paid_before_allotment();
+
+-- ---------------------------------------------------------------- helpers
+-- Does this enrollment hold a seat (team + time) right now?
+create or replace function private.takes_seat(p_status public.enrollment_status, p_held_until timestamptz)
+returns boolean language sql stable set search_path = '' as $$
+  select p_status in ('active', 'paused') or (p_status = 'awaiting_team' and p_held_until > now())
+$$;
+
+-- The family has paid and is still paying (classes may be made).
+create or replace function private.family_paying(p_family_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.subscriptions
+                 where family_id = p_family_id and status in ('active', 'past_due'))
+$$;
+
+-- The family's time zone (the parent's) and its local date at p_now.
+create or replace function private.family_timezone(p_family_id uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select coalesce(nullif(p.timezone, ''), 'Europe/London')
+  from public.families f join public.profiles p on p.id = f.parent_id where f.id = p_family_id
+$$;
+
+create or replace function private.family_today(p_family_id uuid, p_now timestamptz)
+returns date language sql stable security definer set search_path = '' as $$
+  select (p_now at time zone coalesce(private.family_timezone(p_family_id), 'Europe/London'))::date
+$$;
+
+-- GB and IE consumers have 14 days to cancel (cooling-off).
+create or replace function private.has_cooling_off(p_family_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select upper(country) in ('GB', 'IE') from public.families where id = p_family_id), false)
+$$;
+
+-- The learner asked to start inside the 14 days.
+create or replace function private.express_start(p_student_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.consents
+                 where student_id = p_student_id and kind = 'express_start' and withdrawn_at is null)
+$$;
+
+revoke execute on function private.takes_seat(public.enrollment_status, timestamptz) from public, anon;
+grant execute on function private.takes_seat(public.enrollment_status, timestamptz) to authenticated, service_role;
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'private.family_paying(uuid)', 'private.family_timezone(uuid)', 'private.family_today(uuid, timestamptz)',
+    'private.has_cooling_off(uuid)', 'private.express_start(uuid)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- consents: the payment agreement
+alter table public.consents drop constraint consents_kind_check;
+alter table public.consents add constraint consents_kind_check
+  check (kind in ('data_processing', 'recording', 'express_start', 'contract_summary'));
+
+create or replace function private.give_consent(p_student_id uuid, p_kind text, p_app_version text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_family uuid;
+begin
+  select s.family_id into v_family
+  from public.students s join public.families f on f.id = s.family_id
+  where s.id = p_student_id and (f.parent_id = auth.uid() or private.is_office());
+  if v_family is null then
+    raise exception 'not your learner' using errcode = '42501';
+  end if;
+  if p_kind not in ('data_processing', 'recording', 'express_start', 'contract_summary') then
+    raise exception 'unknown consent: %', p_kind using errcode = '22023';
+  end if;
+  insert into public.consents (student_id, family_id, given_by, kind, policy_version, app_version)
+  values (p_student_id, v_family, auth.uid(), p_kind,
+          coalesce(nullif(private.setting_text('policy_version'), ''), 'unversioned'),
+          nullif(left(trim(coalesce(p_app_version, '')), 40), ''))
+  on conflict (student_id, kind) where withdrawn_at is null do nothing;
+end $$;
+
+-- ---------------------------------------------------------------- price: only held or active learners
+-- As 20261252000100_recordings_off, but a learner still waiting for a team
+-- (awaiting_team with no live hold) is not charged.
+create or replace function public.quote_family(p_family_id uuid)
+returns table (enrollment_id uuid, student_name text, description text, base_cents int, female_cents int,
+               recording_cents int, discount_cents int, total_cents int, currency public.currency)
+language sql stable security invoker set search_path = '' as $$
+  with fam as (
+    select id, currency from public.families
+    where id = p_family_id
+      and (auth.uid() is null or private.is_office() or id = private.my_family_id())
+  ),
+  settings as (
+    select coalesce((select (value)::int from public.app_settings where key = 'sibling_discount_pct'), 0) as pct,
+           (select value from public.app_settings where key = 'recording_addon_prices') as rec,
+           private.recording_charged(p_family_id) as rec_on
+  ),
+  lines as (
+    select e.id, e.created_at, s.full_name, p.class_minutes, s.course,
+           coalesce((p.prices ->> fam.currency::text)::int, 0) as base,
+           case when e.teacher_gender = 'female' then coalesce((p.female_premium ->> fam.currency::text)::int, 0) else 0 end as female,
+           case when e.recording_addon and settings.rec_on then coalesce((settings.rec ->> fam.currency::text)::int, 0) else 0 end as rec,
+           fam.currency
+    from fam
+    cross join settings
+    join public.students s on s.family_id = fam.id
+    join public.enrollments e on e.student_id = s.id
+      and (e.status in ('active', 'paused')
+           or (e.status = 'awaiting_team' and e.team_id is not null and e.team_held_until > now()))
+    join public.plans p on p.id = e.plan_id
+  ),
+  ranked as (
+    select l.*, row_number() over (order by l.base + l.female desc, l.created_at) as rnk from lines l
+  )
+  select r.id, r.full_name,
+         r.full_name || ': ' || initcap(replace(r.course::text, '_', ' ')) || ', ' || r.class_minutes || ' min, 5 days a week',
+         r.base, r.female, r.rec,
+         case when r.rnk = 1 then 0 else round((r.base + r.female) * (select pct from settings) / 100.0)::int end,
+         r.base + r.female + r.rec - case when r.rnk = 1 then 0 else round((r.base + r.female) * (select pct from settings) / 100.0)::int end,
+         r.currency
+  from ranked r
+  order by r.created_at
+$$;
+
+-- ---------------------------------------------------------------- queue and suggestions
+-- Held learners have left the queue; an expired hold puts them back at once.
+create or replace view public.allotment_queue with (security_invoker = true) as
+select e.id as enrollment_id, e.created_at, s.id as student_id, s.full_name, s.category, s.course,
+       s.level, s.birth_year, e.teacher_gender, e.qc_gender, e.preferred_slot_id, e.recording_addon,
+       p.class_minutes, f.country,
+       coalesce(sub.status = 'active', false) as paid
+from public.enrollments e
+join public.students s on s.id = e.student_id
+join public.families f on f.id = s.family_id
+join public.plans p on p.id = e.plan_id
+left join public.subscriptions sub on sub.family_id = f.id
+where e.status = 'awaiting_team'
+  and not (e.team_id is not null and coalesce(e.team_held_until > now(), false));
+
+-- Held seats, waiting for the family's first payment (office).
+create view public.allotment_holds with (security_invoker = true) as
+select e.id as enrollment_id, s.full_name, t.name as team_name, e.slot_id,
+       (select so.next_start_at from public.slot_options so where so.id = e.slot_id) as next_slot_start,
+       e.team_held_until, f.country
+from public.enrollments e
+join public.students s on s.id = e.student_id
+join public.families f on f.id = s.family_id
+join public.teams t on t.id = e.team_id
+where e.status = 'awaiting_team' and e.team_held_until > now()
+  and private.is_office();
+
+-- As 20261220000100_allotment, but a held seat is taken too.
+create or replace function public.suggest_teams(p_enrollment_id uuid, p_slot_id uuid default null)
+returns table (team_id uuid, team_name text, teacher_name text, qc_name text, learners int, capacity int, has_sibling boolean)
+language sql stable security invoker set search_path = '' as $$
+  with e as (
+    select en.id, en.teacher_gender, en.qc_gender, coalesce(p_slot_id, en.preferred_slot_id) as slot_id,
+           s.course, s.family_id
+    from public.enrollments en join public.students s on s.id = en.student_id
+    where en.id = p_enrollment_id
+  ), cap as (
+    select coalesce((select (value)::int from public.app_settings where key = 'max_learners_per_team_shift'), 10) as n
+  ), candidates as (
+    select t.id, t.name, tp.full_name as teacher_name, qp.full_name as qc_name,
+           (select count(*)::int from public.enrollments x
+             where x.team_id = t.id and private.takes_seat(x.status, x.team_held_until) and x.id <> e.id) as learners,
+           exists (select 1 from public.enrollments x join public.students s2 on s2.id = x.student_id
+                    where x.team_id = t.id and s2.family_id = e.family_id
+                      and x.status in ('active', 'paused')) as has_sibling
+    from e
+    cross join public.teams t
+    join public.staff_profiles ts on ts.user_id = t.teacher_id
+    join public.staff_profiles qs on qs.user_id = t.qc_id
+    join public.profiles tp on tp.id = t.teacher_id
+    join public.profiles qp on qp.id = t.qc_id
+    where t.active
+      and ts.gender = e.teacher_gender
+      and qs.gender = e.qc_gender
+      and (cardinality(ts.courses) = 0 or e.course = any (ts.courses))
+      and not exists (select 1 from public.enrollments x
+                       where x.team_id = t.id and x.slot_id = e.slot_id and x.id <> e.id
+                         and private.takes_seat(x.status, x.team_held_until))
+  )
+  select c.id, c.name, c.teacher_name, c.qc_name, c.learners, cap.n, c.has_sibling
+  from candidates c, cap
+  where c.learners < cap.n
+  order by c.has_sibling desc, c.learners, c.name
+$$;
+
+-- ---------------------------------------------------------------- classes only after payment
+-- As 20261220000100_allotment, plus: nothing for a family that is not paying.
+create or replace function private.create_sessions(p_enrollment_id uuid, p_from date, p_to date)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare n int;
+begin
+  if not private.family_paying((select s.family_id from public.enrollments e
+                                join public.students s on s.id = e.student_id where e.id = p_enrollment_id)) then
+    return 0;
+  end if;
+  insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at)
+  select e.id, e.team_id,
+         (d::date + sp.start_time) at time zone sp.timezone,
+         ((d::date + sp.start_time) at time zone sp.timezone) + make_interval(mins => sp.minutes)
+  from public.enrollments e
+  join public.schedule_patterns sp on sp.enrollment_id = e.id
+  cross join generate_series(p_from, p_to - 1, interval '1 day') d
+  where e.id = p_enrollment_id
+    and e.status = 'active'
+    and extract(isodow from d) = sp.weekday
+    and (d::date + sp.start_time) at time zone sp.timezone > now()
+    and (e.end_date is null or d::date <= e.end_date)
+    and not exists (select 1 from public.academy_holidays h where h.day = d::date)
+  on conflict (enrollment_id, starts_at) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- ---------------------------------------------------------------- confirm: hold or start
+-- A paying family: as before (active, classes made). A family that has not
+-- paid: the team and time are held, no classes, the parent is asked to pay.
+-- Returns the number of classes made (0 for a hold).
+create or replace function public.confirm_allotment(p_enrollment_id uuid, p_team_id uuid, p_slot_id uuid)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare
+  v_e public.enrollments;
+  v_family uuid;
+  v_name text;
+  v_start time;
+  v_tz text;
+  v_minutes int;
+  v_until date;
+  v_count int;
+  v_hold timestamptz;
+begin
+  if not private.is_office() then
+    raise exception 'only a coordinator or admin can allot learners' using errcode = '42501';
+  end if;
+
+  select * into v_e from public.enrollments where id = p_enrollment_id for update;
+  if v_e.id is null then
+    raise exception 'enrollment not found' using errcode = 'P0002';
+  end if;
+  if v_e.status <> 'awaiting_team' then
+    raise exception 'this learner is already allotted' using errcode = '22023';
+  end if;
+  if v_e.team_id is not null and v_e.team_held_until > now() then
+    raise exception 'this learner''s team is already held, waiting for payment' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.suggest_teams(p_enrollment_id, p_slot_id) t where t.team_id = p_team_id) then
+    raise exception 'that team cannot take this learner at that time' using errcode = '22023';
+  end if;
+
+  select s.family_id, s.full_name into v_family, v_name from public.students s where s.id = v_e.student_id;
+  select sl.start_time, sh.timezone into v_start, v_tz
+  from public.slots sl join public.shifts sh on sh.id = sl.shift_id where sl.id = p_slot_id;
+  select class_minutes into v_minutes from public.plans where id = v_e.plan_id;
+
+  delete from public.schedule_patterns where enrollment_id = p_enrollment_id;
+  insert into public.schedule_patterns (enrollment_id, weekday, start_time, timezone, minutes)
+  select p_enrollment_id, d, v_start, v_tz, v_minutes from generate_series(1, 5) d;
+
+  if not private.family_paying(v_family) then
+    v_hold := now() + make_interval(hours => private.setting_int('team_hold_hours', 48));
+    update public.enrollments
+       set team_id = p_team_id, slot_id = p_slot_id, team_held_until = v_hold
+     where id = p_enrollment_id;
+    perform private.notify(f.parent_id, 'billing', 'Your team is ready. Pay to start',
+             v_name || ' has a Teacher and QC at ' || to_char(v_start, 'HH24:MI') || ' (' || v_tz || '), Monday to Friday. '
+             || 'We hold this time until ' || to_char(v_hold at time zone private.family_timezone(v_family), 'Dy DD Mon HH24:MI')
+             || '. Pay in Account to start classes.',
+             jsonb_build_object('enrollment_id', p_enrollment_id, 'route', '/parent'))
+    from public.families f where f.id = v_family;
+    return 0;
+  end if;
+
+  update public.enrollments
+     set team_id = p_team_id, slot_id = p_slot_id, status = 'active', team_held_until = null,
+         start_date = greatest(start_date, current_date)
+   where id = p_enrollment_id;
+
+  v_until := (date_trunc('month', current_date) + interval '1 month')::date;
+  if extract(day from current_date) >= 25 then
+    v_until := (v_until + interval '1 month')::date;
+  end if;
+  v_count := private.create_sessions(p_enrollment_id, greatest(v_e.start_date, current_date), v_until);
+
+  update public.class_sessions set is_assessment = true
+   where id = (select id from public.class_sessions
+                where enrollment_id = p_enrollment_id order by starts_at limit 1);
+  return v_count;
+end $$;
+
+-- ---------------------------------------------------------------- payment starts held learners
+-- Every held learner of the family becomes active and gets classes, from the
+-- family's local today, or 14 days later for GB/IE without an express start.
+create or replace function private.start_held_classes(p_family_id uuid)
+returns int language plpgsql security definer set search_path = '' as $$
+declare
+  v_e record;
+  v_start date;
+  v_until date;
+  v_n int := 0;
+  v_parent uuid := (select parent_id from public.families where id = p_family_id);
+begin
+  for v_e in
+    select e.id, e.team_id, e.slot_id, e.student_id, s.full_name
+    from public.enrollments e join public.students s on s.id = e.student_id
+    where s.family_id = p_family_id and e.status = 'awaiting_team'
+      and e.team_id is not null and e.slot_id is not null
+    for update of e
+  loop
+    if exists (select 1 from public.enrollments x
+               where x.team_id = v_e.team_id and x.slot_id = v_e.slot_id and x.id <> v_e.id
+                 and private.takes_seat(x.status, x.team_held_until)) then
+      -- The hold ran out and the seat went to someone else: back to the queue.
+      update public.enrollments set team_id = null, slot_id = null, team_held_until = null where id = v_e.id;
+      delete from public.schedule_patterns where enrollment_id = v_e.id;
+      perform private.notify(p.id, 'allotment', 'Paid, but the held time was taken',
+                             v_e.full_name || '''s family paid after the hold ran out and the time went to another learner. '
+                             || 'Allot a new team and time soon.', jsonb_build_object('enrollment_id', v_e.id))
+      from public.profiles p where p.role in ('coordinator', 'admin') and p.status = 'active';
+      perform private.notify(v_parent, 'billing', 'Thank you for paying',
+                             'The time we held for ' || v_e.full_name || ' was given to another learner after the hold ran out. '
+                             || 'A coordinator will confirm a new time very soon.', '{}');
+      continue;
+    end if;
+    v_start := private.family_today(p_family_id, now());
+    if private.has_cooling_off(p_family_id) and not private.express_start(v_e.student_id) then
+      v_start := v_start + 14;
+    end if;
+    update public.enrollments
+       set status = 'active', team_held_until = null, start_date = v_start
+     where id = v_e.id;
+    v_until := (date_trunc('month', v_start) + interval '1 month')::date;
+    if extract(day from v_start) >= 25 then
+      v_until := (v_until + interval '1 month')::date;
+    end if;
+    perform private.create_sessions(v_e.id, v_start, v_until);
+    update public.class_sessions set is_assessment = true
+     where id = (select id from public.class_sessions where enrollment_id = v_e.id order by starts_at limit 1);
+    perform private.notify(v_parent, 'billing', 'Classes are booked',
+                           v_e.full_name || '''s classes start on ' || to_char(v_start, 'Dy DD Mon') || '.',
+                           jsonb_build_object('enrollment_id', v_e.id, 'route', '/parent'));
+    perform private.notify_team(v_e.team_id, 'allotment', 'New learner',
+                                v_e.full_name || ' joins your team from ' || to_char(v_start, 'Dy DD Mon') || '.',
+                                jsonb_build_object('enrollment_id', v_e.id));
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $$;
+revoke execute on function private.start_held_classes(uuid) from public, anon, authenticated;
+grant execute on function private.start_held_classes(uuid) to service_role;
+
+-- As 20261220000500_billing, plus held learners start.
+create or replace function private.resume_family(p_family_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  for v_id in
+    update public.enrollments e set status = 'active'
+      from public.students s where s.id = e.student_id and s.family_id = p_family_id and e.status = 'paused'
+    returning e.id
+  loop
+    update public.class_sessions set status = 'scheduled'
+     where enrollment_id = v_id and status = 'cancelled' and starts_at > now()
+       and not exists (select 1 from public.makeup_credits mc where mc.source_session_id = class_sessions.id);
+    perform private.create_sessions(v_id, current_date, (date_trunc('month', current_date) + interval '2 months')::date);
+  end loop;
+  perform private.start_held_classes(p_family_id);
+end $$;
+
+-- ---------------------------------------------------------------- holds run out
+create or replace function public.release_expired_holds()
+returns int language plpgsql security definer set search_path = '' as $$
+declare v record; n int := 0;
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  for v in
+    select e.id, s.full_name, f.parent_id
+    from public.enrollments e
+    join public.students s on s.id = e.student_id
+    join public.families f on f.id = s.family_id
+    where e.status = 'awaiting_team' and e.team_held_until is not null
+      -- one hour more, so a checkout already in flight still finds its seat
+      and e.team_held_until < now() - interval '1 hour'
+    for update of e
+  loop
+    update public.enrollments set team_id = null, slot_id = null, team_held_until = null where id = v.id;
+    delete from public.schedule_patterns where enrollment_id = v.id;
+    perform private.notify(v.parent_id, 'billing', 'Held time released',
+                           'We held a time for ' || v.full_name || ' but no payment came. '
+                           || v.full_name || ' is back on the waiting list; we will tell you when a team is ready again.', '{}');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.release_expired_holds() from public, anon;
+grant execute on function public.release_expired_holds() to authenticated, service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('release-expired-holds', '7 * * * *', $job$select public.release_expired_holds()$job$);
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- parent's learners
+-- As 20261220000300_requests, plus the hold.
+create or replace view public.my_learners with (security_invoker = true) as
+select s.id as student_id, s.full_name, s.category, s.course, s.level,
+       e.id as enrollment_id, e.status as enrollment_status, e.slot_id, e.preferred_slot_id,
+       e.teacher_gender, e.qc_gender, e.recording_addon,
+       (select so.next_start_at from public.slot_options so where so.id = coalesce(e.slot_id, e.preferred_slot_id)) as next_slot_start,
+       public.time_changes_left(e.id) as time_changes_left,
+       case when e.status = 'awaiting_team' and e.team_held_until > now() then e.team_held_until end as team_held_until
+from public.students s
+join public.enrollments e on e.student_id = s.id and e.status <> 'ended';
+
+-- ---------------------------------------------------------------- payment summary
+-- What the family pays: the monthly lines (quote_family), and the first
+-- payment pro rata from the start date to the end of that month, counted in
+-- days in the family's time zone. Renewals are on the 1st.
+-- p_express_start: the choice on the summary screen (null: the stored one).
+create or replace function private.checkout_plan(p_family_id uuid, p_now timestamptz, p_express_start boolean)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_f public.families;
+  v_tz text := private.family_timezone(p_family_id);
+  v_today date;
+  v_cooling boolean := private.has_cooling_off(p_family_id);
+  v_express boolean;
+  v_from date;
+  v_to date;
+  v_dim int;
+  v_days int;
+  v_lines jsonb;
+  v_monthly int;
+  v_first int;
+begin
+  select * into v_f from public.families where id = p_family_id;
+  if v_f.id is null then
+    return null;
+  end if;
+  v_today := (p_now at time zone v_tz)::date;
+  v_express := coalesce(p_express_start, exists (
+    select 1 from public.consents c where c.family_id = p_family_id and c.kind = 'express_start' and c.withdrawn_at is null));
+  v_from := case when v_cooling and not v_express then v_today + 14 else v_today end;
+  v_to := (date_trunc('month', v_from) + interval '1 month' - interval '1 day')::date;
+  v_dim := extract(day from v_to)::int;
+  v_days := v_to - v_from + 1;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'enrollment_id', q.enrollment_id, 'student_name', q.student_name, 'description', q.description,
+           'total_cents', q.total_cents, 'first_cents', round(q.total_cents * v_days::numeric / v_dim)::int)), '[]'),
+         coalesce(sum(q.total_cents), 0)::int,
+         coalesce(sum(round(q.total_cents * v_days::numeric / v_dim)::int), 0)::int
+    into v_lines, v_monthly, v_first
+  from public.quote_family(p_family_id) q;
+
+  return jsonb_build_object(
+    'family_id', p_family_id,
+    'currency', v_f.currency,
+    'country', v_f.country,
+    'timezone', v_tz,
+    'lines', v_lines,
+    'monthly_cents', v_monthly,
+    'first_from', v_from,
+    'first_to', v_to,
+    'first_days', v_days,
+    'days_in_month', v_dim,
+    'first_cents', v_first,
+    'renews_on', v_to + 1,
+    'anchor_at', ((v_to + 1)::timestamp at time zone v_tz),
+    'cooling_off', v_cooling,
+    'express_start', v_express,
+    'hold_until', (select min(e.team_held_until) from public.enrollments e join public.students s on s.id = e.student_id
+                    where s.family_id = p_family_id and e.status = 'awaiting_team' and e.team_held_until > p_now),
+    'agreed_at', (select max(c.given_at) from public.consents c
+                   where c.family_id = p_family_id and c.kind = 'contract_summary' and c.withdrawn_at is null)
+  );
+end $$;
+revoke execute on function private.checkout_plan(uuid, timestamptz, boolean) from public, anon, authenticated;
+grant execute on function private.checkout_plan(uuid, timestamptz, boolean) to service_role;
+
+-- The family's parent, the office, or the server (create-checkout).
+create or replace function public.checkout_plan(p_family_id uuid, p_express_start boolean default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not (auth.uid() is null or private.is_office() or p_family_id = private.my_family_id()) then
+    raise exception 'not your family' using errcode = '42501';
+  end if;
+  return private.checkout_plan(p_family_id, now(), p_express_start);
+end $$;
+revoke execute on function public.checkout_plan(uuid, boolean) from public, anon;
+grant execute on function public.checkout_plan(uuid, boolean) to authenticated, service_role;
+
+-- The parent taps "Agree and pay" on the summary (B-017). Records, for each
+-- learner charged: contract_summary (given_at is the time they agreed; a
+-- later agreement moves it), and for GB/IE the express start choice (B-020).
+-- Returns the plan, which create-checkout then charges.
+create or replace function public.agree_to_pay(p_express_start boolean default null, p_app_version text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_family uuid := private.my_family_id();
+  v_line record;
+  v_cooling boolean;
+begin
+  if v_family is null or private.my_role() is distinct from 'parent' then
+    raise exception 'only the family''s parent can agree to pay' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.quote_family(v_family)) then
+    raise exception 'We will tell you when your team is ready' using errcode = '22023';
+  end if;
+  v_cooling := private.has_cooling_off(v_family);
+  if v_cooling and p_express_start is null then
+    raise exception 'Choose when classes start' using errcode = '22023';
+  end if;
+  for v_line in select s.id as student_id from public.quote_family(v_family) q
+                join public.enrollments e on e.id = q.enrollment_id join public.students s on s.id = e.student_id loop
+    update public.consents
+       set given_at = now(), given_by = auth.uid(),
+           policy_version = coalesce(nullif(private.setting_text('policy_version'), ''), 'unversioned'),
+           app_version = nullif(left(trim(coalesce(p_app_version, '')), 40), '')
+     where student_id = v_line.student_id and kind = 'contract_summary' and withdrawn_at is null;
+    if not found then
+      perform private.give_consent(v_line.student_id, 'contract_summary', p_app_version);
+    end if;
+    if v_cooling and p_express_start then
+      perform private.give_consent(v_line.student_id, 'express_start', p_app_version);
+    elsif v_cooling then
+      update public.consents set withdrawn_at = now(), withdrawn_by = auth.uid()
+       where student_id = v_line.student_id and kind = 'express_start' and withdrawn_at is null;
+    end if;
+  end loop;
+  return private.checkout_plan(v_family, now(), p_express_start);
+end $$;
+revoke execute on function public.agree_to_pay(boolean, text) from public, anon;
+grant execute on function public.agree_to_pay(boolean, text) to authenticated, service_role;
+
+-- ---------------------------------------------------------------- B-017: the agreement is a record
+-- As 20261252000300_consents, but the time the parent agreed to the payment
+-- summary cannot be withdrawn (it is a record of the contract, not a consent).
+create or replace function public.withdraw_consent(p_consent_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_c public.consents;
+  v_name text;
+begin
+  select c.* into v_c from public.consents c
+  join public.families f on f.id = c.family_id
+  where c.id = p_consent_id and (f.parent_id = auth.uid() or private.is_office());
+  if v_c.id is null then
+    raise exception 'not your consent' using errcode = '42501';
+  end if;
+  if v_c.kind = 'contract_summary' then
+    raise exception 'This is a record of what you agreed to. To stop, cancel the subscription.' using errcode = '22023';
+  end if;
+  if v_c.withdrawn_at is not null then
+    return;
+  end if;
+  update public.consents set withdrawn_at = now(), withdrawn_by = auth.uid() where id = p_consent_id;
+  select full_name into v_name from public.students where id = v_c.student_id;
+
+  if v_c.kind = 'recording' then
+    update public.enrollments set recording_addon = false where student_id = v_c.student_id and recording_addon;
+  elsif v_c.kind = 'data_processing' then
+    perform private.notify(p.id, 'consent_withdrawn', 'Consent withdrawn',
+                           'The family withdrew consent to use ' || v_name || '''s details. Contact them about stopping classes.',
+                           jsonb_build_object('student_id', v_c.student_id, 'route', '/admin'))
+    from public.profiles p where p.role = 'admin' and p.status = 'active';
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261253000200_class_people.sql =====
+-- B-015 (R1-15): payroll and class history follow the Teacher and QC who
+-- actually taught each class, not the team's current members.
+--
+-- * class_sessions.teacher_id and qc_id: a snapshot per class, filled from the
+--   team when the class is made (trigger), and kept for past classes.
+-- * When a team's Teacher or QC changes (admin_update_team or a direct
+--   update), only classes that have not started yet move to the new person.
+--   A class that moves to another team (change of time) takes that team's
+--   people if it has not started.
+-- * staff_month_activity (payroll), attendance_evidence_flags and the
+--   class_reports names use the per-class people, so a mid-month change
+--   splits pay at the change.
+-- * Who may see and work a class (works_session, can_see_session,
+--   is_class_qc) is the class's own Teacher and QC. So a Teacher who left a
+--   team still sees the classes she taught (and their reports), and does not
+--   see the team's future classes. can_see_student also lets her see the
+--   learners of classes she taught since the start of last month (names in
+--   her history), not later.
+
+alter table public.class_sessions
+  add column teacher_id uuid references public.profiles (id),
+  add column qc_id uuid references public.profiles (id);
+grant select (teacher_id, qc_id) on public.class_sessions to authenticated;
+create index class_sessions_teacher on public.class_sessions (teacher_id, starts_at);
+create index class_sessions_qc on public.class_sessions (qc_id, starts_at);
+
+update public.class_sessions cs set teacher_id = t.teacher_id, qc_id = t.qc_id
+from public.teams t where t.id = cs.team_id;
+
+-- New classes take the team's people; a class moved to another team before
+-- it starts takes the new team's people.
+create or replace function private.class_people_fill()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.teacher_id is null or new.qc_id is null then
+      select coalesce(new.teacher_id, t.teacher_id), coalesce(new.qc_id, t.qc_id)
+        into new.teacher_id, new.qc_id
+      from public.teams t where t.id = new.team_id;
+    end if;
+  elsif new.team_id is distinct from old.team_id and new.starts_at > now() then
+    select t.teacher_id, t.qc_id into new.teacher_id, new.qc_id from public.teams t where t.id = new.team_id;
+  end if;
+  return new;
+end $$;
+create trigger class_sessions_people before insert or update of team_id on public.class_sessions
+  for each row execute function private.class_people_fill();
+
+-- A team's new Teacher or QC takes its classes from now on; past ones stay.
+create or replace function private.team_people_follow()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.teacher_id is distinct from old.teacher_id then
+    update public.class_sessions set teacher_id = new.teacher_id
+     where team_id = new.id and starts_at > now() and teacher_id is distinct from new.teacher_id;
+  end if;
+  if new.qc_id is distinct from old.qc_id then
+    update public.class_sessions set qc_id = new.qc_id
+     where team_id = new.id and starts_at > now() and qc_id is distinct from new.qc_id;
+  end if;
+  return new;
+end $$;
+create trigger teams_people_follow after update of teacher_id, qc_id on public.teams
+  for each row execute function private.team_people_follow();
+
+revoke execute on function private.class_people_fill() from public, anon;
+revoke execute on function private.team_people_follow() from public, anon;
+
+-- ---------------------------------------------------------------- who may see and work a class
+create or replace function private.works_session(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs
+                 where cs.id = p_session_id and auth.uid() in (cs.teacher_id, cs.qc_id))
+$$;
+
+-- As 20261221000100_learners (family and learner), with the class's own people.
+create or replace function private.can_see_session(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs
+                 where cs.id = p_session_id and auth.uid() in (cs.teacher_id, cs.qc_id))
+      or exists (select 1 from public.class_sessions cs
+                 join public.enrollments e on e.id = cs.enrollment_id
+                 join public.students s on s.id = e.student_id
+                 where cs.id = p_session_id
+                   and (s.family_id = private.my_family_id() or s.id = private.my_student_id()))
+$$;
+
+create or replace function private.is_class_qc(p_session_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.class_sessions cs where cs.id = p_session_id and cs.qc_id = auth.uid())
+$$;
+
+-- As 20261221000100_learners, plus learners of classes the person taught
+-- since the start of last month.
+create or replace function private.can_see_student(p_student_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.is_office()
+      or exists (select 1 from public.students s
+                 where s.id = p_student_id and s.family_id = private.my_family_id())
+      or p_student_id = private.my_student_id()
+      or exists (select 1 from public.enrollments e
+                 where e.student_id = p_student_id
+                   and e.status in ('active', 'paused')
+                   and e.team_id in (select private.my_team_ids()))
+      or exists (select 1 from public.class_sessions cs
+                 join public.enrollments e on e.id = cs.enrollment_id
+                 where e.student_id = p_student_id
+                   and auth.uid() in (cs.teacher_id, cs.qc_id)
+                   and cs.starts_at <= now()
+                   and cs.starts_at >= date_trunc('month', now()) - interval '1 month')
+$$;
+
+-- ---------------------------------------------------------------- payroll
+create or replace view public.staff_month_activity with (security_invoker = true) as
+select date_trunc('month', cs.starts_at)::date as month, x.staff_id,
+       count(*) filter (where a.mark in ('present', 'late')) as classes_taken,
+       count(*) filter (where a.mark = 'absent') as absences,
+       count(*) filter (where a.mark in ('present', 'late') and cs.is_makeup) as makeups
+from public.class_sessions cs
+cross join lateral (values (cs.teacher_id, 'teacher'::public.attendee_type), (cs.qc_id, 'qc'::public.attendee_type)) x(staff_id, kind)
+join public.attendance a on a.session_id = cs.id and a.attendee = x.kind
+where cs.status not in ('cancelled', 'rescheduled')
+  and x.staff_id is not null
+  and (x.staff_id = auth.uid() or private.is_office())
+group by 1, 2;
+
+-- As 20261252000400_attendance_evidence, with the class's own people.
+create or replace function public.attendance_evidence_flags(p_month date)
+returns table (session_id uuid, starts_at timestamptz, team_name text, learner text, attendee text, person_name text, mark text)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_from timestamptz := date_trunc('month', p_month)::date;
+begin
+  if not private.is_office() then
+    raise exception 'only the office sees payroll checks' using errcode = '42501';
+  end if;
+  return query
+  select cs.id, cs.starts_at, t.name, s.full_name, a.attendee::text,
+         case a.attendee when 'teacher' then tp.full_name when 'qc' then qp.full_name else s.full_name end,
+         a.mark::text
+  from public.attendance a
+  join public.class_sessions cs on cs.id = a.session_id
+  join public.teams t on t.id = cs.team_id
+  join public.enrollments e on e.id = cs.enrollment_id
+  join public.students s on s.id = e.student_id
+  join public.families f on f.id = s.family_id
+  left join public.profiles tp on tp.id = coalesce(cs.teacher_id, t.teacher_id)
+  left join public.profiles qp on qp.id = coalesce(cs.qc_id, t.qc_id)
+  where cs.starts_at >= v_from and cs.starts_at < (v_from::date + interval '1 month')
+    and a.mark in ('present', 'late')
+    and cs.meet_url is null
+    and not (a.joined_at is not null and a.marked_by is null)
+    and not exists (
+      select 1 from public.class_checkins ci
+      where ci.session_id = cs.id
+        and case a.attendee
+              when 'teacher' then ci.user_id = coalesce(cs.teacher_id, t.teacher_id)
+              when 'qc' then ci.user_id = coalesce(cs.qc_id, t.qc_id)
+              else ci.user_id = s.user_id or ci.user_id = f.parent_id end)
+  order by cs.starts_at, t.name, a.attendee;
+end $$;
+
+-- As 20261223000500_report_and_link_reads, with the names of who taught.
+create or replace view public.class_reports with (security_invoker = true) as
+select cs.id as session_id, cs.starts_at, cs.ends_at, cs.status, cs.is_assessment,
+       s.id as student_id, s.full_name as student_name, s.course,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_mark,
+       (select a.mark from public.attendance a where a.session_id = cs.id and a.attendee = 'teacher') as teacher_mark,
+       ll.lesson, ll.from_ref, ll.to_ref, ll.mistakes, ll.homework, ll.teacher_notes,
+       dr.qc_notes, dr.minutes_taught, dr.sent_at, dr.read_at,
+       (select a.joined_at from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_joined_at,
+       (select a.left_at from public.attendance a where a.session_id = cs.id and a.attendee = 'student') as student_left_at,
+       dr.recitation, dr.tajweed, dr.focus, dr.homework_status,
+       cs.team_id,
+       (select p.full_name from public.profiles p
+         where p.id = coalesce(cs.teacher_id, (select t.teacher_id from public.teams t where t.id = cs.team_id))) as teacher_name,
+       (select p.full_name from public.profiles p
+         where p.id = coalesce(cs.qc_id, (select t.qc_id from public.teams t where t.id = cs.team_id))) as qc_name
+from public.class_sessions cs
+join public.enrollments e on e.id = cs.enrollment_id
+join public.students s on s.id = e.student_id
+left join public.lesson_logs ll on ll.session_id = cs.id
+left join public.daily_reports dr on dr.session_id = cs.id
+where dr.sent_at is not null or private.works_session(cs.id);
+
+-- ===== supabase/migrations/20261253000300_cancel_and_notices.sql =====
+-- B-016 (R1-16): cancel the subscription at the end of the paid month.
+-- B-018 (R1-18): in-app legal notices (Decision D5): renewal in 7 days,
+-- price change (30 days ahead), cancellation confirmed, payment failed.
+--
+-- * The parent cancels in the app; the billing-portal function asks Stripe
+--   for cancel_at_period_end (or undoes it). The status changes only when
+--   Stripe tells us: the webhook passes cancel_at to
+--   stripe_subscription_changed, which stores it, removes the classes that
+--   would start at or after it, and stores a notice. Undoing it (Keep my
+--   subscription) clears cancel_at and makes the classes again.
+-- * create_sessions makes no class that starts at or after cancel_at.
+-- * cancel_reason(reason): the optional reason (price, time, teacher, moving,
+--   other) becomes a cancel_subscription request for the Coordinator.
+-- * public.notices: one row per notice, kept, readable by the family's parent
+--   and the office; nobody writes directly. A dedupe key makes every job safe
+--   to rerun. Each new notice is also pushed as a notification.
+-- * send_renewal_notices() (daily): a paying family whose renewal is within
+--   7 days and not cancelling gets one "Renewal on {date}: {amount}" notice
+--   per renewal date.
+-- * A plan price change (Admin) stores a notice for every paying family on
+--   that plan, with the date it applies from: the first renewal at least 30
+--   days later. Charging the new price in Stripe from that date is B-024.
+
+alter table public.subscriptions add column cancel_at timestamptz;
+
+-- ---------------------------------------------------------------- notices
+create table public.notices (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  kind text not null check (kind in ('renewal', 'price_change', 'cancellation', 'cancellation_undone',
+                                     'subscription_ended', 'payment_failed', 'refund')),
+  title text not null,
+  body text not null,
+  amount_cents int,
+  currency public.currency,
+  applies_on date,
+  dedupe_key text not null unique,
+  created_at timestamptz not null default now()
+);
+create index notices_family on public.notices (family_id, created_at desc);
+alter table public.notices enable row level security;
+revoke all on public.notices from anon, authenticated;
+grant select on public.notices to authenticated;
+create policy "family parent or office reads notices" on public.notices for select to authenticated
+  using (private.is_office()
+         or exists (select 1 from public.families f where f.id = family_id and f.parent_id = auth.uid()));
+
+-- Money as the family reads it, e.g. £72.00.
+create or replace function private.money_text(p_cents int, p_currency public.currency)
+returns text language sql immutable set search_path = '' as $$
+  select case p_currency::text when 'GBP' then '£' when 'EUR' then '€' when 'USD' then '$' when 'CAD' then 'CA$'
+         else p_currency::text || ' ' end
+         || to_char(coalesce(p_cents, 0) / 100.0, 'FM999999990.00')
+$$;
+
+create or replace function private.add_notice(p_family_id uuid, p_kind text, p_key text, p_title text, p_body text,
+                                              p_amount_cents int default null, p_applies_on date default null)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  insert into public.notices (family_id, kind, title, body, amount_cents, currency, applies_on, dedupe_key)
+  select p_family_id, p_kind, p_title, p_body, p_amount_cents, f.currency, p_applies_on, p_key
+  from public.families f where f.id = p_family_id
+  on conflict (dedupe_key) do nothing
+  returning id into v_id;
+  if v_id is null then
+    return false;
+  end if;
+  perform private.notify(f.parent_id, 'billing', p_title, p_body, jsonb_build_object('notice_id', v_id, 'route', '/parent'))
+  from public.families f where f.id = p_family_id;
+  return true;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['private.money_text(int, public.currency)',
+                           'private.add_notice(uuid, text, text, text, text, int, date)'] loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- classes stop at cancel_at
+create or replace function private.create_sessions(p_enrollment_id uuid, p_from date, p_to date)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare
+  n int;
+  v_family uuid := (select s.family_id from public.enrollments e
+                    join public.students s on s.id = e.student_id where e.id = p_enrollment_id);
+  v_cancel_at timestamptz := private.family_cancel_at(v_family);
+begin
+  if not private.family_paying(v_family) then
+    return 0;
+  end if;
+  insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at)
+  select e.id, e.team_id,
+         (d::date + sp.start_time) at time zone sp.timezone,
+         ((d::date + sp.start_time) at time zone sp.timezone) + make_interval(mins => sp.minutes)
+  from public.enrollments e
+  join public.schedule_patterns sp on sp.enrollment_id = e.id
+  cross join generate_series(p_from, p_to - 1, interval '1 day') d
+  where e.id = p_enrollment_id
+    and e.status = 'active'
+    and extract(isodow from d) = sp.weekday
+    and (d::date + sp.start_time) at time zone sp.timezone > now()
+    and (v_cancel_at is null or (d::date + sp.start_time) at time zone sp.timezone < v_cancel_at)
+    and (e.end_date is null or d::date <= e.end_date)
+    and not exists (select 1 from public.academy_holidays h where h.day = d::date)
+  on conflict (enrollment_id, starts_at) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create or replace function private.family_cancel_at(p_family_id uuid)
+returns timestamptz language sql stable security definer set search_path = '' as $$
+  select cancel_at from public.subscriptions where family_id = p_family_id
+$$;
+revoke execute on function private.family_cancel_at(uuid) from public, anon;
+grant execute on function private.family_cancel_at(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------- Stripe: subscription changed
+-- As 20261220000500_billing, plus cancel_at (Stripe's cancel_at, set by
+-- cancel_at_period_end) and the notices.
+drop function public.stripe_subscription_changed(uuid, text, text, timestamptz, timestamptz);
+create function public.stripe_subscription_changed(
+  p_family_id uuid, p_stripe_subscription_id text, p_status text,
+  p_period_start timestamptz, p_period_end timestamptz, p_cancel_at timestamptz default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_status public.subscription_status := case p_status
+    when 'active' then 'active' when 'trialing' then 'active'
+    when 'past_due' then 'past_due' when 'unpaid' then 'past_due'
+    when 'paused' then 'paused'
+    when 'canceled' then 'cancelled' when 'incomplete_expired' then 'cancelled'
+    else 'incomplete' end;
+  v_old public.subscriptions;
+  v_sub public.subscriptions;
+  v_tz text := private.family_timezone(p_family_id);
+  v_until date;
+  v_id uuid;
+begin
+  select * into v_old from public.subscriptions where family_id = p_family_id;
+  insert into public.subscriptions (family_id, stripe_subscription_id, status, current_period_start, current_period_end, cancel_at)
+  values (p_family_id, p_stripe_subscription_id, v_status, p_period_start, p_period_end,
+          case when v_status = 'cancelled' then null else p_cancel_at end)
+  on conflict (family_id) do update set
+    stripe_subscription_id = excluded.stripe_subscription_id, status = excluded.status,
+    current_period_start = coalesce(excluded.current_period_start, public.subscriptions.current_period_start),
+    current_period_end = coalesce(excluded.current_period_end, public.subscriptions.current_period_end),
+    cancel_at = excluded.cancel_at,
+    grace_until = case when excluded.status = 'active' then null else public.subscriptions.grace_until end
+  returning * into v_sub;
+
+  if v_status = 'active' then
+    perform private.resume_family(p_family_id);
+  elsif v_status = 'cancelled' then
+    update public.enrollments e set status = 'ended', end_date = current_date
+      from public.students s where s.id = e.student_id and s.family_id = p_family_id and e.status <> 'ended';
+    update public.class_sessions cs set status = 'cancelled'
+      from public.enrollments e join public.students s on s.id = e.student_id
+     where cs.enrollment_id = e.id and s.family_id = p_family_id and cs.status = 'scheduled' and cs.starts_at > now();
+    if v_old.id is not null and v_old.status <> 'cancelled' then
+      perform private.add_notice(p_family_id, 'subscription_ended', 'ended:' || v_sub.id,
+        'Subscription ended',
+        'Your subscription has ended and no more payments will be taken. Thank you for learning with Rattil.');
+    end if;
+  end if;
+
+  if v_sub.cancel_at is not null and v_sub.cancel_at is distinct from v_old.cancel_at then
+    -- Classes at or after the end are removed (none can have happened yet).
+    delete from public.class_sessions cs
+     using public.enrollments e, public.students s
+     where cs.enrollment_id = e.id and s.id = e.student_id and s.family_id = p_family_id
+       and cs.status = 'scheduled' and cs.starts_at >= v_sub.cancel_at and cs.starts_at > now()
+       and not exists (select 1 from public.attendance a where a.session_id = cs.id);
+    perform private.add_notice(p_family_id, 'cancellation', 'cancel:' || v_sub.id || ':' || v_sub.cancel_at,
+      'Cancellation confirmed',
+      'Your subscription ends on ' || to_char(v_sub.cancel_at at time zone v_tz, 'FMDD FMMonth YYYY')
+      || '. Classes continue until then. No more payments will be taken.',
+      null, (v_sub.cancel_at at time zone v_tz)::date);
+  elsif v_sub.cancel_at is null and v_old.cancel_at is not null and v_status <> 'cancelled' then
+    v_until := (date_trunc('month', current_date) + interval '1 month')::date;
+    if extract(day from current_date) >= 25 then
+      v_until := (v_until + interval '1 month')::date;
+    end if;
+    for v_id in select e.id from public.enrollments e join public.students s on s.id = e.student_id
+                where s.family_id = p_family_id and e.status = 'active' loop
+      perform private.create_sessions(v_id, current_date, v_until);
+    end loop;
+    perform private.add_notice(p_family_id, 'cancellation_undone', 'keep:' || v_sub.id || ':' || v_old.cancel_at,
+      'Subscription kept',
+      'You chose to keep your subscription. Classes and monthly payments continue as before.');
+  end if;
+end $$;
+revoke execute on function public.stripe_subscription_changed(uuid, text, text, timestamptz, timestamptz, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.stripe_subscription_changed(uuid, text, text, timestamptz, timestamptz, timestamptz)
+  to service_role;
+
+-- As 20261220000500_billing, plus the payment-failed notice.
+create or replace function public.stripe_invoice_failed(
+  p_stripe_subscription_id text, p_invoice_id text, p_amount_cents int, p_currency text
+) returns void language plpgsql security definer set search_path = '' as $$
+declare v_sub public.subscriptions;
+begin
+  update public.subscriptions
+     set status = 'past_due',
+         grace_until = coalesce(grace_until, now() + make_interval(days => private.setting_int('grace_days', 5)))
+   where stripe_subscription_id = p_stripe_subscription_id
+  returning * into v_sub;
+  if v_sub.id is null then
+    raise exception 'unknown subscription %', p_stripe_subscription_id using errcode = 'P0002';
+  end if;
+  insert into public.payments (subscription_id, stripe_invoice_id, amount_cents, currency, status)
+  values (v_sub.id, p_invoice_id, p_amount_cents, upper(p_currency)::public.currency, 'failed')
+  on conflict (stripe_invoice_id) do update set status = 'failed';
+  perform private.add_notice(v_sub.family_id, 'payment_failed', 'failed:' || p_invoice_id,
+    'Payment failed',
+    'We could not take your payment of ' || private.money_text(p_amount_cents, upper(p_currency)::public.currency)
+    || '. Please update your card in Account by '
+    || to_char(v_sub.grace_until at time zone private.family_timezone(v_sub.family_id), 'FMDD FMMonth')
+    || ' to keep classes going.', p_amount_cents);
+end $$;
+
+-- What the parent's Billing card shows, plus the end date when cancelling.
+create or replace view public.billing_overview with (security_invoker = true) as
+select f.id as family_id, f.currency, sub.status, sub.current_period_end, sub.grace_until,
+       (select sum(q.total_cents)::int from public.quote_family(f.id) q) as monthly_total_cents,
+       (select max(p.paid_at) from public.payments p where p.subscription_id = sub.id and p.status = 'paid') as last_paid_at,
+       sub.cancel_at
+from public.families f
+left join public.subscriptions sub on sub.family_id = f.id
+where f.id = private.my_family_id() or private.is_office();
+
+-- ---------------------------------------------------------------- reason for leaving
+create or replace function public.cancel_reason(p_reason text, p_details text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_family uuid := private.my_family_id();
+begin
+  if v_family is null or private.my_role() is distinct from 'parent' then
+    raise exception 'only the family''s parent can do this' using errcode = '42501';
+  end if;
+  if p_reason not in ('price', 'time', 'teacher', 'moving', 'other') then
+    raise exception 'pick a reason' using errcode = '22023';
+  end if;
+  insert into public.requests (family_id, type, details)
+  values (v_family, 'cancel_subscription',
+          'Reason: ' || p_reason || coalesce(nullif(' · ' || left(trim(coalesce(p_details, '')), 500), ' · '), ''));
+  perform private.notify(p.id, 'request', 'A family is cancelling',
+                         'Reason: ' || p_reason || '. Consider a call before their subscription ends.',
+                         jsonb_build_object('route', '/coordinator'))
+  from public.profiles p where p.role = 'coordinator' and p.status = 'active';
+end $$;
+revoke execute on function public.cancel_reason(text, text) from public, anon;
+grant execute on function public.cancel_reason(text, text) to authenticated, service_role;
+
+-- ---------------------------------------------------------------- renewal in 7 days
+create or replace function private.send_renewal_notices(p_now timestamptz)
+returns int language plpgsql security definer set search_path = '' as $$
+declare v record; n int := 0; v_amount int; v_tz text; v_day date;
+begin
+  for v in
+    select s.id, s.family_id, s.current_period_end from public.subscriptions s
+    where s.status = 'active' and s.cancel_at is null
+      and s.current_period_end > p_now and s.current_period_end <= p_now + interval '7 days'
+  loop
+    v_tz := private.family_timezone(v.family_id);
+    v_day := (v.current_period_end at time zone v_tz)::date;
+    select coalesce(sum(q.total_cents), 0)::int into v_amount from public.quote_family(v.family_id) q;
+    if v_amount = 0 then
+      continue;
+    end if;
+    if private.add_notice(v.family_id, 'renewal', 'renewal:' || v.id || ':' || v_day,
+         'Renewal on ' || to_char(v_day, 'FMDD FMMonth') || ': '
+           || private.money_text(v_amount, (select currency from public.families where id = v.family_id)),
+         'Your subscription renews on ' || to_char(v_day, 'FMDD FMMonth YYYY') || ' and '
+           || private.money_text(v_amount, (select currency from public.families where id = v.family_id))
+           || ' will be taken. To stop, open Account, Billing, Cancel subscription before then.',
+         v_amount, v_day) then
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+revoke execute on function private.send_renewal_notices(timestamptz) from public, anon, authenticated;
+grant execute on function private.send_renewal_notices(timestamptz) to service_role;
+
+create or replace function public.send_renewal_notices()
+returns int language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null and not private.is_office() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return private.send_renewal_notices(now());
+end $$;
+revoke execute on function public.send_renewal_notices() from public, anon;
+grant execute on function public.send_renewal_notices() to authenticated, service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('send-renewal-notices', '23 6 * * *', $job$select public.send_renewal_notices()$job$);
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- price change: 30 days' notice
+-- The first renewal on or after p_now + 30 days.
+create or replace function private.price_change_date(p_period_end timestamptz, p_now timestamptz, p_tz text)
+returns date language plpgsql stable set search_path = '' as $$
+declare v_base date := (coalesce(p_period_end, p_now) at time zone p_tz)::date;
+        v_min date := ((p_now + interval '30 days') at time zone p_tz)::date;
+        k int := 0;
+begin
+  -- From the base each time, so 31 January gives 28 February, then 31 March.
+  while (v_base + make_interval(months => k))::date < v_min loop
+    k := k + 1;
+  end loop;
+  return (v_base + make_interval(months => k))::date;
+end $$;
+revoke execute on function private.price_change_date(timestamptz, timestamptz, text) from public, anon;
+grant execute on function private.price_change_date(timestamptz, timestamptz, text) to authenticated, service_role;
+
+create or replace function private.plan_price_notices()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v record; v_on date; v_old int; v_new int;
+begin
+  if new.prices is not distinct from old.prices and new.female_premium is not distinct from old.female_premium then
+    return new;
+  end if;
+  for v in
+    select distinct f.id as family_id, f.currency, sub.current_period_end
+    from public.families f
+    join public.subscriptions sub on sub.family_id = f.id and sub.status in ('active', 'past_due') and sub.cancel_at is null
+    join public.students s on s.family_id = f.id
+    join public.enrollments e on e.student_id = s.id and e.plan_id = new.id and e.status in ('active', 'paused')
+  loop
+    v_old := coalesce((old.prices ->> v.currency::text)::int, 0);
+    v_new := coalesce((new.prices ->> v.currency::text)::int, 0);
+    if v_old = v_new and (old.female_premium ->> v.currency::text) is not distinct from (new.female_premium ->> v.currency::text) then
+      continue;
+    end if;
+    v_on := private.price_change_date(v.current_period_end, now(), private.family_timezone(v.family_id));
+    perform private.add_notice(v.family_id, 'price_change',
+      'price:' || v.family_id || ':' || new.id || ':' || md5(new.prices::text || new.female_premium::text),
+      'Price change from ' || to_char(v_on, 'FMDD FMMonth YYYY'),
+      'From ' || to_char(v_on, 'FMDD FMMonth YYYY') || ', ' || new.name || ' costs '
+      || private.money_text(v_new, v.currency) || ' a month (now ' || private.money_text(v_old, v.currency)
+      || '), before any sibling discount. You can cancel at any time before then in Account.',
+      v_new, v_on);
+  end loop;
+  return new;
+end $$;
+create trigger plans_price_notices after update of prices, female_premium on public.plans
+  for each row execute function private.plan_price_notices();
+revoke execute on function private.plan_price_notices() from public, anon;
+
+-- ===== supabase/migrations/20261253000400_cooling_off_refunds.sql =====
+-- B-021 (R1-21): cooling-off refund, and the Admin Refunds screen.
+--
+-- GB and IE families may cancel within 14 days of their first payment. If
+-- classes started inside the 14 days (express start, B-020), the academy keeps
+-- only the value of the classes taken:
+--   refund = paid - sum over learners of (classes taken x monthly fee / classes in that month)
+-- where "classes in that month" is the weekdays (Monday to Friday, less
+-- academy holidays) of the month of the payment, in the family's time zone,
+-- and "taken" is a class of that learner since the payment that has started
+-- and was not cancelled.
+--
+-- * cooling_off_refund(family): what the parent sees before confirming.
+-- * request_cooling_off_refund(): the parent asks; a refunds row (requested)
+--   is stored with the numbers, the Admins are told.
+-- * Admin Refunds screen: refund_list(); the Admin issues it through the
+--   billing-portal function (action refund), which calls refund_to_issue()
+--   (service role: recomputes the amount, marks it pending), refunds the
+--   payment in Stripe and cancels the subscription at once.
+-- * Stripe tells us the result (refund.created / refund.updated):
+--   stripe_refund_changed() marks it succeeded or failed and stores a notice.
+-- * The dashboard's revenue this month is net of refunds.
+
+create table public.refunds (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  payment_id uuid references public.payments (id) on delete set null,
+  reason text not null default 'cooling_off' check (reason in ('cooling_off')),
+  status text not null default 'requested' check (status in ('requested', 'pending', 'succeeded', 'failed', 'cancelled')),
+  paid_cents int not null,
+  charge_cents int not null,
+  amount_cents int not null check (amount_cents >= 0),
+  currency public.currency not null,
+  classes_taken int not null,
+  details jsonb not null default '[]',
+  stripe_refund_id text unique,
+  requested_by uuid references public.profiles (id) on delete set null,
+  requested_at timestamptz not null default now(),
+  issued_by uuid references public.profiles (id) on delete set null,
+  issued_at timestamptz,
+  settled_at timestamptz
+);
+create index refunds_family on public.refunds (family_id);
+-- One open refund per family.
+create unique index refunds_one_open on public.refunds (family_id) where status in ('requested', 'pending');
+alter table public.refunds enable row level security;
+revoke all on public.refunds from anon, authenticated;
+grant select on public.refunds to authenticated;
+create policy "family parent or office reads refunds" on public.refunds for select to authenticated
+  using (private.is_office()
+         or exists (select 1 from public.families f where f.id = family_id and f.parent_id = auth.uid()));
+create trigger audit_refunds after insert or update or delete on public.refunds
+  for each row execute function private.audit();
+
+-- The rule, in one place: paid less the value of the classes taken.
+create or replace function private.refund_due(p_paid int, p_monthly int, p_taken int, p_in_month int)
+returns int language sql immutable set search_path = '' as $$
+  select greatest(p_paid - round(p_monthly::numeric * p_taken / greatest(p_in_month, 1))::int, 0)
+$$;
+
+-- Weekdays (Monday to Friday) of a month, less academy holidays.
+create or replace function private.classes_in_month(p_day date)
+returns int language sql stable security definer set search_path = '' as $$
+  select count(*)::int
+  from generate_series(date_trunc('month', p_day)::date,
+                       (date_trunc('month', p_day) + interval '1 month' - interval '1 day')::date, interval '1 day') d
+  where extract(isodow from d) <= 5
+    and not exists (select 1 from public.academy_holidays h where h.day = d::date)
+$$;
+
+-- The refund a family would get if they cancelled now (p_now for tests).
+create or replace function private.cooling_off_refund(p_family_id uuid, p_now timestamptz)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_pay public.payments;
+  v_tz text := private.family_timezone(p_family_id);
+  v_in_month int;
+  v_details jsonb;
+  v_charge int;
+  v_taken int;
+begin
+  select p.* into v_pay from public.payments p join public.subscriptions s on s.id = p.subscription_id
+  where s.family_id = p_family_id and p.status = 'paid' and p.paid_at is not null
+  order by p.paid_at limit 1;
+  if v_pay.id is null or not private.has_cooling_off(p_family_id)
+     or v_pay.paid_at <= p_now - interval '14 days'
+     or exists (select 1 from public.payments p2 where p2.subscription_id = v_pay.subscription_id
+                and p2.status = 'paid' and p2.id <> v_pay.id) then
+    return jsonb_build_object('eligible', false);
+  end if;
+  v_in_month := private.classes_in_month((v_pay.paid_at at time zone v_tz)::date);
+  select coalesce(jsonb_agg(jsonb_build_object('learner', x.student_name, 'monthly_cents', x.total_cents,
+                                               'taken', x.taken, 'charge_cents', x.charge)), '[]'),
+         coalesce(sum(x.charge), 0)::int, coalesce(sum(x.taken), 0)::int
+    into v_details, v_charge, v_taken
+  from (
+    select q.student_name, q.total_cents,
+           (select count(*)::int from public.class_sessions cs
+             where cs.enrollment_id = q.enrollment_id and cs.starts_at >= v_pay.paid_at and cs.starts_at <= p_now
+               and cs.status not in ('cancelled', 'rescheduled')) as taken,
+           round(q.total_cents::numeric * (select count(*) from public.class_sessions cs
+             where cs.enrollment_id = q.enrollment_id and cs.starts_at >= v_pay.paid_at and cs.starts_at <= p_now
+               and cs.status not in ('cancelled', 'rescheduled')) / greatest(v_in_month, 1))::int as charge
+    from public.quote_family(p_family_id) q
+  ) x;
+  return jsonb_build_object(
+    'eligible', true,
+    'payment_id', v_pay.id,
+    'paid_at', v_pay.paid_at,
+    'deadline', v_pay.paid_at + interval '14 days',
+    'currency', v_pay.currency,
+    'paid_cents', v_pay.amount_cents,
+    'classes_in_month', v_in_month,
+    'classes_taken', v_taken,
+    'charge_cents', v_charge,
+    'refund_cents', greatest(v_pay.amount_cents - v_charge, 0),
+    'details', v_details);
+end $$;
+
+create or replace function public.cooling_off_refund(p_family_id uuid default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_family uuid := coalesce(p_family_id, private.my_family_id());
+begin
+  if v_family is null or not (private.is_office() or v_family = private.my_family_id() or auth.uid() is null) then
+    raise exception 'not your family' using errcode = '42501';
+  end if;
+  return private.cooling_off_refund(v_family, now());
+end $$;
+
+-- The parent cancels within the 14 days and asks for the refund.
+create or replace function public.request_cooling_off_refund()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_family uuid := private.my_family_id();
+  v jsonb;
+begin
+  if v_family is null or private.my_role() is distinct from 'parent' then
+    raise exception 'only the family''s parent can do this' using errcode = '42501';
+  end if;
+  v := private.cooling_off_refund(v_family, now());
+  if not coalesce((v ->> 'eligible')::boolean, false) then
+    raise exception 'The 14 days to cancel with a refund have passed' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.refunds where family_id = v_family and status in ('requested', 'pending')) then
+    raise exception 'You have already asked for a refund' using errcode = '22023';
+  end if;
+  insert into public.refunds (family_id, payment_id, paid_cents, charge_cents, amount_cents, currency,
+                              classes_taken, details, requested_by)
+  values (v_family, (v ->> 'payment_id')::uuid, (v ->> 'paid_cents')::int, (v ->> 'charge_cents')::int,
+          (v ->> 'refund_cents')::int, (v ->> 'currency')::public.currency, (v ->> 'classes_taken')::int,
+          v -> 'details', auth.uid());
+  insert into public.requests (family_id, type, details)
+  values (v_family, 'cancel_subscription', 'Cancel within 14 days with a refund of '
+          || private.money_text((v ->> 'refund_cents')::int, (v ->> 'currency')::public.currency));
+  perform private.notify(p.id, 'refund', 'Refund to issue',
+                         'A family cancelled within 14 days. Refund '
+                         || private.money_text((v ->> 'refund_cents')::int, (v ->> 'currency')::public.currency)
+                         || ' in Settings, Refunds.', jsonb_build_object('route', '/admin'))
+  from public.profiles p where p.role = 'admin' and p.status = 'active';
+  return v;
+end $$;
+
+-- Admin Refunds list.
+create or replace function public.refund_list()
+returns table (id uuid, family text, status text, paid_cents int, charge_cents int, amount_cents int, currency text,
+               classes_taken int, requested_at timestamptz, issued_at timestamptz, settled_at timestamptz, details jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then
+    raise exception 'only an Admin sees refunds' using errcode = '42501';
+  end if;
+  return query
+  select r.id, p.full_name, r.status, r.paid_cents, r.charge_cents, r.amount_cents, r.currency::text,
+         r.classes_taken, r.requested_at, r.issued_at, r.settled_at, r.details
+  from public.refunds r
+  join public.families f on f.id = r.family_id
+  left join public.profiles p on p.id = f.parent_id
+  order by (r.status in ('requested', 'pending')) desc, r.requested_at desc;
+end $$;
+
+-- Called by the billing-portal function (service role) when the Admin taps
+-- Issue refund: recomputes the amount now (classes may have run since the
+-- request), marks it pending, and returns what Stripe needs.
+create or replace function public.refund_to_issue(p_refund_id uuid, p_admin_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  r public.refunds;
+  v jsonb;
+  v_amount int;
+begin
+  if (select role from public.profiles where id = p_admin_id) is distinct from 'admin' then
+    raise exception 'only an Admin can issue a refund' using errcode = '42501';
+  end if;
+  select * into r from public.refunds where id = p_refund_id for update;
+  if r.id is null or r.status <> 'requested' then
+    raise exception 'this refund is not waiting to be issued' using errcode = '22023';
+  end if;
+  v := private.cooling_off_refund(r.family_id, now());
+  -- Past the 14 days now: the amount asked for within them still stands.
+  v_amount := case when coalesce((v ->> 'eligible')::boolean, false) then (v ->> 'refund_cents')::int else r.amount_cents end;
+  update public.refunds
+     set status = 'pending', amount_cents = least(v_amount, r.amount_cents),
+         charge_cents = r.paid_cents - least(v_amount, r.amount_cents),
+         classes_taken = coalesce((v ->> 'classes_taken')::int, r.classes_taken),
+         issued_by = p_admin_id, issued_at = now()
+   where id = r.id
+  returning * into r;
+  return jsonb_build_object('refund_id', r.id, 'amount_cents', r.amount_cents, 'currency', r.currency,
+    'stripe_invoice_id', (select stripe_invoice_id from public.payments where id = r.payment_id),
+    'stripe_subscription_id', (select stripe_subscription_id from public.subscriptions where family_id = r.family_id));
+end $$;
+
+-- Stripe could not be reached: back to requested.
+create or replace function public.refund_not_sent(p_refund_id uuid)
+returns void language sql security definer set search_path = '' as $$
+  update public.refunds set status = 'requested', issued_by = null, issued_at = null
+   where id = p_refund_id and status = 'pending' and stripe_refund_id is null
+$$;
+
+-- Webhook: refund.created / refund.updated (metadata refund_id).
+create or replace function public.stripe_refund_changed(p_refund_id uuid, p_stripe_refund_id text, p_status text, p_amount_cents int)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r public.refunds;
+begin
+  update public.refunds
+     set stripe_refund_id = coalesce(stripe_refund_id, p_stripe_refund_id),
+         status = case p_status when 'succeeded' then 'succeeded' when 'failed' then 'failed'
+                                when 'canceled' then 'failed' else status end,
+         amount_cents = case when p_status = 'succeeded' then coalesce(p_amount_cents, amount_cents) else amount_cents end,
+         settled_at = case when p_status in ('succeeded', 'failed', 'canceled') then coalesce(settled_at, now()) end
+   where id = p_refund_id
+  returning * into r;
+  if r.id is null then
+    raise exception 'unknown refund %', p_refund_id using errcode = 'P0002';
+  end if;
+  if r.status = 'succeeded' then
+    perform private.add_notice(r.family_id, 'refund', 'refund:' || r.id,
+      'Refund of ' || private.money_text(r.amount_cents, r.currency),
+      'We have refunded ' || private.money_text(r.amount_cents, r.currency) || ' to your card: you paid '
+      || private.money_text(r.paid_cents, r.currency) || ', less ' || r.classes_taken || ' classes taken ('
+      || private.money_text(r.paid_cents - r.amount_cents, r.currency) || '). It can take 5 to 10 days to show.',
+      r.amount_cents);
+  elsif r.status = 'failed' then
+    perform private.notify(p.id, 'refund', 'Refund failed', 'Stripe could not refund a family. Check Settings, Refunds.',
+                           jsonb_build_object('route', '/admin'))
+    from public.profiles p where p.role = 'admin' and p.status = 'active';
+  end if;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['private.refund_due(int, int, int, int)', 'private.classes_in_month(date)',
+                           'private.cooling_off_refund(uuid, timestamptz)'] loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+  foreach f in array array['public.cooling_off_refund(uuid)', 'public.request_cooling_off_refund()',
+                           'public.refund_list()'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+  foreach f in array array['public.refund_to_issue(uuid, uuid)', 'public.refund_not_sent(uuid)',
+                           'public.stripe_refund_changed(uuid, text, text, int)'] loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- dashboard: revenue net of refunds
+-- As 20261220000700_admin, with refunds taken off this month's revenue and
+-- held seats counted as taken.
+create or replace function public.admin_dashboard()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb;
+begin
+  if not private.is_office() then
+    raise exception 'office staff only' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'active_learners', (select count(*) from public.enrollments where status = 'active'),
+    'awaiting_team', (select count(*) from public.enrollments where status = 'awaiting_team'),
+    'paused_learners', (select count(*) from public.enrollments where status = 'paused'),
+    'classes_today', (select count(*) from public.class_sessions
+                       where starts_at >= date_trunc('day', now()) and starts_at < date_trunc('day', now()) + interval '1 day'
+                         and status not in ('cancelled', 'rescheduled')),
+    'attendance_pct_30d', (select round(100.0 * count(*) filter (where a.mark in ('present', 'late')) / nullif(count(*), 0), 1)
+                            from public.attendance a join public.class_sessions cs on cs.id = a.session_id
+                            where a.attendee = 'student' and cs.starts_at > now() - interval '30 days'),
+    'overdue_families', (select count(*) from public.subscriptions where status = 'past_due'),
+    'open_complaints', (select count(*) from public.requests where type = 'complaint' and status in ('open', 'in_progress', 'escalated')),
+    'revenue_this_month', coalesce((select jsonb_object_agg(currency, cents) from (
+                            select currency, sum(cents) as cents from (
+                              select currency::text, amount_cents as cents from public.payments
+                              where status = 'paid' and paid_at >= date_trunc('month', now())
+                              union all
+                              select currency::text, -amount_cents from public.refunds
+                              where status = 'succeeded' and settled_at >= date_trunc('month', now())) m
+                            group by currency) r), '{}'),
+    'refunds_to_issue', (select count(*) from public.refunds where status = 'requested'),
+    'free_capacity', coalesce((select jsonb_agg(row_to_json(c)) from (
+        select sh.name as shift, sp.gender::text as teacher_gender,
+               count(*) filter (where not exists (
+                 select 1 from public.enrollments e where e.team_id = t.id and e.slot_id = sl.id
+                   and private.takes_seat(e.status, e.team_held_until))) as free_slots,
+               count(*) as total_slots
+        from public.teams t
+        join public.staff_profiles sp on sp.user_id = t.teacher_id
+        cross join public.slots sl
+        join public.shifts sh on sh.id = sl.shift_id
+        where t.active
+        group by sh.name, sp.gender
+        order by sh.name, sp.gender) c), '[]')
+  ) into v;
+  return v;
+end $$;
+
 -- ===== supabase/seed.sql =====
 -- Starter data for a local or new Supabase project. Prices are placeholders
 -- (in cents) until the real prices are decided.

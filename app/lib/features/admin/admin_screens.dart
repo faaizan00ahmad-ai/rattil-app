@@ -8,6 +8,7 @@ import '../coordinator/allotment_screen.dart';
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
+import 'refunds_screen.dart';
 import 'consents_screen.dart';
 import 'modules_screen.dart';
 import 'recordings_switch.dart';
@@ -54,6 +55,8 @@ class AdminDashboardScreen extends ConsumerWidget {
                 _Tile('Attendance, 30 days', d['attendance_pct_30d'] == null ? '–' : '${d['attendance_pct_30d']}%'),
                 _Tile('Overdue families', '${d['overdue_families']}', warn: (d['overdue_families'] as num? ?? 0) > 0),
                 _Tile('Open complaints', '${d['open_complaints']}', warn: (d['open_complaints'] as num? ?? 0) > 0),
+                if ((d['refunds_to_issue'] as num? ?? 0) > 0)
+                  _Tile('Refunds to issue', '${d['refunds_to_issue']}', warn: true),
               ]),
               const SizedBox(height: 12),
               Card(
@@ -91,7 +94,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                 ]),
               ),
               const SizedBox(height: 16),
-              Text('Revenue this month', style: Theme.of(context).textTheme.titleMedium),
+              Text('Revenue this month, less refunds', style: Theme.of(context).textTheme.titleMedium),
               if (revenue.isEmpty) const ListTile(title: Text('No payments yet')),
               for (final e in revenue.entries)
                 ListTile(dense: true, title: Text(e.key as String), trailing: Text(money((e.value as num).toInt(), e.key as String))),
@@ -914,6 +917,8 @@ const settingLabels = {
   'complaint_reopen_days': 'Days a family can reopen a resolved complaint',
   'report_due_hours': 'Hours after class for the QC to send the daily report',
   'late_start_minutes': 'Minutes after start before a class counts as started late',
+  'team_hold_hours': 'Hours a team is held for a family to pay',
+  'team_wait_days': 'Days we promise to find a team in',
 };
 
 class SettingsScreen extends ConsumerWidget {
@@ -959,6 +964,13 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => ConsentsAdminScreen.open(context),
           ),
           ListTile(
+            leading: const Icon(Icons.currency_exchange),
+            title: const Text('Refunds'),
+            subtitle: const Text('Cancellations within 14 days: refund less classes taken'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => RefundsScreen.open(context),
+          ),
+          ListTile(
             leading: const Icon(Icons.toggle_on_outlined),
             title: const Text('Modules & permissions'),
             subtitle: const Text('Switch each part of the app for everyone, a role or one person'),
@@ -983,8 +995,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('New prices apply to new sign-ups and new checkouts. Families already paying keep '
-                    'their price until their subscription is changed in Stripe.'),
+                child: Text('New prices apply to new sign-ups and new checkouts. Families already paying get a notice '
+                    'and the date the new price applies from (their first renewal 30 or more days later).'),
               ),
             ],
           ),

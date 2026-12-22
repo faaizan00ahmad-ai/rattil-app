@@ -68,7 +68,7 @@ void main() {
     expect(find.text('−£8.00'), findsOneWidget);
     expect(find.text('£162.00'), findsOneWidget);
 
-    final save = find.widgetWithText(FilledButton, 'Save and continue to payment');
+    final save = find.widgetWithText(FilledButton, 'Save and send to a coordinator');
     expect(tester.widget<FilledButton>(save).onPressed, isNull); // terms not accepted
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
@@ -77,7 +77,7 @@ void main() {
 
     // Lands on the parent home.
     expect(find.text('Today'), findsOneWidget);
-    expect(find.textContaining('Saved. In the live app, Stripe opens next'), findsOneWidget);
+    expect(find.textContaining('We tell you when your team is ready'), findsOneWidget);
 
     // B-010: the consent given at sign-up shows in Account, with its version.
     await tester.tap(find.text('Account'));

@@ -31,7 +31,7 @@ void main() {
     expect(find.textContaining('Paid · £244.00 a month'), findsOneWidget);
     expect(find.text('Family total a month'), findsOneWidget);
     expect(find.text('Change time (2 left)'), findsNWidgets(3)); // Aisha, Yusuf and Maryam
-    expect(find.textContaining('Waiting for a coordinator'), findsNothing);
+    expect(find.textContaining('Waiting for a team'), findsNothing);
 
     await tester.tap(find.text('Change time (2 left)').first);
     await tester.pumpAndSettle();

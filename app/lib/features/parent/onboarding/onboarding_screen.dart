@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/domain.dart';
 import '../../../core/session.dart';
-import '../../../data/billing_repository.dart';
 import '../../../data/catalog.dart';
 import 'learner_draft.dart';
 import 'learner_form_screen.dart';
@@ -231,20 +230,12 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    final billing = ref.read(billingRepositoryProvider);
-    final demo = ref.read(sessionProvider)?.demo ?? true;
     try {
       await ref.read(onboardingProvider.notifier).submit();
-      messenger.showSnackBar(SnackBar(
-        content: Text(demo
-            ? 'Saved. In the live app, Stripe opens next for payment, then a coordinator confirms your class times.'
-            : 'Saved. Opening secure payment… After paying, a coordinator confirms your class times.'),
+      // Team first, then pay (B-013): nothing is paid now.
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Saved. A coordinator finds your Teacher and QC. We tell you when your team is ready, then you pay to start.'),
       ));
-      if (!demo) {
-        // Opens Stripe Checkout in the browser. If it fails, the parent can
-        // pay later from Account → Billing.
-        billing.startCheckout().ignore();
-      }
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
@@ -271,7 +262,8 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
       children: [
         Text('Monthly price', style: text.titleLarge),
         const SizedBox(height: 4),
-        const Text('Paid in advance each month. No free trial: the first class is an assessment class.'),
+        const Text('You pay nothing now. A coordinator finds a Teacher and QC and holds them for you; then you pay to start. '
+            'Paid in advance each month, from the day classes start. The first class is an assessment class.'),
         const SizedBox(height: 16),
         for (final line in quote.lines)
           Card(
@@ -316,7 +308,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
           onPressed: state.canSubmit && !_busy ? _submit : null,
           child: _busy
               ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Save and continue to payment'),
+              : const Text('Save and send to a coordinator'),
         ),
       ],
     );

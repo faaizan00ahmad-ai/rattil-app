@@ -559,6 +559,22 @@ end $$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+-- B-013 (D2): only learners with a held or active team are charged. Omar and
+-- Mum are still waiting (no team), so only Zara is charged, at full price.
+do $$
+declare v_family uuid := (select id from public.families where parent_id = auth.uid());
+begin
+  assert (select count(*) from public.quote_family(v_family)) = 1, 'waiting learners are not charged';
+  assert (select total_cents from public.quote_family(v_family) where student_name = 'Zara') = 12000, 'Zara alone: no discount';
+  assert (select monthly_total_cents from public.billing_overview) = 12000, 'monthly total without waiting learners';
+end $$;
+-- With a team held for Omar and Mum (as the server would after confirm_allotment
+-- for an unpaid family), all three are charged with the sibling discount.
+reset role;
+update public.enrollments e set team_id = '00000000-0000-0000-0000-0000000000f1', team_held_until = now() + interval '1 day'
+  from public.students s where s.id = e.student_id and s.full_name in ('Omar', 'Mum');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
 do $$
 declare v_family uuid := (select id from public.families where parent_id = auth.uid());
 begin
@@ -567,6 +583,9 @@ begin
   assert (select total_cents from public.quote_family(v_family) where student_name = 'Mum') = 8100, 'Mum with discount';
   assert (select monthly_total_cents from public.billing_overview) = 29200, 'monthly total';
 end $$;
+reset role;
+update public.enrollments e set team_id = null, team_held_until = null
+  from public.students s where s.id = e.student_id and s.full_name in ('Omar', 'Mum');
 
 reset role;
 set local role authenticated;
@@ -606,16 +625,14 @@ do $$ begin
   assert (select count(*) from public.payments where stripe_invoice_id in ('in_A1', 'in_A2')) = 2, 'both invoices recorded';
 end $$;
 
--- No timetable before the first payment.
+-- No classes before the first payment (B-013, D2): the class generator makes
+-- none for a family that is not paying. (Team first, then pay is checked in
+-- r2_billing_check.sql.)
 do $$
-declare v_mum uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Mum');
+declare v_zara uuid := (select e.id from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara');
 begin
   update public.subscriptions set status = 'incomplete' where stripe_subscription_id = 'sub_D';
-  begin
-    update public.enrollments set status = 'active' where id = v_mum;
-    raise exception 'FAIL: allotted before payment';
-  exception when invalid_parameter_value then null;
-  end;
+  assert private.create_sessions(v_zara, current_date, (current_date + 60)) = 0, 'no classes for an unpaid family';
   update public.subscriptions set status = 'active' where stripe_subscription_id = 'sub_D';
 end $$;
 

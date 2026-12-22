@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'billing_repository.dart';
 import 'catalog.dart';
 
 class StaffMember {
@@ -415,6 +416,8 @@ class DemoAdminRepository implements AdminRepository {
     'time_changes_per_month': 2,
     'report_due_hours': 12,
     'late_start_minutes': 5,
+    'team_hold_hours': 48,
+    'team_wait_days': 7,
   };
   var _payrollStatus = 'none';
 
@@ -431,7 +434,13 @@ class DemoAdminRepository implements AdminRepository {
         'attendance_pct_30d': 92.5,
         'overdue_families': 1,
         'open_complaints': 1,
-        'revenue_this_month': {'GBP': 24400, 'USD': 9000},
+        // Net of refunds made this month (B-021).
+        'revenue_this_month': {
+          'GBP': 24400 -
+              DemoBillingStore.refunds.where((r) => r.status == 'succeeded').fold<int>(0, (t, r) => t + r.amountCents),
+          'USD': 9000,
+        },
+        'refunds_to_issue': DemoBillingStore.refunds.where((r) => r.toIssue).length,
         'free_capacity': [
           {'shift': 'UK/Ireland evening', 'teacher_gender': 'female', 'free_slots': 1, 'total_slots': 4},
           {'shift': 'UK/Ireland evening', 'teacher_gender': 'male', 'free_slots': 3, 'total_slots': 4},

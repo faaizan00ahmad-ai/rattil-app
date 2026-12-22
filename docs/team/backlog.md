@@ -194,77 +194,77 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Approval is not blocked (flag only); the reason-on-override part is B-031.
 
 ### B-013 (R1-13) Team first, then pay: allotment before payment with a 48-hour hold
-- Source: G2 (part 1), Decision D2. Priority P1. Size M. Status: **todo**. Round: R2 candidate (first).
+- Source: G2 (part 1), Decision D2. Priority P1. Size M. Status: **done**. Round: R2 candidate (first).
 - Files: new migration (replace `require_paid_before_allotment` with "no class sessions generated before payment"; enrollment gets a `team_held_until`; a job releases holds after 48 hours), `confirm_allotment`, `create_sessions`, `quote_family` (charges only learners with a held or active team), `supabase/functions/create-checkout/index.ts`, `stripe-webhook` (on first payment, generate sessions), Coordinator allotment screen, parent Account.
 - Acceptance:
-  - [ ] SQL: the Coordinator can confirm a team for an unpaid family; no `class_sessions` exist for it until the subscription is active.
-  - [ ] SQL: `quote_family` excludes learners still `awaiting_team` with no held team; a family with no held team can't start checkout ("We will tell you when your team is ready").
-  - [ ] SQL: after the hold time passes with no payment, the slot is free again and the learner is back in the queue.
-  - [ ] Parent sees "Your team is ready. Pay to start" and the checkout amount covers only those learners (demo and database).
-  - [ ] `rls_check.sql` and the allotment tests are updated and pass.
+  - [x] SQL: the Coordinator can confirm a team for an unpaid family; no `class_sessions` exist for it until the subscription is active.
+  - [x] SQL: `quote_family` excludes learners still `awaiting_team` with no held team; a family with no held team can't start checkout ("We will tell you when your team is ready").
+  - [x] SQL: after the hold time passes with no payment, the slot is free again and the learner is back in the queue.
+  - [x] Parent sees "Your team is ready. Pay to start" and the checkout amount covers only those learners (demo and database).
+  - [x] `rls_check.sql` and the allotment tests are updated and pass.
 
 ### B-014 (R1-14) Waiting learners shown as not charged, with a promised date
-- Source: G2 (part 2). Priority P1. Size S. Depends on B-013. Status: **todo**. Round: R2 candidate.
+- Source: G2 (part 2). Priority P1. Size S. Depends on B-013. Status: **done**. Round: R2 candidate.
 - Files: `account_screen.dart` (Billing card and learner rows), `billing_repository.dart`, `app_settings` key `team_wait_days` (default 7), Admin Settings.
 - Acceptance:
-  - [ ] A waiting learner shows on the Billing card as "Starts when a team is confirmed, not charged yet" with £0.
-  - [ ] Account shows "Waiting for a team. We will tell you within N days", N from the setting.
-  - [ ] Demo mode: the Rahman family shows Zaid this way.
-  - [ ] Adding a learner to an already-paying family's Stripe subscription on confirmation is B-024 (G7).
+  - [x] A waiting learner shows on the Billing card as "Starts when a team is confirmed, not charged yet" with £0.
+  - [x] Account shows "Waiting for a team. We will tell you within N days", N from the setting.
+  - [x] Demo mode: the Rahman family shows Zaid this way.
+  - [ ] Adding a learner to an already-paying family's Stripe subscription on confirmation is B-024 (G7). (Not in this item: today a paying family's new learner starts at once and the Stripe subscription is not changed.)
 
 ### B-015 (R1-15) Payroll and history follow who actually taught the class
-- Source: R1-QA-06. Priority P1. Size M. Status: **todo**. Round: R2 candidate.
+- Source: R1-QA-06. Priority P1. Size M. Status: **done**. Round: R2 candidate.
 - Files: new migration (`class_sessions.teacher_id` and `qc_id` filled when sessions are created and kept for past classes; `admin_update_team` changes only future classes; `staff_month_activity` and `private.my_team_ids()` (for history) use the per-class people), payroll and history repositories.
 - Acceptance:
-  - [ ] SQL test: mid-month, replace Amina with another Teacher; payroll for that month credits Amina with the classes before the change and the new Teacher with those after.
-  - [ ] Amina still sees her past classes and reports for the month; she does not see future classes.
-  - [ ] Existing payroll tests pass.
+  - [x] SQL test: mid-month, replace Amina with another Teacher; payroll for that month credits Amina with the classes before the change and the new Teacher with those after.
+  - [x] Amina still sees her past classes and reports for the month; she does not see future classes.
+  - [x] Existing payroll tests pass.
 
 ### B-016 (R1-16) Cancel subscription at the end of the paid month
-- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **todo**. Round: R2 candidate.
+- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done**. Round: R2 candidate.
 - Files: new edge function (or extend `billing-portal`) calling Stripe `cancel_at_period_end`, `stripe-webhook` (store `cancel_at`), `account_screen.dart`, `billing_repository.dart`, `subscriptions` column `cancel_at`, `cancel_subscription` request type.
 - Acceptance:
-  - [ ] Account → Billing → **Cancel subscription** → confirm screen "Classes continue until {period end}. No more charges." → done in 2 taps from Billing.
-  - [ ] The Billing card shows "Ends on {date}" and **Keep my subscription**, which undoes it.
-  - [ ] SQL: the webhook function records `cancel_at`; classes after that date are not generated.
-  - [ ] Demo mode: the whole flow works with a fake Stripe.
-  - [ ] An optional reason picker (price, time, teacher, moving, other) creates a `cancel_subscription` request for the Coordinator.
+  - [x] Account → Billing → **Cancel subscription** → confirm screen "Classes continue until {period end}. No more charges." → done in 2 taps from Billing.
+  - [x] The Billing card shows "Ends on {date}" and **Keep my subscription**, which undoes it.
+  - [x] SQL: the webhook function records `cancel_at`; classes after that date are not generated.
+  - [x] Demo mode: the whole flow works with a fake Stripe.
+  - [x] An optional reason picker (price, time, teacher, moving, other) creates a `cancel_subscription` request for the Coordinator.
 
 ### B-017 (R1-17) Pre-contract summary before payment
-- Source: G5 (part 4). Priority P1 (law). Size S. Status: **todo**. Round: R2 candidate.
+- Source: G5 (part 4). Priority P1 (law). Size S. Status: **done**. Round: R2 candidate.
 - Files: `onboarding_screen.dart` (summary step before checkout), `test/onboarding_flow_test.dart`.
 - Acceptance:
-  - [ ] Before checkout, a screen shows the monthly price per learner and total, the renewal date, "Cancel any time in the app; classes run to the end of the paid month", and the 14-day cooling-off terms (GB and IE).
-  - [ ] The parent must tap **Agree and pay** to go on; the time is stored with the consents (B-010).
-  - [ ] Fits 360 x 780.
+  - [x] Before checkout, a screen shows the monthly price per learner and total, the renewal date, "Cancel any time in the app; classes run to the end of the paid month", and the 14-day cooling-off terms (GB and IE).
+  - [x] The parent must tap **Agree and pay** to go on; the time is stored with the consents (B-010).
+  - [x] Fits 360 x 780.
 
 ### B-018 (R1-18) In-app notices for renewal, price change, cancellation and failed payment
-- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **todo**. Round: R2 or R3.
+- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **done**. Round: R2 or R3.
 - Files: new migration (a `notices` record per family, kept, readable by the family), a daily job (renewal in 7 days), `stripe-webhook` (payment failed, cancellation confirmed), Admin price change (30 days' notice; new price applies only from the first renewal 30+ days later), `account_screen.dart` (Notices list with download as PDF).
 - Acceptance:
-  - [ ] SQL: a family whose renewal is in 7 days gets one "Renewal on {date}: {amount}" notice (no duplicates on rerun).
-  - [ ] SQL: an Admin price change creates a notice for every affected family and stores the date it applies from, at least 30 days later.
-  - [ ] Cancellation confirmed and payment failed each create a notice.
-  - [ ] Parent Account shows the notices and can save each as a PDF (demo and database).
+  - [x] SQL: a family whose renewal is in 7 days gets one "Renewal on {date}: {amount}" notice (no duplicates on rerun).
+  - [x] SQL: an Admin price change creates a notice for every affected family and stores the date it applies from, at least 30 days later.
+  - [x] Cancellation confirmed and payment failed each create a notice.
+  - [x] Parent Account shows the notices and can save each as a PDF (demo and database).
 
 ### B-019 (R1-19) Send the legal notices by email
 - Source: G5 (part 3). Priority P1. Size M. Status: **rejected (for now)**: needs an email provider account and a verified sending domain, which we do not have (Resend is only "planned"). Reopen when the owner provides them; until then B-018 stores the notices. The lead should raise this with the owner before UK launch (Decision D5).
 
 ### B-020 (R1-20) Cooling-off: express start choice for GB and IE
-- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **todo**. Round: R2 candidate.
+- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done**. Round: R2 candidate.
 - Files: `onboarding_screen.dart`, `submit_onboarding` (stores `express_start` consent), test.
 - Acceptance:
-  - [ ] For GB and IE families, onboarding has a required choice: "Start classes now (I understand I pay for classes taken if I cancel within 14 days)" or "Start after 14 days".
-  - [ ] SQL: the choice is stored as a `consents` row of kind `express_start` (or its absence for "after 14 days"); with "after 14 days", the first class date is at least 14 days after payment.
-  - [ ] Families in US and CA do not see the choice.
+  - [x] For GB and IE families, onboarding has a required choice: "Start classes now (I understand I pay for classes taken if I cancel within 14 days)" or "Start after 14 days".
+  - [x] SQL: the choice is stored as a `consents` row of kind `express_start` (or its absence for "after 14 days"); with "after 14 days", the first class date is at least 14 days after payment.
+  - [x] Families in US and CA do not see the choice.
 
 ### B-021 (R1-21) Cooling-off refund amount and Admin Refunds screen
-- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **todo**.
+- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **done**.
 - Files: SQL function for the refund amount, new edge function to refund through Stripe, `stripe-webhook` (`charge.refunded`), Admin Refunds screen, payments list.
 - Acceptance:
-  - [ ] SQL: refund = paid − (classes taken × monthly fee ÷ classes scheduled that month); test with 3 classes taken out of 20.
-  - [ ] Cancelling within 14 days shows that refund to the parent before they confirm.
-  - [ ] Admin → Refunds issues it; the payment list and dashboard revenue show the refund (demo with fake Stripe).
+  - [x] SQL: refund = paid − (classes taken × monthly fee ÷ classes scheduled that month); test with 3 classes taken out of 20.
+  - [x] Cancelling within 14 days shows that refund to the parent before they confirm.
+  - [x] Admin → Refunds issues it; the payment list and dashboard revenue show the refund (demo with fake Stripe).
 
 ### B-022 (R1-22) First-week guarantee
 - Source: G6 (part 3, docs/03 recommendation). Priority P3. Size S. Status: **todo**.

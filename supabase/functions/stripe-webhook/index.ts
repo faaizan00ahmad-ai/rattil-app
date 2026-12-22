@@ -18,6 +18,14 @@ function subscriptionPeriod(sub: Loose) {
   };
 }
 
+// B-016: cancelling at the end of the period. Stripe sets cancel_at (and
+// cancel_at_period_end); "Keep my subscription" clears both.
+function cancelAt(sub: Loose): string | null {
+  if (sub.cancel_at) return toIso(sub.cancel_at);
+  if (sub.cancel_at_period_end) return subscriptionPeriod(sub).end;
+  return null;
+}
+
 // Gifts (create-donation) carry metadata kind=donation; on invoices it comes
 // from the subscription.
 const isDonation = (meta: Loose) => meta?.kind === "donation";
@@ -55,7 +63,7 @@ Deno.serve(async (req) => {
 
   try {
     const obj = event.data.object as Loose;
-    switch (event.type) {
+    switch (event.type as string) {
       case "checkout.session.completed": {
         if (isDonation(obj.metadata)) {
           if (obj.payment_status !== "paid" && obj.payment_status !== "no_payment_required") break;
@@ -80,6 +88,7 @@ Deno.serve(async (req) => {
           p_status: sub.status,
           p_period_start: period.start,
           p_period_end: period.end,
+          p_cancel_at: cancelAt(sub),
         });
         break;
       }
@@ -124,6 +133,20 @@ Deno.serve(async (req) => {
           p_status: event.type === "customer.subscription.deleted" ? "canceled" : obj.status,
           p_period_start: period.start,
           p_period_end: period.end,
+          p_cancel_at: cancelAt(obj),
+        });
+        break;
+      }
+      // B-021: a cooling-off refund the Admin issued (billing-portal, action
+      // refund) carries metadata refund_id; its result is stored here.
+      case "refund.created":
+      case "refund.updated": {
+        if (!obj.metadata?.refund_id) break;
+        await call("stripe_refund_changed", {
+          p_refund_id: obj.metadata.refund_id,
+          p_stripe_refund_id: obj.id,
+          p_status: obj.status,
+          p_amount_cents: obj.amount,
         });
         break;
       }

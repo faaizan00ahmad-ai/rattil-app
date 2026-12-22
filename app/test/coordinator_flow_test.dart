@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/data/billing_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/sample_data.dart';
 
 void main() {
+  setUp(DemoBillingStore.reset);
   Future<void> start(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 3000);
     tester.view.devicePixelRatio = 1;
@@ -36,10 +38,12 @@ void main() {
 
     expect(find.text('Team Bilal · teaches a sibling'), findsOneWidget); // male team, Ibrahim's
     expect(find.text('Team Amina'), findsNothing);
-    await tester.tap(find.text('Confirm'));
+    // Team first, then pay (B-013): Zaid's place is not paid for in the demo,
+    // so the team is held for 48 hours and the family is asked to pay.
+    await tester.tap(find.text('Hold'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Zaid Rahman joined Team Bilal'), findsOneWidget);
+    expect(find.textContaining('Team Bilal is held for Zaid Rahman for 48 hours'), findsOneWidget);
     expect(find.textContaining('Nobody is waiting'), findsOneWidget);
   });
 

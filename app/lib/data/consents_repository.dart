@@ -8,17 +8,23 @@ import '../core/session.dart';
 import 'catalog.dart';
 
 /// The kinds of consent the server stores (B-010). `express_start` is asked
-/// for by B-020; no screen asks for it yet.
+/// for on the payment summary (B-020); `contract_summary` is the time the
+/// parent tapped Agree and pay (B-017) and is a record, not withdrawable.
 abstract final class ConsentKind {
   static const dataProcessing = 'data_processing';
   static const recording = 'recording';
   static const expressStart = 'express_start';
-  static const all = [dataProcessing, recording, expressStart];
+  static const contractSummary = 'contract_summary';
+  static const all = [dataProcessing, recording, expressStart, contractSummary];
+
+  /// Records of an agreement, not consents that can be taken back.
+  static bool canWithdraw(String kind) => kind != contractSummary;
 
   static String label(String kind) => switch (kind) {
         dataProcessing => 'Terms, privacy and use of details',
         recording => 'Class recordings',
         expressStart => 'Start classes within 14 days',
+        contractSummary => 'Payment summary agreed',
         _ => kind,
       };
 }

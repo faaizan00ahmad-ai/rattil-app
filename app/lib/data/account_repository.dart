@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/demo_people.dart';
 import '../core/session.dart';
+import 'billing_repository.dart';
 import 'catalog.dart';
 import 'consents_repository.dart';
 import 'modules_repository.dart';
@@ -21,6 +22,7 @@ class MyLearner {
     required this.status,
     this.nextSlotStart,
     required this.timeChangesLeft,
+    this.teamHeldUntil,
   });
 
   final String studentId;
@@ -31,7 +33,12 @@ class MyLearner {
   final DateTime? nextSlotStart;
   final int timeChangesLeft;
 
+  /// B-013: a team is held for this learner until then, waiting for payment.
+  final DateTime? teamHeldUntil;
+
   bool get isActive => status == 'active';
+  bool get isHeld => status == 'awaiting_team' && teamHeldUntil != null;
+  bool get isWaiting => status == 'awaiting_team' && teamHeldUntil == null;
 
   factory MyLearner.fromJson(Map<String, dynamic> j) => MyLearner(
         studentId: j['student_id'] as String,
@@ -41,6 +48,7 @@ class MyLearner {
         status: j['enrollment_status'] as String,
         nextSlotStart: j['next_slot_start'] == null ? null : DateTime.parse(j['next_slot_start'] as String),
         timeChangesLeft: (j['time_changes_left'] as num?)?.toInt() ?? 0,
+        teamHeldUntil: j['team_held_until'] == null ? null : DateTime.parse(j['team_held_until'] as String),
       );
 
   MyLearner copyWith({DateTime? nextSlotStart, int? timeChangesLeft}) => MyLearner(
@@ -51,6 +59,7 @@ class MyLearner {
         status: status,
         nextSlotStart: nextSlotStart ?? this.nextSlotStart,
         timeChangesLeft: timeChangesLeft ?? this.timeChangesLeft,
+        teamHeldUntil: teamHeldUntil,
       );
 }
 
@@ -269,7 +278,20 @@ class DemoAccountRepository implements AccountRepository {
   var _cancels = 0;
 
   @override
-  Future<List<MyLearner>> learners() async => List.of(_learners);
+  Future<List<MyLearner>> learners() async => [
+        for (final l in _learners)
+          // Zaid follows the demo hold and payment (B-013, DemoBillingStore).
+          if (l.studentId == 'demo-Zaid')
+            MyLearner(
+              studentId: l.studentId, enrollmentId: l.enrollmentId, fullName: l.fullName, course: l.course,
+              status: DemoBillingStore.zaid == 'active' ? 'active' : 'awaiting_team',
+              nextSlotStart: DemoBillingStore.zaid == 'waiting' ? null : nextWeekdayUtc(17, 0),
+              timeChangesLeft: l.timeChangesLeft,
+              teamHeldUntil: DemoBillingStore.zaid == 'held' ? DemoBillingStore.zaidHeldUntil : null,
+            )
+          else
+            l,
+      ];
 
   @override
   Future<List<SlotChoice>> availableSlots(String enrollmentId) async => [

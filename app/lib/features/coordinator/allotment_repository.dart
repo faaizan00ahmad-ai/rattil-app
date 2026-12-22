@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
 import '../../core/session.dart';
+import '../../data/billing_repository.dart';
 
 /// A learner waiting for a Teacher + QC team.
 class QueueItem {
@@ -34,7 +35,8 @@ class QueueItem {
   final String? preferredSlotId;
   final DateTime waitingSince;
 
-  /// The family's first payment has gone through. No timetable before that.
+  /// The family is paying. If not, confirming a team holds it for 48 hours
+  /// and the family is asked to pay; classes start after payment (B-013).
   final bool paid;
 
   factory QueueItem.fromJson(Map<String, dynamic> j) => QueueItem(
@@ -87,7 +89,8 @@ abstract class AllotmentRepository {
   Future<List<QueueItem>> queue();
   Future<List<TeamSuggestion>> suggest(String enrollmentId, String slotId);
 
-  /// Returns the number of classes created.
+  /// Returns the number of classes created (0 when the team is held for a
+  /// family that has not paid yet).
   Future<int> confirm(String enrollmentId, String teamId, String slotId);
 }
 
@@ -117,16 +120,20 @@ class SupabaseAllotmentRepository implements AllotmentRepository {
 /// In-memory queue for demo mode.
 class DemoAllotmentRepository implements AllotmentRepository {
   // Zaid (Rahman family) has just joined; his brother Ibrahim is on Team Bilal.
+  // In the demo his place is not paid for yet: confirming holds the team and
+  // Fatima is asked to pay (Account, Pay to start).
   final _queue = <QueueItem>[
     QueueItem(
       enrollmentId: 'demo-e1', fullName: 'Zaid Rahman', category: LearnerCategory.child, course: 'noorani_qaida',
       level: 'Complete beginner', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 30,
       country: 'GB', preferredSlotId: 'slot-uk-18', waitingSince: clock.now().subtract(const Duration(hours: 5)),
+      paid: false,
     ),
   ];
 
   @override
-  Future<List<QueueItem>> queue() async => List.of(_queue);
+  Future<List<QueueItem>> queue() async =>
+      [for (final q in _queue) if (q.enrollmentId != 'demo-e1' || DemoBillingStore.zaid == 'waiting') q];
 
   @override
   Future<List<TeamSuggestion>> suggest(String enrollmentId, String slotId) async {
@@ -140,6 +147,10 @@ class DemoAllotmentRepository implements AllotmentRepository {
 
   @override
   Future<int> confirm(String enrollmentId, String teamId, String slotId) async {
+    if (enrollmentId == 'demo-e1') {
+      DemoBillingStore.holdZaid();
+      return 0;
+    }
     _queue.removeWhere((q) => q.enrollmentId == enrollmentId);
     return 20;
   }

@@ -274,3 +274,60 @@ Checks after the round: `flutter analyze` clean; `flutter test` 80 passed (also 
 - Withdrawing data-processing consent only records it and tells the Admins; stopping classes is manual.
 - B-012 flags only; the reason on override is B-031.
 - `AppConfig.appVersion` defaults to the pubspec version; pass `--dart-define=RATTIL_APP_VERSION` in release builds so consents record the real version.
+
+## Round 2 billing items B-013 to B-018, B-020, B-021
+
+**B-013 Team first, then pay (D2)**
+- `require_paid_before_allotment` (trigger and function) is gone. `confirm_allotment` for a family that is not paying (no `active`/`past_due` subscription) holds the team: the enrollment gets `team_id`, `slot_id`, its pattern and `team_held_until` (now + `app_settings.team_hold_hours`, 48), stays `awaiting_team`, no classes are made, and the parent gets "Your team is ready. Pay to start". A paying family's learner is confirmed and gets classes as before. `create_sessions` makes nothing for a family that is not paying ("no classes before the first payment").
+- Held seats count as taken (`private.takes_seat`, used by `suggest_teams`, `allotment_queue`, the dashboard's free capacity); the office sees holds in the view `allotment_holds`. `release_expired_holds()` (cron hourly at :07) puts a learner whose hold ended over an hour ago back in the queue and tells the parent and Coordinators. `quote_family` charges only active/paused learners and held ones with a live hold.
+- On the first payment the webhook's existing `stripe_subscription_changed` → `resume_family` now calls `private.start_held_classes`: held learners become active and classes are made from the family's local today (or 14 days later, see B-020). If the slot was taken meanwhile, the learner goes back to the queue and the office is told.
+- `create-checkout` builds from `checkout_plan` (only held/active learners), refuses with "We will tell you when your team is ready" when there is nothing to charge, and needs the parent to have agreed to the summary in the last day (B-017). First payment is pro rata: one recurring line per learner billed from the 1st (`billing_cycle_anchor`, `proration_behavior: none`; if the anchor is more than 28 days away, `trial_end` instead) plus a one-off line "Classes {from} to {to}". The session expires at the hold end (30 min to 24 h).
+- App: Coordinator allotment shows "Not paid yet: team first, then pay" and a **Hold** button (was Confirm, disabled before payment); Account shows the held learner "Your team is ready … Pay to start by {time}", the Billing card "Your team is ready. Pay to start." and **Pay to start** → payment summary.
+- Files: supabase/migrations/20261253000100_team_first_then_pay.sql; supabase/functions/create-checkout/index.ts; app/lib/features/coordinator/allotment_repository.dart, allotment_screen.dart; app/lib/data/account_repository.dart (`MyLearner.teamHeldUntil`), billing_repository.dart; app/lib/features/parent/account_screen.dart, billing_screens.dart (new).
+- Demo: Coordinator → Allotment → Zaid Rahman → Hold. Then as the Rahman parent: Account → Pay to start → choose a start → Agree and pay (demo pays at once; Zaid becomes active, total £152.00).
+
+**B-014 Waiting learners not charged**
+- Billing card: "{name} · Starts when a team is confirmed, not charged yet" £0.00 for each waiting learner; learner card "Waiting for a team. We will tell you within N days" (N = `app_settings.team_wait_days`, 7, returned by `billing_overview` and shown in Admin Settings with `team_hold_hours`).
+- Demo: Rahman family shows Zaid this way; the family total is Ibrahim's £80.00 only.
+- Left: B-024 (add a learner to a paying family's Stripe subscription). Until then a paying family's new learner starts at once and Stripe is not changed (as before).
+
+**B-015 Pay and history follow who taught the class**
+- `class_sessions.teacher_id`/`qc_id` (backfilled; filled by trigger on insert and when a future class moves team). A team's Teacher/QC change moves only future classes (trigger `teams_people_follow`), so any path (admin_update_team, replace staff) is covered. `works_session`, `can_see_session`, `is_class_qc`, `staff_month_activity`, evidence flags and report names use the per-class people; `can_see_student` also lets a person see learners they taught since the start of last month (for history).
+- Files: supabase/migrations/20261253000200_class_people.sql. Payroll/history app code reads the same RPCs; no app change needed.
+- Demo: the demo payroll is static; the change is shown by the SQL check (Kareem replaced mid-month: pay split by class).
+
+**B-016 Cancel at the end of the paid month**
+- `subscriptions.cancel_at`; the webhook passes Stripe's `cancel_at` (or period end when `cancel_at_period_end`) to `stripe_subscription_changed`, which stores it, deletes scheduled future classes on or after it (none with attendance) and adds a "Cancellation confirmed" notice; clearing it remakes the classes and adds "Subscription kept". `create_sessions` makes no classes on or after `cancel_at`.
+- `billing-portal` takes `{action}`: `portal` (default), `cancel` / `keep` (Stripe `cancel_at_period_end`), `refund` (B-021). The app never changes the status itself; Billing shows "Ends on" once the webhook stores it.
+- `cancel_reason(reason, details)` (price, time, teacher, moving, other) makes a `cancel_subscription` request and tells the Coordinators.
+- App: Billing → Cancel subscription (tap 1) → "Classes continue until {period end}. No more charges." with optional reason chips → Cancel at the end of the month (tap 2). Billing then shows "Ends on {date}" and **Keep my subscription**.
+- Files: supabase/migrations/20261253000300_cancel_and_notices.sql; supabase/functions/billing-portal/index.ts, stripe-webhook/index.ts; app/lib/data/billing_repository.dart; app/lib/features/parent/account_screen.dart, billing_screens.dart.
+- Demo: as ahmed@rattil.demo, Account → Cancel subscription → Cancel at the end of the month → Keep my subscription.
+
+**B-017 Payment summary before paying**
+- New screen "Before you pay" (from Pay to start): price per learner and total, the first payment with dates and days (pro rata, from the start day to the month end), renewal on the 1st, "Cancel any time in the app …", the 14-day cooling-off terms (GB, IE) and **Agree and pay**. `agree_to_pay` stores the time as a `contract_summary` consent row (kind added; it cannot be withdrawn, and the app hides Withdraw for it). `create-checkout` refuses without an agreement in the last day.
+- Deviation: the summary is on the payment step (Account → Pay to start), not in onboarding, because with team-first-then-pay the parent no longer pays at onboarding. Onboarding's last button is now "Save and send to a coordinator" ("You pay nothing now …"); onboarding_flow_test and qa_verify_r1_test were updated for the label.
+
+**B-018 In-app notices**
+- `public.notices` (family, kind, title, body, amount, currency, applies_on, dedupe_key unique; RLS: the family's parent and the office read; no direct writes). Renewal: `send_renewal_notices()` daily (cron 06:23) for renewals in the next 7 days, one per period. Price change: a trigger on `plans` gives every family on that plan a notice with the date the new price applies (first renewal 30+ days later; `private.price_change_date`). Payment failed (`stripe_invoice_failed`), cancellation confirmed / kept / subscription ended, refunds: each adds a notice.
+- App: Account → Notices card (latest 5) → open → Save as PDF (`lib/shared/notice_pdf.dart`).
+- Demo: the Khan family has a renewal notice; cancelling adds one.
+- Left: email (B-019, rejected until there is a provider); notices are not yet in Copy my data (`export_my_data`); the renewal amount is the current quote (Stripe price sync is B-024).
+
+**B-020 Express start (GB, IE)**
+- On the payment summary GB/IE families must choose "Start classes now" (gives an `express_start` consent) or "Start after 14 days" (withdraws it); Agree and pay is disabled until then (server: "Choose when classes start"). With "after 14 days" classes start 14 days after payment and the first payment covers from that day. US/CA see no choice.
+- Deviation: the choice is on the payment summary, not in onboarding (see B-017).
+
+**B-021 Cooling-off refund**
+- `private.refund_due` = paid − taken × monthly ÷ classes in the month (weekdays less holidays), never below 0 (3 of 20 at £80 → £68). `cooling_off_refund()` for the parent; `request_cooling_off_refund()` makes a `refunds` row (one open per family), a `cancel_subscription` request and tells the Admins. `billing-portal` `refund` (Admin): `refund_to_issue` recomputes → Stripe refund on the first invoice's payment (metadata refund_id) → subscription cancelled; failure → `refund_not_sent`. Webhook `refund.created`/`refund.updated` → `stripe_refund_changed` (+ notice). `admin_dashboard` revenue is net of refunds and has `refunds_to_issue`.
+- App: Cancel screen shows "Within 14 days of paying … get £X back" with **Cancel now with a £X refund** (eligible GB/IE families within 14 days); Admin → Settings → Refunds lists them with **Issue refund**; the dashboard shows "Revenue this month, less refunds" and a "Refunds to issue" tile.
+- Files: supabase/migrations/20261253000400_cooling_off_refunds.sql; supabase/functions/billing-portal/index.ts, stripe-webhook/index.ts; app/lib/features/admin/refunds_screen.dart (new), admin_screens.dart; app/lib/data/admin_repository.dart, billing_repository.dart.
+- Demo: as the Rahman parent (paid 10 days ago), Account → Cancel subscription → Cancel now with a refund; as Admin → Settings → Refunds → Issue refund; the dashboard GBP revenue drops by that amount.
+
+**Checks**: new `supabase/tests/r2_billing_check.sql` (in db_checks.sh and ci.yml): hold, queue, release job, checkout plan, payment start, 14-day delay, pro rata at 2026-12-31 23:50Z (London, Toronto, Auckland), Feb, leap 2028, the 2027 clock changes, B-015 swap, cancel/keep, reason, notices (renewal no duplicates, price change ≥30 days, failed payment, RLS), refund rule and flow, dashboard. `rls_check.sql` updated (waiting learners not charged; no classes before payment). New app tests `test/r2_billing_test.dart` (11, at 360 x 780; date sums at month ends, leap day and clock-change days). `flutter analyze` clean; `flutter test` 211 passed, also with `RATTIL_TEST_CLOCK=2026-12-31T23:50:00Z` (and the r2 tests with 2027-03-28, 2027-10-31, 2027-02-28 clocks and TZ=America/Toronto); `db_checks.sh` → `R2 BILLING CHECKS PASSED` … `DB CHECKS OK`; `scripts/build_database_file.sh` rerun; `deno check` passes for create-checkout, stripe-webhook, billing-portal.
+
+**Left / needs the owner**
+- Stripe dashboard (test mode first): webhook endpoint must send `customer.subscription.updated` (for `cancel_at`), `refund.created` and `refund.updated`. Try one checkout in test mode to confirm the one-off first-period line with `billing_cycle_anchor` / `trial_end` behaves as expected. No keys were added.
+- Legal wording on the summary, notices and cancel screens needs the owner's (or a lawyer's) check; in-app notices may not count as a durable medium without email (D5, B-019).
+- Demo deviation: Zaid's place is shown unpaid so the demo can show Hold → Pay to start (the real Rahman family pays already).
+- B-024 (Stripe subscription items when a learner joins or prices change) and B-022 (first-week guarantee) are not done.

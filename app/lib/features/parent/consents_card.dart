@@ -38,7 +38,7 @@ class ConsentsCard extends ConsumerWidget {
                   dense: true,
                   title: Text('${c.learner} · ${ConsentKind.label(c.kind)}'),
                   subtitle: Text(consentLine(c)),
-                  trailing: c.live
+                  trailing: c.live && ConsentKind.canWithdraw(c.kind)
                       ? TextButton(onPressed: () => _withdraw(context, ref, c), child: const Text('Withdraw'))
                       : null,
                 ),
