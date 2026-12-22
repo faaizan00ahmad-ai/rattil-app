@@ -5,7 +5,8 @@ import 'package:rattil/features/parent/onboarding/learner_draft.dart';
 import 'package:rattil/features/parent/onboarding/pricing.dart';
 
 void main() {
-  final catalog = Catalog.sample;
+  // Class recordings switched on (B-008), as in rls_check.sql's price check.
+  final catalog = Catalog.sample.withRecordings(true);
 
   test('one child, 30 min, male teacher: base price only', () {
     final q = PriceQuote.of(catalog, 'GBP', const [LearnerDraft(fullName: 'A')]);
@@ -43,6 +44,21 @@ void main() {
     ]);
     expect([for (final l in q.lines) l.total], [11100, 10000, 8100]);
     expect(q.total, 29200);
+  });
+
+  test('B-008: recordings off (the default) are not charged, as quote_family', () {
+    final off = Catalog.sample;
+    expect(off.recordingsEnabled, isFalse);
+    const learners = [
+      LearnerDraft(fullName: 'Zara', teacherGender: Gender.female, recordingAddon: true),
+      LearnerDraft(fullName: 'Omar', classMinutes: 45),
+    ];
+    final q = PriceQuote.of(off, 'GBP', learners);
+    expect(q.lines.first.recording, 0);
+    expect(q.lines.map((l) => l.recording).fold<int>(0, (a, b) => a + b), 0);
+    expect(q.lines.first.total, 8100); // 80 + 10 female, 10% sibling discount, no recording
+    // Switched on: the same family pays the add-on again.
+    expect(PriceQuote.of(off.withRecordings(true), 'GBP', learners).lines.first.recording, 3000);
   });
 
   test('currency follows the country', () {

@@ -5,14 +5,29 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/demo_people.dart';
 import '../core/session.dart';
+import 'catalog.dart';
 
 /// One learner's share of the family's monthly bill.
 class BillingLine {
-  const BillingLine({required this.learner, required this.description, required this.totalCents, this.discountCents = 0});
+  const BillingLine({
+    required this.learner,
+    required this.description,
+    required this.totalCents,
+    this.discountCents = 0,
+    this.recordingRequested = false,
+    this.recordingCents = 0,
+  });
   final String learner;
   final String description;
   final int totalCents;
   final int discountCents;
+
+  /// The learner asked for the recording add-on (B-008).
+  final bool recordingRequested;
+  final int recordingCents;
+
+  /// Asked for, but Class recordings is off: shown as not charged.
+  bool get recordingNotCharged => recordingRequested && recordingCents == 0;
 }
 
 class BillingOverview {
@@ -71,14 +86,23 @@ class SupabaseBillingRepository implements BillingRepository {
     final row = await _db.from('billing_overview').select().maybeSingle();
     if (row == null) return null;
     // Each learner's line, priced by the server (same as the Stripe bill).
-    final quote = await _db.rpc('quote_family', params: {'p_family_id': row['family_id']}) as List;
+    final quote = (await _db.rpc('quote_family', params: {'p_family_id': row['family_id']}) as List).cast<Map<String, dynamic>>();
+    final ids = [for (final q in quote) q['enrollment_id'] as String];
+    final asked = ids.isEmpty
+        ? const <String>{}
+        : {
+            for (final e in await _db.from('enrollments').select('id, recording_addon').inFilter('id', ids))
+              if (e['recording_addon'] == true) e['id'] as String,
+          };
     return BillingOverview.fromJson(row, lines: [
-      for (final q in quote.cast<Map<String, dynamic>>())
+      for (final q in quote)
         BillingLine(
           learner: q['student_name'] as String,
           description: q['description'] as String,
           totalCents: (q['total_cents'] as num).toInt(),
           discountCents: (q['discount_cents'] as num).toInt(),
+          recordingRequested: asked.contains(q['enrollment_id']),
+          recordingCents: (q['recording_cents'] as num?)?.toInt() ?? 0,
         ),
     ]);
   }
@@ -115,15 +139,19 @@ class DemoBillingRepository implements BillingRepository {
       : BillingOverview(
         currency: 'GBP',
         status: 'active',
-        monthlyTotalCents: 24400,
-        lines: const [
-          BillingLine(learner: 'Maryam', description: 'Maryam: Tajweed, 45 min, 5 days a week', totalCents: 10000),
+        // Maryam asked for recordings: charged only while Class recordings is on (B-008).
+        monthlyTotalCents: 24400 + _demoRecording,
+        lines: [
+          BillingLine(learner: 'Maryam', description: 'Maryam: Tajweed, 45 min, 5 days a week', totalCents: 10000 + _demoRecording,
+              recordingRequested: true, recordingCents: _demoRecording),
           BillingLine(learner: 'Aisha', description: 'Aisha: Noorani Qaida, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
           BillingLine(learner: 'Yusuf', description: 'Yusuf: Nazra, 30 min, 5 days a week', totalCents: 7200, discountCents: 800),
         ],
         periodEnd: clock.now().add(const Duration(days: 12)),
         lastPaidAt: clock.now().subtract(const Duration(days: 18)),
       );
+
+  static int get _demoRecording => DemoRecordingStore.enabled ? 3000 : 0;
 
   @override
   Future<void> startCheckout() async => throw StateError('Payments work once the app is connected to the server.');

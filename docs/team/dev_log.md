@@ -236,3 +236,41 @@ Checks after the round: `flutter analyze` clean; `flutter test` 80 passed (also 
 - No default-privileges change: functions added later must still revoke from public, anon; rls_check catches a miss.
 - Readers' and scholars' video modules matter only for scholar calls; classes ignore them.
 - Guest reading moves at sign-in only on the same phone; a guest who never signs in keeps it on the phone, as before.
+
+## Round 1 items B-008 to B-012
+
+**B-008 Recording add-on off and not charged**
+- `app_settings.recordings_enabled` (false) is the gate of a new module `class_recordings` (parents, area Video), so the Admin switches it in Settings ("Class recordings") or in Modules, and can still turn it off for one family. `quote_family` charges the add-on only while `private.recording_charged(family)` (the parent's module) is on; `submit_onboarding` stores `recording_addon` only while it is on.
+- App: `Catalog.recordingsEnabled` (gate and the parent's module; demo: `DemoRecordingStore`), the learner form hides "Record classes" while off, `PriceQuote` adds the add-on only while on (same as the server), the Billing card shows "Recording: coming soon, not charged" for a learner who asked for it (demo: Maryam), Admin Settings has a `RecordingsSwitch`.
+- Files: supabase/migrations/20261252000100_recordings_off.sql; app/lib/data/catalog.dart, modules_repository.dart, billing_repository.dart; app/lib/features/admin/recordings_switch.dart (new), admin_screens.dart; app/lib/features/parent/onboarding/learner_form_screen.dart, pricing.dart; app/lib/features/parent/account_screen.dart.
+- Demo: Account as ahmed@rattil.demo shows Maryam's "Recording: coming soon, not charged"; Admin → Settings → Class recordings on: the line becomes "Includes recording £30.00" and the learner form offers Record classes.
+
+**B-009 A Meet room belongs to one family**
+- A trigger on `class_sessions.meet_url` refuses a link that was on another family's class set up or held in the last 60 days ("This room belongs to another family. Make a new meeting."), so set_class_link, the Meet links screen and the office are all covered. `last_class_link` offers only this family's rooms (with this team).
+- Start class shows "Admit only the learner, parent and your Teacher." under the Google Meet steps (placed after the buttons so the Start button stays on a 360 x 780 screen).
+- Demo: `DemoClassLinkRepository` keeps who used each room and applies the same rule; "last meeting" is per family.
+- Files: supabase/migrations/20261252000200_meet_room_family.sql; app/lib/data/class_link_repository.dart; app/lib/features/qc/start_class_sheet.dart.
+- Demo: as Sana start Aisha's class with a Meet link; sign in as usman@rattil.demo (Ibrahim is on Team Bilal in the demo, not Sana's team) and start Ibrahim's: the last link is not offered, and pasting Sana's link shows the message.
+
+**B-010 Consents**
+- `public.consents` (learner, family, given_by, kind data_processing / recording / express_start, policy_version, app_version, given_at, withdrawn_at, withdrawn_by); RLS: the family's parent and the office read, nobody writes directly (audit trigger on). `policy_version` lives only in `app_settings` (`2026-12-01`); the server fills it. `submit_onboarding(country, tz, phone, learners, p_consents, p_app_version)` refuses without data_processing (and without recording when a learner has the add-on); the old 4-argument version is dropped. `withdraw_consent` (parent or office): recording turns the add-on off; data processing tells the Admins. `export_my_data` includes consents; `consent_records()` is the office's list. demo_people.sql gives each demo learner a data-processing consent.
+- App: `lib/data/consents_repository.dart` (Supabase and demo), Account "Consents" card with date, version and Withdraw, onboarding sends the ticked consents and `AppConfig.appVersion` and shows the policy version, Admin Settings → Consent records. `express_start` is a kind only (B-020 asks for it).
+- Files: supabase/migrations/20261252000300_consents.sql, supabase/demo_people.sql; app/lib/data/consents_repository.dart (new), account_repository.dart (demo Copy my data); app/lib/core/config.dart; app/lib/features/parent/consents_card.dart (new), account_screen.dart, onboarding/onboarding_controller.dart, onboarding_screen.dart; app/lib/features/admin/consents_screen.dart (new).
+- Demo: Account → Consents; Admin → Settings → Consent records.
+
+**B-011 Girls 10+ and women choose the team (D1)**
+- A new learner has no gender; the form can't be saved without one. Female and 10+ (or adult): no Teacher/QC preselected, "Female team (recommended) · +£10 a month" first, then "Male team", then "Choose the Teacher and QC separately"; can't be saved until chosen. Others: male preselected, the female segment shows "Female (+£10)". The server (`submit_onboarding`, same migration as B-010) refuses a learner with no gender or no Teacher/QC gender.
+- Files: app/lib/features/parent/onboarding/learner_draft.dart, learner_form_screen.dart, onboarding_screen.dart; app/lib/data/catalog.dart (`femalePremium`).
+
+**B-012 Payroll evidence flags**
+- `attendance_evidence_flags(month)` (office only): Teacher, QC or learner marked present/late with no join record (their Join class check-in, or for the learner the learner's or parent's; or the in-app room's own join record, i.e. `attendance.joined_at` with no `marked_by`) and no Meet link. Payroll shows "N classes marked present with no join record" above the buttons, expandable to date, team, learner and who was marked. Approval is not blocked.
+- Files: supabase/migrations/20261252000400_attendance_evidence.sql; app/lib/data/admin_repository.dart; app/lib/features/admin/admin_screens.dart.
+- Demo: Admin → Payroll shows one flagged class (Ustadh Bilal, Ibrahim).
+
+**Checks**: new `supabase/tests/r1_compliance_check.sql` (in db_checks.sh and ci.yml); rls_check.sql switches recordings on for its price check and passes consents; reader_check.sql passes consents. New app tests `test/r1_compliance_test.dart` (19, at 360 x 780); `pricing_test.dart` covers recordings off and on; `onboarding_flow_test.dart` picks the learner's gender and sees the consents in Account; `modules_test.dart` reads the new migration's module. `flutter analyze` clean; `flutter test` 200 passed, also with `RATTIL_TEST_CLOCK=2026-12-21T23:50:00Z`; `docs/team/db_checks.sh` → `R1 COMPLIANCE CHECKS PASSED` … `DB CHECKS OK`; `scripts/build_database_file.sh` rerun. No Edge Function changed.
+
+**Left**
+- Existing families on a live server have no consent rows until they give one; there is no "give consent again" screen (only withdraw). A withdrawn recording consent can be given again only by a new onboarding call.
+- Withdrawing data-processing consent only records it and tells the Admins; stopping classes is manual.
+- B-012 flags only; the reason on override is B-031.
+- `AppConfig.appVersion` defaults to the pubspec version; pass `--dart-define=RATTIL_APP_VERSION` in release builds so consents record the real version.

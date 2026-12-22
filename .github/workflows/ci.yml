@@ -34,7 +34,7 @@ jobs:
       # Without the SUPABASE_* repository secrets the APK runs in demo mode.
       - name: Build release APK
         run: >
-          flutter build apk --release
+          flutter build apk --release --dart-define=RATTIL_APP_VERSION=$(grep "^version:" pubspec.yaml | cut -d" " -f2)
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
           --dart-define=FIREBASE_API_KEY=${{ secrets.FIREBASE_API_KEY }}
@@ -103,6 +103,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_verify_r2_probe.sql
       - name: Check modules everywhere (QA verify round 2 fixes)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/modules_r2_check.sql
+      - name: Check round 1 compliance items (B-008 to B-012)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r1_compliance_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

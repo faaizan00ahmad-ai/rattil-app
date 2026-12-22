@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/data/catalog.dart';
 import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/complaints_repository.dart';
+import 'package:rattil/data/consents_repository.dart';
 import 'package:rattil/data/donations_repository.dart';
 import 'package:rattil/data/demo_attendance.dart';
 import 'package:rattil/data/homework_repository.dart';
@@ -48,6 +50,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoVideoStore.resetForTests();
     DemoScholarStore.resetForTests();
     DemoModuleStore.resetForTests();
+    DemoRecordingStore.resetForTests();
+    DemoConsentStore.resetForTests();
   });
   await testMain();
 }

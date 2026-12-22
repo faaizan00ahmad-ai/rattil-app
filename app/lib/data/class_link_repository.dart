@@ -2,8 +2,11 @@ import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/demo_people.dart';
+import '../core/roles.dart';
 import '../core/session.dart';
 import 'class_item.dart';
+import 'modules_repository.dart' show demoClassPeople;
 import 'sample_data.dart';
 import 'video_repository.dart';
 
@@ -56,7 +59,8 @@ abstract class ClassLinkRepository {
   /// Everyone in the class gets Join class at once.
   Future<void> startInApp(String sessionId);
 
-  /// The link this team used last, to reuse one Meet room.
+  /// The link this family used last with this team, to reuse one Meet room
+  /// (B-009: never another family's room).
   Future<String?> lastLink(String sessionId);
 
   /// The QC's saved Meet rooms.
@@ -71,6 +75,14 @@ abstract class ClassLinkRepository {
 /// Join opens 10 minutes before the start for the Teacher and family.
 bool linkOpenFor(String role, DateTime startsAt, [DateTime? now]) =>
     role == 'qc' || role == 'observer' || !(now ?? clock.now()).toUtc().isBefore(startsAt.toUtc().subtract(const Duration(minutes: 10)));
+
+/// B-009: a Meet room another family used in the last 60 days is refused
+/// with this message (the same words as the server).
+const meetRoomOtherFamily = 'This room belongs to another family. Make a new meeting.';
+const meetRoomFamilyDays = 60;
+
+/// What the QC checks before letting people in from the Meet lobby.
+const meetAdmitChecklist = 'Admit only the learner, parent and your Teacher.';
 
 /// Accepts what people paste: the full link or `meet.google.com/abc-defg-hij`.
 /// Returns null if it is not a Google Meet link. Same rule as the server.
@@ -168,7 +180,9 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   DemoClassLinkRepository(this._role);
   final String _role;
   static final _links = <String, String>{};
-  static String? _last;
+
+  /// B-009: who used each Meet room, and when (family, time).
+  static final _roomUses = <String, List<(String, DateTime)>>{};
 
   /// How the QC started each class (google_meet or livekit).
   static final _providers = <String, String>{};
@@ -262,14 +276,44 @@ class DemoClassLinkRepository implements ClassLinkRepository {
       throw StateError('Google Meet is switched off for this class. Start it in the app instead.');
     }
     _checkNotEnded(sessionId);
+    final family = familyOf(sessionId);
+    if (usedByOtherFamily(clean, family)) throw StateError(meetRoomOtherFamily);
     _links[sessionId] = clean;
     _providers[sessionId] = googleMeet;
-    _last = clean;
+    (_roomUses[clean] ??= []).add((family, clock.now().toUtc()));
     return clean;
   }
 
+  /// The family a demo class belongs to ('khan' or 'rahman').
+  static String familyOf(String sessionId) {
+    for (final p in demoClassPeople(sessionId)) {
+      if (p.role == AppRole.learner && p.family != null) return p.family!;
+    }
+    return DemoWorld.family;
+  }
+
+  /// Did another family use this room in the last 60 days?
+  static bool usedByOtherFamily(String url, String family) {
+    final since = clock.now().toUtc().subtract(const Duration(days: meetRoomFamilyDays));
+    return (_roomUses[url] ?? const []).any((u) => u.$1 != family && u.$2.isAfter(since));
+  }
+
   @override
-  Future<String?> lastLink(String sessionId) async => _last;
+  Future<String?> lastLink(String sessionId) async {
+    final family = familyOf(sessionId);
+    String? last;
+    DateTime? at;
+    for (final e in _roomUses.entries) {
+      if (usedByOtherFamily(e.key, family)) continue;
+      for (final u in e.value) {
+        if (u.$1 == family && (at == null || u.$2.isAfter(at))) {
+          at = u.$2;
+          last = e.key;
+        }
+      }
+    }
+    return last;
+  }
 
   /// The link pasted for a demo class, for the office's class monitor.
   static String? linkFor(String sessionId) => _links[sessionId];
@@ -279,7 +323,7 @@ class DemoClassLinkRepository implements ClassLinkRepository {
     _links.clear();
     _providers.clear();
     _inAppStartedAt.clear();
-    _last = null;
+    _roomUses.clear();
     DemoVideoStore.resetForTests();
   }
 }

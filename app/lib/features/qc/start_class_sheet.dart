@@ -437,6 +437,8 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                           icon: const Icon(Icons.videocam_outlined, size: 18),
                           label: const Text('Start in-app video instead'),
                         ),
+                      const SizedBox(height: 8),
+                      const _AdmitChecklist(),
                     ],
                   ],
                 ),
@@ -444,4 +446,24 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
       ),
     );
   }
+}
+
+/// B-009: the Meet lobby lets anyone with the link knock. The QC admits
+/// only the people of this class.
+class _AdmitChecklist extends StatelessWidget {
+  const _AdmitChecklist();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.tertiaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(children: [
+          Icon(Icons.verified_user_outlined, size: 20),
+          SizedBox(width: 8),
+          Expanded(child: Text(meetAdmitChecklist)),
+        ]),
+      );
 }

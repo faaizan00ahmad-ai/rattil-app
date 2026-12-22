@@ -41,7 +41,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextFormField, 'Name'), name);
       await tester.enterText(find.widgetWithText(TextFormField, 'Age'), age);
-      if (female) await tester.tap(find.text('Female').at(1)); // teacher picker
+      // B-011: the learner's gender has no default.
+      await tester.tap(find.text(female ? 'Female' : 'Male').first);
+      await tester.pumpAndSettle();
+      if (female) await tester.tap(find.text('Female (+£10)')); // teacher picker shows the premium
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save learner'));
       await tester.pumpAndSettle();
       expect(find.text('Pick a class time'), findsOneWidget); // slot is required
@@ -74,5 +78,13 @@ void main() {
     // Lands on the parent home.
     expect(find.text('Today'), findsOneWidget);
     expect(find.textContaining('Saved. In the live app, Stripe opens next'), findsOneWidget);
+
+    // B-010: the consent given at sign-up shows in Account, with its version.
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    // (The demo parent's own learners are listed too, so Aisha and Yusuf may show twice.)
+    expect(find.text('Aisha · Terms, privacy and use of details'), findsWidgets);
+    expect(find.text('Yusuf · Terms, privacy and use of details'), findsWidgets);
+    expect(find.textContaining('policy 2026-12-01'), findsWidgets);
   });
 }

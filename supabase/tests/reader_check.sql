@@ -202,7 +202,7 @@ do $$ begin
   -- The normal onboarding now works: Hamza enrols himself as an adult learner.
   perform public.submit_onboarding('GB', 'Europe/London', '', jsonb_build_array(jsonb_build_object(
     'full_name', 'Hamza', 'category', 'adult', 'age', 30, 'gender', 'male', 'course', 'nazra',
-    'level', 'Reads slowly', 'class_minutes', 30, 'teacher_gender', 'male', 'qc_gender', 'male')));
+    'level', 'Reads slowly', 'class_minutes', 30, 'teacher_gender', 'male', 'qc_gender', 'male')), '["data_processing"]');
   assert (select count(*) from public.students) = 1, 'Hamza sees his own learner record';
   assert (select count(*) from public.enrollments where status = 'awaiting_team') = 1, 'waiting for a team';
 end $$;

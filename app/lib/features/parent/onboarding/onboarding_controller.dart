@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config.dart';
 import '../../../core/domain.dart';
 import '../../../core/session.dart';
+import '../../../data/consents_repository.dart';
 import 'learner_draft.dart';
 
 class OnboardingState {
@@ -26,6 +28,12 @@ class OnboardingState {
 
   bool get anyRecording => learners.any((l) => l.recordingAddon);
   bool get canSubmit => learners.isNotEmpty && acceptedTerms && (!anyRecording || acceptedRecording);
+
+  /// The consents the parent gave (B-010): the terms box is data processing.
+  List<String> get consents => [
+        if (acceptedTerms) ConsentKind.dataProcessing,
+        if (anyRecording && acceptedRecording) ConsentKind.recording,
+      ];
 
   OnboardingState copyWith({
     int? step,
@@ -80,7 +88,16 @@ class OnboardingController extends Notifier<OnboardingState> {
         'p_timezone': state.timezone,
         'p_phone': state.phone,
         'p_learners': [for (final l in state.learners) l.toJson()],
+        'p_consents': state.consents,
+        'p_app_version': AppConfig.appVersion,
       });
+    } else {
+      // Same rules as the server, and the demo Account shows the consents.
+      if (!state.consents.contains(ConsentKind.dataProcessing)) {
+        throw StateError('Tick the consent box to agree to the terms and privacy policy');
+      }
+      DemoConsentStore.giveAtSignUp(user.id, [for (final l in state.learners) l.fullName.trim()],
+          recordingFor: {for (final l in state.learners) if (l.recordingAddon) l.fullName.trim()});
     }
     ref.read(sessionProvider.notifier).completeOnboarding();
     ref.invalidateSelf();

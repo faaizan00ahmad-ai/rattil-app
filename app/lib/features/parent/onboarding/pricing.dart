@@ -38,7 +38,8 @@ class PriceQuote {
       final plan = catalog.planFor(l.category, l.classMinutes);
       final base = plan?.prices[currency] ?? 0;
       final premium = l.teacherGender == Gender.female ? (plan?.femalePremium[currency] ?? 0) : 0;
-      final rec = l.recordingAddon ? (catalog.recordingPrices[currency] ?? 0) : 0;
+      // B-008: charged only while Class recordings is on (as quote_family).
+      final rec = l.recordingAddon && catalog.recordingsEnabled ? (catalog.recordingPrices[currency] ?? 0) : 0;
       lessons.add(base + premium);
       raw.add(LearnerPrice(learner: l, base: base, femalePremium: premium, recording: rec, siblingDiscount: 0));
     }

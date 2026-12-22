@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/domain.dart';
 import '../core/session.dart';
+import 'modules_repository.dart';
 
 class Plan {
   const Plan({
@@ -75,12 +76,35 @@ class Catalog {
     required this.slots,
     required this.siblingDiscountPct,
     required this.recordingPrices,
+    this.recordingsEnabled = false,
+    this.policyVersion = demoPolicyVersion,
   });
 
   final List<Plan> plans;
   final List<Slot> slots;
   final int siblingDiscountPct;
   final Map<String, int> recordingPrices;
+
+  /// B-008: the "Record classes" add-on is offered and charged only while
+  /// the Admin has Class recordings on (and on for this parent).
+  final bool recordingsEnabled;
+
+  /// The privacy policy version the consents are stored with (B-010). Kept
+  /// in one place: the `policy_version` setting.
+  final String policyVersion;
+
+  Catalog withRecordings(bool on) => Catalog(
+        plans: plans,
+        slots: slots,
+        siblingDiscountPct: siblingDiscountPct,
+        recordingPrices: recordingPrices,
+        recordingsEnabled: on,
+        policyVersion: policyVersion,
+      );
+
+  /// The monthly premium for a female Teacher, for this learner's plan.
+  int femalePremium(LearnerCategory category, int minutes, String currency) =>
+      planFor(category, minutes)?.femalePremium[currency] ?? 0;
 
   Plan? planFor(LearnerCategory category, int minutes) {
     for (final p in plans) {
@@ -89,7 +113,8 @@ class Catalog {
     return null;
   }
 
-  /// Same values as supabase/seed.sql, for demo mode and tests.
+  /// Same values as supabase/seed.sql, for demo mode and tests. Class
+  /// recordings follow the demo Admin's switch (off at first).
   static Catalog get sample => Catalog(
     plans: [
       for (final c in LearnerCategory.values)
@@ -113,7 +138,17 @@ class Catalog {
     ],
     siblingDiscountPct: 10,
     recordingPrices: const {'GBP': 3000, 'EUR': 3500, 'USD': 3800, 'CAD': 5200},
+    recordingsEnabled: DemoRecordingStore.enabled,
   );
+}
+
+/// The policy version in demo mode (the server's `policy_version` setting).
+const demoPolicyVersion = '2026-12-01';
+
+/// Demo mode: the Admin's Class recordings switch (B-008), for the whole run.
+class DemoRecordingStore {
+  static bool enabled = false;
+  static void resetForTests() => enabled = false;
 }
 
 Map<String, int> _cents(Object? json) =>
@@ -121,13 +156,19 @@ Map<String, int> _cents(Object? json) =>
 
 final catalogProvider = FutureProvider<Catalog>((ref) async {
   final user = ref.watch(sessionProvider);
-  if (user == null || user.demo) return Catalog.sample;
+  // The parent's own Class recordings module (B-068), as the server prices it.
+  final access = user == null ? ModuleAccess.all : await ref.watch(myModulesProvider.future);
+  if (user == null || user.demo) {
+    final sample = Catalog.sample;
+    return sample.withRecordings(sample.recordingsEnabled && access.on(recordingsModule));
+  }
 
   final db = Supabase.instance.client;
   final results = await Future.wait([
     db.from('plans').select().eq('active', true).eq('is_family_package', false),
     db.from('slot_options').select().order('next_start_at'),
-    db.from('app_settings').select().inFilter('key', ['sibling_discount_pct', 'recording_addon_prices']),
+    db.from('app_settings').select().inFilter(
+        'key', ['sibling_discount_pct', 'recording_addon_prices', recordingsSetting, 'policy_version']),
   ]);
   final settings = {for (final r in results[2]) r['key'] as String: r['value']};
   return Catalog(
@@ -135,5 +176,19 @@ final catalogProvider = FutureProvider<Catalog>((ref) async {
     slots: results[1].map(Slot.fromJson).toList(),
     siblingDiscountPct: (settings['sibling_discount_pct'] as num?)?.toInt() ?? 0,
     recordingPrices: _cents(settings['recording_addon_prices']),
+    recordingsEnabled: settings[recordingsSetting] == true && access.on(recordingsModule),
+    policyVersion: '${settings['policy_version'] ?? 'unversioned'}',
   );
+});
+
+/// B-008: the module and its switch for everyone.
+const recordingsModule = 'class_recordings';
+const recordingsSetting = 'recordings_enabled';
+
+/// The Admin's Class recordings switch (for everyone).
+final recordingsSwitchProvider = FutureProvider<bool>((ref) async {
+  final user = ref.watch(sessionProvider);
+  if (user == null || user.demo) return DemoRecordingStore.enabled;
+  final row = await Supabase.instance.client.from('app_settings').select('value').eq('key', recordingsSetting).maybeSingle();
+  return row?['value'] == true;
 });

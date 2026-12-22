@@ -167,7 +167,45 @@ class OverdueFamily {
 /// Staff are paid in US dollars (docs: \$250 a month for Teacher and QC).
 const payCurrency = 'USD';
 
+/// B-012: a class someone was marked present (or late) for, with no join
+/// record for them and no Meet link: worth a look before approving pay.
+class EvidenceFlag {
+  const EvidenceFlag({
+    required this.sessionId,
+    required this.startsAt,
+    required this.teamName,
+    required this.learner,
+    required this.attendee,
+    required this.personName,
+    required this.mark,
+  });
+  final String sessionId;
+  final DateTime startsAt;
+  final String teamName;
+  final String learner;
+
+  /// teacher | qc | student
+  final String attendee;
+  final String personName;
+  final String mark;
+
+  String get who => switch (attendee) { 'teacher' => 'Teacher', 'qc' => 'QC', _ => 'Learner' };
+
+  factory EvidenceFlag.fromJson(Map<String, dynamic> j) => EvidenceFlag(
+        sessionId: j['session_id'] as String,
+        startsAt: DateTime.parse(j['starts_at'] as String).toUtc(),
+        teamName: j['team_name'] as String? ?? '',
+        learner: j['learner'] as String? ?? '',
+        attendee: j['attendee'] as String? ?? '',
+        personName: j['person_name'] as String? ?? '',
+        mark: j['mark'] as String? ?? 'present',
+      );
+}
+
 abstract class AdminRepository {
+  /// B-012: classes marked present with no join record and no Meet link.
+  Future<List<EvidenceFlag>> evidenceFlags(DateTime month);
+
   Future<Map<String, dynamic>> dashboard();
   Future<List<StaffMember>> staff();
   Future<List<TeamInfo>> teams();
@@ -199,6 +237,12 @@ abstract class AdminRepository {
 String _monthIso(DateTime m) => DateTime(m.year, m.month).toIso8601String().substring(0, 10);
 
 class SupabaseAdminRepository implements AdminRepository {
+  @override
+  Future<List<EvidenceFlag>> evidenceFlags(DateTime month) async => [
+        for (final r in await _db.rpc('attendance_evidence_flags', params: {'p_month': _monthIso(month)}) as List)
+          EvidenceFlag.fromJson(Map<String, dynamic>.from(r as Map)),
+      ];
+
   SupabaseClient get _db => Supabase.instance.client;
 
   @override
@@ -335,6 +379,21 @@ class SupabaseAdminRepository implements AdminRepository {
 
 /// Sample data for demo mode.
 class DemoAdminRepository implements AdminRepository {
+  /// One class in every month: Usman marked Ustadh Bilal present for
+  /// Ibrahim's class, but Bilal never tapped Join and no Meet link was set.
+  @override
+  Future<List<EvidenceFlag>> evidenceFlags(DateTime month) async => [
+        EvidenceFlag(
+          sessionId: 'demo-flag-${month.year}-${month.month}',
+          startsAt: DateTime.utc(month.year, month.month, 2, 17),
+          teamName: 'Team Bilal',
+          learner: 'Ibrahim',
+          attendee: 'teacher',
+          personName: 'Ustadh Bilal',
+          mark: 'present',
+        ),
+      ];
+
   final _staff = <StaffMember>[
     const StaffMember(id: 't1', name: 'Ustadha Amina', role: 'teacher', gender: 'female', teamName: 'Team Amina', payType: 'monthly', payRateCents: 25000),
     const StaffMember(id: 't2', name: 'Ustadh Bilal', role: 'teacher', gender: 'male', teamName: 'Team Bilal', payType: 'monthly', payRateCents: 25000),
@@ -531,6 +590,8 @@ final staffProvider = FutureProvider<List<StaffMember>>((ref) => ref.watch(admin
 final teamsProvider = FutureProvider<List<TeamInfo>>((ref) => ref.watch(adminRepositoryProvider).teams());
 final adjustmentsProvider = FutureProvider.family<List<PayAdjustment>, DateTime>(
     (ref, m) => ref.watch(adminRepositoryProvider).adjustments(m));
+final evidenceFlagsProvider =
+    FutureProvider.family<List<EvidenceFlag>, DateTime>((ref, m) => ref.watch(adminRepositoryProvider).evidenceFlags(m));
 final payrollProvider = FutureProvider.family<List<PayLine>, DateTime>((ref, m) => ref.watch(adminRepositoryProvider).payroll(m));
 final plansProvider = FutureProvider<List<Plan>>((ref) => ref.watch(adminRepositoryProvider).plans());
 final settingsProvider = FutureProvider<List<SettingItem>>((ref) => ref.watch(adminRepositoryProvider).settings());

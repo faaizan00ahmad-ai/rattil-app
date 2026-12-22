@@ -133,6 +133,14 @@ insert into public.payments (subscription_id, amount_cents, currency, status, pa
   ('d0000000-0000-4000-8000-0000000005fa', 24400, 'GBP', 'paid', now() - interval '10 days'),
   ('d0000000-0000-4000-8000-0000000005fb', 14400, 'GBP', 'paid', now() - interval '10 days');
 
+-- Each parent agreed to the terms and privacy policy at sign-up (B-010).
+insert into public.consents (student_id, family_id, given_by, kind, policy_version, app_version, given_at)
+select s.id, s.family_id, f.parent_id, 'data_processing',
+       coalesce((select value #>> '{}' from public.app_settings where key = 'policy_version'), 'unversioned'), 'demo',
+       now() - interval '10 days'
+from public.students s join public.families f on f.id = s.family_id
+where s.id::text like 'd0000000-0000-4000-8000-%';
+
 -- Enrolments, waiting for a team, each at its preferred UK evening time.
 insert into public.enrollments (id, student_id, plan_id, preferred_slot_id, teacher_gender, qc_gender, start_date, status)
 select v.id, v.student_id,

@@ -191,7 +191,10 @@ do $$ begin
 end $$;
 
 -- ---------------------------------------------------------------- onboarding (Parent D, new)
+-- Class recordings on for this family's price checks (B-008: off by default;
+-- r1_compliance_check.sql checks the off state).
 reset role;
+update public.app_settings set value = 'true' where key = 'recordings_enabled';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
 
@@ -215,7 +218,8 @@ begin
       'course', 'noorani_qaida', 'level', 'Beginner', 'class_minutes', 30,
       'teacher_gender', 'female', 'qc_gender', 'female', 'preferred_slot_id', v_slot, 'recording_addon', true),
     jsonb_build_object('full_name', 'Omar', 'category', 'child', 'age', 11, 'gender', 'male',
-      'course', 'nazra', 'class_minutes', 45, 'teacher_gender', 'male', 'qc_gender', 'male')));
+      'course', 'nazra', 'class_minutes', 45, 'teacher_gender', 'male', 'qc_gender', 'male')),
+    '["data_processing", "recording"]');
 
   assert (select currency from public.families) = 'GBP', 'family currency follows country';
   assert (select count(*) from public.students) = 2, 'onboarding created two learners';
@@ -231,7 +235,7 @@ begin
   -- Calling again adds learners to the same family.
   perform public.submit_onboarding('GB', 'Europe/London', null, jsonb_build_array(
     jsonb_build_object('full_name', 'Mum', 'category', 'adult', 'age', 38, 'gender', 'female',
-      'course', 'tajweed', 'class_minutes', 30, 'teacher_gender', 'female', 'qc_gender', 'female')));
+      'course', 'tajweed', 'class_minutes', 30, 'teacher_gender', 'female', 'qc_gender', 'female')), '["data_processing"]');
   assert (select count(*) from public.families) = 1, 'still one family';
   assert (select count(*) from public.students) = 3, 'third learner added';
 end $$;

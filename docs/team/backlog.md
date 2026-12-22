@@ -141,57 +141,57 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Probes HOLE 7, HOLE 8 and HOLE 12 raise exceptions. All 12 probes now raise, so the probe prints no `HOLE` line.
 
 ### B-008 (R1-8) Recording add-on is off and not charged until it exists
-- Source: G1, R6. Priority P1. Size S. Status: **todo**. Round: R1.
+- Source: G1, R6. Priority P1. Size S. Status: **done**. Round: R1.
 - Files: new migration (`app_settings` key `recordings_enabled` = false; `quote_family` adds 0 for recording while off), `app/lib/data/catalog.dart`, `app/lib/features/parent/onboarding/learner_form_screen.dart`, `onboarding_screen.dart` (hide the recording consent box while off), `app/lib/features/parent/onboarding/pricing.dart` (same rule in the app preview), `app/lib/features/parent/account_screen.dart` (Billing card note), `app/lib/features/admin/admin_screens.dart` (setting switch), `test/pricing_test.dart`, `test/onboarding_flow_test.dart`.
 - Acceptance:
-  - [ ] With `recordings_enabled` off (the default), the learner form has no "Record classes" option and onboarding has no recording consent box (demo and database).
-  - [ ] SQL: for a family with an enrollment where `recording_addon = true`, `select sum(recording_cents) from quote_family(<family>)` returns 0 while the setting is off.
-  - [ ] The Billing card shows "Recording: coming soon, not charged" for such a learner.
-  - [ ] Admin Settings has a "Class recordings" switch; turning it on brings the option back and the charge back (test covers both states).
-  - [ ] `pricing_test.dart` covers the app preview with the setting off and on, matching the SQL.
+  - [x] With `recordings_enabled` off (the default), the learner form has no "Record classes" option and onboarding has no recording consent box (demo and database).
+  - [x] SQL: for a family with an enrollment where `recording_addon = true`, `select sum(recording_cents) from quote_family(<family>)` returns 0 while the setting is off.
+  - [x] The Billing card shows "Recording: coming soon, not charged" for such a learner.
+  - [x] Admin Settings has a "Class recordings" switch; turning it on brings the option back and the charge back (test covers both states).
+  - [x] `pricing_test.dart` covers the app preview with the setting off and on, matching the SQL.
 
 ### B-009 (R1-9) A Meet room belongs to one family
-- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **todo**. Round: R1.
+- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **done**. Round: R1.
 - Files: new migration (`last_class_link` only returns links used by the same family; `set_class_link` refuses a URL set on another family's class in the last 60 days), `app/lib/features/qc/start_class_sheet.dart`, `app/lib/features/qc/meeting_links_screen.dart`, `app/lib/data/class_link_repository.dart` (demo version applies the same rule), `test/meet_start_test.dart`, `test/meeting_links_test.dart`, a new SQL check in `rls_check.sql` (or a new `supabase/tests/meet_links_check.sql` added to `db_checks.sh`).
 - Acceptance:
-  - [ ] SQL: after Sana sets link X on Aisha's class, `last_class_link(<Ibrahim's next class>)` does not return X; `last_class_link(<Yusuf's next class>)` (same Khan family) can.
-  - [ ] SQL: `set_class_link(<Ibrahim's class>, X)` raises "This room belongs to another family. Make a new meeting." A link last used by another family 61+ days ago is accepted.
-  - [ ] Start class shows the checklist line "Admit only the learner, parent and your Teacher."
-  - [ ] Demo mode: as Sana, Start class for Ibrahim does not offer the Khan family's last link, and pasting it shows the message above.
+  - [x] SQL: after Sana sets link X on Aisha's class, `last_class_link(<Ibrahim's next class>)` does not return X; `last_class_link(<Yusuf's next class>)` (same Khan family) can.
+  - [x] SQL: `set_class_link(<Ibrahim's class>, X)` raises "This room belongs to another family. Make a new meeting." A link last used by another family 61+ days ago is accepted.
+  - [x] Start class shows the checklist line "Admit only the learner, parent and your Teacher."
+  - [x] Demo mode: as Sana, Start class for Ibrahim does not offer the Khan family's last link, and pasting it shows the message above. (Ibrahim is on Team Bilal in the demo, so the app test does this as his QC, Usman, after Sana used the room for Aisha; the SQL check puts one Ibrahim class on Sana's team.)
 
 ### B-010 (R1-10) Consent is stored, required and visible
-- Source: G4, R8 (policy version part), R3 (consent part). Priority P1 (compliance). Size M. Status: **todo**. Round: R1.
+- Source: G4, R8 (policy version part), R3 (consent part). Priority P1 (compliance). Size M. Status: **done**. Round: R1.
 - Files: new migration (`consents` table: student_id, family_id, given_by (parent id), kind (`data_processing`, `recording`, `express_start`), policy_version, app_version, given_at, withdrawn_at; RLS: parent reads own family, office reads all, no direct writes; `submit_onboarding` takes the consents and refuses without `data_processing`; a `withdraw_consent` RPC; "Copy my data" export includes consents), `app/lib/features/parent/onboarding/onboarding_screen.dart`, `onboarding_controller.dart`, `app/lib/data/account_repository.dart`, `app/lib/features/parent/account_screen.dart`, `app/lib/features/admin/admin_screens.dart` (learner view), demo repositories.
 - Acceptance:
-  - [ ] SQL: `submit_onboarding` without data-processing consent raises an error; with it, one `consents` row per learner exists with the parent's id, `given_at`, `policy_version` and `app_version` filled.
-  - [ ] SQL: a parent can read only their family's consents; a Teacher reads none; a direct insert by a parent is refused.
-  - [ ] The policy version comes from one place (an `app_settings` key, for example `policy_version`), not typed in two places.
-  - [ ] The parent's "Copy my data" output includes the consents.
-  - [ ] Admin learner view shows each consent with date and version.
-  - [ ] Withdrawing recording consent sets `withdrawn_at` and turns `recording_addon` off for that learner (SQL check).
-  - [ ] Demo mode: onboarding can't be finished without the tick; after it, Account shows the consents.
-  - [ ] `express_start` is in the list of kinds but no screen asks for it yet (that is B-020).
+  - [x] SQL: `submit_onboarding` without data-processing consent raises an error; with it, one `consents` row per learner exists with the parent's id, `given_at`, `policy_version` and `app_version` filled.
+  - [x] SQL: a parent can read only their family's consents; a Teacher reads none; a direct insert by a parent is refused.
+  - [x] The policy version comes from one place (an `app_settings` key, for example `policy_version`), not typed in two places.
+  - [x] The parent's "Copy my data" output includes the consents.
+  - [x] Admin learner view shows each consent with date and version.
+  - [x] Withdrawing recording consent sets `withdrawn_at` and turns `recording_addon` off for that learner (SQL check).
+  - [x] Demo mode: onboarding can't be finished without the tick; after it, Account shows the consents.
+  - [x] `express_start` is in the list of kinds but no screen asks for it yet (that is B-020).
 
 ### B-011 (R1-11) Girls 10+ and women: required teacher choice, female recommended
-- Source: G14, Decision D1. Priority P1 (safeguarding). Size S. Status: **todo**. Round: R1.
+- Source: G14, Decision D1. Priority P1 (safeguarding). Size S. Status: **done**. Round: R1.
 - Files: `app/lib/features/parent/onboarding/learner_draft.dart`, `learner_form_screen.dart`, `test/onboarding_flow_test.dart`; server: `submit_onboarding` refuses a missing learner gender (new migration).
 - Acceptance:
-  - [ ] A new learner has no gender selected; the form can't be saved until the parent picks one.
-  - [ ] Female learner aged 10+ (from birth year) or category adult female: Teacher and QC gender have no preselection; "Female team (recommended)" shows first with the premium amount ("+£N a month"); the form can't be saved until one is picked.
-  - [ ] Male learner, or girl under 10: male stays preselected, female is shown with its premium.
-  - [ ] The quote preview and `quote_family` agree on the premium (pricing test).
-  - [ ] SQL: `submit_onboarding` with a learner with no gender raises an error.
-  - [ ] Test covers the three cases above; the form fits 360 x 780.
+  - [x] A new learner has no gender selected; the form can't be saved until the parent picks one.
+  - [x] Female learner aged 10+ (from birth year) or category adult female: Teacher and QC gender have no preselection; "Female team (recommended)" shows first with the premium amount ("+£N a month"); the form can't be saved until one is picked.
+  - [x] Male learner, or girl under 10: male stays preselected, female is shown with its premium.
+  - [x] The quote preview and `quote_family` agree on the premium (pricing test).
+  - [x] SQL: `submit_onboarding` with a learner with no gender raises an error.
+  - [x] Test covers the three cases above; the form fits 360 x 780.
 
 ### B-012 (R1-12) Payroll flags "present" classes with no evidence
-- Source: business risk R1 (first part). Priority P1 (money, staff abuse). Size S. Status: **todo**. Round: R1.
+- Source: business risk R1 (first part). Priority P1 (money, staff abuse). Size S. Status: **done**. Round: R1.
 - Files: new migration (function or view `attendance_evidence_flags(month)`: classes where the Teacher or learner is marked present but there is no `check_in` by that person and no `meet_url` was set; office only), `app/lib/data/admin_repository.dart`, `app/lib/features/admin/admin_screens.dart` (Payroll screen), demo data with one such class.
 - Acceptance:
-  - [ ] SQL: a class marked Teacher-present with no Teacher `check_in` and no `meet_url` is returned by the flag function; the same class with a `check_in` is not.
-  - [ ] SQL: a Teacher, QC or parent calling the function is refused.
-  - [ ] Admin Payroll shows "N classes marked present with no join record" above the approve button, with a list (date, team, learner, who was marked).
-  - [ ] Demo mode: Admin Payroll shows at least one flagged class.
-  - [ ] Approval is not blocked (flag only); the reason-on-override part is B-031.
+  - [x] SQL: a class marked Teacher-present with no Teacher `check_in` and no `meet_url` is returned by the flag function; the same class with a `check_in` is not.
+  - [x] SQL: a Teacher, QC or parent calling the function is refused.
+  - [x] Admin Payroll shows "N classes marked present with no join record" above the approve button, with a list (date, team, learner, who was marked).
+  - [x] Demo mode: Admin Payroll shows at least one flagged class.
+  - [x] Approval is not blocked (flag only); the reason-on-override part is B-031.
 
 ### B-013 (R1-13) Team first, then pay: allotment before payment with a 48-hour hold
 - Source: G2 (part 1), Decision D2. Priority P1. Size M. Status: **todo**. Round: R2 candidate (first).

@@ -8,7 +8,9 @@ import '../coordinator/allotment_screen.dart';
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
+import 'consents_screen.dart';
 import 'modules_screen.dart';
+import 'recordings_switch.dart';
 import 'video_settings_card.dart';
 import '../scholars/scholars_admin_screen.dart';
 import 'package:flutter/services.dart';
@@ -610,6 +612,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             final total = items.fold<int>(0, (a, l) => a + l.amountCents);
             return ListView(padding: const EdgeInsets.all(12), children: [
               if (status != 'approved') _SheetsReadiness(month: _month),
+              _EvidenceFlags(month: _month),
               Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Chip(label: Text(switch (status) { 'approved' => 'Approved', 'draft' => 'Draft', _ => 'Not built' })),
                 if (status != 'approved')
@@ -698,6 +701,39 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 }
 
+
+/// B-012: classes marked present with no join record and no Meet link. A
+/// flag only: approval is not blocked.
+class _EvidenceFlags extends ConsumerWidget {
+  const _EvidenceFlags({required this.month});
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flags = ref.watch(evidenceFlagsProvider(month)).value ?? const <EvidenceFlag>[];
+    if (flags.isEmpty) return const SizedBox.shrink();
+    final classes = {for (final f in flags) f.sessionId}.length;
+    final date = DateFormat('EEE d MMM, HH:mm');
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: ExpansionTile(
+        leading: const Icon(Icons.report_problem_outlined),
+        title: Text('$classes ${classes == 1 ? 'class' : 'classes'} marked present with no join record'),
+        subtitle: const Text('No Join class tap and no Meet link. Check before you approve.'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final f in flags)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text('${date.format(f.startsAt.toLocal())} · ${f.teamName} · ${f.learner}\n'
+                  '${f.who} ${f.personName} marked ${f.mark}'),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Which teams' attendance sheets are in for the month: payroll uses them.
 class _SheetsReadiness extends ConsumerWidget {
@@ -913,6 +949,14 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Ask a scholar, calls, library, scholars and concerns'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => ScholarsAdminScreen.open(context),
+          ),
+          const RecordingsSwitch(),
+          ListTile(
+            leading: const Icon(Icons.verified_user_outlined),
+            title: const Text('Consent records'),
+            subtitle: const Text('Each learner\'s consents, with date and policy version'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => ConsentsAdminScreen.open(context),
           ),
           ListTile(
             leading: const Icon(Icons.toggle_on_outlined),

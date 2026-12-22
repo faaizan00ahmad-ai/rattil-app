@@ -169,7 +169,7 @@ class _LearnersStep extends ConsumerWidget {
               subtitle: Text([
                 state.learners[i].course.label,
                 '${state.learners[i].classMinutes} min',
-                '${state.learners[i].teacherGender.label} teacher',
+                if (state.learners[i].teacherGender case final g?) '${g.label} teacher',
                 if (slots[state.learners[i].preferredSlotId] case final s?) s.localLabel(),
               ].join(' · ')),
               onTap: () => _edit(context, ref, i),
@@ -297,6 +297,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
           value: state.acceptedTerms,
           onChanged: (v) => ctrl.setAcceptedTerms(v ?? false),
           title: const Text('I agree to the terms and privacy policy, and I give consent for my children\'s details to be used for their classes.'),
+          subtitle: Text('Privacy policy version ${widget.catalog.policyVersion}. You can withdraw consent later in Account.'),
         ),
         if (state.anyRecording)
           CheckboxListTile(

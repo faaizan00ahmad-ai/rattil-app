@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/domain.dart';
@@ -24,6 +25,12 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
   late final _age = TextEditingController(text: _d.age?.toString() ?? '');
   bool _triedSave = false;
 
+  /// The parent chose the team themselves (an edited learner already has one).
+  late bool _teamChosen = widget.initial != null;
+
+  /// For a recommended female team: the parent picks Teacher and QC one by one.
+  late bool _separate = widget.initial != null && widget.initial!.teacherGender != widget.initial!.qcGender;
+
   @override
   void dispose() {
     _name.dispose();
@@ -31,10 +38,40 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
     super.dispose();
   }
 
+  bool get _recommended =>
+      femaleTeamRecommended(gender: _d.gender, category: _d.category, age: int.tryParse(_age.text));
+
+  /// D1: for girls 10+ and women nothing is preselected until the parent
+  /// chooses; for everyone else male stays preselected (no extra cost).
+  void _syncTeam() {
+    if (_recommended && !_teamChosen) {
+      _d = _d.withTeam(null, null);
+    } else if (!_recommended) {
+      _d = _d.withTeam(_d.teacherGender ?? Gender.male, _d.qcGender ?? Gender.male);
+      _separate = false;
+    }
+  }
+
+  void _change(LearnerDraft d) => setState(() {
+        _d = d;
+        _syncTeam();
+      });
+
+  void _pickTeam(Gender? teacher, Gender? qc) => setState(() {
+        _teamChosen = true;
+        _d = _d.withTeam(teacher, qc);
+      });
+
   void _save() {
     setState(() => _triedSave = true);
-    if (!_form.currentState!.validate() || _d.preferredSlotId == null) return;
-    Navigator.of(context).pop(_d.copyWith(fullName: _name.text.trim(), age: int.parse(_age.text)));
+    final valid = _form.currentState!.validate();
+    if (!valid || _d.preferredSlotId == null || !_d.choicesComplete) return;
+    Navigator.of(context).pop(_d.copyWith(
+      fullName: _name.text.trim(),
+      age: int.parse(_age.text),
+      // B-008: no add-on while Class recordings is off.
+      recordingAddon: _d.recordingAddon && widget.catalog.recordingsEnabled,
+    ));
   }
 
   Widget _label(String text) => Padding(
@@ -42,11 +79,75 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
         child: Text(text, style: Theme.of(context).textTheme.titleSmall),
       );
 
-  Widget _genderPicker(Gender value, ValueChanged<Gender> onChanged) => SegmentedButton<Gender>(
-        segments: [for (final g in Gender.values) ButtonSegment(value: g, label: Text(g.label))],
-        selected: {value},
-        onSelectionChanged: (s) => onChanged(s.first),
+  Widget _missing(String text) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.error)),
       );
+
+  String _money(int cents) =>
+      NumberFormat.simpleCurrency(name: widget.currency, decimalDigits: cents % 100 == 0 ? 0 : 2).format(cents / 100);
+
+  int get _premium => widget.catalog.femalePremium(_d.category, _d.classMinutes, widget.currency);
+
+  Widget _genderPicker(Gender? value, ValueChanged<Gender> onChanged, {int premium = 0}) => SegmentedButton<Gender>(
+        segments: [
+          for (final g in Gender.values)
+            ButtonSegment(
+              value: g,
+              label: Text(g == Gender.female && premium > 0 ? '${g.label} (+${_money(premium)})' : g.label),
+            ),
+        ],
+        selected: {?value},
+        emptySelectionAllowed: true,
+        showSelectedIcon: false,
+        onSelectionChanged: (s) {
+          if (s.isNotEmpty) onChanged(s.first);
+        },
+      );
+
+  Widget _option(String title, String subtitle, bool selected, VoidCallback onTap) => Card(
+        margin: const EdgeInsets.only(bottom: 6),
+        child: ListTile(
+          leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+              color: selected ? Theme.of(context).colorScheme.primary : null),
+          title: Text(title),
+          subtitle: subtitle.isEmpty ? null : Text(subtitle),
+          onTap: onTap,
+        ),
+      );
+
+  /// Girls 10+ and women (D1): "Female team (recommended)" first, with its
+  /// price, then "Male team"; nothing chosen until the parent picks.
+  List<Widget> _recommendedTeam() {
+    final t = _d.teacherGender;
+    final q = _d.qcGender;
+    final premium = _premium;
+    return [
+      _label('Teacher and QC'),
+      const Text('For girls aged 10 and over and for women, we recommend a female Teacher and QC. Please choose.'),
+      const SizedBox(height: 8),
+      _option('Female team (recommended)${premium > 0 ? ' · +${_money(premium)} a month' : ''}', 'Female Teacher and female QC',
+          !_separate && t == Gender.female && q == Gender.female, () {
+        _separate = false;
+        _pickTeam(Gender.female, Gender.female);
+      }),
+      _option('Male team', 'Male Teacher and male QC · no extra cost', !_separate && t == Gender.male && q == Gender.male, () {
+        _separate = false;
+        _pickTeam(Gender.male, Gender.male);
+      }),
+      _option('Choose the Teacher and QC separately', '', _separate, () {
+        _separate = true;
+        _pickTeam(null, null);
+      }),
+      if (_separate) ...[
+        _label('Quran Teacher'),
+        _genderPicker(t, (g) => _pickTeam(g, _d.qcGender), premium: premium),
+        _label('QC (speaks English with you and your child)'),
+        _genderPicker(q, (g) => _pickTeam(_d.teacherGender, g)),
+      ],
+      if (_triedSave && (t == null || q == null)) _missing('Choose a Teacher and QC'),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +166,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
                 ButtonSegment(value: LearnerCategory.adult, label: Text('An adult (or me)')),
               ],
               selected: {_d.category},
-              onSelectionChanged: (s) => setState(() => _d = _d.copyWith(category: s.first)),
+              onSelectionChanged: (s) => _change(_d.copyWith(category: s.first)),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -80,6 +181,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: 'Age'),
+              onChanged: (_) => _change(_d),
               validator: (v) {
                 final age = int.tryParse(v ?? '');
                 if (age == null || age < 3 || age > 100) return 'Enter an age from 3 to 100';
@@ -87,7 +189,8 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
               },
             ),
             _label('Gender'),
-            _genderPicker(_d.gender, (g) => setState(() => _d = _d.copyWith(gender: g))),
+            _genderPicker(_d.gender, (g) => _change(_d.copyWith(gender: g))),
+            if (_triedSave && _d.gender == null) _missing("Choose the learner's gender"),
             const SizedBox(height: 20),
             DropdownButtonFormField<Course>(
               initialValue: _d.course,
@@ -111,15 +214,19 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
               selected: {_d.classMinutes},
               onSelectionChanged: (s) => setState(() => _d = _d.copyWith(classMinutes: s.first)),
             ),
-            _label('Quran Teacher'),
-            _genderPicker(_d.teacherGender, (g) => setState(() => _d = _d.copyWith(teacherGender: g))),
-            if (_d.teacherGender == Gender.female)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text('A female teacher costs a little more each month.'),
-              ),
-            _label('QC (speaks English with you and your child)'),
-            _genderPicker(_d.qcGender, (g) => setState(() => _d = _d.copyWith(qcGender: g))),
+            if (_recommended)
+              ..._recommendedTeam()
+            else ...[
+              _label('Quran Teacher'),
+              _genderPicker(_d.teacherGender, (g) => _pickTeam(g, _d.qcGender), premium: _premium),
+              if (_d.teacherGender == Gender.female && _premium > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('A female teacher costs ${_money(_premium)} more each month.'),
+                ),
+              _label('QC (speaks English with you and your child)'),
+              _genderPicker(_d.qcGender, (g) => _pickTeam(_d.teacherGender, g)),
+            ],
             _label('Preferred class time (your local time)'),
             Wrap(
               spacing: 8,
@@ -141,16 +248,18 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
             const SizedBox(height: 4),
             const Text('Classes run Monday to Friday at the same time. A coordinator confirms the time after you pay.'),
             const SizedBox(height: 12),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Record classes'),
-              subtitle: Text(
-                'Watch each class again for 1 month'
-                '${recordingPrice == null ? '' : ' · +${(recordingPrice / 100).toStringAsFixed(0)} ${widget.currency} a month'}',
+            // B-008: offered only while the Admin has Class recordings on.
+            if (widget.catalog.recordingsEnabled)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Record classes'),
+                subtitle: Text(
+                  'Watch each class again for 1 month'
+                  '${recordingPrice == null ? '' : ' · +${(recordingPrice / 100).toStringAsFixed(0)} ${widget.currency} a month'}',
+                ),
+                value: _d.recordingAddon,
+                onChanged: (v) => setState(() => _d = _d.copyWith(recordingAddon: v)),
               ),
-              value: _d.recordingAddon,
-              onChanged: (v) => setState(() => _d = _d.copyWith(recordingAddon: v)),
-            ),
             const SizedBox(height: 20),
             FilledButton(onPressed: _save, child: const Text('Save learner')),
           ],

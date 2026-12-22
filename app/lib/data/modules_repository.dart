@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/demo_people.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
+import 'catalog.dart';
 import 'companion/companion_repository.dart';
 import 'donations_repository.dart';
 import 'reader_repository.dart';
@@ -130,6 +131,10 @@ const moduleCatalog = <AppModule>[
   AppModule('video_meet', 'Video', 'Google Meet', 'Classes and scholar calls on Google Meet.', _video, gate: 'video_meet_enabled'),
   AppModule('video_livekit', 'Video', 'In-app video', 'Classes and scholar calls in the Rattil room.', _video,
       gate: 'video_livekit_enabled'),
+  // B-008 (20261252000100_recordings_off.sql): off until recordings exist.
+  AppModule('class_recordings', 'Video', 'Class recordings',
+      'The "Record classes" add-on (coming soon). Off: not offered and not charged. The switch for everyone is in Settings.',
+      ['parent'], gate: 'recordings_enabled'),
   AppModule('notifications_push', 'Notifications', 'Push notifications', "Notices on the phone's lock screen.",
       ['parent', 'learner', 'teacher', 'qc', 'coordinator', 'admin', 'scholar']),
   AppModule('class_reminders', 'Notifications', 'Class reminders', 'A reminder before each class.', ['parent', 'learner', 'teacher', 'qc']),
@@ -458,6 +463,8 @@ class DemoModulesRepository implements ModulesRepository {
         ));
       case final g when g.startsWith('companion_'):
         await DemoCompanionRepository().setSwitch(g, on);
+      case 'recordings_enabled':
+        DemoRecordingStore.enabled = on;
       case 'donations_enabled':
         final repo = DemoDonationsRepository(userId, '', AppRole.admin);
         final s = await repo.settings();
@@ -497,7 +504,9 @@ final moduleGatesProvider = FutureProvider<Map<String, bool>>((ref) async {
   final video = await ref.watch(videoSettingsProvider.future);
   final scholars = await ref.watch(scholarSettingsProvider.future);
   final companion = await ref.watch(companionProvider.future);
+  final recordings = await ref.watch(recordingsSwitchProvider.future);
   return {
+    recordingsSetting: recordings,
     'ask_scholar_enabled': scholars.askEnabled,
     'book_scholar_enabled': scholars.bookEnabled,
     'qa_library_enabled': scholars.libraryEnabled,
@@ -529,6 +538,8 @@ void refreshModules(WidgetRef ref) {
   ref.invalidate(videoSettingsProvider);
   ref.invalidate(scholarSettingsProvider);
   ref.invalidate(companionProvider);
+  ref.invalidate(recordingsSwitchProvider);
+  ref.invalidate(catalogProvider);
 }
 
 /// The people in a demo class (parent, learner, QC, Teacher), from the

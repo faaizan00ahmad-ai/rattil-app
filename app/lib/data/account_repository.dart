@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/demo_people.dart';
 import '../core/session.dart';
 import 'catalog.dart';
+import 'consents_repository.dart';
 import 'modules_repository.dart';
 import 'scholars_repository.dart';
 
@@ -210,6 +211,17 @@ class DemoAccountRepository implements AccountRepository {
   Future<String> exportMyData() async => const JsonEncoder.withIndent('  ').convert({
         'note': 'Demo mode: sample data only',
         'learners': [for (final l in _learners) {'full_name': l.fullName, 'course': l.course, 'status': l.status}],
+        'consents': [
+          for (final c in DemoConsentStore.forParent(DemoWorld.userId))
+            {
+              'learner': c.learner,
+              'kind': c.kind,
+              'policy_version': c.policyVersion,
+              'app_version': c.appVersion,
+              'given_at': c.givenAt.toIso8601String(),
+              'withdrawn_at': c.withdrawnAt?.toIso8601String(),
+            },
+        ],
       });
 
   /// The demo person's calls and questions go with them; a scholar with a

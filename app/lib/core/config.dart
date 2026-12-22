@@ -25,6 +25,10 @@ class AppConfig {
   static const learnerEmailDomain =
       String.fromEnvironment('LEARNER_EMAIL_DOMAIN', defaultValue: 'learners.rattil.app');
 
+  /// Stored with each consent (B-010). Keep in step with pubspec.yaml's
+  /// version, or pass --dart-define=RATTIL_APP_VERSION=... when building.
+  static const appVersion = String.fromEnvironment('RATTIL_APP_VERSION', defaultValue: '1.0.0+1');
+
   static bool get hasPush =>
       hasBackend && firebaseApiKey.isNotEmpty && firebaseAppId.isNotEmpty &&
       firebaseSenderId.isNotEmpty && firebaseProjectId.isNotEmpty;

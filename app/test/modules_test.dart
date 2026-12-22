@@ -309,9 +309,10 @@ void main() {
 
     test('the catalogue matches the migration', () {
       final keys = <String?>{};
-      for (final f in ['20261241000100_modules.sql', '20261251000200_modules_everywhere.sql']) {
+      for (final f in ['20261241000100_modules.sql', '20261251000200_modules_everywhere.sql', '20261252000100_recordings_off.sql']) {
         final sql = File('../supabase/migrations/$f').readAsStringSync();
-        final seed = sql.substring(sql.indexOf('insert into public.modules'), sql.indexOf('on conflict (key) do nothing'));
+        final start = sql.indexOf('insert into public.modules');
+        final seed = sql.substring(start, sql.indexOf('on conflict (key) do nothing', start));
         keys.addAll(RegExp(r"^\s*\('([a-z_]+)',", multiLine: true).allMatches(seed).map((m) => m.group(1)));
       }
       expect(keys, moduleCatalog.map((m) => m.key).toSet());

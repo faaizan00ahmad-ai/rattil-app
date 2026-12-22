@@ -14,6 +14,7 @@ import '../../data/modules_repository.dart';
 import '../../shared/complaints_screen.dart';
 import '../donations/donate_screen.dart';
 import '../scholars/scholars_screen.dart';
+import 'consents_card.dart';
 import '../../shared/text_dialog.dart';
 
 String _errorText(Object e) => switch (e) {
@@ -59,6 +60,7 @@ class AccountScreen extends ConsumerWidget {
           const DonateCard(),
           const ScholarsCard(),
           const SizedBox(height: 16),
+          const ConsentsCard(),
           const _PrivacyCard(),
         ],
       ),
@@ -253,7 +255,7 @@ class _BillingCard extends ConsumerWidget {
               Text(line),
               if (b.lines.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                for (final l in b.lines)
+                for (final l in b.lines) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(children: [
@@ -265,6 +267,18 @@ class _BillingCard extends ConsumerWidget {
                       Text(money.format(l.totalCents / 100)),
                     ]),
                   ),
+                  if (l.recordingNotCharged)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 2),
+                      child: Text('Recording: coming soon, not charged', style: Theme.of(context).textTheme.bodySmall),
+                    )
+                  else if (l.recordingRequested)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 2),
+                      child: Text('Includes recording ${money.format(l.recordingCents / 100)}',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ),
+                ],
                 const Divider(),
                 Row(children: [
                   const Expanded(child: Text('Family total a month', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -312,7 +326,7 @@ class _PrivacyCard extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.download_outlined),
             title: const Text('Copy my data'),
-            subtitle: const Text('Profile, learners, classes, reports, messages and payments as JSON'),
+            subtitle: const Text('Profile, learners, consents, classes, reports, messages and payments as JSON'),
             onTap: () => _export(context, ref),
           ),
           ListTile(
