@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../companion/dial_ring.dart';
+import '../companion/hijri_screen.dart' show weekdayDate;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/session.dart';
@@ -133,7 +135,17 @@ class TasbeehCounter extends ConsumerWidget {
     final ctrl = ref.read(tasbeehProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final days = (s.history.entries.toList()..sort((a, b) => b.key.compareTo(a.key))).take(7).toList();
+    final today = ctrl.today;
+    // Earlier days (today is the total above), newest first.
+    final days = (s.history.entries.where((e) => e.key != today).toList()..sort((a, b) => b.key.compareTo(a.key))).take(6).toList();
+    final now = ref.read(tasbeehClockProvider)();
+    String dayName(String key) {
+      final d = DateTime.tryParse(key);
+      if (d == null) return key;
+      final y = DateTime(now.year, now.month, now.day - 1);
+      if (d.year == y.year && d.month == y.month && d.day == y.day) return 'Yesterday';
+      return weekdayDate(d);
+    }
     return ListView(padding: const EdgeInsets.all(16), children: [
       SegmentedButton<bool>(
         segments: const [
@@ -141,6 +153,7 @@ class TasbeehCounter extends ConsumerWidget {
           ButtonSegment(value: false, label: Text('My own dhikr')),
         ],
         selected: {s.sequence},
+        showSelectedIcon: false,
         onSelectionChanged: (v) => ctrl.useSequence(v.first),
       ),
       if (!s.sequence) ...[
@@ -148,7 +161,7 @@ class TasbeehCounter extends ConsumerWidget {
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           ActionChip(
             avatar: const Icon(Icons.edit_outlined, size: 18),
-            label: Text(s.label),
+            label: Text('Change dhikr: ${s.label}'),
             onPressed: () async {
               final r = await showTextDialog<bool>(context,
                   title: 'Your dhikr', label: 'What you are saying', hint: 'e.g. Astaghfirullah', actions: const [('Use', true)]);
@@ -156,11 +169,11 @@ class TasbeehCounter extends ConsumerWidget {
             },
           ),
           for (final t in tasbeehTargets)
-            ChoiceChip(label: Text('$t'), selected: s.target == t, onSelected: (_) => ctrl.setTarget(t)),
-          ChoiceChip(
-            label: Text(tasbeehTargets.contains(s.target) ? 'Custom' : 'Custom: ${s.target}'),
+            PillChoice(label: '$t', selected: s.target == t, onSelected: () => ctrl.setTarget(t)),
+          PillChoice(
+            label: tasbeehTargets.contains(s.target) ? 'Custom' : 'Custom: ${s.target}',
             selected: !tasbeehTargets.contains(s.target),
-            onSelected: (_) async {
+            onSelected: () async {
               final r = await showTextDialog<bool>(context, title: 'Target', label: 'How many times', hint: 'e.g. 500', actions: const [('Set', true)]);
               final n = int.tryParse(r?.$2.trim() ?? '');
               if (n != null && n > 0) ctrl.setTarget(n);
@@ -206,9 +219,15 @@ class TasbeehCounter extends ConsumerWidget {
       ),
       const SizedBox(height: 8),
       Center(child: TextButton.icon(onPressed: ctrl.reset, icon: const Icon(Icons.restart_alt), label: const Text('Start again'))),
-      const Divider(),
-      Text('Today: ${ctrl.todayTotal}', style: text.titleMedium),
-      for (final d in days) ListTile(dense: true, title: Text(d.key), trailing: Text('${d.value}')),
+      Glass(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Today: ${ctrl.todayTotal}', style: text.titleMedium),
+          for (final d in days)
+            ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(dayName(d.key)), trailing: Text('${d.value}')),
+        ]),
+      ),
     ]);
   }
 }

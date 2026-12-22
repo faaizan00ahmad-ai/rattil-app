@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/companion/companion_repository.dart';
@@ -6,7 +7,13 @@ import '../../data/companion/zakat.dart';
 import '../../shared/async_view.dart';
 import 'learn_banner.dart';
 
-String amount(double v, String currency) => '$currency ${v.toStringAsFixed(2)}';
+/// "£1,250", "£12.50", "CA$135", "Rs 30,000": the currency's symbol, a
+/// thousands separator, and pence only when there are some.
+String amount(double v, String currency) {
+  const symbols = {'GBP': '£', 'EUR': '€', 'USD': r'$', 'CAD': r'CA$', 'PKR': 'Rs ', 'SAR': 'SAR '};
+  final whole = (v * 100).round() % 100 == 0;
+  return NumberFormat.currency(locale: 'en_GB', symbol: symbols[currency] ?? '$currency ', decimalDigits: whole ? 0 : 2).format(v);
+}
 
 /// Cash, gold, silver, business assets and debts; nisab by silver or gold at
 /// the Admin's prices. Arithmetic only, with a disclaimer.
