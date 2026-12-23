@@ -14,3 +14,14 @@ grant execute on function auth.uid() to authenticated, anon;
 grant usage on schema public to authenticated, anon;
 alter default privileges in schema public grant all on tables to authenticated, anon, service_role;
 alter default privileges in schema public grant all on functions to authenticated, anon, service_role;
+-- Supabase Storage (only what the migrations touch): buckets, and objects
+-- under RLS with the grants Supabase gives (policies decide who may write).
+create schema storage;
+create table storage.buckets (id text primary key, name text not null unique, public boolean not null default false,
+  created_at timestamptz not null default now());
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id),
+  name text not null, owner uuid, created_at timestamptz not null default now());
+alter table storage.objects enable row level security;
+alter table storage.buckets enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant select, insert, update, delete on storage.objects, storage.buckets to anon, authenticated, service_role;

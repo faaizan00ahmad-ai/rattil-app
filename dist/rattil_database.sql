@@ -12548,6 +12548,69 @@ revoke execute on function private.keep_report_version() from public, anon, auth
 create trigger keep_report_version before update on public.daily_reports
   for each row execute function private.keep_report_version();
 
+-- ===== supabase/migrations/20261261000100_quran_mushaf.sql =====
+-- The printed mushaf (Page view) and the translations: files the app
+-- downloads once and keeps on the phone (app/assets/quran/MUSHAF_SOURCE.md).
+--
+-- 1. A storage bucket, quran-mushaf, that anyone may read (the app and
+--    signed-out guests download from it). No policy lets anon or
+--    authenticated write to it: only the service role, used once by
+--    scripts/upload_quran_mushaf.sh, uploads the files.
+-- 2. app_settings.quran_mushaf_base_url: where the app downloads from. Empty
+--    means this project's own bucket; the Admin can point it elsewhere
+--    without a new release. It must be empty or an https:// address.
+-- 3. companion_settings() also returns that key, so guests use it too.
+
+-- ---------------------------------------------------------------- bucket
+insert into storage.buckets (id, name, public)
+values ('quran-mushaf', 'quran-mushaf', true)
+on conflict (id) do update set public = true;
+
+-- ---------------------------------------------------------------- setting
+insert into public.app_settings (key, value) values ('quran_mushaf_base_url', '""')
+on conflict (key) do nothing;
+
+create or replace function private.guard_quran_mushaf_url()
+returns trigger language plpgsql set search_path = '' as $$
+declare v text;
+begin
+  if new.key = 'quran_mushaf_base_url' then
+    if jsonb_typeof(new.value) <> 'string' then
+      raise exception 'The pages address must be text.' using errcode = '22023';
+    end if;
+    v := new.value #>> '{}';
+    if v <> '' and (v !~ '^https://[^[:space:]]+$' or char_length(v) > 500) then
+      raise exception 'The pages address must start with https:// and have no spaces.' using errcode = '22023';
+    end if;
+  end if;
+  return new;
+end $$;
+
+revoke execute on function private.guard_quran_mushaf_url() from public, anon;
+
+create trigger app_settings_guard_quran_mushaf
+  before insert or update on public.app_settings
+  for each row execute function private.guard_quran_mushaf_url();
+
+-- ---------------------------------------------------------------- guests
+-- Same list as before, plus quran_mushaf_base_url (not a secret: it is the
+-- public address the files are read from).
+create or replace function public.companion_settings()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb)
+  from public.app_settings
+  where key in (
+    'companion_guest_enabled', 'companion_prayer_enabled', 'companion_qibla_enabled', 'companion_hijri_enabled',
+    'companion_zakat_enabled', 'companion_names_enabled', 'companion_hadith_enabled',
+    'hijri_adjust_days', 'zakat_metal_prices', 'donations_enabled',
+    'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled', 'tasbeeh_enabled',
+    'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources',
+    'quran_mushaf_base_url')
+$$;
+
+revoke execute on function public.companion_settings() from public;
+grant execute on function public.companion_settings() to anon, authenticated, service_role;
+
 -- ===== supabase/seed.sql =====
 -- Starter data for a local or new Supabase project. Prices are placeholders
 -- (in cents) until the real prices are decided.
