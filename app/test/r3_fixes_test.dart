@@ -130,8 +130,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not finished'), findsOneWidget);
     expect(find.textContaining('ending the subscription did not finish'), findsOneWidget);
+    // The refund rule is behind the page's i button.
+    await tester.tap(find.byTooltip('About How refunds are worked out'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('fixed when the family confirms'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tapAt(const Offset(10, 10)); // close the sheet
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('Refunded'), findsOneWidget);

@@ -286,9 +286,9 @@ class SpaceHeader extends StatelessWidget {
         child: SizedBox(
           height: 48,
           child: Row(children: [
-            back,
-            const Spacer(),
-            ?trailing,
+            // The way back gives up room first (its label ends in ...).
+            Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: back)),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ]),
         ),
       );
