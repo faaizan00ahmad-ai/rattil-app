@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/clock.dart';
@@ -17,6 +19,27 @@ import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
+
+/// B-137: the QC's ratings and notes are kept on this phone, per class,
+/// until the report is sent.
+class ReportDrafts {
+  static String _key(String classId) => 'report_draft.$classId';
+
+  static Future<Map<String, dynamic>?> load(String classId) async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key(classId));
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> save(String classId, Map<String, dynamic> draft) async =>
+      (await SharedPreferences.getInstance()).setString(_key(classId), jsonEncode(draft));
+
+  static Future<void> clear(String classId) async => (await SharedPreferences.getInstance()).remove(_key(classId));
+}
 
 const homeworkLabels = {'done': 'Done', 'partly': 'Partly', 'not_done': 'Not done', 'none': 'None set'};
 
@@ -51,9 +74,38 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   bool _busy = false;
   String? _error;
 
+  /// B-137: a draft from this phone, read before the form is filled.
+  Map<String, dynamic>? _savedDraft;
+  bool _draftRead = false;
+  bool _fromDraft = false;
+  bool _dirty = false;
+
+  Map<String, dynamic> get _draftNow => {
+        'notes': _notes.text,
+        'minutes': _minutes.text,
+        'recitation': _recitation,
+        'tajweed': _tajweed,
+        'focus': _focus,
+        'homework': _homework,
+        'notRated': _notRated.toList(),
+      };
+
+  /// Called on every change by the QC.
+  void _changed() {
+    _dirty = true;
+    ReportDrafts.save(widget.item.id, _draftNow);
+  }
+
   @override
   void initState() {
     super.initState();
+    ReportDrafts.load(widget.item.id).then((d) {
+      if (!mounted) return;
+      setState(() {
+        _savedDraft = d;
+        _draftRead = true;
+      });
+    });
     // Send opens by itself when the class ends.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
@@ -72,8 +124,21 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   }
 
   void _load(ClassReport r) {
-    if (_loaded) return;
+    if (_loaded || !_draftRead) return;
     _loaded = true;
+    final d = _savedDraft;
+    if (d != null) {
+      _fromDraft = true;
+      _homeworkPrefilled = true;
+      _notes.text = d['notes'] as String? ?? '';
+      _minutes.text = d['minutes'] as String? ?? _minutes.text;
+      _recitation = (d['recitation'] as num?)?.toInt();
+      _tajweed = (d['tajweed'] as num?)?.toInt();
+      _focus = (d['focus'] as num?)?.toInt();
+      _homework = d['homework'] as String?;
+      _notRated.addAll(((d['notRated'] as List?) ?? const []).whereType<String>());
+      return;
+    }
     _notes.text = r.qcNotes ?? '';
     if (r.minutesTaught != null) _minutes.text = '${r.minutesTaught}';
     _recitation = r.recitation;
@@ -146,11 +211,15 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     try {
       await ref.read(reportsRepositoryProvider).sendReport(widget.item.id, _notes.text, int.tryParse(_minutes.text) ?? 0,
           recitation: _recitation, tajweed: _tajweed, focus: _focus, homeworkStatus: _homework);
+      final resent = r.isSent;
+      await ReportDrafts.clear(widget.item.id);
       ref.invalidate(reportProvider(widget.item.id));
+      ref.invalidate(reportHistoryProvider(widget.item.id));
       ref.invalidate(recentReportsProvider);
       ref.invalidate(monthSheetProvider);
       navigator.pop();
-      showMessage(messenger, 'Report sent to ${widget.item.studentName}\'s family');
+      showMessage(messenger,
+          resent ? 'Report updated. ${widget.item.studentName}\'s family sees the new one.' : 'Report sent to ${widget.item.studentName}\'s family');
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } on StateError catch (e) {
@@ -177,10 +246,13 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: '$i ${scoreLabels[i]}',
-                onPressed: () => setState(() {
-                  _notRated.remove(key);
-                  onChanged(i);
-                }),
+                onPressed: () {
+                  setState(() {
+                    _notRated.remove(key);
+                    onChanged(i);
+                  });
+                  _changed();
+                },
                 icon: Icon(value != null && i <= value ? Icons.star : Icons.star_border, color: RattilColors.ink),
               ),
             const SizedBox(width: 4),
@@ -188,10 +260,13 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
             ChoiceChip(
               label: const Text('Not rated'),
               selected: value == null && _notRated.contains(key),
-              onSelected: (_) => setState(() {
-                _notRated.add(key);
-                onChanged(null);
-              }),
+              onSelected: (_) {
+                setState(() {
+                  _notRated.add(key);
+                  onChanged(null);
+                });
+                _changed();
+              },
             ),
           ]),
         ]),
@@ -212,14 +287,29 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     }
     return Scaffold(
       appBar: AppBar(title: Text('Daily report · ${widget.item.studentName}')),
-      body: report.when(
+      body: !_draftRead
+          ? const Center(child: CircularProgressIndicator())
+          : report.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
+        error: (e, _) => LoadError(what: 'the report', error: e, onRetry: () => ref.invalidate(reportProvider(widget.item.id))),
         data: (r) {
           _load(r);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
             if (r.isSent)
-              const Card(child: ListTile(leading: Icon(Icons.check_circle), title: Text('Already sent. Sending again updates it.'))),
+              // B-137: change it and resend; the family sees the latest and
+              // the earlier one is kept.
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.check_circle),
+                  title: Text('Sent ${whenLabel(r.sentAt!)}'),
+                  subtitle: const Text('Change anything below and tap Edit and resend. The family sees the new report; the earlier one is kept.'),
+                ),
+              ),
+            if (_fromDraft && _dirty == false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('Your unsent ratings and notes from earlier are back.', style: text.bodySmall),
+              ),
             Card(
               child: ListTile(
                 leading: Icon(r.studentMark == null ? Icons.how_to_reg_outlined : Icons.how_to_reg),
@@ -267,11 +357,18 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
             const SizedBox(height: 4),
             Wrap(spacing: 8, children: [
               for (final h in homeworkLabels.entries)
-                ChoiceChip(label: Text(h.value), selected: _homework == h.key, onSelected: (_) => setState(() => _homework = h.key)),
+                ChoiceChip(
+                    label: Text(h.value),
+                    selected: _homework == h.key,
+                    onSelected: (_) {
+                      setState(() => _homework = h.key);
+                      _changed();
+                    }),
             ]),
             const SizedBox(height: 14),
             TextField(
               controller: _notes,
+              onChanged: (_) => _changed(),
               minLines: 3,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
@@ -280,6 +377,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _minutes,
+              onChanged: (_) => _changed(),
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Minutes taught'),
             ),
@@ -314,7 +412,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
                 child: FilledButton.icon(
                   onPressed: _busy || report.value == null || !_ended ? null : () => _send(report.value!),
                   icon: const Icon(Icons.send),
-                  label: const Text('Send report'),
+                  label: Text(report.value?.isSent ?? false ? 'Edit and resend' : 'Send report'),
                 ),
               ),
             ]),

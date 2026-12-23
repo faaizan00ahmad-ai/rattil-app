@@ -103,6 +103,22 @@ final lateStartMinutesProvider = Provider<int>((ref) {
   return 5;
 });
 
+/// The Admin's "Hours after class for the QC to send the daily report"
+/// (report_due_hours, 12 when not set).
+final reportDueHoursProvider = Provider<int>((ref) {
+  for (final s in ref.watch(settingsProvider).value ?? const <SettingItem>[]) {
+    if (s.key != 'report_due_hours') continue;
+    if (s.value is num) return (s.value as num).toInt();
+    if (s.value is String) return int.tryParse(s.value as String) ?? 12;
+  }
+  return 12;
+});
+
+/// B-137: time left to send a class's daily report, from its end plus
+/// [dueHours]; negative once overdue.
+Duration reportTimeLeft(ClassItem c, {required DateTime now, required int dueHours}) =>
+    c.endsAt.add(Duration(hours: dueHours)).difference(now.toUtc());
+
 /// Minutes a class is past its start without being started, once that is
 /// at least [lateAfter] minutes; otherwise null (B-133).
 int? lateStartMinutes(ClassItem c, {required bool started, required DateTime now, required int lateAfter}) {

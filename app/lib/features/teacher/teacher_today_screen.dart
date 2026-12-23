@@ -257,6 +257,7 @@ class TeacherClassCard extends ConsumerWidget {
     final offerAccept = accepted == null && !ended && item.startsAt.difference(now) > acceptAhead && access.on('teacher_accept');
     final qcName = report?.qcName ?? 'the QC';
     final assessment = item.status == 'assessment';
+    final remarksOpen = access.on('teacher_remarks') && !now.isBefore(item.startsAt);
 
     final String state;
     if (ended) {
@@ -345,8 +346,9 @@ class TeacherClassCard extends ConsumerWidget {
                   label: const Text('Join class', maxLines: 1),
                 ),
               ),
-            if (!ended && access.on('teacher_remarks')) const SizedBox(width: 8),
-            if (access.on('teacher_remarks'))
+            // B-136: Remarks from the class start, not before.
+            if (!ended && remarksOpen) const SizedBox(width: 8),
+            if (remarksOpen)
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => LessonLogScreen.open(context, item),

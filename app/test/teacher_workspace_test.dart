@@ -123,6 +123,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Lesson or surah'), 'Qaida lesson 8');
     await tester.enterText(find.widgetWithText(TextField, 'Your remarks on today\'s class'), 'Aisha read well.');
+    // Save is pinned at the bottom (B-136): clear the last message first.
+    ScaffoldMessenger.of(tester.element(find.text('Save remarks'))).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save remarks'));
     await tester.pumpAndSettle();
     expect(find.text('Edit remarks'), findsOneWidget);

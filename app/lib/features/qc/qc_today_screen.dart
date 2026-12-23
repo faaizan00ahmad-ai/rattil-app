@@ -283,8 +283,11 @@ class _Stat extends StatelessWidget {
 }
 
 class StageChip extends StatelessWidget {
-  const StageChip(this.stage, {super.key, this.lateMinutes});
+  const StageChip(this.stage, {super.key, this.lateMinutes, this.reportLeft});
   final ClassStage stage;
+
+  /// B-137: for a report due, the time left to send it.
+  final Duration? reportLeft;
 
   /// B-133: an unstarted class past the Admin's "QC started the class late
   /// after" setting shows "Late start · 6 min" in the bad style.
@@ -292,9 +295,24 @@ class StageChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StatusPill(lateMinutes != null ? 'Late start · $lateMinutes min' : stage.label,
-        tone: lateMinutes != null ? PillTone.bad : stageTone(stage));
+    if (lateMinutes != null) return StatusPill('Late start · $lateMinutes min', tone: PillTone.bad);
+    final left = reportLeft;
+    if (stage == ClassStage.reportDue && left != null) {
+      return StatusPill(reportDueLabel(left), tone: reportDueTone(left));
+    }
+    return StatusPill(stage.label, tone: stageTone(stage));
   }
+}
+
+/// B-137: "Report due · 1 h 20 m left", or "Report overdue · 25 m".
+String reportDueLabel(Duration left) =>
+    left.isNegative ? 'Report overdue · ${shortDuration(left)}' : 'Report due · ${shortDuration(left)} left';
+
+/// Warn under 30 minutes left, bad once overdue; plain before that.
+PillTone reportDueTone(Duration left) {
+  if (left.isNegative) return PillTone.bad;
+  if (left < const Duration(minutes: 30)) return PillTone.warn;
+  return PillTone.neutral;
 }
 
 /// True when the QC still owes something for a class that ran (B-122
@@ -417,7 +435,8 @@ class _ClassCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const time = timeFormat;
     final text = Theme.of(context).textTheme;
-    final tone = stageTone(stage);
+    final dueLeft = stage == ClassStage.reportDue ? reportTimeLeft(item, now: now, dueHours: ref.watch(reportDueHoursProvider)) : null;
+    final tone = dueLeft != null ? reportDueTone(dueLeft) : stageTone(stage);
     // A side stripe only for things that need doing (warn) or are wrong.
     final stripe = tone == PillTone.warn || tone == PillTone.bad ? StatusPill.colorOf(tone) : Colors.transparent;
     final report = ref.watch(reportProvider(item.id)).value;
@@ -442,20 +461,22 @@ class _ClassCard extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(children: [
-                        if (showDay) TextSpan(text: '${weekdayName(item.startsAt, short: true)} ', style: text.titleMedium),
-                        TextSpan(text: time.format(item.startsAt.toLocal()), style: text.titleMedium),
-                        TextSpan(text: '  –  ${time.format(item.endsAt.toLocal())}', style: text.bodySmall),
-                      ]),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                // The stage pill goes under the time when both do not fit.
+                Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      if (showDay) TextSpan(text: '${weekdayName(item.startsAt, short: true)} ', style: text.titleMedium),
+                      TextSpan(text: time.format(item.startsAt.toLocal()), style: text.titleMedium),
+                      TextSpan(text: '  –  ${time.format(item.endsAt.toLocal())}', style: text.bodySmall),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(flex: 0, child: StageChip(stage, lateMinutes: late)),
+                  StageChip(stage,
+                          lateMinutes: late,
+                          reportLeft: report?.isSent ?? false
+                              ? null
+                              : reportTimeLeft(item, now: now, dueHours: ref.watch(reportDueHoursProvider))),
                 ]),
                 // B-124: the family's time under the class time.
                 if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),

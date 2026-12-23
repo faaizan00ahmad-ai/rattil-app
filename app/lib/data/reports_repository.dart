@@ -210,6 +210,10 @@ abstract class ReportsRepository {
   Future<List<ClassReport>> month(DateTime month);
   Future<void> markRead(String sessionId);
   Future<List<StudentProgress>> students();
+
+  /// B-137: earlier sent versions of a daily report, newest first (the QC
+  /// edited and resent it). Each has the QC's part as it was sent.
+  Future<List<ClassReport>> history(String sessionId);
 }
 
 class SupabaseReportsRepository implements ReportsRepository {
@@ -227,6 +231,28 @@ class SupabaseReportsRepository implements ReportsRepository {
   @override
   Future<ClassReport> get(String sessionId) async =>
       ClassReport.fromJson(await _db.from('class_reports').select().eq('session_id', sessionId).single());
+
+  @override
+  Future<List<ClassReport>> history(String sessionId) async {
+    final current = await get(sessionId);
+    final rows = await _db
+        .from('daily_report_versions')
+        .select('qc_notes, minutes_taught, recitation, tajweed, focus, homework_status, sent_at')
+        .eq('session_id', sessionId)
+        .order('sent_at', ascending: false);
+    return [
+      for (final r in rows)
+        current.copyWith(
+          qcNotes: r['qc_notes'] as String?,
+          minutesTaught: (r['minutes_taught'] as num?)?.toInt(),
+          recitation: (r['recitation'] as num?)?.toInt(),
+          tajweed: (r['tajweed'] as num?)?.toInt(),
+          focus: (r['focus'] as num?)?.toInt(),
+          homeworkStatus: r['homework_status'] as String?,
+          sentAt: DateTime.parse(r['sent_at'] as String),
+        ),
+    ];
+  }
 
   @override
   Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes}) =>
@@ -299,7 +325,16 @@ class DemoReportsRepository implements ReportsRepository {
   }
 
   static final _reports = <String, ClassReport>{};
-  static void resetForTests() => _reports.clear();
+
+  /// B-137: earlier sent versions, by class.
+  static final _history = <String, List<ClassReport>>{};
+  static void resetForTests() {
+    _reports.clear();
+    _history.clear();
+  }
+
+  @override
+  Future<List<ClassReport>> history(String sessionId) async => List.of(_history[sessionId] ?? const <ClassReport>[]);
 
   /// Past classes: attendance marked and reports sent, except the last two
   /// school days, which the QC still has to do.
@@ -458,6 +493,8 @@ class DemoReportsRepository implements ReportsRepository {
       throw StateError('The class has not ended yet: send the report after it.');
     }
     if (r.studentMark == null) throw StateError('Mark the learner\'s attendance first');
+    // B-137: a resent report keeps the earlier one in its history.
+    if (r.isSent) _history.putIfAbsent(sessionId, () => []).insert(0, r);
     _reports[sessionId] = r.copyWith(
         qcNotes: qcNotes,
         minutesTaught: minutesTaught,
@@ -529,5 +566,9 @@ final recentReportsProvider = FutureProvider.family<List<ClassReport>, bool>((re
 });
 
 final reportProvider = FutureProvider.family<ClassReport, String>((ref, id) => ref.watch(reportsRepositoryProvider).get(id));
+
+/// B-137: earlier versions of a daily report that was edited and resent.
+final reportHistoryProvider =
+    FutureProvider.family<List<ClassReport>, String>((ref, id) => ref.watch(reportsRepositoryProvider).history(id));
 
 final studentProgressProvider = FutureProvider<List<StudentProgress>>((ref) => ref.watch(reportsRepositoryProvider).students());
