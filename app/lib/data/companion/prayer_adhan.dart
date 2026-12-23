@@ -26,9 +26,13 @@ const preAlertChoices = [0, 5, 10, 15, 30];
 /// uploads them with scripts/upload_adhan_audio.sh once a recording with a
 /// clear licence is in hand (see assets/adhan/SOURCE.md).
 class Muezzin {
-  const Muezzin({required this.id, required this.name, this.full, this.short, this.fajr});
+  const Muezzin({required this.id, required this.name, this.full, this.short, this.fajr, this.licensed = false});
   final String id;
   final String name;
+
+  /// Its source and licence are recorded in assets/adhan/SOURCE.md. A voice
+  /// without one is not offered in a live build (B-254).
+  final bool licensed;
 
   /// File names in the bucket's adhan/ folder; null when there is none.
   final String? full;
@@ -59,6 +63,10 @@ const muezzins = <Muezzin>[
   Muezzin(id: 'alafasy', name: 'Mishary Alafasy', full: 'alafasy.mp3', short: 'alafasy_short.mp3', fajr: 'alafasy_fajr.mp3'),
   Muezzin(id: 'abdulbasit', name: 'Abdul Basit', full: 'abdulbasit.mp3', short: 'abdulbasit_short.mp3'),
 ];
+
+/// The voices to offer: in a live build only the bundled sound and voices
+/// with a recorded licence; the demo lists the rest as "not uploaded yet".
+List<Muezzin> offeredMuezzins({required bool live}) => [for (final m in muezzins) if (m.bundled || m.licensed || !live) m];
 
 Muezzin muezzinById(String? id) => muezzins.where((m) => m.id == id).firstOrNull ?? bundledMuezzin;
 

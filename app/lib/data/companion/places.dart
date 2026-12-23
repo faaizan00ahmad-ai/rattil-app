@@ -38,7 +38,7 @@ class Place {
 
   /// The usual calculation for the country (the person can change it).
   PrayerSettings get defaultSettings => switch (country) {
-    'PK' || 'IN' || 'BD' => const PrayerSettings(method: PrayerMethod.karachi, asr: AsrSchool.hanafi),
+    'PK' || 'IN' => const PrayerSettings(method: PrayerMethod.karachi, asr: AsrSchool.hanafi),
     'US' || 'CA' => const PrayerSettings(method: PrayerMethod.isna),
     'SA' => const PrayerSettings(method: PrayerMethod.ummAlQura),
     'EG' => const PrayerSettings(method: PrayerMethod.egyptian),

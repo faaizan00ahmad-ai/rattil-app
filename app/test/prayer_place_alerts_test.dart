@@ -143,7 +143,7 @@ void main() {
 
     test('a week of alerts: five a day, in order, from now', () {
       final now = DateTime.utc(2027, 1, 12, 19, 30);
-      final list = upcomingAlerts(latitude: london.latitude, longitude: london.longitude, from: now, alerts: defaultAlerts, settings: london.defaultSettings);
+      final list = upcomingAlerts(latitude: london.latitude, longitude: london.longitude, from: now, alerts: fivePrayers, settings: london.defaultSettings);
       expect(list.length, inInclusiveRange(34, 35));
       expect(list.first.at.isAfter(now), isTrue);
       for (var i = 1; i < list.length; i++) {
@@ -154,8 +154,16 @@ void main() {
 
   group('alert plan', () {
     final now = DateTime.utc(2027, 1, 12, 12);
-    CompanionPrefs prefs({Set<Prayer> alerts = defaultAlerts, Map<Prayer, AdhanMode> modes = const {}, int pre = 0, String muezzin = 'chime'}) =>
-        CompanionPrefs(place: city('London'), placeChosen: true, alerts: alerts, modes: modes, preAlert: pre, muezzin: muezzin, loaded: true);
+    CompanionPrefs prefs({Set<Prayer> alerts = fivePrayers, Map<Prayer, AdhanMode> modes = const {}, int pre = 0, String muezzin = 'chime'}) =>
+        CompanionPrefs(
+          place: city('London'),
+          placeChosen: true,
+          alerts: alerts,
+          modes: modes,
+          preAlerts: {if (pre > 0) for (final p in alerts) p: pre},
+          muezzin: muezzin,
+          loaded: true,
+        );
 
     test('only the prayers switched on, each with its mode, and the notification text', () {
       final plan = planAlerts(prefs(alerts: {Prayer.fajr, Prayer.maghrib}, modes: {Prayer.maghrib: AdhanMode.vibrate}), now);
@@ -181,9 +189,18 @@ void main() {
       for (final p in pre) {
         expect(p.at, p.prayerAt.subtract(const Duration(minutes: 10)));
         expect(p.at.isAfter(now), isTrue);
-        expect(p.title, contains('in 10 min'));
+        expect(p.title, contains('in 10 minutes'));
         expect(p.mode, AdhanMode.beep);
       }
+      // Per prayer: only Asr has a reminder.
+      final asrOnly = planAlerts(
+        CompanionPrefs(place: city('London'), alerts: fivePrayers, preAlerts: const {Prayer.asr: 15}, loaded: true),
+        now,
+      );
+      expect(asrOnly.where((a) => a.pre).every((a) => a.prayer == Prayer.asr && a.before == 15), isTrue);
+      expect(asrOnly.where((a) => a.pre).length, 7);
+      // Nothing switched on: nothing scheduled, not even reminders.
+      expect(planAlerts(CompanionPrefs(place: city('London'), preAlerts: const {Prayer.asr: 15}, loaded: true), now), isEmpty);
       // A prayer off has no pre-alert either.
       expect(planAlerts(prefs(alerts: {Prayer.isha}, pre: 5), now).every((a) => a.prayer == Prayer.isha), isTrue);
     });
@@ -218,7 +235,7 @@ void main() {
       final ctrl = c.read(companionPrefsProvider.notifier);
       await ctrl.setMode(Prayer.fajr, AdhanMode.full);
       await ctrl.setMode(Prayer.asr, AdhanMode.off);
-      await ctrl.setPreAlert(15);
+      await ctrl.setPreAlert(Prayer.asr, 15);
       await ctrl.setMuezzin('madinah');
       final again = ProviderContainer(overrides: [phoneTimeZoneProvider.overrideWithValue(() async => null)]);
       addTearDown(again.dispose);
@@ -227,9 +244,10 @@ void main() {
       final p = again.read(companionPrefsProvider);
       expect(p.modeOf(Prayer.fajr), AdhanMode.full);
       expect(p.modeOf(Prayer.asr), AdhanMode.off);
-      expect(p.modeOf(Prayer.dhuhr), defaultMode);
+      expect(p.modeOf(Prayer.dhuhr), AdhanMode.off);
       expect(p.modeOf(Prayer.sunrise), AdhanMode.off);
-      expect(p.preAlert, 15);
+      expect(p.preAlertOf(Prayer.asr), 15);
+      expect(p.preAlertOf(Prayer.fajr), 0);
       expect(p.muezzin, 'madinah');
     });
   });
@@ -415,11 +433,18 @@ void main() {
       await tester.tap(find.text('Vibrate only').last);
       await tester.pumpAndSettle();
       expect(c.read(companionPrefsProvider).modeOf(Prayer.maghrib), AdhanMode.vibrate);
-      await tester.tap(find.byKey(const ValueKey('pre-10')));
+      await tester.tap(find.byKey(const ValueKey('pre-maghrib')));
       await tester.pumpAndSettle();
-      expect(c.read(companionPrefsProvider).preAlert, 10);
+      await tester.tap(find.text('10 minutes before').last);
+      await tester.pumpAndSettle();
+      expect(c.read(companionPrefsProvider).preAlertOf(Prayer.maghrib), 10);
+      // The first alert switched on asked the phone once.
+      expect(c.read(companionPrefsProvider).askedForAlerts, isTrue);
+      await tester.tap(find.byKey(const ValueKey('play-maghrib')));
+      await tester.pumpAndSettle();
       expect(scheduler.last.any((a) => a.pre), isTrue);
       expect(scheduler.last.where((a) => a.prayer == Prayer.maghrib && !a.pre).every((a) => a.mode == AdhanMode.vibrate), isTrue);
+      expect(scheduler.last.map((a) => a.prayer).toSet(), {Prayer.maghrib});
       // Makkah is not uploaded: the bundled sound stays.
       await tester.scrollUntilVisible(find.byKey(const ValueKey('download-makkah')), 100, scrollable: find.byType(Scrollable).first);
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
@@ -452,7 +477,7 @@ void main() {
         tester,
         const Scaffold(body: Text('elsewhere')),
         scheduler: scheduler,
-        saved: {'companion.place': jsonEncode(karachi.toJson())},
+        saved: {'companion.place': jsonEncode(karachi.toJson()), 'companion.alerts': ['dhuhr']},
       );
       expect(scheduler.last.first.prayer, Prayer.dhuhr);
       expect(find.byKey(const ValueKey('prayer-banner')), findsNothing);
@@ -468,7 +493,7 @@ void main() {
     });
 
     testWidgets('prayer times off for this person: every alert is cancelled', (tester) async {
-      final scheduler = InAppOnlyAlertScheduler()..last = [for (var i = 0; i < 3; i++) planAlerts(const CompanionPrefs(loaded: true), now).first];
+      final scheduler = InAppOnlyAlertScheduler()..last = [for (var i = 0; i < 3; i++) planAlerts(const CompanionPrefs(alerts: fivePrayers, loaded: true), now).first];
       await pump(tester, const Scaffold(body: Text('elsewhere')), scheduler: scheduler, companion: const Companion(sections: {CompanionSection.qibla}));
       expect(scheduler.last, isEmpty);
     });

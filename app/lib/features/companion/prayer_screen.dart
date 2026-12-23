@@ -132,7 +132,7 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
             leading: const Icon(Icons.volume_up_outlined),
             title: const Text('Adhan and reminders'),
             subtitle: Text(
-              '${muezzinById(prefs.muezzin).name}${prefs.preAlert > 0 ? ' · ${prefs.preAlert} min before' : ''}',
+              prefs.alerts.isEmpty ? 'Off for every prayer · choose an adhan or a sound' : '${prefs.alerts.length} on · ${muezzinById(prefs.muezzin).name}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -180,7 +180,10 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
                 Switch(
                   key: const ValueKey('next-alert'),
                   value: prefs.alerts.contains(next.prayer),
-                  onChanged: (on) => ctrl.setAlert(next.prayer, on),
+                  onChanged: (on) async {
+                    await ctrl.setAlert(next.prayer, on);
+                    if (on) await askForAlertsOnce(ref);
+                  },
                 ),
               ],
             ),
@@ -240,7 +243,10 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
           isNext: _dayOffset == 0 && p == next.prayer && day[p] == next.at,
           past: _dayOffset < 0 || (_dayOffset == 0 && !day[p].isAfter(now)),
           alert: p == Prayer.sunrise ? null : prefs.alerts.contains(p),
-          onAlert: (on) => ctrl.setAlert(p, on),
+          onAlert: (on) async {
+            await ctrl.setAlert(p, on);
+            if (on) await askForAlertsOnce(ref);
+          },
         ),
       if (isJumuah(date))
         Padding(

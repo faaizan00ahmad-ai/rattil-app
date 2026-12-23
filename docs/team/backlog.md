@@ -36,8 +36,8 @@ What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (bui
 | B-250 | Enrol: "Who is learning? My child / Myself / Both" | P1 | M | in progress (Families/Welcome developer) |
 | B-251 | Sign-in only where it is needed | P1 | M | in progress (Families/Welcome developer) |
 | B-252 | Home tiles; Prayer and Dhikr as separate spaces | P1 | M | in progress (Families/Welcome developer) |
-| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | in progress (Prayer/Adhan/Qibla developer) |
-| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | in progress (Prayer/Adhan/Qibla developer) |
+| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | done (Prayer/Adhan/Qibla developer) |
+| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | done, waiting for licensed recordings (Prayer/Adhan/Qibla developer) |
 | B-255 | Fajr alarm that rings until stopped | P2 | M | in progress (Fajr alarm developer) |
 | B-256 | Stop the alarm by matching a saved photo | P2 | M | in progress (Fajr alarm developer) |
 | B-257 | Typed-code safety exit | P2 | S | in progress (Fajr alarm developer) |

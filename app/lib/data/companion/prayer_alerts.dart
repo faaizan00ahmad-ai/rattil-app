@@ -47,11 +47,11 @@ const alertIdCount = 200;
 /// "Maghrib · 4:02 PM — time to pray" (Jumu'ah on Fridays).
 String alertTitle(Prayer p, DateTime at) => '${prayerLabel(p, at.toLocal())} · ${localTime(at)} — time to pray';
 
-/// "Maghrib in 10 min · 4:02 PM".
-String preAlertTitle(Prayer p, DateTime at, int minutes) => '${prayerLabel(p, at.toLocal())} in $minutes min · ${localTime(at)}';
+/// "Asr in 10 minutes · 3:12 PM".
+String preAlertTitle(Prayer p, DateTime at, int minutes) => '${prayerLabel(p, at.toLocal())} in $minutes minutes · ${localTime(at)}';
 
 /// The next [days] days of alerts for the prayers switched on, with their
-/// mode, and the pre-alerts when [CompanionPrefs.preAlert] is set.
+/// mode, and each prayer's reminder ([CompanionPrefs.preAlerts]).
 List<ScheduledAlert> planAlerts(CompanionPrefs prefs, DateTime now, {Set<String> onPhone = const {}, int days = 7}) {
   final muezzin = muezzinById(prefs.muezzin);
   final starts = upcomingAlerts(
@@ -66,16 +66,17 @@ List<ScheduledAlert> planAlerts(CompanionPrefs prefs, DateTime now, {Set<String>
   for (final s in starts) {
     final mode = prefs.modeOf(s.prayer);
     final place = prefs.place.name;
-    if (prefs.preAlert > 0) {
-      final pre = s.at.subtract(Duration(minutes: prefs.preAlert));
+    final minutes = prefs.preAlertOf(s.prayer);
+    if (minutes > 0) {
+      final pre = s.at.subtract(Duration(minutes: minutes));
       if (pre.isAfter(now)) {
         out.add(ScheduledAlert(
           id: 0,
           prayer: s.prayer,
           prayerAt: s.at,
           mode: mode == AdhanMode.vibrate ? AdhanMode.vibrate : AdhanMode.beep,
-          before: prefs.preAlert,
-          title: preAlertTitle(s.prayer, s.at, prefs.preAlert),
+          before: minutes,
+          title: preAlertTitle(s.prayer, s.at, minutes),
           body: 'Prayer times for $place',
         ));
       }

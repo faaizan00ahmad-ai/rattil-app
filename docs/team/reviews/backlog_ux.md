@@ -1355,7 +1355,7 @@ Rules for every item here:
 
 (B-083 prayer notifications is the base; the Prayer/Adhan/Qibla developer owns it with these.)
 
-### B-253 · P1 · M · in progress (Prayer/Adhan/Qibla developer) — Adhan at prayer times, a mode per prayer
+### B-253 · P1 · M · done (Prayer/Adhan/Qibla developer; the adhan is the bundled neutral chime until licensed recordings are uploaded, see assets/adhan/SOURCE.md; iPhone uses the default sound) — Adhan at prayer times, a mode per prayer
 - Source: owner instruction 2026-12-23. Builds on B-083's scheduler.
 - Acceptance:
   - [ ] Prayer → Adhan: for each of Fajr, Dhuhr, Asr, Maghrib, Isha a mode: Full adhan, Short, Beep, Vibrate, Off. Every prayer starts Off until the person chooses; the first choice asks for notification permission once.
@@ -1364,7 +1364,7 @@ Rules for every item here:
   - [ ] Changing city, method or mode reschedules; the `companion_prayer` module off cancels everything (test).
   - [ ] Demo: "Play now" previews each mode.
 
-### B-254 · P2 · S · in progress (Prayer/Adhan/Qibla developer) — Muezzin choice, pre-alert and the Fajr adhan
+### B-254 · P2 · S · done, waiting for recordings (Prayer/Adhan/Qibla developer: voice list with preview and one-time download, Fajr file used for Fajr, reminder per prayer; no recording has a recorded licence yet, so a live build offers only the bundled sound) — Muezzin choice, pre-alert and the Fajr adhan
 - Source: owner instruction 2026-12-23.
 - Acceptance:
   - [ ] "Muezzin": a list of recordings with a preview button; the choice is used for every Full and Short adhan.

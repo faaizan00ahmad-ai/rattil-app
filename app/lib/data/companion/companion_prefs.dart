@@ -20,8 +20,9 @@ class CompanionPrefs {
     this.loaded = false,
     this.placeChosen = false,
     this.modes = const {},
-    this.preAlert = 0,
+    this.preAlerts = const {},
     this.muezzin = 'chime',
+    this.askedForAlerts = false,
   });
   final Place place;
 
@@ -34,8 +35,14 @@ class CompanionPrefs {
   /// [defaultMode].
   final Map<Prayer, AdhanMode> modes;
 
-  /// Minutes before each prayer for a reminder (0: none).
-  final int preAlert;
+  /// Minutes before a prayer for a reminder, per prayer (missing: none).
+  final Map<Prayer, int> preAlerts;
+
+  /// The phone was asked once for notification permission.
+  final bool askedForAlerts;
+
+  /// The reminder for [p] in minutes (0: none).
+  int preAlertOf(Prayer p) => preAlerts[p] ?? 0;
 
   /// The chosen voice ([muezzins]).
   final String muezzin;
@@ -62,8 +69,9 @@ class CompanionPrefs {
     bool? autoLocate,
     bool? placeChosen,
     Map<Prayer, AdhanMode>? modes,
-    int? preAlert,
+    Map<Prayer, int>? preAlerts,
     String? muezzin,
+    bool? askedForAlerts,
   }) => CompanionPrefs(
     place: place ?? this.place,
     prayer: prayer ?? this.prayer,
@@ -72,8 +80,9 @@ class CompanionPrefs {
     loaded: true,
     placeChosen: placeChosen ?? this.placeChosen,
     modes: modes ?? this.modes,
-    preAlert: preAlert ?? this.preAlert,
+    preAlerts: preAlerts ?? this.preAlerts,
     muezzin: muezzin ?? this.muezzin,
+    askedForAlerts: askedForAlerts ?? this.askedForAlerts,
   );
 }
 
@@ -82,15 +91,19 @@ class CompanionPrefs {
 const defaultMode = AdhanMode.short;
 
 
-/// Alerts start on for the five daily prayers.
-const defaultAlerts = {Prayer.fajr, Prayer.dhuhr, Prayer.asr, Prayer.maghrib, Prayer.isha};
+/// Every prayer's alert starts off until the person chooses (B-253).
+const defaultAlerts = <Prayer>{};
+
+/// The five daily prayers (all that can have an alert).
+const fivePrayers = {Prayer.fajr, Prayer.dhuhr, Prayer.asr, Prayer.maghrib, Prayer.isha};
 
 const _placeKey = 'companion.place';
 const _prayerKey = 'companion.prayer';
 const _alertsKey = 'companion.alerts';
 const _autoKey = 'companion.autoLocate';
 const _modesKey = 'companion.adhanModes';
-const _preKey = 'companion.preAlert';
+const _preKey = 'companion.preAlerts';
+const _askedKey = 'companion.alertsAsked';
 const _muezzinKey = 'companion.muezzin';
 
 class CompanionPrefsController extends Notifier<CompanionPrefs> {
@@ -111,6 +124,7 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
     PrayerSettings? prayer;
     Set<Prayer>? alerts;
     final modes = <Prayer, AdhanMode>{};
+    final pres = <Prayer, int>{};
     try {
       place = Place.fromJson(jsonDecode(p.getString(_placeKey) ?? 'null'));
       final raw = p.getString(_prayerKey);
@@ -127,9 +141,16 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
           if (pr != null && mode != AdhanMode.off) modes[pr] = mode;
         }
       }
+      final pm = jsonDecode(p.getString(_preKey) ?? '{}');
+      if (pm is Map) {
+        for (final e in pm.entries) {
+          final pr = Prayer.values.where((x) => x.name == e.key && x != Prayer.sunrise).firstOrNull;
+          final v = e.value;
+          if (pr != null && v is int && v > 0 && preAlertChoices.contains(v)) pres[pr] = v;
+        }
+      }
     } catch (_) {}
     if (!ref.mounted) return;
-    final pre = p.getInt(_preKey) ?? 0;
     state = CompanionPrefs(
       place: place ?? defaultPlace,
       placeChosen: place != null,
@@ -137,8 +158,9 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
       alerts: alerts ?? defaultAlerts,
       autoLocate: p.getBool(_autoKey) ?? false,
       modes: modes,
-      preAlert: preAlertChoices.contains(pre) ? pre : 0,
+      preAlerts: pres,
       muezzin: muezzinById(p.getString(_muezzinKey)).id,
+      askedForAlerts: p.getBool(_askedKey) ?? false,
       loaded: true,
     );
     // Before a place is chosen: the usual city for the phone's time zone.
@@ -176,8 +198,9 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
       alerts: state.alerts,
       autoLocate: state.autoLocate,
       modes: state.modes,
-      preAlert: state.preAlert,
+      preAlerts: state.preAlerts,
       muezzin: state.muezzin,
+      askedForAlerts: state.askedForAlerts,
       loaded: true,
     );
     await (await SharedPreferences.getInstance()).remove(_prayerKey);
@@ -203,10 +226,19 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
     await p.setStringList(_alertsKey, [for (final a in state.alerts) a.name]);
   }
 
-  Future<void> setPreAlert(int minutes) async {
-    if (!preAlertChoices.contains(minutes)) return;
-    state = state.copyWith(preAlert: minutes);
-    await (await SharedPreferences.getInstance()).setInt(_preKey, minutes);
+  /// A reminder [minutes] before [prayer] (0: none).
+  Future<void> setPreAlert(Prayer prayer, int minutes) async {
+    if (prayer == Prayer.sunrise || !preAlertChoices.contains(minutes)) return;
+    final pres = {...state.preAlerts}..remove(prayer);
+    if (minutes > 0) pres[prayer] = minutes;
+    state = state.copyWith(preAlerts: pres);
+    await (await SharedPreferences.getInstance()).setString(_preKey, jsonEncode({for (final e in pres.entries) e.key.name: e.value}));
+  }
+
+  /// Remembers that the phone was asked for notification permission.
+  Future<void> markAskedForAlerts() async {
+    state = state.copyWith(askedForAlerts: true);
+    await (await SharedPreferences.getInstance()).setBool(_askedKey, true);
   }
 
   Future<void> setMuezzin(String id) async {

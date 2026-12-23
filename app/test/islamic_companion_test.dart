@@ -214,7 +214,11 @@ void main() {
       a.read(companionPrefsProvider);
       await Future<void>.delayed(Duration.zero);
       final ctrl = a.read(companionPrefsProvider.notifier);
-      expect(a.read(companionPrefsProvider).alerts, defaultAlerts);
+      // B-253: every prayer's alert starts off until the person chooses.
+      expect(a.read(companionPrefsProvider).alerts, isEmpty);
+      for (final p in fivePrayers) {
+        await ctrl.setAlert(p, true);
+      }
       await ctrl.setPlace(city('Toronto'));
       await ctrl.setAlert(Prayer.isha, false);
       await ctrl.setAlert(Prayer.sunrise, true); // sunrise has no alert
@@ -340,7 +344,11 @@ void main() {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      SharedPreferences.setMockInitialValues({if (place != null) 'companion.place': '{"name":"${place.name}","country":"${place.country}","lat":${place.latitude},"lng":${place.longitude}}'});
+      SharedPreferences.setMockInitialValues({
+        if (place != null) 'companion.place': '{"name":"${place.name}","country":"${place.country}","lat":${place.latitude},"lng":${place.longitude}}',
+        // A person who switched on all five alerts.
+        'companion.alerts': [for (final p in fivePrayers) p.name],
+      });
       await tester.pumpWidget(
         ProviderScope(
           overrides: [

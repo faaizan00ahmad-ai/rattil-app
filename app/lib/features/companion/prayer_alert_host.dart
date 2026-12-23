@@ -55,7 +55,7 @@ class _PrayerAlertHostState extends ConsumerState<PrayerAlertHost> with WidgetsB
       a.alerts.length == b.alerts.length &&
       a.alerts.containsAll(b.alerts) &&
       a.modes.toString() == b.modes.toString() &&
-      a.preAlert == b.preAlert &&
+      a.preAlerts.toString() == b.preAlerts.toString() &&
       a.muezzin == b.muezzin;
 
   @override

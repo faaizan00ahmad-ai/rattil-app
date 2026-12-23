@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
+import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/prayer.dart';
@@ -11,7 +13,6 @@ import '../../data/companion/prayer_adhan.dart';
 import '../../data/companion/prayer_alerts.dart';
 import '../../shared/info_button.dart';
 import '../../shared/text_dialog.dart';
-import 'dial_ring.dart';
 import 'prayer_alert_host.dart';
 
 /// Whether this phone allows alerts, refreshed after asking.
@@ -50,45 +51,71 @@ class AdhanSettingsScreen extends ConsumerWidget {
           Glass(
             key: const ValueKey('adhan-modes'),
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+            padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
             child: Column(
               children: [
-                for (final p in Prayer.values)
-                  if (p != Prayer.sunrise)
-                    Row(
-                      key: ValueKey('mode-row-${p.name}'),
-                      children: [
-                        SizedBox(width: 96, child: Text(p.label, style: text.titleMedium)),
-                        Expanded(
-                          child: DropdownButton<AdhanMode>(
+                for (final p in fivePrayers) ...[
+                  if (p != Prayer.fajr) const Divider(height: 8),
+                  Row(
+                    key: ValueKey('mode-row-${p.name}'),
+                    children: [
+                      SizedBox(width: 84, child: Text(p.label, style: text.titleMedium)),
+                      Expanded(
+                        child: DropdownButton<AdhanMode>(
                           key: ValueKey('mode-${p.name}'),
                           value: prefs.modeOf(p),
                           isExpanded: true,
                           underline: const SizedBox.shrink(),
                           items: [for (final m in AdhanMode.values) DropdownMenuItem(value: m, child: Text(m.label))],
-                          onChanged: (m) => m == null ? null : ctrl.setMode(p, m),
-                          ),
+                          onChanged: (m) async {
+                            if (m == null) return;
+                            await ctrl.setMode(p, m);
+                            if (m != AdhanMode.off) await askForAlertsOnce(ref);
+                          },
                         ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        key: ValueKey('play-${p.name}'),
+                        tooltip: 'Play now',
+                        icon: const Icon(Icons.play_arrow),
+                        onPressed: () => previewMode(ref, p, prefs.modeOf(p) == AdhanMode.off ? defaultMode : prefs.modeOf(p)),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const SizedBox(width: 84),
+                      Expanded(
+                        child: DropdownButton<int>(
+                          key: ValueKey('pre-${p.name}'),
+                          value: prefs.preAlertOf(p),
+                          isExpanded: true,
+                          underline: const SizedBox.shrink(),
+                          style: text.bodyMedium,
+                          items: [
+                            for (final m in preAlertChoices) DropdownMenuItem(value: m, child: Text(m == 0 ? 'No reminder before' : '$m minutes before')),
+                          ],
+                          onChanged: (m) async {
+                            if (m == null) return;
+                            await ctrl.setPreAlert(p, m);
+                            if (m > 0) await askForAlertsOnce(ref);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
-          _Section('Before each prayer'),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final m in preAlertChoices)
-                  PillChoice(
-                    key: ValueKey('pre-$m'),
-                    label: m == 0 ? 'No reminder' : '$m min',
-                    selected: prefs.preAlert == m,
-                    onSelected: () => ctrl.setPreAlert(m),
-                  ),
-              ],
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(
+              Theme.of(context).platform == TargetPlatform.iOS
+                  ? 'On iPhone the alert sound lasts at most 30 seconds; the full adhan plays while Rattil is open.'
+                  : 'With Rattil closed the phone plays the adhan sound of the alert; a downloaded voice plays in full while Rattil is open.',
+              style: text.bodySmall,
             ),
           ),
           _Section('Adhan voice'),
@@ -174,6 +201,35 @@ class AlertsCheck extends ConsumerWidget {
   }
 }
 
+/// The first time a prayer's alert is switched on, asks the phone for
+/// notification permission (once).
+Future<void> askForAlertsOnce(WidgetRef ref) async {
+  final prefs = ref.read(companionPrefsProvider);
+  if (prefs.askedForAlerts) return;
+  await ref.read(companionPrefsProvider.notifier).markAskedForAlerts();
+  final scheduler = ref.read(prayerAlertSchedulerProvider);
+  if (!scheduler.worksWhenClosed) return;
+  await scheduler.requestAccess();
+  ref.invalidate(alertAccessProvider);
+}
+
+/// "Play now": what [mode] sounds like for [prayer].
+Future<void> previewMode(WidgetRef ref, Prayer prayer, AdhanMode mode) async {
+  final prefs = ref.read(companionPrefsProvider);
+  switch (mode) {
+    case AdhanMode.full || AdhanMode.short:
+      final onPhone = ref.read(adhanFilesProvider).value ?? const <String>{};
+      final src = adhanSourceFor(prayer: prayer, mode: mode, muezzin: muezzinById(prefs.muezzin), onPhone: onPhone);
+      if (src != null) await ref.read(adhanPlayerProvider).play(src);
+    case AdhanMode.beep:
+      await SystemSound.play(SystemSoundType.alert);
+    case AdhanMode.vibrate:
+      await HapticFeedback.heavyImpact();
+    case AdhanMode.off:
+      break;
+  }
+}
+
 /// Shows a sample alert now: as a phone notification where there is one,
 /// and as the in-app banner with its sound.
 Future<void> sendTestAlert(BuildContext context, WidgetRef ref) async {
@@ -250,7 +306,7 @@ class _VoicesState extends ConsumerState<_Voices> {
         },
         child: Column(
           children: [
-            for (final m in muezzins)
+            for (final m in offeredMuezzins(live: AppConfig.hasBackend))
               Builder(
                 builder: (context) {
                   final have = m.bundled || m.files.every(onPhone.contains);
@@ -261,7 +317,13 @@ class _VoicesState extends ConsumerState<_Voices> {
                     leading: Radio<String>(value: m.id),
                     title: Text(m.name),
                     subtitle: Text(
-                      m.bundled ? 'On this phone · works offline' : (have ? 'Downloaded' : (m.fajr != null ? 'Download once · Fajr adhan included' : 'Download once')),
+                      m.bundled
+                          ? 'On this phone · works offline'
+                          : have
+                          ? 'Downloaded'
+                          : !m.licensed
+                          ? 'Not uploaded yet'
+                          : (m.fajr != null ? 'Download once · Fajr adhan included' : 'Download once'),
                       style: text.bodySmall,
                     ),
                     trailing: busy

@@ -24,7 +24,8 @@ clear free or redistributable licence and found none we could use:
 The owner supplies the recordings: for each voice, a file with written permission
 or a free licence (for example CC0, CC BY or CC BY-SA from Wikimedia Commons, with
 the author's name). Add a row below for each file, then upload with
-`scripts/upload_adhan_audio.sh`.
+`scripts/upload_adhan_audio.sh`, and set `licensed: true` for that voice in
+`app/lib/data/companion/prayer_adhan.dart` (a live build offers only licensed voices).
 
 | File (bucket `companion-audio`, folder `adhan/`) | Voice | Source (URL) | Licence and author | SHA-256 |
 |---|---|---|---|---|
