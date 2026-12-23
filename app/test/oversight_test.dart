@@ -53,18 +53,25 @@ void main() {
 
   testWidgets('coordinator watches classes and reminds a late QC', (tester) async {
     await start(tester, 'Staff', 'Coordinator');
-    expect(find.text('Today'), findsOneWidget);
+    // B-177: the day label names the date too.
+    expect(find.textContaining(RegExp(r'^Today · \w{3} \d{1,2} \w{3}$')), findsOneWidget);
     expect(find.textContaining('Team Bilal'), findsWidgets);
-    await tester.tap(find.textContaining('Needs attention'));
+    // B-177: the "Late or missed" tile is the filter.
+    await tester.tap(find.byKey(const ValueKey('monitor-tile-lateOrMissed')));
     await tester.pumpAndSettle();
     // B-133: the late start shows its minutes.
     expect(find.textContaining(RegExp(r'^Late start · \d+ min$')), findsWidgets);
     await tester.tap(find.text('Remind QC').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Suggested:'), findsOneWidget);
-    await tester.tap(find.text('Send'));
+    // B-159: the field starts with the suggestion; the button says what it does.
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, contains('Please'));
+    await tester.tap(find.text('Send reminder'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Reminder sent to'), findsOneWidget);
+    // B-159: the card says who reminded, and Remind QC rests for 10 minutes.
+    expect(find.textContaining(RegExp(r'^Reminded \d{1,2}:\d{2} [AP]M by Nadia$')), findsOneWidget);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Remind QC').first).onPressed, isNull);
     expect(DemoOversightRepository.nudges, hasLength(1));
 
     await tester.tap(tab('QCs'));

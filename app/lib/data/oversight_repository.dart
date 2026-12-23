@@ -2,6 +2,7 @@ import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/demo_people.dart';
 import '../core/session.dart';
 import 'class_flow_repository.dart' show lateStartMinutesProvider;
 import 'class_item.dart';
@@ -257,7 +258,23 @@ abstract class OversightRepository {
   /// Each team's figures from [from] to [to] (local dates, inclusive). The
   /// class counts come from [classes] for the same days (B-163).
   Future<List<QcScore>> scorecard(DateTime from, DateTime to, {int lateMinutes = 5, int reportHours = 12});
-  Future<void> nudge(String teamId, String message);
+
+  /// Reminds the team's QC; [sessionId] names the class it is about (B-159).
+  Future<void> nudge(String teamId, String message, {String? sessionId});
+
+  /// The last reminder for each class starting in [from, to) (B-159).
+  Future<Map<String, ClassNudge>> classNudges(DateTime from, DateTime to);
+}
+
+/// The office reminded a class's QC: when, and who (B-159).
+class ClassNudge {
+  const ClassNudge({required this.sentAt, required this.by});
+  final DateTime sentAt;
+  final String by;
+
+  /// Nobody reminds the same QC again for 10 minutes.
+  static const quiet = Duration(minutes: 10);
+  bool recent(DateTime now) => now.difference(sentAt) < quiet;
 }
 
 String _date(DateTime d) =>
@@ -339,8 +356,18 @@ class SupabaseOversightRepository implements OversightRepository {
   }
 
   @override
-  Future<void> nudge(String teamId, String message) =>
-      _db.rpc('nudge_qc', params: {'p_team_id': teamId, 'p_message': message});
+  Future<void> nudge(String teamId, String message, {String? sessionId}) =>
+      _db.rpc('nudge_qc', params: {'p_team_id': teamId, 'p_message': message, 'p_session_id': sessionId});
+
+  @override
+  Future<Map<String, ClassNudge>> classNudges(DateTime from, DateTime to) async {
+    final rows = await _db.rpc('class_nudges',
+        params: {'p_from': from.toUtc().toIso8601String(), 'p_to': to.toUtc().toIso8601String()}) as List;
+    return {
+      for (final r in rows.cast<Map<String, dynamic>>())
+        r['session_id'] as String: ClassNudge(sentAt: _ts(r['sent_at'])!, by: r['sent_by_name'] as String? ?? 'the office'),
+    };
+  }
 }
 
 /// Demo mode: both teams' classes from the demo timetable and the QCs'
@@ -349,7 +376,13 @@ class SupabaseOversightRepository implements OversightRepository {
 /// Today's classes are the ones the families, Teachers and QCs see.
 class DemoOversightRepository implements OversightRepository {
   static final nudges = <(String, String)>[];
-  static void resetForTests() => nudges.clear();
+
+  /// B-159: the last reminder per class, shared by every office screen.
+  static final classNudgeLog = <String, ClassNudge>{};
+  static void resetForTests() {
+    nudges.clear();
+    classNudgeLog.clear();
+  }
 
   static const _teams = {
     'tm1': (name: 'Team Amina', teacher: 'Ustadha Amina', qcId: 'demo-qc', qc: 'Sana', learners: 3),
@@ -437,10 +470,16 @@ class DemoOversightRepository implements OversightRepository {
   }
 
   @override
-  Future<void> nudge(String teamId, String message) async {
+  Future<void> nudge(String teamId, String message, {String? sessionId}) async {
     if (message.trim().isEmpty) throw StateError('Write what the QC should do');
     nudges.add((teamId, message.trim()));
+    if (sessionId != null) {
+      classNudgeLog[sessionId] = ClassNudge(sentAt: clock.now().toUtc(), by: demoPeople.where((p) => p.id == DemoWorld.userId).firstOrNull?.name ?? 'the office');
+    }
   }
+
+  @override
+  Future<Map<String, ClassNudge>> classNudges(DateTime from, DateTime to) async => Map.of(classNudgeLog);
 }
 
 final oversightRepositoryProvider = Provider<OversightRepository>((ref) {
@@ -466,4 +505,10 @@ final teamClassesProvider = FutureProvider.family<List<MonitorClass>, (String, D
   final now = clock.now().toUtc();
   return all.where((c) => c.teamId == p.$1 && c.status != 'cancelled' && c.startsAt.isBefore(now)).toList()
     ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+});
+
+/// B-159: the office's last reminder for each class of one day.
+final classNudgesProvider = FutureProvider.family<Map<String, ClassNudge>, DateTime>((ref, day) {
+  final from = DateTime(day.year, day.month, day.day);
+  return ref.watch(oversightRepositoryProvider).classNudges(from, from.add(const Duration(days: 1)));
 });
