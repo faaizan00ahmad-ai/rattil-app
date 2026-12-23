@@ -55,6 +55,7 @@ class ClassesRepository {
           .gte('starts_at', from.toUtc().toIso8601String())
           .lt('starts_at', to.toUtc().toIso8601String())
           .order('starts_at');
+      final outcomes = await _cancelOutcomes(rows);
       final companions = rows.map((r) {
         final student = r['enrollments']['students'] as Map<String, dynamic>;
         return CachedSessionsCompanion.insert(
@@ -64,7 +65,7 @@ class ClassesRepository {
           course: student['course'] as String,
           startsAt: DateTime.parse(r['starts_at'] as String).toUtc(),
           endsAt: DateTime.parse(r['ends_at'] as String).toUtc(),
-          status: classStatusOf(r),
+          status: classStatusOf(r, cancelOutcome: outcomes[r['id']]),
         );
       }).toList();
       await _db.replaceSessionsBetween(from.toUtc(), to.toUtc(), companions);
@@ -87,6 +88,23 @@ class ClassesRepository {
     return _withZones(items);
   }
 
+  /// B-144: Teachers and QCs cannot read the family's requests, so a late
+  /// cancellation would read "Missed". For missed classes whose request is
+  /// hidden, ask the server how the cancellation counts.
+  Future<Map<String, String>> _cancelOutcomes(List<Map<String, dynamic>> rows) async {
+    final ids = [
+      for (final r in rows)
+        if (r['status'] == 'missed' && ((r['requests'] as List?) ?? const []).isEmpty) r['id'] as String,
+    ];
+    if (ids.isEmpty) return const {};
+    try {
+      final out = await Supabase.instance.client.rpc('class_cancel_outcomes', params: {'p_session_ids': ids}) as List;
+      return {for (final o in out.cast<Map<String, dynamic>>()) o['session_id'] as String: o['outcome'] as String};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Staff see the family's time next to theirs (B-124). Parents and
   /// learners are in their own zone, and offline the times show alone.
   Future<List<ClassItem>> _withZones(List<ClassItem> items) async {
@@ -105,11 +123,16 @@ class ClassesRepository {
 /// (B-144: a booked makeup), 'cancelled' (a parent's cancellation with a
 /// makeup to come), 'cancelled_taken' (a late cancellation that counts as
 /// taken; the server marks those 'missed'), else the server's status.
-String classStatusOf(Map<String, dynamic> r) {
+///
+/// [cancelOutcome] is the server's answer from `class_cancel_outcomes`, for
+/// staff who cannot read the request itself.
+String classStatusOf(Map<String, dynamic> r, {String? cancelOutcome}) {
   final status = r['status'] as String;
   if (r['is_assessment'] == true) return 'assessment';
   final cancels = (r['requests'] as List?)?.whereType<Map<String, dynamic>>().where((q) => q['type'] == 'cancel_class') ?? const [];
-  if (status == 'missed' && cancels.any((q) => q['resolution'] == 'counts_as_taken')) return 'cancelled_taken';
+  if (status == 'missed' && (cancelOutcome == 'counts_as_taken' || cancels.any((q) => q['resolution'] == 'counts_as_taken'))) {
+    return 'cancelled_taken';
+  }
   if (status == 'scheduled' && r['is_makeup'] == true) return 'makeup';
   return status;
 }

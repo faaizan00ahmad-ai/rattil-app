@@ -8,6 +8,7 @@ insert into public.app_settings (key, value) values
   ('cancel_notice_hours', '12'),
   ('late_after_minutes', '10'),
   ('absent_after_minutes', '20'),
+  ('report_due_hours', '2'),
   ('recording_retention_days', '30'),
   ('reminder_minutes_before', '15'),
   ('payroll_classes_per_month', '220'),
