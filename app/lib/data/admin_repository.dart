@@ -5,7 +5,7 @@ import '../core/demo_people.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/domain.dart' show lateAfterMinutes;
+import '../core/domain.dart' show absentAfterMinutes, lateAfterMinutes;
 import '../core/session.dart';
 import 'billing_repository.dart';
 import 'catalog.dart';
@@ -491,15 +491,22 @@ class DemoAdminRepository implements AdminRepository {
     const TeamInfo(id: 'tm1', name: 'Team Amina', teacherName: 'Ustadha Amina', qcName: 'Sana', teacherGender: 'female', learners: 3, teacherId: 't1', qcId: 'q1'),
     const TeamInfo(id: 'tm2', name: 'Team Bilal', teacherName: 'Ustadh Bilal', qcName: 'Usman', teacherGender: 'male', learners: 1, teacherId: 't2', qcId: 'q2'),
   ];
-  final _settings = <String, Object>{
+  /// The demo's settings live for the whole app run, so an Admin's change
+  /// shows when the demo signs in as a QC or Teacher (B-051).
+  static final _settings = <String, Object>{..._defaultSettings};
+  static void resetForTests() => _settings
+    ..clear()
+    ..addAll(_defaultSettings);
+  static const _defaultSettings = <String, Object>{
     'cancel_notice_hours': 12,
     'grace_days': 5,
     'late_after_minutes': lateAfterMinutes, // business rules: Late at 10+ minutes
+    'absent_after_minutes': absentAfterMinutes, // and Absent with no join by 20
     'makeup_credits_per_month': 2,
     'sibling_discount_pct': 10,
     'payroll_classes_per_month': 220,
     'time_changes_per_month': 2,
-    'report_due_hours': 12,
+    'report_due_hours': 2, // docs/03: the daily report within 2 hours (B-052)
     'late_start_minutes': 5,
     'team_hold_hours': 48,
     'team_wait_days': 7,

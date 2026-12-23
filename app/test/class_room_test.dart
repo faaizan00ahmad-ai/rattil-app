@@ -106,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(launcher.opened.single, ('https://meet.google.com/', PreferredLaunchMode.externalNonBrowserApplication));
     expect(find.textContaining('Waiting for your link'), findsOneWidget);
-    await tester.tap(find.text('Chrome in app'));
+    await tester.tap(find.text('Chrome'));
     await tester.pumpAndSettle();
     expect(launcher.opened.last, ('https://meet.google.com/new', PreferredLaunchMode.inAppBrowserView));
 
@@ -134,8 +134,8 @@ void main() {
     // The Teacher accepts, then joins Aisha's class (if it is still on; else
     // through the same Join class as the card).
     await signIn(tester, 'Staff', 'Quran Teacher');
-    if (find.text('Accept all').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Accept all'));
+    if (find.byKey(const ValueKey('accept-all')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const ValueKey('accept-all')));
       await tester.pumpAndSettle();
     }
     final aishaJoin = find.descendant(of: find.widgetWithText(TeacherClassCard, 'Aisha'), matching: find.text('Join class'));

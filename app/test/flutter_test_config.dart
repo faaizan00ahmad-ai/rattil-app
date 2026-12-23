@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/data/admin_repository.dart';
 import 'package:rattil/data/catalog.dart';
 import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/class_flow_repository.dart';
@@ -58,6 +59,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoRecordingStore.resetForTests();
     DemoConsentStore.resetForTests();
     DemoClassChanges.resetForTests();
+    DemoAdminRepository.resetForTests();
   });
   await testMain();
 }

@@ -107,7 +107,7 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNull);
-    expect(find.text('Waiting for the QC'), findsOneWidget);
+    expect(find.text('Waiting for QC'), findsOneWidget);
 
     // The QC starts it; the Teacher joins and the join is recorded.
     await DemoClassLinkRepository('qc').setLink('today-Aisha', 'https://meet.google.com/abc-defg-hij');
@@ -143,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     final sheet = find.byType(AttendanceSheet);
     expect(find.descendant(of: sheet, matching: find.textContaining('Accepted ')), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.textContaining('joined ')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.textContaining('Joined ')), findsOneWidget);
     // B-132: QC Today's card shows the same, behind the sheet.
     expect(find.textContaining('Teacher: accepted · joined'), findsWidgets);
     expect(find.text('Has not tapped Join class in the app'), findsOneWidget);
@@ -173,9 +173,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: t);
     }
-    await tester.ensureVisible(find.text('Accept all'));
+    await tester.ensureVisible(find.byKey(const ValueKey('accept-all')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Accept all'));
+    await tester.tap(find.byKey(const ValueKey('accept-all')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'after accept');
   });

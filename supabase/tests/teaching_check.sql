@@ -68,5 +68,21 @@ do $$ begin
 end $$;
 reset role;
 
+-- ================================================================ B-154 each person reads only their own notices
+-- The cancellations above told Ustadha Amina and Sana; each sees only theirs.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000011', true); -- Ustadha Amina
+do $$ begin
+  assert (select count(*) from public.notifications) > 0, 'the Teacher sees her notices';
+  assert not exists (select 1 from public.notifications where user_id <> 'd0000000-0000-4000-8000-000000000011'),
+    'the Teacher sees no one else''s notices';
+end $$;
+select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true); -- Ahmed
+do $$ begin
+  assert not exists (select 1 from public.notifications where user_id <> 'd0000000-0000-4000-8000-0000000000a0'),
+    'the parent sees no staff notices';
+end $$;
+reset role;
+
 select 'TEACHING CHECKS PASSED' as result;
 rollback;

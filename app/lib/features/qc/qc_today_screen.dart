@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 
 import '../../core/domain.dart';
+import '../../core/roles.dart';
 import '../../core/live_data.dart';
 import '../../core/shift.dart';
 import '../../core/time_zones.dart';
@@ -23,12 +24,14 @@ import '../../data/video_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
+import '../../shared/role_shell.dart' show shellTabRequestProvider;
 import '../../shared/text_dialog.dart';
 import 'assessment_screen.dart';
 import 'attendance_sheet.dart';
 import 'class_people_line.dart';
 import 'class_report_screen.dart';
 import 'meeting_links_screen.dart';
+import 'qc_inbox_screen.dart';
 import 'start_class_sheet.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
@@ -72,7 +75,25 @@ String untilText(DateTime start, DateTime now) {
   return m == 0 ? 'in ${h}h' : 'in ${h}h ${m}m';
 }
 
-enum _Filter { all, toStart, reportDue, done }
+/// QC Today's filter chips (B-128): every class, or one stage.
+enum QcFilter {
+  all('All'),
+  toStart('To start'),
+  live('Live'),
+  reportDue('Report due'),
+  done('Done');
+
+  const QcFilter(this.label);
+  final String label;
+
+  bool matches(ClassStage s) => switch (this) {
+        QcFilter.all => true,
+        QcFilter.toStart => s == ClassStage.upcoming || s == ClassStage.startNow,
+        QcFilter.live => s == ClassStage.live,
+        QcFilter.reportDue => s == ClassStage.reportDue,
+        QcFilter.done => s == ClassStage.done,
+      };
+}
 
 /// The QC's day: what to start next, then every class with its stage and
 /// one-tap actions (start on Google Meet, attendance, report or assessment,
@@ -86,7 +107,7 @@ class QcTodayScreen extends ConsumerStatefulWidget {
 
 class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   late final Timer _tick;
-  var _filter = _Filter.all;
+  var _filter = QcFilter.all;
   var _ticks = 0;
   late DateTime _updatedAt = clock.now();
 
@@ -169,45 +190,59 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
           now: now,
         ),
     };
-    final openComplaints = ref.watch(complaintsProvider).value?.where((c) => !c.isClosed).length;
+    // B-142: only the complaints the QC can act on ("To handle").
+    final openComplaints = ref.watch(complaintsProvider).value?.where((c) => c.canAct(AppRole.qc)).length;
     final next = items.where((c) => now.isBefore(c.endsAt) && stages[c.id] != ClassStage.done).firstOrNull;
-    final shown = items.where((c) {
-      final s = stages[c.id]!;
-      return switch (_filter) {
-        _Filter.all => true,
-        _Filter.toStart => s == ClassStage.upcoming || s == ClassStage.startNow,
-        _Filter.reportDue => s == ClassStage.reportDue || s == ClassStage.live,
-        _Filter.done => s == ClassStage.done,
-      };
-    }).toList();
+    final shown = items.where((c) => _filter.matches(stages[c.id]!)).toList();
+    int count(QcFilter f) => stages.values.where(f.matches).length;
+    final meetLinks =
+        (ref.watch(videoOptionsProvider).value?.meetEnabled ?? true) && ref.watch(moduleAccessProvider).on('qc_meet_links');
     final text = Theme.of(context).textTheme;
 
     return GutterList(children: [
-      Row(children: [
-        // The whole title, on up to two lines: it is the shift's dates.
-        Expanded(child: Text(shift.title, style: text.titleLarge, maxLines: 2)),
-        // Meet links (rooms prepared ahead) only while Google Meet is on.
-        if ((ref.watch(videoOptionsProvider).value?.meetEnabled ?? true) && ref.watch(moduleAccessProvider).on('qc_meet_links'))
-          OutlinedButton.icon(
+      // B-128: the shift's dates on one line, nothing beside them.
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(shift.title, key: const ValueKey('shift-title'), style: text.titleLarge, maxLines: 1),
+      ),
+      // One short line: when it was updated, whose times these are, and
+      // Meet links (rooms prepared ahead) while Google Meet is on.
+      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('Updated ${localTime(_updatedAt)}', key: const ValueKey('updated-at'), style: text.bodySmall),
+        const ZoneTag(family: true),
+        if (meetLinks)
+          TextButton.icon(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             onPressed: () => MeetingLinksScreen.open(context),
             icon: const Icon(Icons.link, size: 18),
             label: const Text('Meet links'),
           ),
       ]),
-      // One short line: when it was updated, and whose times these are.
-      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text('Updated ${localTime(_updatedAt)}', key: const ValueKey('updated-at'), style: text.bodySmall),
-        const ZoneTag(family: true),
-      ]),
       const SizedBox(height: 10),
+      // B-142: each tile sets the filter (Complaints opens the Inbox).
       Row(children: [
-        _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event),
-        _Stat(label: 'Started', value: '${stages.values.where((s) => s == ClassStage.live).length}', icon: Icons.videocam_outlined),
+        _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event, onTap: () => setState(() => _filter = QcFilter.all)),
         _Stat(
-            label: 'Reports due',
-            value: '${stages.values.where((s) => s == ClassStage.reportDue).length}',
-            icon: Icons.assignment_late_outlined),
-        _Stat(label: 'Complaints', value: openComplaints == null ? '-' : '$openComplaints', icon: Icons.report_outlined),
+            label: 'Live',
+            value: '${count(QcFilter.live)}',
+            icon: Icons.videocam_outlined,
+            onTap: () => setState(() => _filter = QcFilter.live)),
+        _Stat(
+            label: 'Due',
+            value: '${count(QcFilter.reportDue)}',
+            icon: Icons.assignment_late_outlined,
+            onTap: () => setState(() => _filter = QcFilter.reportDue)),
+        _Stat(
+          label: 'Complaints',
+          value: openComplaints == null ? '-' : '$openComplaints',
+          icon: Icons.report_outlined,
+          semantics: '${plural(openComplaints ?? 0, 'complaint')} to handle, open the inbox',
+          onTap: () {
+            ref.read(inboxPartProvider.notifier).open(InboxPart.complaints);
+            ref.read(shellTabRequestProvider.notifier).open(const ['Inbox', 'Complaints']);
+          },
+        ),
       ]),
       const SizedBox(height: 14),
       if (items.isEmpty)
@@ -224,20 +259,16 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
         ),
       const SizedBox(height: 14),
       if (items.isNotEmpty) ...[
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SegmentedButton<_Filter>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _Filter.all, label: Text('All')),
-              ButtonSegment(value: _Filter.toStart, label: Text('To start')),
-              ButtonSegment(value: _Filter.reportDue, label: Text('To report')),
-              ButtonSegment(value: _Filter.done, label: Text('Done')),
-            ],
-            selected: {_filter},
-            onSelectionChanged: (s) => setState(() => _filter = s.first),
-          ),
-        ),
+        // B-128: a wrap of chips with counts, so nothing is cut at 360 px.
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final f in QcFilter.values)
+            ChoiceChip(
+              key: ValueKey('qc-filter-${f.name}'),
+              label: Text('${f.label} ${count(f)}'),
+              selected: _filter == f,
+              onSelected: (_) => setState(() => _filter = f),
+            ),
+        ]),
         const SizedBox(height: 8),
         if (shown.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Nothing here.')),
         for (final c in shown) _ClassCard(item: c, stage: stages[c.id]!, now: now, lateAfter: lateAfter),
@@ -261,10 +292,14 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.icon});
+  const _Stat({required this.label, required this.value, required this.icon, required this.onTap, this.semantics});
   final String label;
   final String value;
   final IconData icon;
+  final VoidCallback onTap;
+
+  /// What a screen reader says (B-112); else "3 Live, show them".
+  final String? semantics;
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +308,14 @@ class _Stat extends StatelessWidget {
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 3),
         color: scheme.surfaceContainerHighest,
-        child: Padding(
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          excludeSemantics: true,
+          label: semantics ?? '$value $label, show them',
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           child: Column(children: [
             Icon(icon, size: 18, color: scheme.primary),
@@ -282,6 +324,8 @@ class _Stat extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 12), maxLines: 1)),
           ]),
+            ),
+          ),
         ),
       ),
     );
@@ -320,6 +364,12 @@ PillTone reportDueTone(Duration left) {
   if (left < const Duration(minutes: 30)) return PillTone.warn;
   return PillTone.neutral;
 }
+
+/// B-142: the QC's finished steps for a class, as labels on the card.
+List<String> doneSteps(ClassReport? r) => [
+      if (r?.studentMark != null) '✓ Attendance',
+      if (r?.isSent ?? false) '✓ Report sent',
+    ];
 
 /// True when the QC still owes something for a class that ran (B-122
 /// "Still to do"): the learner's attendance, or the daily report.
@@ -504,6 +554,14 @@ class _ClassCard extends ConsumerWidget {
                   if (report?.studentMark != null) attendanceMarks[report!.studentMark]!,
                   if ((report?.lateMinutes ?? 0) > 0) '${report!.lateMinutes} min late',
                 ].join(' · ')),
+                // B-142: what is done, in words.
+                if (doneSteps(report).isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(doneSteps(report).join('   '),
+                        key: const ValueKey('done-steps'),
+                        style: text.bodySmall?.copyWith(color: RattilColors.good, fontWeight: FontWeight.w500)),
+                  ),
                 const SizedBox(height: 6),
                 Row(children: [
                   Flexible(

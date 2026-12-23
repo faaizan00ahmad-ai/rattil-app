@@ -188,6 +188,28 @@ final previousShiftClassesProvider = FutureProvider.family<List<ClassItem>, Staf
   return items.where((c) => !c.isNotRunning).toList();
 });
 
+/// B-123: the night shift a class belongs to, as a date: the Pakistan date
+/// of the shift's start (noon), so a class at 1:00 AM counts for the evening
+/// before.
+DateTime shiftDayOf(DateTime startsAt) {
+  final pk = shiftAt(startsAt).start.add(pktOffset);
+  return DateTime(pk.year, pk.month, pk.day);
+}
+
+/// B-123: the staff Timetable's week (from the local Monday [monday]): the
+/// classes of the seven night shifts that start on its days, including the
+/// ones after midnight at the end of Sunday's shift.
+final staffWeekClassesProvider = FutureProvider.family<List<ClassItem>, DateTime>((ref, monday) async {
+  final repo = ref.watch(classesRepositoryProvider);
+  if (repo == null) return const [];
+  final next = monday.add(const Duration(days: 7));
+  final items = await repo.between(monday, next.add(const Duration(days: 1)));
+  return [
+    for (final c in items)
+      if (!shiftDayOf(c.startsAt).isBefore(monday) && shiftDayOf(c.startsAt).isBefore(next)) c,
+  ];
+});
+
 final todayClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);
   final learner = ref.watch(focusedLearnerProvider);

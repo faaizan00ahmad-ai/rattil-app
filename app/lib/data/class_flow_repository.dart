@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/clock.dart';
+import '../core/domain.dart' show absentAfterMinutes, lateAfterMinutes;
 import '../core/session.dart';
 import 'admin_repository.dart';
 import 'class_item.dart';
@@ -72,7 +73,8 @@ class DemoClassFlowRepository implements ClassFlowRepository {
     DemoNotificationsRepository.addFor(bilal ? 'demo-qc-usman' : 'demo-qc',
         kind: 'teacher_waiting',
         title: '${bilal ? 'Ustadh Bilal' : 'Ustadha Amina'} is waiting for ${item.studentName}\'s class',
-        body: 'Start the class so everyone can join.');
+        body: 'Start the class so everyone can join.',
+        data: {'session_id': item.id});
     return true;
   }
 
@@ -83,7 +85,8 @@ class DemoClassFlowRepository implements ClassFlowRepository {
     DemoNotificationsRepository.addFor(bilal ? 'demo-teacher-bilal' : 'demo-teacher',
         kind: 'remarks_missing',
         title: 'Please write remarks for ${item.studentName}\'s class',
-        body: 'The QC is waiting for them to send the daily report.');
+        body: 'The QC is waiting for them to send the daily report.',
+        data: {'session_id': item.id});
     return true;
   }
 }
@@ -93,26 +96,46 @@ final classFlowRepositoryProvider = Provider<ClassFlowRepository>((ref) {
   return (user?.demo ?? true) ? DemoClassFlowRepository() : SupabaseClassFlowRepository();
 });
 
-/// The Admin setting "QC started the class late after (min)" (B-133).
-final lateStartMinutesProvider = Provider<int>((ref) {
-  final items = ref.watch(settingsProvider).value;
+/// A whole-number Admin setting, or [fallback] when it is missing.
+int settingInt(List<SettingItem>? items, String key, int fallback) {
   for (final s in items ?? const <SettingItem>[]) {
-    if (s.key == 'late_start_minutes' && s.value is num) return (s.value as num).toInt();
-    if (s.key == 'late_start_minutes' && s.value is String) return int.tryParse(s.value as String) ?? 5;
+    if (s.key != key) continue;
+    if (s.value is num) return (s.value as num).toInt();
+    if (s.value is String) return int.tryParse(s.value as String) ?? fallback;
   }
-  return 5;
-});
+  return fallback;
+}
+
+/// The Admin setting "QC started the class late after (min)" (B-133).
+final lateStartMinutesProvider =
+    Provider<int>((ref) => settingInt(ref.watch(settingsProvider).value, 'late_start_minutes', 5));
+
+/// B-051: "Learner or Teacher counts as late after (min)", 10 by default
+/// (docs/03).
+final lateAfterMinutesProvider =
+    Provider<int>((ref) => settingInt(ref.watch(settingsProvider).value, 'late_after_minutes', lateAfterMinutes));
+
+/// B-051: "... counts as absent after (minutes, no join)", 20 by default.
+final absentAfterMinutesProvider =
+    Provider<int>((ref) => settingInt(ref.watch(settingsProvider).value, 'absent_after_minutes', absentAfterMinutes));
 
 /// The Admin's "Hours after class for the QC to send the daily report"
-/// (report_due_hours, 12 when not set).
-final reportDueHoursProvider = Provider<int>((ref) {
-  for (final s in ref.watch(settingsProvider).value ?? const <SettingItem>[]) {
-    if (s.key != 'report_due_hours') continue;
-    if (s.value is num) return (s.value as num).toInt();
-    if (s.value is String) return int.tryParse(s.value as String) ?? 12;
-  }
-  return 12;
-});
+/// (report_due_hours; docs/03 says within 2 hours, B-052).
+final reportDueHoursProvider = Provider<int>((ref) => settingInt(ref.watch(settingsProvider).value, 'report_due_hours', 2));
+
+/// B-051: the Teacher's mark the attendance sheet suggests from their join:
+/// Present before [lateAfter] minutes, Late from then, Absent when they have
+/// not joined [absentAfter] minutes after the start. Null: nothing to say yet.
+String? suggestedTeacherMark({
+  required DateTime startsAt,
+  required DateTime? joinedAt,
+  required DateTime now,
+  required int lateAfter,
+  required int absentAfter,
+}) {
+  if (joinedAt != null) return joinedAt.difference(startsAt).inMinutes >= lateAfter ? 'late' : 'present';
+  return now.difference(startsAt).inMinutes >= absentAfter ? 'absent' : null;
+}
 
 /// B-137: time left to send a class's daily report, from its end plus
 /// [dueHours]; negative once overdue.

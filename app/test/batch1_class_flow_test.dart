@@ -190,6 +190,11 @@ void main() {
         at(now);
         await start(tester, qc);
         expect(find.text('Tonight · Tue 22 → Wed 23 Dec'), findsOneWidget);
+        final scroller = find.ancestor(of: find.byKey(const ValueKey('shift-title')), matching: find.byType(Scrollable)).first;
+        for (var i = 0; i < 10 && find.textContaining('Aisha').evaluate().isEmpty; i++) {
+          await tester.drag(scroller, const Offset(0, -200));
+          await tester.pumpAndSettle();
+        }
         expect(find.textContaining('Aisha'), findsWidgets);
         expect(tester.takeException(), isNull);
       });
