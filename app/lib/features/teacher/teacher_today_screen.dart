@@ -212,11 +212,20 @@ class TeacherClassCard extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('${_hm(item.startsAt)} – ${_hm(item.endsAt)}', style: text.titleSmall),
+            // Shrinks rather than overflows when the times are long.
+            Flexible(
+              flex: 3,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('${_hm(item.startsAt)} – ${_hm(item.endsAt)}', style: text.titleSmall),
+              ),
+            ),
             const SizedBox(width: 8),
             // The chip takes the room left (no Spacer sharing it), so it
             // only shortens on the narrowest phones.
             Expanded(
+              flex: 4,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Container(
