@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -17,6 +16,7 @@ import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 const homeworkLabels = {'done': 'Done', 'partly': 'Partly', 'not_done': 'Not done', 'none': 'None set'};
 
@@ -201,7 +201,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.item.id));
     final text = Theme.of(context).textTheme;
-    final time = DateFormat.jm();
+    const time = timeFormat;
     // The homework from the learner's previous class, and whether the family
     // marked it done (then "Done" is picked for the QC, who can change it).
     final prev = ref.watch(previousHomeworkProvider((widget.item.studentName, widget.item.startsAt))).value;
@@ -258,8 +258,8 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
               return Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  '"${prev.report.homework}" (${DateFormat('EEE d MMM').format(prev.report.startsAt.toLocal())}): '
-                  '${check == null ? 'not marked done by the family' : '${check.byLearner ? widget.item.studentName : 'the parent'} marked it done ${DateFormat('EEE h:mm a').format(check.doneAt.toLocal())}'}',
+                  '"${prev.report.homework}" (${dayFormat.format(prev.report.startsAt.toLocal())}): '
+                  '${check == null ? 'not marked done by the family' : '${check.byLearner ? widget.item.studentName : 'the parent'} marked it done ${whenLabel(check.doneAt.toLocal())}'}',
                   style: TextStyle(color: check == null ? null : RattilColors.good),
                 ),
               );

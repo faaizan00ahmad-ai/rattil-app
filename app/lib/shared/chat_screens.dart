@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/clock.dart';
@@ -10,6 +9,7 @@ import '../data/chat_repository.dart';
 import '../data/class_flow_repository.dart';
 import '../data/notifications_repository.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 /// One conversation per learner.
 class ChatInboxScreen extends ConsumerWidget {
@@ -135,7 +135,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final time = DateFormat('d MMM, h:mm a');
+    const time = Fmt(whenLabel);
     return Scaffold(
       appBar: AppBar(title: _header(context)),
       body: Column(children: [

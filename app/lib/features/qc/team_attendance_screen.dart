@@ -1,6 +1,5 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -12,6 +11,7 @@ import '../../shared/my_pay_screen.dart';
 import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 /// The QC is the team's HR: the month's attendance for every class (the
 /// learner's mark with join and leave times, and the Teacher's mark), totals
@@ -38,7 +38,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Submit ${DateFormat('MMMM').format(_month)} to the Admin?'),
+        title: Text('Submit ${monthName(_month)} to the Admin?'),
         content: const Text('The Admin uses it for payroll. After this, only the Admin can change this month\'s attendance.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
@@ -94,7 +94,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
           ),
         Row(children: [
           IconButton(tooltip: 'Previous month', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
-          Expanded(child: Text(DateFormat('MMMM yyyy').format(_month), style: text.titleLarge, textAlign: TextAlign.center)),
+          Expanded(child: Text(monthYear(_month), style: text.titleLarge, textAlign: TextAlign.center)),
           IconButton(tooltip: 'Next month', onPressed: isCurrent ? null : () => _shift(1), icon: const Icon(Icons.chevron_right)),
         ]),
         ...status.when(
@@ -108,7 +108,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
                   leading: Icon(m.submitted ? Icons.lock_outline : Icons.fact_check_outlined),
                   title: Text(m.teamName),
                   subtitle: Text(m.submitted
-                      ? 'Submitted ${DateFormat('d MMM, h:mm a').format(m.submittedAt!.toLocal())}'
+                      ? 'Submitted ${whenLabel(m.submittedAt!.toLocal())}'
                       : '${plural(m.classes, 'class', 'classes')} so far · ${m.unmarked == 0 ? 'all marked' : '${m.unmarked} not marked'}'),
                   trailing: widget.admin
                       ? (m.submitted ? OutlinedButton(onPressed: () => _reopen(m), child: const Text('Reopen')) : null)
@@ -132,8 +132,8 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
     if (rows.isEmpty) return [const Padding(padding: EdgeInsets.all(24), child: Text('No classes this month yet.'))];
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final time = DateFormat.jm();
-    final day = DateFormat('EEE d MMM');
+    const time = timeFormat;
+    const day = dayFormat;
 
     // Totals per learner, and for the Teacher.
     final learners = <String, List<ClassReport>>{};

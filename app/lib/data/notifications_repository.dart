@@ -1,6 +1,6 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../core/formats.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/sample_data.dart';
@@ -150,7 +150,7 @@ class DemoNotificationsRepository implements NotificationsRepository {
   static void addForEveryone({required String kind, required String title, required String body}) => _sent.insert(
       0, AppNotification(id: 'sent-${_sent.length}', kind: kind, title: title, body: body, createdAt: clock.now(), read: false));
 
-  static String _hm(DateTime t) => DateFormat.jm().format(t);
+  static String _hm(DateTime t) => localTime(t);
 
   @override
   Future<List<AppNotification>> recent() async => [

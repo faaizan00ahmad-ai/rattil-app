@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/admin_repository.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 /// Teacher or QC: this month so far, then approved and draft pay by month.
 class MyPayScreen extends ConsumerWidget {
@@ -40,7 +40,7 @@ class MyPayScreen extends ConsumerWidget {
               for (final l in lines)
                 Card(
                   child: ListTile(
-                    title: Text(DateFormat('MMMM y').format(l.month)),
+                    title: Text(monthYear(l.month)),
                     subtitle: Text([
                       '${plural(l.classesTaken, 'class', 'classes')} · ${plural(l.absences, 'absence')} · ${plural(l.makeups, 'makeup')}',
                       if (l.deductionCents > 0) 'Missed classes −${money(l.deductionCents, payCurrency)}',

@@ -1,6 +1,5 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,6 +11,7 @@ import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 /// The placement assessment in a new learner's first class.
 ///
@@ -173,7 +173,7 @@ class _AssessmentScreenState extends ConsumerState<AssessmentScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.check_circle),
                   title: const Text('Sent to the family'),
-                  subtitle: Text('${DateFormat('d MMM, h:mm a').format(a!.sentAt!.toLocal())}. Sending again updates it.'),
+                  subtitle: Text('${whenLabel(a!.sentAt!.toLocal())}. Sending again updates it.'),
                 ),
               ),
             Text('Listen to ${widget.item.studentName} read, then score each skill.', style: text.bodyMedium),
@@ -337,7 +337,7 @@ class _AssessmentResultScreenState extends ConsumerState<AssessmentResultScreen>
       ]),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Text(a.studentName, style: text.headlineSmall),
-        if (a.when != null) Text(DateFormat('EEEE d MMMM yyyy').format(a.when!.toLocal())),
+        if (a.when != null) Text(dayYearFormat.format(a.when!.toLocal())),
         const SizedBox(height: 16),
         Card(
           child: ListTile(

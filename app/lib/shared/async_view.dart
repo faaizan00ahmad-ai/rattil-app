@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
 
+// plural() lives with the other formats (B-108); kept importable from here.
+export '../core/formats.dart' show plural;
+
 /// A plain-English reason for an error, safe to show to anyone: the message
 /// the server or a repository wrote for people, or a short generic line.
 /// Never an exception class name or a stack trace.
@@ -51,6 +54,3 @@ String money(int cents, String currency) {
   return '$symbol$whole.$part';
 }
 
-/// "1 learner", "3 learners": a count with its noun. [many] for irregular
-/// plurals ("1 class", "2 classes").
-String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';

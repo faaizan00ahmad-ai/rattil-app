@@ -18,6 +18,7 @@ import 'billing_screens.dart';
 import 'consents_card.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 String _errorText(Object e) => switch (e) {
       PostgrestException(:final message) => message,
@@ -81,7 +82,7 @@ class _LearnerCard extends ConsumerWidget {
     final l = learner;
     final username = ref.watch(learnerLoginsProvider).value?[l.studentId];
     final access = ref.watch(moduleAccessProvider);
-    final time = l.nextSlotStart == null ? null : DateFormat.jm().format(l.nextSlotStart!.toLocal());
+    final time = l.nextSlotStart == null ? null : localTime(l.nextSlotStart!);
     final waitDays = ref.watch(billingOverviewProvider).value?.teamWaitDays ?? 7;
     return Card(
       child: Padding(
@@ -93,7 +94,7 @@ class _LearnerCard extends ConsumerWidget {
           Text(switch (l) {
             _ when l.isActive => 'Weekdays at ${time ?? '—'}',
             _ when l.isHeld => 'Your team is ready${time == null ? '' : ' (weekdays at $time)'}. Pay to start by '
-                '${DateFormat('EEE d MMM, h:mm a').format(l.teamHeldUntil!.toLocal())}.',
+                '${dateTime(l.teamHeldUntil!.toLocal())}.',
             _ => 'Waiting for a team. We will tell you within $waitDays days${time == null ? '' : ' (asked for $time)'}.',
           }),
           const SizedBox(height: 12),
@@ -167,7 +168,7 @@ class _LearnerCard extends ConsumerWidget {
           if (slots.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No other times are free right now.')),
           for (final s in slots)
             ListTile(
-              title: Text('Weekdays at ${DateFormat.jm().format(s.nextStart.toLocal())}'),
+              title: Text('Weekdays at ${localTime(s.nextStart)}'),
               subtitle: Text(s.sameTeam ? 'Same teacher and QC' : 'A different teacher and QC'),
               onTap: () => Navigator.of(context).pop(s),
             ),
@@ -179,10 +180,10 @@ class _LearnerCard extends ConsumerWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Change to weekdays at ${DateFormat.jm().format(chosen.nextStart.toLocal())}?'),
+        title: Text('Change to weekdays at ${localTime(chosen.nextStart)}?'),
         content: Text('${learner.fullName}\'s classes move to this time'
             '${chosen.sameTeam ? '' : ' with a different teacher and QC'}. '
-            'You have ${learner.timeChangesLeft - 1} ${learner.timeChangesLeft - 1 == 1 ? 'change' : 'changes'} left after this.'),
+            'You have ${plural(learner.timeChangesLeft - 1, 'change')} left after this.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep the time')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Change time')),
@@ -208,7 +209,7 @@ class _LearnerCard extends ConsumerWidget {
         .take(10)
         .toList();
     if (!context.mounted) return;
-    final format = DateFormat('EEE d MMM, h:mm a');
+    const format = Fmt(dateTime);
     final chosen = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -270,7 +271,7 @@ class _BillingCard extends ConsumerWidget {
       data: (b) {
         if (b == null) return const SizedBox.shrink();
         final money = NumberFormat.simpleCurrency(name: b.currency);
-        final date = DateFormat('d MMMM');
+        const date = shortDayFormat;
         final total = b.monthlyTotalCents == null ? '' : money.format(b.monthlyTotalCents! / 100);
         // B-013 / B-014: waiting learners are not charged; held ones pay to start.
         final waiting = [for (final l in learners) if (l.isWaiting) l];

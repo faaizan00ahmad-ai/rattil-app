@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 import '../../data/class_item.dart';
 import '../../data/teacher_repository.dart';
+import '../../core/formats.dart';
 
 /// B-132: "Teacher: accepted · joined 2:06" and "Learner joined 2:07".
 class ClassPeopleLine extends ConsumerWidget {
@@ -15,7 +15,7 @@ class ClassPeopleLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accepted = ref.watch(acceptedAtProvider(item.id)).value;
     final (teacherJoined, learnerJoined) = joinTimes(ref.watch(checkInsProvider(item.id)).value ?? const []);
-    final hm = DateFormat.jm();
+    const hm = timeFormat;
     final teacher = accepted == null
         ? 'Teacher: not accepted'
         : 'Teacher: accepted · ${teacherJoined == null ? 'not joined' : 'joined ${hm.format(teacherJoined.toLocal())}'}';

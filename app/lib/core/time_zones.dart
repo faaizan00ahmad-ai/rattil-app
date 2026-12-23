@@ -1,6 +1,5 @@
-import 'package:intl/intl.dart';
-
 import 'shift.dart';
+import 'formats.dart';
 
 /// Family time zones for staff screens (B-124, B-125). The academy serves
 /// the UK, Ireland, the US and Canada, and staff work in Pakistan, so the
@@ -90,14 +89,14 @@ String zoneShort(String zone) => switch (zone) {
 String? familyTime(DateTime utc, String? zone, {bool short = false}) {
   final local = inZone(utc, zone);
   if (local == null) return null;
-  return '${DateFormat.jm().format(local)} ${short ? zoneShort(zone!) : zonePlace(zone!)}';
+  return '${clockTime(local)} ${short ? zoneShort(zone!) : zonePlace(zone!)}';
 }
 
 /// A staff class time: "2:05 AM · 9:05 PM Toronto" (the phone's time, then
 /// the family's). Only the phone's time when the family's zone is unknown
 /// or the same as the phone's.
 String staffClassTime(DateTime utc, String? zone) {
-  final mine = DateFormat.jm().format(utc.toLocal());
+  final mine = localTime(utc);
   final off = zoneOffset(zone, utc);
   if (off == null || off == utc.toLocal().timeZoneOffset) return mine;
   return '$mine · ${familyTime(utc, zone)}';
@@ -107,7 +106,7 @@ String staffClassTime(DateTime utc, String? zone) {
 /// office picked: [first] is 'family', 'pk' or 'device' (the device's own
 /// time first: Pakistan time on a phone in Pakistan, else the family's).
 String officeClassTime(DateTime utc, String? zone, {String first = 'device'}) {
-  final pk = '${DateFormat.jm().format(utc.toUtc().add(pktOffset))} PKT';
+  final pk = '${clockTime(utc.toUtc().add(pktOffset))} PKT';
   final fam = familyTime(utc, zone, short: true);
   if (fam == null || zone == 'Asia/Karachi') return pk;
   final pkFirst = switch (first) {
@@ -121,7 +120,7 @@ String officeClassTime(DateTime utc, String? zone, {String first = 'device'}) {
 /// "9:14 PM in London": the time for the family now (chat header, B-124).
 String? familyNowIn(String? zone, DateTime now) {
   final local = inZone(now, zone);
-  return local == null ? null : '${DateFormat.jm().format(local)} in ${zonePlace(zone!)}';
+  return local == null ? null : '${clockTime(local)} in ${zonePlace(zone!)}';
 }
 
 /// "9:05 PM Toronto for the family": the line under a staff class time

@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../data/billing_repository.dart';
 import 'async_view.dart' show money;
+import '../core/formats.dart';
 
 const _ink = PdfColor.fromInt(0xFF1D1D1F); // the app's ink
 const _grey = PdfColor.fromInt(0xFF616161);
@@ -23,15 +23,15 @@ Future<pw.ThemeData?> _theme() async {
 }
 
 String noticeFileName(BillingNotice n) =>
-    'Rattil-notice-${n.kind}-${DateFormat('yyyy-MM-dd').format(n.createdAt.toLocal())}.pdf';
+    'Rattil-notice-${n.kind}-${fileDate(n.createdAt.toLocal())}.pdf';
 
 /// One A4 page for a billing notice (B-018), so the family can keep it.
 Future<Uint8List> noticePdf(BillingNotice n, {bool withFonts = true}) async {
   final theme = withFonts ? await _theme() : null;
   final doc = pw.Document(theme: theme, title: n.title);
   final rows = <(String, String)>[
-    ('Date of notice', DateFormat('d MMMM yyyy, HH:mm').format(n.createdAt.toLocal())),
-    if (n.appliesOn case final d?) ('Applies on', DateFormat('d MMMM yyyy').format(d)),
+    ('Date of notice', dateTimeYear(n.createdAt.toLocal())),
+    if (n.appliesOn case final d?) ('Applies on', dayYearFormat.format(d)),
     if (n.amountCents case final a? when n.currency != null) ('Amount', money(a, n.currency!)),
     ('Reference', n.id),
   ];
@@ -45,9 +45,9 @@ Future<Uint8List> noticePdf(BillingNotice n, {bool withFonts = true}) async {
       ]),
       pw.Divider(color: _ink, thickness: 2),
       pw.SizedBox(height: 6),
-      pw.Text(n.title, style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+      pw.Text(noticeText(n.title), style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 12),
-      pw.Text(n.body),
+      pw.Text(noticeText(n.body)),
       pw.SizedBox(height: 14),
       pw.Table(
         border: pw.TableBorder.all(color: PdfColors.grey300),

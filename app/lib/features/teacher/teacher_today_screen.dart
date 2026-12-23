@@ -2,7 +2,6 @@ import 'package:rattil/core/clock.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -23,8 +22,9 @@ import '../../shared/join_class.dart';
 import '../../shared/text_dialog.dart';
 import 'lesson_log_screen.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
-String _hm(DateTime t) => DateFormat.jm().format(t.toLocal());
+String _hm(DateTime t) => localTime(t);
 
 /// The Quran Teacher's day. For each class: Accept it, Join when the QC has
 /// started the meeting (the join is recorded as the Teacher's side of
@@ -73,7 +73,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
         await ref.read(checkInRepositoryProvider).accept(c.id);
         ref.invalidate(acceptedAtProvider(c.id));
       }
-      showMessage(messenger, 'Accepted ${items.length} ${items.length == 1 ? 'class' : 'classes'}.');
+      showMessage(messenger, 'Accepted ${plural(items.length, 'class')}.');
     } catch (e) {
       showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e));
     }
@@ -125,7 +125,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${toAccept.length} ${toAccept.length == 1 ? 'class' : 'classes'} to accept', style: text.titleSmall),
+                        Text('${plural(toAccept.length, 'class')} to accept', style: text.titleSmall),
                         Text('Your QC sees what you accept.', style: text.bodySmall),
                       ]),
                     ),
@@ -261,7 +261,7 @@ class TeacherClassCard extends ConsumerWidget {
             // The phone's time; the family's is on its own line below
             // (B-124), so the row fits the narrowest phones at any hour.
             Flexible(
-              child: Text('${showDay ? '${DateFormat('EEE').format(item.startsAt.toLocal())} ' : ''}${_hm(item.startsAt)}',
+              child: Text('${showDay ? '${weekdayName(item.startsAt, short: true)} ' : ''}${_hm(item.startsAt)}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
             ),
             const SizedBox(width: 8),

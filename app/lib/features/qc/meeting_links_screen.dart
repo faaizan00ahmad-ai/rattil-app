@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -11,6 +10,7 @@ import '../../data/class_link_repository.dart';
 import '../../shared/meet_start.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
@@ -157,7 +157,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
               final out = <Widget>[];
               String? day;
               for (final u in items) {
-                final d = DateFormat('EEEE d MMM').format(u.item.startsAt.toLocal());
+                final d = dayFormat.format(u.item.startsAt.toLocal());
                 if (d != day) {
                   day = d;
                   out.add(Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 2), child: Text(d, style: text.labelLarge)));
@@ -306,7 +306,7 @@ class _UpcomingTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = link.item;
-    final time = DateFormat.jm();
+    const time = timeFormat;
     final ready = link.meetUrl != null;
     return Card(
       child: ListTile(
@@ -370,7 +370,7 @@ class _AttachLinkSheetState extends ConsumerState<AttachLinkSheet> {
       for (final t in _targets) {
         await repo.setLink(t.item.id, url);
       }
-    }, _targets.length == 1 ? 'Link attached.' : 'Link attached to ${_targets.length} classes.');
+    }, _targets.length == 1 ? 'Link attached.' : 'Link attached to ${plural(_targets.length, 'class')}.');
   }
 
   Future<void> _clear() => _run(() => ref.read(classLinkRepositoryProvider).clearLink(widget.link.item.id), 'Link removed.');
@@ -407,7 +407,7 @@ class _AttachLinkSheetState extends ConsumerState<AttachLinkSheet> {
       child: SafeArea(
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${c.studentName} · ${DateFormat('EEE d MMM, h:mm a').format(c.startsAt.toLocal())}', style: text.titleLarge),
+            Text('${c.studentName} · ${dateTime(c.startsAt.toLocal())}', style: text.titleLarge),
             const SizedBox(height: 8),
             if (rooms.isNotEmpty) ...[
               Text('Saved links', style: text.titleSmall),

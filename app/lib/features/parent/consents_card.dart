@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,6 +7,7 @@ import '../../data/billing_repository.dart';
 import '../../data/consents_repository.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 /// The consents the parent gave at sign-up, with the policy version and the
 /// date, and a way to withdraw each one (B-010).
@@ -82,7 +82,7 @@ class ConsentsCard extends ConsumerWidget {
 
 /// "Given 12 Dec 2026 · policy 2026-12-01" (and when it was withdrawn).
 String consentLine(Consent c) {
-  final date = DateFormat('d MMM y');
+  const date = dayYearFormat;
   return [
     'Given ${date.format(c.givenAt.toLocal())}',
     'policy ${c.policyVersion}',

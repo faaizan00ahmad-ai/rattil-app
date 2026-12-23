@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../data/donations_repository.dart';
 import 'async_view.dart' show money;
+import '../core/formats.dart';
 
 const _ink = PdfColor.fromInt(0xFF1D1D1F); // the app's ink
 const _grey = PdfColor.fromInt(0xFF616161);
@@ -34,7 +34,7 @@ Future<pw.ThemeData?> _theme() async {
 Future<Uint8List> donationReceiptPdf(Donation d, DonationSettings s, {bool withFonts = true}) async {
   final theme = withFonts ? await _theme() : null;
   final doc = pw.Document(theme: theme, title: 'Donation receipt ${d.receiptNo ?? ''}');
-  final date = DateFormat('d MMMM yyyy').format((d.paidAt ?? d.createdAt).toLocal());
+  final date = dayYearFormat.format((d.paidAt ?? d.createdAt).toLocal());
   final rows = <(String, String)>[
     ('Receipt number', d.receiptNo ?? '-'),
     ('Date', date),

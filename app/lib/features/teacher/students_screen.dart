@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
@@ -12,6 +11,7 @@ import '../../data/reports_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 /// A Teacher's or QC's learners with their latest lesson.
 class StudentsScreen extends ConsumerWidget {
@@ -42,7 +42,7 @@ class StudentsScreen extends ConsumerWidget {
                         if (s.lesson != null) 'Last: ${s.lesson}${s.toRef == null ? '' : ' (to ${s.toRef})'}'
                         else 'No lessons logged yet',
                         if (s.homework != null) 'Homework: ${s.homework}',
-                        if (s.lastClassAt != null) DateFormat('EEE d MMM').format(s.lastClassAt!.toLocal()),
+                        if (s.lastClassAt != null) dayFormat.format(s.lastClassAt!.toLocal()),
                         if (familyNowIn(zones[s.studentId], clock.now()) case final now?) 'Family: $now',
                       ].join('\n')),
                       isThreeLine: true,
@@ -102,7 +102,7 @@ class StudentHistoryScreen extends ConsumerWidget {
                 }),
                 title: Text(r.lesson ?? (r.studentMark == 'absent' ? 'Absent' : 'No lesson logged')),
                 subtitle: Text([
-                  DateFormat('EEE d MMM').format(r.startsAt.toLocal()),
+                  dayFormat.format(r.startsAt.toLocal()),
                   if (r.studentMark != null) r.studentMark!,
                   if (r.homework != null) 'Homework: ${r.homework}',
                   if (checks.containsKey(r.sessionId)) 'homework done ✓',

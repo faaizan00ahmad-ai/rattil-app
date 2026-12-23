@@ -1,6 +1,6 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -12,6 +12,7 @@ import '../core/time_zones.dart';
 import '../data/class_item.dart';
 import '../data/classes_repository.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 /// A colour per course, so a week reads at a glance.
 Color courseColor(String course) => switch (course) {
@@ -65,7 +66,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
             child: Row(children: [
               IconButton(tooltip: 'Previous week', onPressed: () => _go(_day.subtract(const Duration(days: 7))), icon: const Icon(Icons.chevron_left)),
-              Expanded(child: Text(DateFormat('MMMM yyyy').format(_day), style: text.titleMedium, textAlign: TextAlign.center)),
+              Expanded(child: Text(monthYear(_day), style: text.titleMedium, textAlign: TextAlign.center)),
               if (!_sameDay(_day, today)) TextButton(onPressed: () => _go(today), child: const Text('Today')),
               IconButton(tooltip: 'Next week', onPressed: () => _go(_day.add(const Duration(days: 7))), icon: const Icon(Icons.chevron_right)),
             ]),
@@ -103,7 +104,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
                       child: Column(children: [
                         Icon(Icons.event_available, size: 48, color: scheme.outline),
                         const SizedBox(height: 8),
-                        Text('No classes on ${DateFormat('EEEE').format(_day)}', style: text.titleMedium),
+                        Text('No classes on ${weekdayName(_day)}', style: text.titleMedium),
                         if (items.isEmpty)
                           const Padding(
                             padding: EdgeInsets.only(top: 6),
@@ -115,7 +116,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
                 : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 24), children: [
                     Padding(
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
-                      child: Text(DateFormat('EEEE d MMMM').format(_day), style: text.titleMedium),
+                      child: Text(dayFormat.format(_day), style: text.titleMedium),
                     ),
                     for (final c in dayItems) _ClassRow(item: c, staff: staff),
                   ]),
@@ -146,7 +147,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
               border: isToday && !selected ? Border.all(color: scheme.primary) : null,
             ),
             child: Column(children: [
-              Text(DateFormat('E').format(d).substring(0, 1), style: TextStyle(color: fg, fontSize: 12)),
+              Text(weekdayName(d, short: true).substring(0, 1), style: TextStyle(color: fg, fontSize: 12)),
               Text('${d.day}', style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 2),
               n == 0
@@ -176,7 +177,7 @@ class _ClassRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = DateFormat.jm();
+    const time = timeFormat;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final now = clock.now();

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/app_locale.dart';
 import 'core/config.dart';
 import 'core/push.dart';
 import 'core/router.dart';
@@ -74,6 +75,11 @@ class _RattilAppState extends ConsumerState<RattilApp> {
       theme: RattilTheme.light(),
       darkTheme: RattilTheme.dark(),
       themeMode: ThemeMode.light,
+      // B-109: British English, so date pickers start on Monday. Times and
+      // dates on screen come from core/formats.dart (12-hour, "Tue 22 Dec").
+      locale: appLocale,
+      supportedLocales: const [appLocale],
+      localizationsDelegates: appLocalizationsDelegates,
       // The blurred room behind every page (see RattilBackdrop).
       builder: (context, child) => RattilBackdrop(child: child ?? const SizedBox.shrink()),
       routerConfig: router,

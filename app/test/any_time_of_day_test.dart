@@ -1,7 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
+import 'package:rattil/core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
@@ -78,7 +78,7 @@ void main() {
         expect(find.text('Join class'), findsOneWidget);
         // The app read the faked time: the card shows Aisha's class built around it.
         final aisha = at(t, SampleData.todayClasses).firstWhere((c) => c.studentName == 'Aisha');
-        expect(find.text('Today, ${DateFormat.jm().format(aisha.startsAt.toLocal())}'), findsOneWidget);
+        expect(find.text('Today, ${localTime(aisha.startsAt)}'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     });

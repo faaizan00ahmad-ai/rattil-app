@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/notifications_repository.dart';
 import 'async_view.dart';
 import 'role_shell.dart' show shellTabRequestProvider;
+import '../core/formats.dart';
 
 /// The tabs a notice opens, by kind: the first one the person has is used.
 List<String> tabsForNotice(String kind) => switch (kind) {
@@ -67,9 +67,9 @@ class NotificationsScreen extends ConsumerWidget {
                       final n = items[i];
                       return ListTile(
                         leading: Icon(iconFor(n.kind)),
-                        title: Text(n.title, style: TextStyle(fontWeight: n.read ? FontWeight.normal : FontWeight.bold)),
-                        subtitle: Text(n.body),
-                        trailing: Text(DateFormat('d MMM, h:mm a').format(n.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
+                        title: Text(noticeText(n.title), style: TextStyle(fontWeight: n.read ? FontWeight.normal : FontWeight.bold)),
+                        subtitle: Text(noticeText(n.body)),
+                        trailing: Text(whenLabel(n.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
                         // Opens the screen the notice is about (and marks it read).
                         onTap: () async {
                           final navigator = Navigator.of(context);

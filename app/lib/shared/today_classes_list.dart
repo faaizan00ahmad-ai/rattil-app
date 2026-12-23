@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/class_item.dart';
@@ -11,6 +10,7 @@ import '../data/classes_repository.dart';
 import '../data/class_link_repository.dart';
 import '../core/theme.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 /// Today's classes in the user's local time, with one action per card
 /// (Join for parents, Start for teachers, Report for QC).
@@ -80,7 +80,7 @@ class _TodayClassesListState extends ConsumerState<TodayClassesList> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(DateFormat('EEEE d MMMM').format(now), style: text.headlineSmall),
+                Text(dayFormat.format(now), style: text.headlineSmall),
                 Text('Times are in your time zone (${now.timeZoneName}).', style: text.bodySmall),
               ]),
             ),
@@ -124,7 +124,7 @@ class _TodayClassCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final time = DateFormat.jm();
+    const time = timeFormat;
     final now = clock.now();
     final c = item;
     final over = !c.endsAt.isAfter(now);

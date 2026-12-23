@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show BuildContext, ScaffoldMessenger, SnackBar, Text;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -11,6 +10,7 @@ import '../core/domain.dart';
 import '../data/qc_repository.dart';
 import '../data/reports_repository.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 /// PDF copies of the daily report, weekly report and assessment, for
 /// families to save, print or forward. One A4 page each.
@@ -83,13 +83,13 @@ Future<Uint8List> dailyReportPdf(ClassReport r, {bool withFonts = true}) async {
   final theme = withFonts ? await _theme() : null;
   final doc = pw.Document(theme: theme, title: 'Daily report ${r.studentName}');
   final when = r.startsAt.toLocal();
-  final time = DateFormat.jm();
+  const time = timeFormat;
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(36),
     build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       _header('Daily class report', r.studentName,
-          '${DateFormat('EEEE d MMMM yyyy').format(when)} · ${courseLabel(r.course)}'),
+          '${dayYearFormat.format(when)} · ${courseLabel(r.course)}'),
       _table([
         ('Attendance', _markLabels[r.studentMark] ?? 'Not marked'),
         if (r.joinedAt != null)
@@ -116,7 +116,7 @@ Future<Uint8List> dailyReportPdf(ClassReport r, {bool withFonts = true}) async {
 Future<Uint8List> weeklyReportPdf(WeeklyReport w, {bool withFonts = true}) async {
   final theme = withFonts ? await _theme() : null;
   final doc = pw.Document(theme: theme, title: 'Weekly report ${w.studentName}');
-  final d = DateFormat('d MMM');
+  const d = shortDayFormat;
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(36),
@@ -152,7 +152,7 @@ Future<Uint8List> assessmentPdf(Assessment a, {bool withFonts = true}) async {
     margin: const pw.EdgeInsets.all(36),
     build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       _header('Placement assessment', a.studentName,
-          a.when == null ? '' : DateFormat('EEEE d MMMM yyyy').format(a.when!.toLocal())),
+          a.when == null ? '' : dayYearFormat.format(a.when!.toLocal())),
       _table([
         for (final e in assessmentSkills.entries)
           if (a.scores[e.key] != null) (e.value.$1, _rating(a.scores[e.key])),
@@ -186,4 +186,4 @@ Future<void> sharePdf(BuildContext context, Future<Uint8List> Function() build, 
 }
 
 String pdfName(String kind, String name, DateTime when) =>
-    'Rattil-$kind-${name.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}-${DateFormat('yyyy-MM-dd').format(when.toLocal())}.pdf';
+    'Rattil-$kind-${name.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}-${fileDate(when.toLocal())}.pdf';

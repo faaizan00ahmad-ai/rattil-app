@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/account_repository.dart';
 import 'text_dialog.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 const _statusLabels = {
   'open': 'Open',
@@ -23,7 +23,7 @@ class RequestInbox extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final requests = ref.watch(requestsProvider(type));
-    final date = DateFormat('d MMM, h:mm a');
+    const date = Fmt(whenLabel);
     return RefreshIndicator(
       onRefresh: () => ref.refresh(requestsProvider(type).future),
       child: requests.whenData((all) => [for (final r in all) if (r.type != excludeType) r]).when(

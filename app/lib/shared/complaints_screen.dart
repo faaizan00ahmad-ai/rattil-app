@@ -1,6 +1,5 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -13,6 +12,7 @@ import '../data/complaints_repository.dart';
 import 'text_dialog.dart';
 import 'async_view.dart';
 import '../data/admin_repository.dart' show dashboardProvider;
+import '../core/formats.dart';
 
 /// Complaints, handled in three levels:
 ///   1. the team's QC acknowledges, replies and resolves;
@@ -144,7 +144,7 @@ class ComplaintCard extends StatelessWidget {
                 child: Text('${c.studentName ?? 'Family'} · ${complaintCategories[c.category]}',
                     style: Theme.of(context).textTheme.titleSmall),
               ),
-              Text(DateFormat('d MMM').format(c.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
+              Text(shortDayFormat.format(c.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
             ]),
             const SizedBox(height: 4),
             Text(c.details ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -223,7 +223,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
     final c = ref.watch(complaintsProvider).value?.where((x) => x.id == complaintId).firstOrNull;
     final events = ref.watch(complaintEventsProvider(complaintId));
     final text = Theme.of(context).textTheme;
-    final when = DateFormat('d MMM, h:mm a');
+    const when = Fmt(whenLabel);
     if (c == null) return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
     final canAct = !forFamily && c.canAct(role);
     final canWrite = !forFamily && c.canWrite(role);

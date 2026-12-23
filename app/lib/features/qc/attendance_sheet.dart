@@ -1,6 +1,5 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +9,7 @@ import '../../data/teacher_repository.dart';
 import '../../shared/async_view.dart';
 import '../../core/theme.dart';
 import '../../core/domain.dart';
+import '../../core/formats.dart';
 
 const attendanceMarks = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 
@@ -110,7 +110,7 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
     final accepted = ref.watch(acceptedAtProvider(widget.sessionId)).value;
     _selfJoined = learnerJoined;
     final text = Theme.of(context).textTheme;
-    final time = DateFormat.jm();
+    const time = timeFormat;
     final noTimes = _learner == 'absent' || _learner == 'excused';
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),

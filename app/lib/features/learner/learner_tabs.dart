@@ -1,6 +1,5 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -21,6 +20,7 @@ import '../../shared/async_view.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/text_dialog.dart';
+import '../../core/formats.dart';
 
 String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
@@ -66,7 +66,7 @@ class HomeworkDoneButton extends ConsumerWidget {
     return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
       Chip(
         avatar: Icon(Icons.check_circle, color: RattilColors.good),
-        label: Text('Done ${DateFormat('EEE h:mm a').format(check.doneAt.toLocal())}'),
+        label: Text('Done ${whenLabel(check.doneAt.toLocal())}'),
       ),
       TextButton(onPressed: () => _markHomework(context, ref, report, false), child: const Text('Undo')),
     ]);
@@ -141,7 +141,7 @@ class LearnerHomeTab extends ConsumerWidget {
               Row(children: [const Icon(Icons.menu_book_outlined), const SizedBox(width: 8), Text('My homework', style: text.titleMedium)]),
               const SizedBox(height: 6),
               Text(withHomework.homework!, style: text.bodyLarge),
-              Text('From ${DateFormat('EEEE d MMM').format(withHomework.startsAt.toLocal())}', style: text.bodySmall),
+              Text('From ${dayFormat.format(withHomework.startsAt.toLocal())}', style: text.bodySmall),
               const SizedBox(height: 8),
               HomeworkDoneButton(report: withHomework),
             ]),
@@ -153,7 +153,7 @@ class LearnerHomeTab extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Last class · ${DateFormat('EEE d MMM').format(last.startsAt.toLocal())}', style: text.titleMedium),
+              Text('Last class · ${dayFormat.format(last.startsAt.toLocal())}', style: text.titleMedium),
               if ((last.lesson ?? '').isNotEmpty) Text('Lesson: ${last.lesson}'),
               if ((last.teacherNotes ?? '').isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -181,7 +181,7 @@ class LearnerHomeTab extends ConsumerWidget {
       Card(
         child: ListTile(
           leading: const Icon(Icons.emoji_events_outlined),
-          title: Text('This month: $attended of ${month.length} classes'),
+          title: Text('This month: $attended of ${plural(month.length, 'class')}'),
           subtitle: Text([
             '$onTime on time',
             if (streak > 1) '$streak classes in a row',
@@ -236,8 +236,8 @@ class NextClassCard extends ConsumerWidget {
     final started = link?.started ?? false;
     final mins = item.startsAt.difference(now).inMinutes;
     final when = !isToday
-        ? DateFormat('EEEE, h:mm a').format(item.startsAt.toLocal())
-        : 'Today, ${DateFormat.jm().format(item.startsAt.toLocal())}';
+        ? whenLabel(item.startsAt.toLocal())
+        : 'Today, ${localTime(item.startsAt)}';
     final status = nextClassStatus(link: link, isToday: isToday, minutesToStart: mins);
     return Card(
       color: started ? const Color(0x1F2F7D57) : null,
@@ -252,7 +252,7 @@ class NextClassCard extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(when, style: text.headlineSmall),
           Text(courseOf(item.course)?.label ?? courseLabel(item.course)),
-          if (mine != null) Text('You joined at ${DateFormat.jm().format(mine.firstJoinedAt.toLocal())}'),
+          if (mine != null) Text('You joined at ${localTime(mine.firstJoinedAt)}'),
           if (isToday) ...[
             const SizedBox(height: 12),
             // The main black button once the class can be joined; before
@@ -310,7 +310,7 @@ class HomeworkList extends ConsumerWidget {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(r.homework!, style: Theme.of(context).textTheme.bodyLarge),
                             Text([
-                              DateFormat('EEEE d MMM').format(r.startsAt.toLocal()),
+                              dayFormat.format(r.startsAt.toLocal()),
                               if ((r.lesson ?? '').isNotEmpty) 'Lesson: ${r.lesson}',
                             ].join(' · ')),
                             Align(alignment: Alignment.centerRight, child: HomeworkDoneButton(report: r)),
@@ -399,7 +399,7 @@ class LearnerProgressTab extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('My stars (last ${last10.length} classes)', style: text.titleMedium),
+                Text('My stars (last ${plural(last10.length, 'class')})', style: text.titleMedium),
                 const SizedBox(height: 6),
                 if (reading != null) StarRow(label: 'Reading ${reading.toStringAsFixed(1)}', stars: reading.round()),
                 if (tajweed != null) StarRow(label: 'Tajweed ${tajweed.toStringAsFixed(1)}', stars: tajweed.round()),
@@ -411,9 +411,9 @@ class LearnerProgressTab extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.date_range),
-              title: Text('This week from the QC · ${DateFormat('d MMM').format(weekly.weekStart)}'),
+              title: Text('This week from the QC · ${shortDayFormat.format(weekly.weekStart)}'),
               subtitle: Text([
-                '${weekly.attended} of ${weekly.classesHeld} classes',
+                '${weekly.attended} of ${plural(weekly.classesHeld, 'class')}',
                 if ((weekly.summary ?? '').isNotEmpty) weekly.summary!,
                 if ((weekly.nextTarget ?? '').isNotEmpty) 'Next target: ${weekly.nextTarget}',
               ].join('\n')),

@@ -1,6 +1,5 @@
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +9,7 @@ import '../../data/reports_repository.dart';
 import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 /// The QC's weekly reports: one per learner, built from the week's
 /// attendance, lesson logs and ratings, plus a short summary and next
@@ -33,7 +33,7 @@ class _WeeklyReportsQcState extends ConsumerState<WeeklyReportsQc> {
   @override
   Widget build(BuildContext context) {
     final learners = ref.watch(studentProgressProvider);
-    final d = DateFormat('d MMM');
+    const d = shortDayFormat;
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(weeklyProvider);
@@ -81,7 +81,7 @@ class _LearnerWeek extends ConsumerWidget {
         data: (r) => ListTile(
           leading: CircleAvatar(child: Text(r.classesHeld == 0 ? '-' : '${r.attendancePct}%', style: const TextStyle(fontSize: 11))),
           title: Text(name),
-          subtitle: Text('${r.attended} of ${r.classesHeld} classes · ${r.late} late · ${r.absent} absent'),
+          subtitle: Text('${r.attended} of ${plural(r.classesHeld, 'class')} · ${r.late} late · ${r.absent} absent'),
           trailing: r.isSent
               ? const Chip(label: Text('Sent'), avatar: Icon(Icons.check, size: 16))
               : FilledButton.tonal(onPressed: () => WeeklyReportScreen.open(context, r), child: const Text('Write')),
@@ -115,7 +115,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
   static String _suggest(WeeklyReport w) {
     if (w.classesHeld == 0) return '';
     final parts = <String>[
-      '${w.studentName} attended ${w.attended} of ${w.classesHeld} classes this week'
+      '${w.studentName} attended ${w.attended} of ${plural(w.classesHeld, 'class')} this week'
           '${w.late > 0 ? ' (${w.late} late)' : ''}.',
       if (w.covered.isNotEmpty) 'We covered ${w.covered.last}.',
       if ((w.avgFocus ?? 0) >= 4) '${w.studentName} stayed focused in class.',
@@ -175,7 +175,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
   @override
   Widget build(BuildContext context) {
     final r = widget.report;
-    final d = DateFormat('d MMM');
+    const d = shortDayFormat;
     return Scaffold(
       appBar: AppBar(title: Text('Weekly report · ${r.studentName}')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
@@ -283,7 +283,7 @@ class _WeeklyReportViewState extends ConsumerState<WeeklyReportView> {
   @override
   Widget build(BuildContext context) {
     final r = widget.report;
-    final d = DateFormat('d MMM');
+    const d = shortDayFormat;
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Weekly report'), actions: [

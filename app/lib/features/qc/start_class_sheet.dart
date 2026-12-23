@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -17,11 +16,11 @@ import '../../data/classes_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../data/teacher_repository.dart';
 import '../../data/video_repository.dart';
-import '../../shared/async_view.dart' show plural;
 import 'class_people_line.dart';
 import '../../shared/join_class.dart';
 import '../../shared/meet_start.dart';
 import '../../shared/text_dialog.dart';
+import '../../core/formats.dart';
 
 /// The QC starts the class, the ways the Admin switched on (Settings, "How
 /// classes run"): with both on, "Start on Google Meet" or "Start in-app
@@ -334,7 +333,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('${item.studentName} · ${DateFormat.jm().format(item.startsAt.toLocal())}', style: text.titleLarge),
+                    Text('${item.studentName} · ${localTime(item.startsAt)}', style: text.titleLarge),
                     if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
                     const SizedBox(height: 4),
                     // B-132: the same line as the class card.

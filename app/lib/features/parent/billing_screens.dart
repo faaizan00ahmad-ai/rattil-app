@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +9,7 @@ import '../../shared/async_view.dart';
 import '../../shared/notice_pdf.dart';
 import '../../shared/report_pdf.dart' show sharePdf;
 import '../../shared/text_dialog.dart';
+import '../../core/formats.dart';
 
 String billingError(Object e) => switch (e) {
       PostgrestException(:final message) => message,
@@ -18,8 +18,8 @@ String billingError(Object e) => switch (e) {
       _ => 'Something went wrong. Please try again.',
     };
 
-final _day = DateFormat('EEE d MMMM yyyy');
-final _short = DateFormat('d MMMM');
+const _day = dayYearFormat;
+const _short = shortDayFormat;
 
 void _refreshBilling(WidgetRef ref) {
   ref.invalidate(billingOverviewProvider);
@@ -130,7 +130,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
               const SizedBox(height: 4),
             ],
             Text('First payment', style: text.titleMedium),
-            row('Today, for ${_short.format(f.from)} to ${_short.format(f.to)} (${f.days} of ${f.daysInMonth} days)',
+            row('Today, for ${_short.format(f.from)} to ${_short.format(f.to)} (${f.days} of ${plural(f.daysInMonth, 'day')})',
                 m(plan.firstCents), style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text('Then ${m(plan.monthlyCents)} on the 1st of each month, from ${_day.format(f.renewsOn)}. '
@@ -148,7 +148,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
             ],
             if (plan.holdUntil case final hold?) ...[
               const SizedBox(height: 12),
-              Text('We hold your Teacher, QC and class time until ${DateFormat('EEE d MMM, h:mm a').format(hold.toLocal())}.'),
+              Text('We hold your Teacher, QC and class time until ${dateTime(hold.toLocal())}.'),
             ],
             const SizedBox(height: 16),
             FilledButton(
@@ -272,8 +272,8 @@ class _CancelSubscriptionScreenState extends ConsumerState<CancelSubscriptionScr
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Within 14 days of paying', style: text.titleMedium),
                   const SizedBox(height: 6),
-                  Text('You paid ${money(q.paidCents, q.currency)}. ${q.classesTaken} classes taken cost '
-                      '${money(q.chargeCents, q.currency)} (${q.classesInMonth} classes in the month). '
+                  Text('You paid ${money(q.paidCents, q.currency)}. ${plural(q.classesTaken, 'class', 'classes')} taken cost '
+                      '${money(q.chargeCents, q.currency)} (${plural(q.classesInMonth, 'class')} in the month). '
                       'Cancel now and get ${money(q.refundCents, q.currency)} back'
                       '${q.deadline == null ? '' : ' (until ${_short.format(q.deadline!.toLocal())})'}.'),
                   const SizedBox(height: 8),
@@ -324,8 +324,8 @@ class _NoticeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         dense: true,
-        title: Text(n.title),
-        subtitle: Text(DateFormat('d MMM yyyy').format(n.createdAt.toLocal())),
+        title: Text(noticeText(n.title)),
+        subtitle: Text(dayYearFormat.format(n.createdAt.toLocal())),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => showNotice(context, n),
       );
@@ -397,11 +397,11 @@ Future<void> showNotice(BuildContext context, BillingNotice n) => showModalBotto
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(n.title, style: Theme.of(context).textTheme.titleLarge),
+            Text(noticeText(n.title), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
-            Text(DateFormat('d MMMM yyyy, h:mm a').format(n.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
+            Text(dateTimeYear(n.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
-            Text(n.body),
+            Text(noticeText(n.body)),
             const SizedBox(height: 16),
             FilledButton.icon(
               icon: const Icon(Icons.picture_as_pdf_outlined),

@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -18,6 +17,7 @@ import '../features/qc/class_report_screen.dart';
 import '../features/qc/weekly_report_screen.dart';
 import 'report_pdf.dart';
 import 'async_view.dart';
+import '../core/formats.dart';
 
 const _markLabels = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 const _homeworkLabels = {'done': 'Done', 'partly': 'Partly done', 'not_done': 'Not done', 'none': 'No homework set'};
@@ -86,7 +86,7 @@ class _DailyList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reports = ref.watch(recentReportsProvider(forParent));
     final qc = ref.watch(sessionProvider)?.role == AppRole.qc;
-    final date = DateFormat('EEE d MMM');
+    const date = dayFormat;
     return RefreshIndicator(
       onRefresh: () => ref.refresh(recentReportsProvider(forParent).future),
       child: reports.when(
@@ -151,7 +151,7 @@ class _FamilyWeeklyList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weekly = ref.watch(weeklyReportsProvider);
-    final d = DateFormat('d MMM');
+    const d = shortDayFormat;
     return RefreshIndicator(
       onRefresh: () => ref.refresh(weeklyReportsProvider.future),
       child: weekly.when(
@@ -168,7 +168,7 @@ class _FamilyWeeklyList extends ConsumerWidget {
                         leading: CircleAvatar(child: Text('${w.attendancePct}%', style: const TextStyle(fontSize: 11))),
                         title: Text('${w.studentName} · week of ${d.format(w.weekStart)}',
                             style: w.readAt == null ? const TextStyle(fontWeight: FontWeight.bold) : null),
-                        subtitle: Text('${w.attended} of ${w.classesHeld} classes · ${w.summary ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('${w.attended} of ${plural(w.classesHeld, 'class')} · ${w.summary ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
                         onTap: () => Navigator.of(context)
                             .push(MaterialPageRoute<void>(builder: (_) => WeeklyReportView(report: w, forFamily: true))),
                       ),
@@ -251,7 +251,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.sessionId));
     final text = Theme.of(context).textTheme;
-    final time = DateFormat.jm();
+    const time = timeFormat;
     Widget section(String title, String? body) => body == null || body.isEmpty
         ? const SizedBox.shrink()
         : Padding(
@@ -289,7 +289,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             Text(r.studentName, style: text.headlineSmall),
-            Text('${DateFormat('EEEE d MMMM, h:mm a').format(r.startsAt.toLocal())} · ${courseLabel(r.course)}'),
+            Text('${dateTime(r.startsAt.toLocal())} · ${courseLabel(r.course)}'),
             const SizedBox(height: 20),
             section('Attendance', [
               _markLabels[r.studentMark] ?? 'Not marked',
@@ -320,7 +320,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text('Done · marked by ${check.byLearner ? r.studentName : 'the parent'} '
-                                '${DateFormat('EEE d MMM, h:mm a').format(check.doneAt.toLocal())}'),
+                                '${dateTime(check.doneAt.toLocal())}'),
                           ),
                         ]),
                       );

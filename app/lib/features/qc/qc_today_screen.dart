@@ -2,7 +2,6 @@ import 'package:rattil/core/clock.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -31,6 +30,7 @@ import 'class_report_screen.dart';
 import 'meeting_links_screen.dart';
 import 'start_class_sheet.dart';
 import '../../shared/async_view.dart';
+import '../../core/formats.dart';
 
 /// Where a class stands on the QC's day.
 enum ClassStage {
@@ -303,7 +303,7 @@ class _UpNext extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final time = DateFormat.jm();
+    const time = timeFormat;
     final live = stage == ClassStage.live;
     final inApp = !(ref.watch(classLinkProvider(item.id)).value?.isMeet ?? true);
     final assessment = item.status == 'assessment';
@@ -401,7 +401,7 @@ class _ClassCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final time = DateFormat.jm();
+    const time = timeFormat;
     final text = Theme.of(context).textTheme;
     final color = stageColor(context, stage);
     final report = ref.watch(reportProvider(item.id)).value;
@@ -430,7 +430,7 @@ class _ClassCard extends ConsumerWidget {
                   Flexible(
                     child: Text.rich(
                       TextSpan(children: [
-                        if (showDay) TextSpan(text: '${DateFormat('EEE').format(item.startsAt.toLocal())} ', style: text.titleMedium),
+                        if (showDay) TextSpan(text: '${weekdayName(item.startsAt, short: true)} ', style: text.titleMedium),
                         TextSpan(text: time.format(item.startsAt.toLocal()), style: text.titleMedium),
                         TextSpan(text: '  –  ${time.format(item.endsAt.toLocal())}', style: text.bodySmall),
                       ]),
