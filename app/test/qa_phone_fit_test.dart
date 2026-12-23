@@ -42,7 +42,7 @@ void main() {
 
   testWidgets('admin tabs fit a phone', (tester) async {
     await start(tester, 'Admin', 'Admin');
-    await visit(tester, ['Classes', 'Quality', 'Staff', 'Payroll', 'Settings', 'Dashboard']);
+    await visit(tester, ['Classes', 'Quality', 'Staff', 'Payroll', 'Settings', 'Overview']);
   });
 
   testWidgets('coordinator tabs fit a phone', (tester) async {

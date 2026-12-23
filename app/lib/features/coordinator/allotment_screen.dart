@@ -235,7 +235,7 @@ class OverdueBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(label(family),
-                style: const TextStyle(color: RattilColors.bad, fontWeight: FontWeight.w600)),
+                style: const TextStyle(color: RattilColors.bad, fontWeight: FontWeight.w500)),
           ),
         ]),
       );

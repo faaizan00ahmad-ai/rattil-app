@@ -650,7 +650,7 @@ class _Row extends StatelessWidget {
           Flexible(
             child: Text(value,
                 textAlign: TextAlign.end,
-                style: TextStyle(fontWeight: FontWeight.w600, color: warn ? Theme.of(context).colorScheme.error : null)),
+                style: TextStyle(fontWeight: FontWeight.w500, color: warn ? Theme.of(context).colorScheme.error : null)),
           ),
         ]),
       );

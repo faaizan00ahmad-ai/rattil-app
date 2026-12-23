@@ -350,7 +350,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                         child: Row(children: [
                           const Icon(Icons.warning_amber_rounded, size: 18, color: RattilColors.warn),
                           const SizedBox(width: 8),
-                          Expanded(child: Text(warning, style: const TextStyle(color: RattilColors.warn, fontWeight: FontWeight.w600))),
+                          Expanded(child: Text(warning, style: const TextStyle(color: RattilColors.warn, fontWeight: FontWeight.w500))),
                         ]),
                       ),
                     const SizedBox(height: 12),

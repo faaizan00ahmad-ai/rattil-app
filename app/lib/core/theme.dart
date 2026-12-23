@@ -50,11 +50,11 @@ class RattilType {
   static const double buttonIcon = 18;
 
   /// A bottom bar label: never under 11 px, never wrapped.
-  static TextStyle navLabel(bool selected, double size) => TextStyle(
+  static TextStyle navLabel(bool selected, double size, {double? spacing}) => TextStyle(
         fontFamily: rattilFont,
         fontSize: size,
         height: 1.2,
-        letterSpacing: size < 12 ? -0.1 : 0,
+        letterSpacing: spacing ?? (size < 12 ? -0.1 : 0),
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
         color: selected ? RattilColors.ink : RattilColors.ink2,
       );

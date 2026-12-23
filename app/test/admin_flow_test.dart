@@ -234,7 +234,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Dashboard'));
+    await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Allotment'));
     await tester.pumpAndSettle();

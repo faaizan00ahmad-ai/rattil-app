@@ -255,9 +255,10 @@ void main() {
 
   testWidgets('the bar keeps labels at 12 when they fit, and never goes under 11', (tester) async {
     // Short labels: full size and the widest edge.
-    expect(PillNavBar.fit(['Home', 'Quran'], 360), (size: 12.0, margin: 14.0));
+    final two = PillNavBar.fit(['Home', 'Quran'], 360);
+    expect((two.size, two.margin), (12.0, 14.0));
     // The Admin's six tabs on a 360 phone: smaller, but never under 11.
-    final six = PillNavBar.fit(['Dashboard', 'Classes', 'Quality', 'Staff', 'Payroll', 'Settings'], 360);
+    final six = PillNavBar.fit(['Overview', 'Classes', 'Quality', 'Staff', 'Payroll', 'Settings'], 360);
     expect(six.size, greaterThanOrEqualTo(11));
     expect(six.margin, lessThanOrEqualTo(14));
   });

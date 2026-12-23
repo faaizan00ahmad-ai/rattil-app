@@ -13,7 +13,7 @@ class AdminHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => const RoleShell(
         title: 'Admin',
         tabs: [
-          ShellTab(label: 'Dashboard', icon: Icons.dashboard_outlined, body: AdminDashboardScreen()),
+          ShellTab(label: 'Overview', icon: Icons.dashboard_outlined, body: AdminDashboardScreen()),
           ShellTab(label: 'Classes', icon: Icons.video_call_outlined, body: ClassMonitorScreen()),
           ShellTab(label: 'Quality', icon: Icons.insights_outlined, body: QcScorecardScreen()),
           ShellTab(label: 'Staff', icon: Icons.badge_outlined, body: StaffScreen()),

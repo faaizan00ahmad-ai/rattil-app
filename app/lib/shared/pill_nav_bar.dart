@@ -24,12 +24,20 @@ class PillNavBar extends StatelessWidget {
 
   static const _radius = 33.0;
 
-  /// The label size and side margin that keep every label on one line.
-  static ({double size, double margin}) fit(List<String> labels, double width) {
-    double widest(double size) {
+  /// The room between the bar's edge and its first and last item.
+  static const inner = 4.0;
+
+  /// The label size, letter spacing and side margin that keep every label
+  /// on one line: 12, then 11, then 11 set a little tighter with the bar
+  /// nearer the screen edge. Never under 11.
+  static ({double size, double margin, double spacing}) fit(List<String> labels, double width) {
+    double widest(double size, double spacing) {
       var w = 0.0;
       for (final l in labels) {
-        final p = TextPainter(text: TextSpan(text: l, style: RattilType.navLabel(true, size)), textDirection: TextDirection.ltr, maxLines: 1)
+        final p = TextPainter(
+            text: TextSpan(text: l, style: RattilType.navLabel(true, size, spacing: spacing)),
+            textDirection: TextDirection.ltr,
+            maxLines: 1)
           ..layout();
         if (p.width > w) w = p.width;
         p.dispose();
@@ -38,13 +46,17 @@ class PillNavBar extends StatelessWidget {
     }
 
     final n = labels.length;
-    for (final margin in [14.0, 10.0, 6.0]) {
-      final slot = (width - 2 * margin - 8) / n;
-      for (final size in [12.0, 11.0]) {
-        if (widest(size) <= slot - 4) return (size: size, margin: margin);
-      }
+    for (final (margin, size, spacing) in [
+      (14.0, 12.0, 0.0),
+      (14.0, 11.0, -0.1),
+      (10.0, 11.0, -0.1),
+      (6.0, 11.0, -0.1),
+      (4.0, 11.0, -0.4),
+    ]) {
+      final slot = (width - 2 * margin - 2 * inner) / n;
+      if (widest(size, spacing) <= slot - 4) return (size: size, margin: margin, spacing: spacing);
     }
-    return (size: 11, margin: 6);
+    return (size: 11, margin: 4, spacing: -0.4);
   }
 
   @override
@@ -76,14 +88,14 @@ class PillNavBar extends StatelessWidget {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: inner),
                     child: MediaQuery.removePadding(
                       context: context,
                       removeBottom: true,
                       child: NavigationBarTheme(
                         data: theme.copyWith(
                           labelTextStyle: WidgetStateProperty.resolveWith(
-                              (s) => RattilType.navLabel(s.contains(WidgetState.selected), f.size)),
+                              (s) => RattilType.navLabel(s.contains(WidgetState.selected), f.size, spacing: f.spacing)),
                         ),
                         child: NavigationBar(
                           selectedIndex: selected.clamp(0, items.length - 1),
