@@ -262,7 +262,7 @@ void main() {
       }
     });
 
-    test('no 99 Names, Hadith or translation file is bundled without a licence', () async {
+    test('no Hadith or translation file is bundled without a licence; the 99 Names are, with theirs', () async {
       Future<bool> bundled(String key) async {
         try {
           await rootBundle.load(key);
@@ -276,7 +276,9 @@ void main() {
       for (final c in hadithCollections) {
         expect(await bundled(c.asset), isFalse, reason: c.id);
       }
-      expect(await bundled(namesAsset), isFalse);
+      // The 99 Names ship with an MIT licence recorded in SOURCE.md.
+      expect(await bundled(namesAsset), isTrue);
+      expect(await bundled('assets/companion/names/LICENSE-99-names.txt'), isTrue);
       for (final t in translationOptions) {
         expect(await bundled(t.asset), isFalse, reason: t.id);
       }

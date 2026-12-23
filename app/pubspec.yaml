@@ -96,6 +96,8 @@ flutter:
     - assets/quran/
     - assets/adhkar/
     - assets/adhkar/library/
+    # The 99 Names (assets/companion/SOURCE.md).
+    - assets/companion/names/
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf

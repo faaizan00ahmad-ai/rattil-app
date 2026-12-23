@@ -165,6 +165,13 @@ void main() {
     for (final t in ['Zakat', '99 Names of Allah']) {
       expect(find.byKey(ValueKey('more-$t')), findsOneWidget, reason: t);
     }
+    // The 99 Names open from More, with their meanings.
+    await tester.tap(find.byKey(const ValueKey('more-99 Names of Allah')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('name-of-the-day')), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-meaning-1')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     // The system back button goes Home from a space's first page.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
