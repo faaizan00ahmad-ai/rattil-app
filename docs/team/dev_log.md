@@ -599,3 +599,41 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - B-104 Admin tabs and the Settings menu entry need `admin_home_screen.dart`. B-103 Hijri numbers are in a companion file. Reader's Scholars stays an app-bar action.
 - B-137's countdown uses `report_due_hours`, still 12 by default; B-052 (2 hours) is a separate item.
 - Staff may see "Missed" instead of "Cancelled · counts as taken" when the requests join is hidden by RLS.
+
+## Home front, spaces and the typography and pill pass (owner's option 3)
+
+**What changed**
+- Home front for Parent, Learner and Reader (`shared/home_front.dart`): "Assalamu alaikum" in small grey, the first name large, the bell and the profile button. A "Next prayer" glass card (name and time large, the city, "in 38 min"). Four tiles with live lines: My classes ("Aisha · 7:30 PM tonight"; for a Reader "Join classes"), Quran ("Al-Kahf · Ayah 23" or "Start reading"), Dhikr ("Evening · 8 left"), Qibla ("119° from North"). The Home bar is Home, Quran, Dhikr, Classes.
+- Spaces (`features/companion/companion_spaces.dart`): each has its own pill bar and a "‹ Home" pill. Classes = the role's tabs (the Learner's "Home" tab is now "Today"). Quran = Read, Listen, Saved (Bookmarks | Notes), Search. Dhikr = Prayer, Adhkar, Tasbeeh, Qibla, More (Hijri, 99 Names, Hadith, Zakat). Every tab is its own navigator, so pages and tabs stay where they were left; the system back button pops inside a space, then goes Home.
+- Module hiding: a tile, bar item or tab goes when its part is off; with the whole companion off the app opens straight on the classes with no Home. Links: `/parent?space=dhikr&tab=Qibla` (also `/learner`, `/reader`), and a notification's tab request opens the Classes space on that tab.
+- The app bar book button and the Reader's Explore Islam button are gone. B-118 "Back to reading" still returns a Reader to Home with Quran, Dhikr and Classes.
+- Staff (Teacher, QC, Coordinator, Admin, Scholar): the work stays in front; a small "Quran & Dhikr" glass pill under the demo line opens the same spaces with "‹ Back to work" and a Quran | Dhikr switch.
+- Typography (`core/theme.dart`, `RattilType`): page title 28/700, section 17/600, card title 16/600, body 15/400, meta 13 grey, stat numbers 24/700 with 12 px grey labels. App bar titles stay 22/700 so they fit with actions.
+- Pills: one height (44), icon 18, label 15/600 and stadium shape from the theme. Filled = black primary; Outlined = glass secondary; chips and segmented buttons match. `GlassPill` for Home / Back to work / Quran & Dhikr. `InfoButton` (an "i" that opens a sheet) and `ZoneTag` ("PKT") in `shared/info_button.dart`; `zoneTag()` in `core/formats.dart`.
+- Bottom bar (`shared/pill_nav_bar.dart`): a floating glass capsule with a soft edge and shadow, the black capsule behind the selected icon, 320 ms animation. Labels are measured and set at 12, then 11, then 11 a little tighter with the bar nearer the edge, so they never wrap and never go under 11.
+
+**Per screen**
+- Parent, Learner, Reader: Home front as above. Parent Today: the date is the page title; times line says "(UTC)"/"(PKT)"; the class line and its status are 13 px meta, status medium not semi-bold.
+- Reader: Home replaces the Read library and the Explore Islam button; Account is in the profile menu; Join classes opens the enrol flow.
+- Teacher Today: the helper paragraph moved behind an "i" by the shift title; "Updated 9:39 AM" with a small time zone tag; stats 24 px with 12 px labels; "3 classes to accept" is a card title.
+- QC Today: "Updated · Times are yours (Coordinated Universal Time), with the family's under them" became "Updated 9:39 AM" and a "UTC" tag (the tag's tooltip says the family's time is under each class); "UP NEXT · IN 5 MIN" all-caps became "Up next · in 5 min" in grey; the next learner's name is a section heading, not 24 px; the class card name is no longer bold; button overrides removed (theme height); stats 24 px.
+- Admin: the first tab is "Overview" (was Dashboard, which could not fit one line with six tabs at 360); stat labels are 13 px grey; payroll warning lines are medium, not semi-bold; totals in the billing tables are semi-bold, not bold. Settings: the top line and the price note are one short grey line each. Refunds: the refund rule moved behind an "i".
+- QC Meet links: "Join class shows 10 minutes before the start." in place of a two-line explanation.
+- Shared: My pay's rule paragraph moved behind an "i"; its stat labels are 12 px grey. Unread rows in Notifications, Messages and Reports are semi-bold, not bold. The timetable day numbers are semi-bold. The daily report, weekly report, assessment and staff page use the section size for the person's name.
+- Sign in: the demo paragraph is one grey line. Role picker: the two entry buttons use the theme height.
+- Companion: prayer rows and Hijri "today" use semi-bold, not bold. The hub tile label is 13 px so it fits.
+- Onboarding: "Assalamu alaikum, Ahmed" is the page title size.
+
+**Files**
+- New: `shared/home_front.dart`, `shared/pill_nav_bar.dart`, `shared/info_button.dart`, `features/companion/companion_spaces.dart`, `test/home_front_test.dart`.
+- Changed: `core/theme.dart`, `core/formats.dart`, `core/router.dart`, `shared/role_shell.dart`, the Parent, Learner, Reader and Admin home screens, `features/reader/quran_screens.dart`, `features/companion/quran_extras.dart`, and text or style only in the screens listed above. Tests: a sign-in that now lands on Home enters Classes first (`enterClasses` in `test/shell_helpers.dart`); reader, enrol and companion-module tests use Home and the spaces in place of the removed buttons.
+
+**See it in the demo**
+- Parent → Continue as Parent: Home. Tap each tile; "‹ Home" comes back; open a surah, go Home and back, it is still open.
+- Read Quran free → Continue as Reader: Home with Join classes.
+- Staff → Teacher: the "Quran & Dhikr" pill under the demo line; "‹ Back to work".
+- Admin → six tabs on one line each.
+
+**Left**
+- Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
+- The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
