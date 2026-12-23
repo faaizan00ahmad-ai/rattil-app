@@ -170,13 +170,13 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
                     icon: Icons.warning_amber,
                     color: scheme.error,
                     text:
-                        'In-app video is not set up on the server yet, so classes can\'t open the room. '
-                        'Add the LiveKit settings (see the README) or keep Google Meet on.',
+                        // B-182: no technical copy for the Admin.
+                        'In-app video is not set up yet. Ask your developer.',
                   ),
                   null => const _Note(
                     icon: Icons.info_outline,
                     color: RattilColors.ink2,
-                    text: 'Demo mode: the in-app room is a stand-in. On the live app this checks the server\'s LiveKit settings.',
+                    text: 'Demo mode: the in-app room is a stand-in.',
                   ),
                 },
             ],

@@ -386,7 +386,11 @@ class MonitorCard extends ConsumerWidget {
     ];
     final suggestion = _suggestion(c, stage);
     final quiet = nudge != null && nudge!.recent(now ?? clock.now().toUtc());
-    return Card(
+    // B-112: a screen reader hears the class as one row, then its buttons.
+    return Semantics(
+      container: true,
+      label: '${c.studentName}, ${c.teamName}, ${monitorStageLabels[stage]}',
+      child: Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -439,6 +443,7 @@ class MonitorCard extends ConsumerWidget {
               ),
           ]),
         ]),
+      ),
       ),
     );
   }

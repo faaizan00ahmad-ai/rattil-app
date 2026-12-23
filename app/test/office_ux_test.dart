@@ -207,4 +207,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter a whole number from 0 to 30'), findsOneWidget);
   });
+  testWidgets('B-112: monitor rows and QC score cards are announced', (tester) async {
+    final handle = tester.ensureSemantics();
+    await start(tester);
+    await tester.tap(find.text('Classes').last);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp(r', Team (Bilal|Amina), ')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp(r'^Late or missed: \d+$')), findsOneWidget);
+    await tester.tap(find.text('QCs').last);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp(r'^Usman, Team Bilal, score ')), findsOneWidget);
+    handle.dispose();
+  });
 }

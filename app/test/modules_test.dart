@@ -208,6 +208,10 @@ void main() {
     await tester.tap(find.text('Ask a scholar'));
     await tester.pumpAndSettle();
     expect(find.text('Scholars: on'), findsOneWidget);
+    // B-182: plain words for the three choices, and everyone's state as text.
+    expect(find.text('Same as everyone'), findsWidgets);
+    expect(find.text('Inherit'), findsNothing);
+    expect(find.byKey(const Key('roles-everyone')), findsOneWidget);
     await tester.tap(find.byKey(const Key('role-ask_scholar-reader-off')));
     await tester.pumpAndSettle();
     expect(find.text('Readers: off'), findsOneWidget);

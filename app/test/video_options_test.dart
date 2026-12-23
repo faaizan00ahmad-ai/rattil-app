@@ -94,7 +94,7 @@ void main() {
 
   Future<void> adminSettings(WidgetTester tester) async {
     await signIn(tester, 'Admin', 'Admin');
-    await tester.tap(find.text('Settings'));
+    await shell.tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-classes'))); // B-170: settings in groups
     await tester.pumpAndSettle();
