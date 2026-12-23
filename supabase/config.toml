@@ -16,3 +16,9 @@ verify_jwt = false
 # Called by pg_cron with a shared secret, not a user token.
 [functions.push-dispatch]
 verify_jwt = false
+
+# Guests give without an account (Donate on the welcome screen): the app
+# signs them in anonymously in the background. On a hosted project turn on
+# Authentication > Sign In / Providers > "Allow anonymous sign-ins".
+[auth]
+enable_anonymous_sign_ins = true

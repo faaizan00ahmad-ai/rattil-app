@@ -273,7 +273,8 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname <> 'companion_settings'
+    -- The guest Scholars browse is open on purpose (20261262000100).
+    and p.proname not in ('companion_settings', 'scholar_settings', 'guest_scholars', 'guest_scholar_slots')
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
   if v is not null then
     insert into qa_holes values (30, 'anon can execute (through PUBLIC; "revoke ... from anon" alone does not remove it): ' || v);
