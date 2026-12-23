@@ -198,13 +198,16 @@ void main() {
     expect(find.text('tanzil.net'), findsOneWidget);
   });
 
-  testWidgets('Adhkar: the counter counts to the target; other categories wait for review', (tester) async {
+  testWidgets('Adhkar: the counter counts to the target; the library has its categories', (tester) async {
     await open(tester);
     await signInReader(tester);
     await enterSpace(tester, 'dhikr');
     await tester.tap(tab('Adhkar'));
     await tester.pumpAndSettle();
-    expect(find.text('Content pending review'), findsNWidgets(5));
+    expect(find.byKey(const ValueKey('random-dhikr')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('library-books')), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const ValueKey('library-after_prayer')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('adhkar-morning')), -200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Morning'));
     await tester.pumpAndSettle();
     expect(find.text('Morning adhkar'), findsOneWidget);

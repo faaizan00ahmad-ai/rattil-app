@@ -65,7 +65,7 @@ class CompanionOffer {
   List<SpaceTab> get dhikrTabs {
     final side = companion.readSide;
     return [
-      if (side.tasbeeh) const SpaceTab('Tasbeeh', Icons.touch_app_outlined, _Titled('Tasbeeh', TasbeehTab())),
+      if (side.tasbeeh) const SpaceTab('Tasbeeh', Icons.touch_app_outlined, _Titled('Tasbeeh', TasbeehTab(footer: RandomDhikrCard()))),
       if (side.adhkar) const SpaceTab('Adhkar', Icons.wb_twilight_outlined, _Titled('Adhkar', AdhkarTab())),
       if (companion.on(CompanionSection.names)) const SpaceTab('99 Names', Icons.star_outline, NamesScreen()),
       if (companion.on(CompanionSection.hadith)) const SpaceTab('Hadith', Icons.library_books_outlined, HadithScreen()),
