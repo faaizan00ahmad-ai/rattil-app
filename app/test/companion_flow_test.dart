@@ -129,6 +129,11 @@ void main() {
 
     // Zakat with the demo's sample prices (GBP silver 1.00 a gram).
     await section(tester, 'Zakat');
+    // The place is Karachi, so the currency starts as PKR; switch to GBP.
+    await tester.tap(find.byKey(const ValueKey('zakat-currency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GBP').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('zakat-cash')), '10000');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const ValueKey('zakat-result')), 200, scrollable: find.byType(Scrollable).first);
