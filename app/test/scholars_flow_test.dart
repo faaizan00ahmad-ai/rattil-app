@@ -13,6 +13,8 @@ import 'package:rattil/data/video_repository.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'shell_helpers.dart' as shell;
+
 /// Records the links the app opens instead of opening a browser.
 class _FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final opened = <String>[];
@@ -90,9 +92,9 @@ void main() {
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.popUntil((r) => r.isFirst);
     await tester.pumpAndSettle();
-    ScaffoldMessenger.of(tester.element(find.byTooltip('Sign out'))).removeCurrentSnackBar();
+    ScaffoldMessenger.of(tester.element(find.byTooltip('Profile'))).removeCurrentSnackBar();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 

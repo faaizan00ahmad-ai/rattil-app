@@ -89,7 +89,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
           onRefresh: () => ref.refresh(complaintsProvider.future),
           child: all.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
+            error: (e, _) => LoadError(what: 'complaints', error: e, onRetry: () => ref.invalidate(complaintsProvider)),
             data: (items) {
               final shown = items.where((c) => switch (_box) {
                     _Box.mine => c.canAct(role),

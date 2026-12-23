@@ -11,6 +11,8 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/features/reader/reader_home_screen.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Future<void> open(WidgetTester tester, {Size size = const Size(360, 780)}) async {
     tester.view.physicalSize = size;
@@ -56,15 +58,15 @@ void main() {
   testWidgets('Donate shows for a parent and a reader (donations on), never for a learner', (tester) async {
     await open(tester);
     await continueAs(tester, 'I am a Parent', 'Parent');
-    expect(find.byTooltip('Donate'), findsOneWidget, reason: 'control: donations are on in the demo');
-    await tester.tap(find.byTooltip('Sign out'));
+    expect(await profileMenuHas(tester, 'Donate'), isTrue, reason: 'control: donations are on in the demo');
+    await signOut(tester);
     await tester.pumpAndSettle();
     await continueAs(tester, 'I am a Learner', 'Learner');
-    expect(find.byTooltip('Donate'), findsNothing);
-    await tester.tap(find.byTooltip('Sign out'));
+    expect(await profileMenuHas(tester, 'Donate'), isFalse);
+    await signOut(tester);
     await tester.pumpAndSettle();
     await signInReader(tester);
-    expect(find.byTooltip('Donate'), findsOneWidget);
+    expect(await profileMenuHas(tester, 'Donate'), isTrue);
   });
 
   testWidgets('Enroll myself: the reader finishes onboarding as a parent and still has the bookmark', (tester) async {

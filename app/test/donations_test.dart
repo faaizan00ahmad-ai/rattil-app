@@ -10,6 +10,9 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/features/donations/donations_admin_screen.dart';
 import 'package:rattil/shared/donation_receipt_pdf.dart';
 
+import 'shell_helpers.dart';
+import 'shell_helpers.dart' as shell;
+
 void main() {
   // Phone size: every screen in this flow must fit 360 x 780.
   Future<void> open(WidgetTester tester) async {
@@ -30,7 +33,7 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 
@@ -68,7 +71,7 @@ void main() {
     await signOut(tester);
 
     await continueAs(tester, 'I am a Parent', 'Parent');
-    await tester.tap(find.byTooltip('Donate'));
+    await tapProfileItem(tester, 'Donate');
     await tester.pumpAndSettle();
     expect(find.text('Zakat'), findsNothing, reason: 'Zakat is hidden until the Admin writes a policy');
     expect(find.text('Add Gift Aid'), findsNothing, reason: 'no charity number');
@@ -102,7 +105,7 @@ void main() {
     await signOut(tester);
 
     await continueAs(tester, 'I am a Parent', 'Parent');
-    expect(find.byTooltip('Donate'), findsNothing);
+    expect(await profileMenuHas(tester, 'Donate'), isFalse);
     await tester.tap(tab('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Donate'), findsNothing);
@@ -118,7 +121,7 @@ void main() {
   testWidgets('learners see no Donate button', (tester) async {
     await open(tester);
     await continueAs(tester, 'I am a Learner', 'Learner');
-    expect(find.byTooltip('Donate'), findsNothing);
+    expect(await profileMenuHas(tester, 'Donate'), isFalse);
   });
 
   test('Zakat shows only once the Admin ticks it and writes a policy; Zakat is totalled apart', () async {
@@ -169,7 +172,7 @@ void main() {
     await parent.give(GiftRequest(cause: cause, amountCents: 2500, currency: 'GBP', recurring: true));
     await open(tester);
     await continueAs(tester, 'I am a Parent', 'Parent');
-    await tester.tap(find.byTooltip('Donate'));
+    await tapProfileItem(tester, 'Donate');
     await tester.pumpAndSettle();
     await tester.tap(find.text('My donations'));
     await tester.pumpAndSettle();

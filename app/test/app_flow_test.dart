@@ -6,6 +6,8 @@ import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Widget app(AppDatabase db) => ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(db)],
@@ -28,7 +30,7 @@ void main() {
     expect(find.text('Aisha'), findsOneWidget);
     expect(find.text('Join class'), findsNWidgets(3));
 
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
     expect(find.text('I am a Parent'), findsOneWidget);
   });
@@ -46,7 +48,7 @@ void main() {
 
     await tester.tap(find.text('Continue as QC'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Complaints')), findsOneWidget);
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Inbox')), findsOneWidget);
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Team')), findsOneWidget);
   });
 }

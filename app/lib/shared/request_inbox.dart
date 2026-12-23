@@ -28,7 +28,7 @@ class RequestInbox extends ConsumerWidget {
       onRefresh: () => ref.refresh(requestsProvider(type).future),
       child: requests.whenData((all) => [for (final r in all) if (r.type != excludeType) r]).when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'requests', error: e, onRetry: () => ref.invalidate(requestsProvider(type))),
         data: (items) => items.isEmpty
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No requests from families right now.'))])
             : ListView.builder(

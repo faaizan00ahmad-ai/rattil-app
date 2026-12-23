@@ -6,6 +6,8 @@ import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Future<void> signIn(WidgetTester tester, String entry, String role) async {
     tester.view.physicalSize = const Size(1200, 3000);
@@ -67,7 +69,10 @@ void main() {
 
   testWidgets('QC acknowledges and resolves a complaint; the family can reopen it', (tester) async {
     await signIn(tester, 'Staff', 'QC');
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Complaints')));
+    // B-104: Complaints is part of the QC's Inbox.
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Inbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inbox-complaints')));
     await tester.pumpAndSettle();
     expect(find.text('Aisha · Class time or lateness'), findsOneWidget);
     expect(find.textContaining('Due in'), findsOneWidget);
@@ -102,7 +107,7 @@ void main() {
     // The parent sees the answer, not the staff note, and reopens it.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('I am a Parent'));
     await tester.pumpAndSettle();
@@ -126,7 +131,9 @@ void main() {
   testWidgets('a complaint about the QC goes to the Coordinator; the QC does not see it', (tester) async {
     Finder nav(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
     await signIn(tester, 'Staff', 'QC');
-    await tester.tap(nav('Complaints'));
+    await tester.tap(nav('Inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inbox-complaints')));
     await tester.pumpAndSettle();
     for (final box in ['To handle', 'Escalated', 'Closed']) {
       await tester.tap(find.text(box));
@@ -144,7 +151,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Staff'));
     await tester.pumpAndSettle();

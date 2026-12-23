@@ -14,6 +14,8 @@ import 'package:rattil/data/modules_repository.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/data/video_repository.dart';
 
+import 'shell_helpers.dart' as shell;
+
 /// B-068: Modules & permissions. Runs on a 360 x 780 phone; nothing here
 /// depends on the time of day (no class needs to be "now").
 void main() {
@@ -47,9 +49,9 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
-    ScaffoldMessenger.of(tester.element(find.byTooltip('Sign out'))).removeCurrentSnackBar();
+    ScaffoldMessenger.of(tester.element(find.byTooltip('Profile'))).removeCurrentSnackBar();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 
@@ -75,7 +77,7 @@ void main() {
 
   /// Back from the pushed Admin screens to the Admin's tabs.
   Future<void> backToTabs(WidgetTester tester) async {
-    while (find.byTooltip('Sign out').evaluate().isEmpty) {
+    while (find.byTooltip('Profile').evaluate().isEmpty) {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
@@ -149,10 +151,11 @@ void main() {
 
     await signInAs(tester, 'Staff', 'demo-teacher-bilal');
     expect(tab('Today'), findsOneWidget);
-    expect(tab('Pay'), findsNothing);
+    // B-105: My pay is in the profile menu.
+    expect(await shell.profileMenuHas(tester, 'My pay'), isFalse);
     await signOut(tester);
     await signInAs(tester, 'Staff', 'demo-teacher');
-    expect(tab('Pay'), findsOneWidget);
+    expect(await shell.profileMenuHas(tester, 'My pay'), isTrue);
     expect(tester.takeException(), isNull);
   });
 

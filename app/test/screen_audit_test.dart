@@ -92,7 +92,8 @@ void main() {
   test('a notice opens the screen it is about', () {
     expect(tabsForNotice('daily_report'), contains('Reports'));
     expect(tabsForNotice('billing'), contains('Account'));
-    expect(tabsForNotice('chat'), ['Messages']);
+    // B-104: the QC's messages are in the Inbox tab.
+    expect(tabsForNotice('chat'), ['Messages', 'Inbox']);
     expect(tabsForNotice('something_new'), isEmpty);
   });
 

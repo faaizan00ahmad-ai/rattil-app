@@ -19,6 +19,7 @@ import 'consents_card.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
+import '../../core/theme.dart';
 
 String _errorText(Object e) => switch (e) {
       PostgrestException(:final message) => message,
@@ -43,8 +44,9 @@ class AccountScreen extends ConsumerWidget {
         ref.invalidate(myLearnersProvider);
         await ref.read(myLearnersProvider.future);
       },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+      // B-102: cards line up with the headings on the 16 px gutter.
+      child: GutterList(
+        top: 16,
         children: [
           Text(user?.name ?? '', style: text.titleLarge),
           const SizedBox(height: 12),

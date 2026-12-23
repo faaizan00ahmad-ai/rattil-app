@@ -1,14 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+
+import '../core/demo_people.dart';
 import '../core/live_data.dart';
+import '../core/roles.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import '../data/donations_repository.dart';
 import '../data/modules_repository.dart';
 import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
 import '../features/reader/reader_home_screen.dart';
+import 'my_pay_screen.dart';
 import 'notifications_screen.dart';
+import 'text_dialog.dart';
 
 /// A notice asks the shell to open a tab: the first of these labels that the
 /// person has. RoleShell clears it once done.
@@ -20,6 +27,40 @@ class ShellTabRequest extends Notifier<List<String>?> {
 }
 
 final shellTabRequestProvider = NotifierProvider<ShellTabRequest, List<String>?>(ShellTabRequest.new);
+
+/// B-105: the signed-in Teacher's or QC's team name ("Team Amina"), or null.
+final staffTeamNameProvider = FutureProvider<String?>((ref) async {
+  final user = ref.watch(sessionProvider);
+  if (user == null || (user.role != AppRole.teacher && user.role != AppRole.qc)) return null;
+  if (user.demo) return DemoWorld.teamName;
+  try {
+    final row = await Supabase.instance.client
+        .from('teams')
+        .select('name')
+        .or('teacher_id.eq.${user.id},qc_id.eq.${user.id}')
+        .eq('active', true)
+        .limit(1)
+        .maybeSingle();
+    return row?['name'] as String?;
+  } catch (_) {
+    return null;
+  }
+});
+
+/// B-105: one entry in the profile menu (e.g. the parent's Learner view).
+class ProfileMenuEntry {
+  const ProfileMenuEntry({required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final void Function(BuildContext context) onTap;
+}
+
+/// B-105: asks first, for every role.
+Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
+  final sure = await confirmAction(context,
+      title: 'Sign out of Rattil?', message: 'You can sign in again at any time.', confirm: 'Sign out');
+  if (sure) await ref.read(sessionProvider.notifier).signOut();
+}
 
 class ShellTab {
   const ShellTab({required this.label, required this.icon, required this.body, this.modules = const []});
@@ -42,6 +83,7 @@ class RoleShell extends ConsumerStatefulWidget {
     this.onExit,
     this.exitLabel,
     this.showNotifications = true,
+    this.menu = const [],
   });
   final String title;
   final List<ShellTab> tabs;
@@ -56,6 +98,10 @@ class RoleShell extends ConsumerStatefulWidget {
 
   /// Free reading accounts get no notices, so no bell.
   final bool showNotifications;
+
+  /// B-105: role entries for the profile menu (Learner view, Settings...),
+  /// shown above Donate and Sign out.
+  final List<ProfileMenuEntry> menu;
 
   @override
   ConsumerState<RoleShell> createState() => _RoleShellState();
@@ -84,11 +130,15 @@ class _RoleShellState extends ConsumerState<RoleShell> {
       }
       ref.read(shellTabRequestProvider.notifier).clear();
     });
+    final staff = user != null && (user.role == AppRole.teacher || user.role == AppRole.qc);
+    final team = staff ? ref.watch(staffTeamNameProvider).value : null;
+    // B-105: staff see who they are: "Ustadha Amina · Team Amina".
+    final title = staff ? [user.name, ?team].join(' · ') : widget.title;
     return Scaffold(
       appBar: AppBar(
         // Long titles ("Assalamu alaikum, Aisha") shrink to fit beside the
         // buttons instead of being cut off.
-        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(widget.title)),
+        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title)),
         actions: [
           // Quran, Adhkar and Tasbeeh, when the Admin has them on.
           const ReadShortcutButton(),
@@ -103,9 +153,6 @@ class _RoleShellState extends ConsumerState<RoleShell> {
               onPressed: () => NotificationsScreen.open(context),
             ),
           ...widget.actions,
-          // Donate (when the Admin has turned donations on); not in a
-          // parent's Learner view.
-          if (widget.onExit == null) const DonateAction(),
           if (widget.onExit != null)
             TextButton.icon(
               onPressed: widget.onExit,
@@ -113,11 +160,9 @@ class _RoleShellState extends ConsumerState<RoleShell> {
               label: Text(widget.exitLabel ?? 'Back'),
             )
           else
-            IconButton(
-              tooltip: 'Sign out',
-              icon: const Icon(Icons.logout),
-              onPressed: () => ref.read(sessionProvider.notifier).signOut(),
-            ),
+            // B-105: My pay, Learner view, Donate and Sign out live here.
+            _ProfileButton(name: user?.name ?? '', team: team, entries: widget.menu),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
@@ -149,13 +194,13 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                   context: context,
                   removeBottom: true,
                   child: NavigationBarTheme(
-                    // Six or more tabs: a smaller label so none wraps.
+                    // Six or more tabs: 11 px labels (never smaller, B-103).
                     data: tabs.length < 6
                         ? NavigationBarTheme.of(context)
                         : NavigationBarTheme.of(context).copyWith(
                             labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
                                   fontFamily: rattilFont,
-                                  fontSize: 9.5,
+                                  fontSize: 11,
                                   letterSpacing: -0.2,
                                   fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
                                   color: s.contains(WidgetState.selected) ? RattilColors.ink : RattilColors.ink2,
@@ -172,6 +217,72 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _ProfileButton extends ConsumerWidget {
+  const _ProfileButton({required this.name, required this.team, required this.entries});
+  final String name;
+  final String? team;
+  final List<ProfileMenuEntry> entries;
+
+  static String initials(String name) {
+    final words = name.split(' ').where((w) => w.isNotEmpty && w[0].toUpperCase() != w[0].toLowerCase()).toList();
+    if (words.isEmpty) return '?';
+    // "Ustadha Amina" → "A": titles are skipped.
+    const titles = {'ustadha', 'ustadh', 'shaykh', 'sheikh', 'dr', 'mr', 'mrs', 'ms'};
+    final real = words.where((w) => !titles.contains(w.toLowerCase())).toList();
+    final use = real.isEmpty ? words : real;
+    return (use.first[0] + (use.length > 1 ? use.last[0] : '')).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(sessionProvider)?.role;
+    final donate = ref.watch(donationsEnabledProvider);
+    final access = ref.watch(moduleAccessProvider);
+    final pay = (role == AppRole.teacher && access.on('teacher_pay')) || role == AppRole.qc;
+    final text = Theme.of(context).textTheme;
+    return PopupMenuButton<void Function()>(
+      tooltip: 'Profile',
+      position: PopupMenuPosition.under,
+      onSelected: (go) => go(),
+      itemBuilder: (menuContext) => [
+        PopupMenuItem<void Function()>(
+          enabled: false,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: text.titleSmall?.copyWith(color: RattilColors.ink)),
+            if (team != null) Text(team!, style: text.bodySmall),
+          ]),
+        ),
+        const PopupMenuDivider(),
+        for (final e in entries)
+          PopupMenuItem(value: () => e.onTap(context), child: ListTile(leading: Icon(e.icon), title: Text(e.label), contentPadding: EdgeInsets.zero)),
+        if (pay)
+          PopupMenuItem(
+            value: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => Scaffold(appBar: AppBar(title: const Text('My pay')), body: const MyPayScreen()))),
+            child: const ListTile(leading: Icon(Icons.payments_outlined), title: Text('My pay'), contentPadding: EdgeInsets.zero),
+          ),
+        if (donate)
+          PopupMenuItem(
+            value: () => DonateScreen.open(context),
+            child: const ListTile(leading: Icon(Icons.volunteer_activism_outlined), title: Text('Donate'), contentPadding: EdgeInsets.zero),
+          ),
+        PopupMenuItem(
+          value: () => confirmSignOut(context, ref),
+          child: const ListTile(leading: Icon(Icons.logout), title: Text('Sign out'), contentPadding: EdgeInsets.zero),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: CircleAvatar(
+          radius: 16,
+          backgroundColor: RattilColors.ink,
+          child: Text(initials(name), style: const TextStyle(fontFamily: rattilFont, color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+      ),
     );
   }
 }

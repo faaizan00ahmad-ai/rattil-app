@@ -17,6 +17,8 @@ import 'package:rattil/features/qc/start_class_sheet.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'shell_helpers.dart' as shell;
+
 class _Launcher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final opened = <(String, PreferredLaunchMode)>[];
   @override
@@ -71,7 +73,7 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 

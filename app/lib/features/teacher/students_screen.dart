@@ -26,7 +26,7 @@ class StudentsScreen extends ConsumerWidget {
       onRefresh: () => ref.refresh(studentProgressProvider.future),
       child: students.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load learners. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'your learners', error: e, onRetry: () => ref.invalidate(studentProgressProvider)),
         data: (items) => items.isEmpty
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No learners are allotted to your team yet.'))])
             : ListView.builder(

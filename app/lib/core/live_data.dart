@@ -3,11 +3,20 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/class_item.dart';
 import 'session.dart';
 
 /// How often an open office screen fetches again when nothing else says
 /// it changed (B-156).
 const liveRefetch = Duration(seconds: 30);
+
+/// B-157: Teacher and QC Today fetch again this often while a class is live.
+const liveClassRefetch = Duration(seconds: 15);
+
+/// True when a class of [items] is live: from 10 minutes before the start
+/// to the end.
+bool anyClassLive(Iterable<ClassItem> items, DateTime now) => items.any(
+    (c) => !now.toUtc().isBefore(c.startsAt.subtract(const Duration(minutes: 10))) && now.toUtc().isBefore(c.endsAt));
 
 /// B-156: a tick for screens that should update by themselves. It fires
 /// every 30 seconds while a screen listens, and at once when Supabase

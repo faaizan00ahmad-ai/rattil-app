@@ -22,13 +22,10 @@ class ParentHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => RoleShell(
         title: 'Rattil',
-        actions: [
+        // B-105: Learner view is in the profile menu.
+        menu: [
           if (ref.watch(moduleAccessProvider).on('parent_learner_view'))
-            IconButton(
-              tooltip: 'Learner view',
-              icon: const Icon(Icons.child_care),
-              onPressed: () => _chooseLearner(context, ref),
-            ),
+            ProfileMenuEntry(label: 'Learner view', icon: Icons.child_care, onTap: (c) => _chooseLearner(c, ref)),
         ],
         tabs: const [
           ShellTab(

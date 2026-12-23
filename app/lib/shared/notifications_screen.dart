@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/notifications_repository.dart';
 import 'async_view.dart';
 import 'role_shell.dart' show shellTabRequestProvider;
+import '../features/qc/qc_inbox_screen.dart';
 import '../core/formats.dart';
 
 /// The tabs a notice opens, by kind: the first one the person has is used.
@@ -14,8 +15,8 @@ List<String> tabsForNotice(String kind) => switch (kind) {
       'report' || 'daily_report' || 'weekly_report' || 'assessment' => const ['Reports', 'Progress', 'Today', 'Home'],
       'homework' => const ['Homework', 'Reports', 'Today'],
       'billing' || 'refund' || 'consent_withdrawn' => const ['Account', 'Dashboard', 'Settings'],
-      'chat' => const ['Messages'],
-      'complaint' || 'request' || 'request_update' => const ['Complaints', 'Requests', 'Account'],
+      'chat' => const ['Messages', 'Inbox'],
+      'complaint' || 'request' || 'request_update' => const ['Complaints', 'Requests', 'Account', 'Inbox'],
       'attendance_submitted' => const ['Payroll', 'Team'],
       'scholar_question' || 'scholar_answer' => const ['Questions'],
       'scholar_call' => const ['Calls'],
@@ -83,6 +84,9 @@ class NotificationsScreen extends ConsumerWidget {
                           }
                           final tabs = tabsForNotice(n.kind);
                           if (tabs.isEmpty) return;
+                          // B-104: the QC's Inbox opens on the right part.
+                          if (n.kind == 'chat') ref.read(inboxPartProvider.notifier).open(InboxPart.messages);
+                          if (tabs.contains('Complaints')) ref.read(inboxPartProvider.notifier).open(InboxPart.complaints);
                           ref.read(shellTabRequestProvider.notifier).open(tabs);
                           navigator.pop();
                         },

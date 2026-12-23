@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/chat_screens.dart';
-import '../../shared/complaints_screen.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/timetable_list.dart';
+import 'qc_inbox_screen.dart';
 import 'qc_today_screen.dart';
 import 'start_class_sheet.dart';
 import 'team_attendance_screen.dart';
@@ -49,8 +48,8 @@ class _QcHomeScreenState extends State<QcHomeScreen> with WidgetsBindingObserver
           ShellTab(modules: ['qc_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
           ShellTab(modules: ['qc_daily_reports', 'qc_weekly_reports', 'qc_assessments'], label: 'Reports', icon: Icons.fact_check_outlined, body: ReportsList(forParent: false)),
           ShellTab(modules: ['qc_team'], label: 'Team', icon: Icons.groups_outlined, body: TeamAttendanceScreen()),
-          ShellTab(modules: ['qc_complaints'], label: 'Complaints', icon: Icons.report_outlined, body: ComplaintsScreen()),
-          ShellTab(modules: ['qc_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
+          // B-104: five tabs; Messages and Complaints share the Inbox.
+          ShellTab(modules: ['qc_complaints', 'qc_messages'], label: 'Inbox', icon: Icons.inbox_outlined, body: QcInboxScreen()),
         ],
       );
 }

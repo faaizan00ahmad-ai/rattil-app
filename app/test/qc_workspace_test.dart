@@ -11,6 +11,8 @@ import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
 import 'package:rattil/shared/report_pdf.dart';
 
+import 'shell_helpers.dart' as shell;
+
 void main() {
   Future<void> start(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 3200);
@@ -32,7 +34,7 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 
@@ -136,7 +138,10 @@ void main() {
   testWidgets('reading a chat clears its unread badge', (tester) async {
     await start(tester);
     await signIn(tester, 'Staff', 'QC');
-    await tester.tap(tab('Messages'));
+    // B-104: Messages is part of the Inbox.
+    await tester.tap(tab('Inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inbox-messages')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(ListView), matching: find.byType(Badge)), findsOneWidget);
 
@@ -166,7 +171,7 @@ void main() {
     addTearDown(db.close);
     await tester.pumpWidget(ProviderScope(overrides: [appDatabaseProvider.overrideWithValue(db)], child: const RattilApp()));
     await signIn(tester, 'Staff', 'QC');
-    for (final t in ['Timetable', 'Reports', 'Team', 'Complaints', 'Messages', 'Today']) {
+    for (final t in ['Timetable', 'Reports', 'Team', 'Inbox', 'Today']) {
       await tester.tap(tab(t));
       await tester.pumpAndSettle();
       final ex = tester.takeException();
@@ -191,7 +196,11 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> openAndBack(Finder f, String reason) async {
+      // To the middle of the list, clear of the floating tab bar.
       await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(f);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: reason);
@@ -206,7 +215,9 @@ void main() {
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
     await openAndBack(find.text('Write').first, 'weekly report');
-    await tester.tap(tab('Complaints'));
+    await tester.tap(tab('Inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inbox-complaints')));
     await tester.pumpAndSettle();
     await openAndBack(find.textContaining('Aisha').first, 'complaint');
   });

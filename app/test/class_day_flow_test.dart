@@ -7,6 +7,8 @@ import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Future<void> signIn(WidgetTester tester, String entry, String role) async {
     tester.view.physicalSize = const Size(1200, 3000);
@@ -112,7 +114,7 @@ void main() {
     expect(find.textContaining('Sent'), findsWidgets);
 
     // The parent sees it, with the rating.
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('I am a Parent'));
     await tester.pumpAndSettle();

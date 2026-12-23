@@ -27,7 +27,7 @@ class ChatInboxScreen extends ConsumerWidget {
       onRefresh: () => ref.refresh(chatInboxProvider.future),
       child: inbox.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load messages. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'messages', error: e, onRetry: () => ref.invalidate(chatInboxProvider)),
         data: (items) => items.isEmpty
             ? ListView(children: const [
                 Padding(padding: EdgeInsets.all(24), child: Text('Messages open once a learner has a teacher and QC.')),
@@ -143,7 +143,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: StreamBuilder<List<ChatMessage>>(
             stream: _stream,
             builder: (context, snap) {
-              if (snap.hasError) return Center(child: Text('Could not load messages: ${snap.error}'));
+              if (snap.hasError) return Center(child: Text('Could not load messages. ${LoadError.reason(snap.error!)}'));
               if (!snap.hasData) return const Center(child: CircularProgressIndicator());
               final messages = snap.data!.reversed.toList();
               if (messages.isEmpty) return const Center(child: Text('Say assalamu alaikum 👋'));

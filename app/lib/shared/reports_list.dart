@@ -91,7 +91,7 @@ class _DailyList extends ConsumerWidget {
       onRefresh: () => ref.refresh(recentReportsProvider(forParent).future),
       child: reports.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load reports. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'reports', error: e),
         data: (items) => items.isEmpty
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No reports yet. A report arrives here after each class.'))])
             : ListView.builder(
@@ -156,7 +156,7 @@ class _FamilyWeeklyList extends ConsumerWidget {
       onRefresh: () => ref.refresh(weeklyReportsProvider.future),
       child: weekly.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'reports', error: e),
         data: (items) {
           final sent = items.where((w) => w.isSent).toList();
           return sent.isEmpty
@@ -191,7 +191,7 @@ class _AssessmentList extends ConsumerWidget {
       onRefresh: () => ref.refresh(assessmentsProvider.future),
       child: list.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'reports', error: e),
         data: (items) {
           final shown = forParent ? items.where((a) => a.isSent).toList() : items;
           return shown.isEmpty

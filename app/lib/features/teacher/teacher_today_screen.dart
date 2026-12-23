@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
+import '../../core/live_data.dart';
 import '../../core/shift.dart';
 import '../../core/time_zones.dart';
 import '../../data/chat_repository.dart';
@@ -38,16 +39,34 @@ class TeacherTodayScreen extends ConsumerStatefulWidget {
 
 class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
   Timer? _tick;
+  var _ticks = 0;
+  late DateTime _updatedAt = clock.now();
 
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+    // B-157: every 15 seconds while a class is live (else every 30), the
+    // class links, check-ins and reports load again: the Teacher sees the
+    // QC start the class (Join now) without a pull.
+    _tick = Timer.periodic(liveClassRefetch, (_) {
       if (!mounted) return;
-      setState(() {});
-      // See the QC start the class (Join now) without a pull.
-      ref.invalidate(classLinkProvider);
+      _ticks++;
+      final items = ref.read(shiftClassesProvider(shiftAt())).value ?? const <ClassItem>[];
+      if (anyClassLive(items, clock.now()) || _ticks.isEven) {
+        _reload();
+      } else {
+        setState(() {});
+      }
     });
+  }
+
+  /// Fetches what changes during a class, and says when.
+  void _reload() {
+    ref.invalidate(classLinkProvider);
+    ref.invalidate(checkInsProvider);
+    ref.invalidate(reportProvider);
+    ref.invalidate(acceptedAtProvider);
+    setState(() => _updatedAt = clock.now());
   }
 
   @override
@@ -57,6 +76,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
   }
 
   Future<void> _refresh() async {
+    setState(() => _updatedAt = clock.now());
     ref.invalidate(acceptedAtProvider);
     ref.invalidate(checkInsProvider);
     ref.invalidate(classLinkProvider);
@@ -85,13 +105,15 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
     // classes after midnight stay here.
     final shift = shiftAt();
     final classes = ref.watch(shiftClassesProvider(shift));
+    // B-157: Realtime changes to classes reload at once.
+    ref.listen(liveTickProvider('class_sessions'), (_, _) => _reload());
     final earlier = ref.watch(previousShiftClassesProvider(shift)).value ?? const <ClassItem>[];
     final text = Theme.of(context).textTheme;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: classes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'your classes', error: e, onRetry: _refresh),
         data: (items) {
           final open = items.where((c) => !c.isNotRunning).toList();
           final now = clock.now().toUtc();
@@ -104,8 +126,9 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
             for (final c in earlier)
               if (!c.endsAt.isAfter(now) && teacherRemarksMissing(ref.watch(reportProvider(c.id)).value)) c,
           ];
-          return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 24), children: [
+          return GutterList(children: [
             Text(shift.title, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('Updated ${localTime(_updatedAt)}', key: const ValueKey('updated-at'), style: text.bodySmall),
             const SizedBox(height: 4),
             Text('Accept your classes, join when the QC starts them, teach, then write your remarks. '
                 'Times are in your time zone (${clock.now().timeZoneName}), then the family\'s.',
@@ -113,7 +136,9 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: _Stat(Icons.event, '${open.length}', 'Classes')),
+              const SizedBox(width: 8),
               Expanded(child: _Stat(Icons.task_alt, '${open.length - toAccept.length}', 'Accepted')),
+              const SizedBox(width: 8),
               Expanded(child: _Stat(Icons.edit_note, '$remarksDone', 'Remarks done')),
             ]),
             if (toAccept.isNotEmpty && ref.watch(moduleAccessProvider).on('teacher_accept'))

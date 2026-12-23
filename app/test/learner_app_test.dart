@@ -13,6 +13,8 @@ import 'package:rattil/features/learner/learner_tabs.dart';
 import 'package:rattil/features/qc/class_report_screen.dart';
 import 'package:rattil/shared/reports_list.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Future<void> open(WidgetTester tester, {Size size = const Size(1200, 3000)}) async {
     tester.view.physicalSize = size;
@@ -86,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(tester.element(find.byType(NavigationBar)));
     final done = (await container.read(homeworkChecksProvider.future)).keys.single;
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
 
     // The QC's next daily report shows it and picks "Done".
@@ -100,7 +102,7 @@ void main() {
     expect(chip.selected, isTrue);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
 
     // The parent's report shows who marked it.
@@ -111,7 +113,7 @@ void main() {
     expect(find.textContaining('Done · marked by Aisha'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
 
     // The Teacher's student history.

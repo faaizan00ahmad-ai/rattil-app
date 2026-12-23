@@ -91,7 +91,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
           onRefresh: () => ref.refresh(weekClassesProvider(_monday).future),
           child: week.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load the timetable. ${friendlyError(e)}'))]),
+            error: (e, _) => LoadError(what: 'the timetable', error: e, onRetry: () => ref.invalidate(weekClassesProvider(_monday))),
             data: (_) => dayItems.isEmpty
                 ? ListView(children: [
                     Padding(

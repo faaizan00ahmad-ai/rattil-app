@@ -6,6 +6,8 @@ import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Future<void> start(WidgetTester tester, String entry, String role) async {
     tester.view.physicalSize = const Size(1200, 3000);
@@ -42,7 +44,7 @@ void main() {
   testWidgets('parent opens one child\'s learner view and comes back', (tester) async {
     await start(tester, 'I am a Parent', 'Parent');
     expect(find.text('Yusuf'), findsWidgets); // family view: every learner
-    await tester.tap(find.byTooltip('Learner view'));
+    await tapProfileItem(tester, 'Learner view');
     await tester.pumpAndSettle();
     expect(find.text('Who is learning now?'), findsOneWidget);
     await tester.tap(find.text('Aisha').last);

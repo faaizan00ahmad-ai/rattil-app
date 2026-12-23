@@ -8,6 +8,8 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/features/admin/admin_screens.dart';
 
+import 'shell_helpers.dart';
+
 void main() {
   Future<void> start(WidgetTester tester, String role) async {
     tester.view.physicalSize = const Size(1200, 3000);
@@ -73,11 +75,13 @@ void main() {
 
   testWidgets('teacher sees pay; coordinator sees slots and overdue', (tester) async {
     await start(tester, 'Quran Teacher');
-    await tester.tap(find.text('Pay'));
-    await tester.pumpAndSettle();
+    // B-105: My pay is in the profile menu.
+    await tapProfileItem(tester, 'My pay');
     expect(find.text('This month so far'), findsOneWidget);
     expect(find.text(r'$250.00'), findsOneWidget);
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await signOut(tester);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Staff'));

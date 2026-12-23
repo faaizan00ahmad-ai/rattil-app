@@ -19,6 +19,8 @@ import 'package:rattil/features/class_room/class_room_screen.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'shell_helpers.dart' as shell;
+
 /// Records the links the app opens instead of opening a browser.
 class FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final opened = <(String, PreferredLaunchMode)>[];
@@ -74,7 +76,7 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 

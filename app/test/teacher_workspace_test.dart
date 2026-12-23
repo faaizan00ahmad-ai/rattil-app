@@ -18,6 +18,8 @@ import 'package:rattil/features/qc/attendance_sheet.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'shell_helpers.dart';
+
 class _Launcher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final opened = <String>[];
   @override
@@ -127,7 +129,7 @@ void main() {
 
     // The QC's attendance sheet shows the Teacher's accept and join, and
     // suggests Present for them.
-    await tester.tap(find.byTooltip('Sign out'));
+    await signOut(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Staff'));
     await tester.pumpAndSettle();
@@ -162,7 +164,7 @@ void main() {
 
   testWidgets('teacher screens fit a phone', (tester) async {
     await start(tester, teacher, size: const Size(1080, 2340), ratio: 2.75);
-    for (final t in ['Timetable', 'Students', 'Messages', 'Pay', 'Today']) {
+    for (final t in ['Timetable', 'Students', 'Messages', 'Today']) {
       await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: t);

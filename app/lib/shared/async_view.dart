@@ -24,26 +24,52 @@ String friendlyError(Object e) {
   return 'Something went wrong. Please try again.';
 }
 
+/// B-107: a failed load says what could not load, a plain reason ("Check
+/// your internet.") and Retry. A list, so pull-to-refresh still works.
+class LoadError extends StatelessWidget {
+  const LoadError({super.key, required this.what, required this.error, this.onRetry});
+
+  /// "your classes", "the timetable", "messages".
+  final String what;
+  final Object error;
+  final VoidCallback? onRetry;
+
+  /// The reason in a few words: no connection reads "Check your internet."
+  static String reason(Object e) {
+    final f = friendlyError(e);
+    return f.startsWith('No connection') ? 'Check your internet.' : f;
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 36),
+          const SizedBox(height: 8),
+          Text('Could not load $what. ${reason(error)}', textAlign: TextAlign.center),
+          if (onRetry != null) ...[
+            const SizedBox(height: 12),
+            Center(child: OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Retry'))),
+          ],
+        ],
+      );
+}
+
 /// Loading, error with retry, or the data.
 class AsyncView<T> extends StatelessWidget {
-  const AsyncView({super.key, required this.value, required this.onRetry, required this.builder});
+  const AsyncView({super.key, required this.value, required this.onRetry, required this.builder, this.what = 'this page'});
   final AsyncValue<T> value;
   final VoidCallback onRetry;
   final Widget Function(T data) builder;
 
+  /// What failed to load, for the error line (B-107).
+  final String what;
+
   @override
   Widget build(BuildContext context) => value.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Could not load. ${friendlyError(e)}', textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-            ]),
-          ),
-        ),
+        error: (e, _) => LoadError(what: what, error: e, onRetry: onRetry),
         data: builder,
       );
 }

@@ -21,6 +21,8 @@ import 'package:rattil/shared/join_class.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'shell_helpers.dart' as shell;
+
 /// Records the links the app opens instead of opening a browser.
 class _FakeLauncher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final opened = <String>[];
@@ -78,9 +80,9 @@ void main() {
 
   Future<void> signOut(WidgetTester tester) async {
     // A message left from the last step would cover the next screen's buttons.
-    ScaffoldMessenger.of(tester.element(find.byTooltip('Sign out'))).removeCurrentSnackBar();
+    ScaffoldMessenger.of(tester.element(find.byTooltip('Profile'))).removeCurrentSnackBar();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await shell.signOut(tester);
     await tester.pumpAndSettle();
   }
 

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 
 import '../../core/domain.dart';
+import '../../core/live_data.dart';
 import '../../core/shift.dart';
 import '../../core/time_zones.dart';
 import '../../data/chat_repository.dart';
@@ -85,17 +86,33 @@ class QcTodayScreen extends ConsumerStatefulWidget {
 class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   late final Timer _tick;
   var _filter = _Filter.all;
+  var _ticks = 0;
+  late DateTime _updatedAt = clock.now();
 
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+    // B-157: every 15 seconds while a class is live (else every 30), the
+    // links, check-ins, reports and complaints load again without a pull.
+    _tick = Timer.periodic(liveClassRefetch, (_) {
       if (!mounted) return;
-      setState(() {});
-      // New complaints and reports from elsewhere show without a pull.
-      ref.invalidate(complaintsProvider);
-      ref.invalidate(reportProvider);
+      _ticks++;
+      final items = ref.read(shiftClassesProvider(shiftAt())).value ?? const <ClassItem>[];
+      if (anyClassLive(items, clock.now()) || _ticks.isEven) {
+        _reload();
+      } else {
+        setState(() {});
+      }
     });
+  }
+
+  void _reload() {
+    ref.invalidate(complaintsProvider);
+    ref.invalidate(reportProvider);
+    ref.invalidate(classLinkProvider);
+    ref.invalidate(checkInsProvider);
+    ref.invalidate(acceptedAtProvider);
+    setState(() => _updatedAt = clock.now());
   }
 
   @override
@@ -105,6 +122,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   }
 
   Future<void> _refresh() async {
+    setState(() => _updatedAt = clock.now());
     ref.invalidate(classLinkProvider);
     ref.invalidate(reportProvider);
     ref.invalidate(complaintsProvider);
@@ -119,11 +137,13 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   Widget build(BuildContext context) {
     // B-122: "Today" is tonight's shift (noon to noon, Pakistan time).
     final classes = ref.watch(shiftClassesProvider(shiftAt()));
+    // B-157: Realtime changes to classes reload at once.
+    ref.listen(liveTickProvider('class_sessions'), (_, _) => _reload());
     return RefreshIndicator(
       onRefresh: _refresh,
       child: classes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}'))]),
+        error: (e, _) => LoadError(what: 'your classes', error: e, onRetry: _refresh),
         // Cancelled and moved classes are not on tonight's list.
         data: (items) => _body(context, items.where((c) => !c.isNotRunning).toList()),
       ),
@@ -161,7 +181,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
     }).toList();
     final text = Theme.of(context).textTheme;
 
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+    return GutterList(children: [
       Row(children: [
         // The whole title, on up to two lines: it is the shift's dates.
         Expanded(child: Text(shift.title, style: text.titleLarge, maxLines: 2)),
@@ -173,7 +193,8 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
             label: const Text('Meet links'),
           ),
       ]),
-      Text('Times are yours (${now.timeZoneName}), with the family\'s under them', style: text.bodySmall),
+      Text('Updated ${localTime(_updatedAt)} · Times are yours (${now.timeZoneName}), with the family\'s under them',
+          key: const ValueKey('updated-at'), style: text.bodySmall),
       const SizedBox(height: 10),
       Row(children: [
         _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event),
