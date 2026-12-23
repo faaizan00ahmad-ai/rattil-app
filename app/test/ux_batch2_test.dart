@@ -26,7 +26,10 @@ import 'package:rattil/features/qc/qc_today_screen.dart';
 import 'package:rattil/features/qc/qc_reports_lists.dart';
 import 'package:rattil/features/teacher/lesson_log_screen.dart';
 import 'package:rattil/features/teacher/students_screen.dart';
+import 'package:rattil/shared/arabic_text.dart';
 import 'package:rattil/shared/class_actions.dart';
+import 'package:rattil/shared/pdf_fonts.dart';
+import 'package:rattil/shared/report_pdf.dart';
 import 'package:rattil/shared/notifications_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -420,6 +423,35 @@ void main() {
         expect(find.widgetWithText(FilledButton, 'Submit'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('B-113 PDFs offline and in Style A', () {
+    testWidgets('the fonts come with the app, and a report with Arabic embeds the Arabic font', (tester) async {
+      final pdf = await tester.runAsync(() async {
+        expect(await pdfTheme(), isNotNull);
+        final r = ClassReport(
+            sessionId: 's', startsAt: DateTime.utc(2026, 12, 22, 18), studentName: 'Aisha', course: 'nazra',
+            qcNotes: 'Revise بِسْمِ اللَّهِ slowly.', sentAt: DateTime.utc(2026, 12, 22, 19));
+        return dailyReportPdf(r);
+      });
+      final text = String.fromCharCodes(pdf!);
+      expect(text, contains('NotoNaskhArabic'));
+      expect(text, contains('NotoSans'));
+    });
+
+    test('Arabic in notes is picked out', () {
+      expect(arabicRuns('Revise بِسْمِ اللَّهِ slowly.').map((r) => r.$2), [false, true, false]);
+      expect(arabicRuns('No Arabic here'), [('No Arabic here', false)]);
+      expect(arabicScale, 1.2);
+    });
+
+    testWidgets('the report view shows Arabic larger, in the Arabic font', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ArabicAwareText('Revise بِسْمِ slowly', style: TextStyle(fontSize: 16)))));
+      final rich = tester.widget<RichText>(find.byType(RichText));
+      final spans = (rich.text as TextSpan).children!.first as TextSpan;
+      final arabic = spans.children!.whereType<TextSpan>().firstWhere((t) => t.style?.fontFamily == 'AmiriQuran');
+      expect(arabic.style!.fontSize, closeTo(19.2, 0.01));
     });
   });
 }

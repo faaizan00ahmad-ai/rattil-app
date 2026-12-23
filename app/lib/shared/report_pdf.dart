@@ -6,6 +6,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'pdf_fonts.dart';
+
 import '../core/domain.dart';
 import '../data/qc_repository.dart';
 import '../data/reports_repository.dart';
@@ -15,30 +17,13 @@ import '../core/formats.dart';
 /// PDF copies of the daily report, weekly report and assessment, for
 /// families to save, print or forward. One A4 page each.
 
-const _ink = PdfColor.fromInt(0xFF1D1D1F); // the app's ink
-const _grey = PdfColor.fromInt(0xFF616161);
+const _grey = pdfGrey;
 const _markLabels = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
 const _homeworkLabels = {'done': 'Done', 'partly': 'Partly done', 'not_done': 'Not done', 'none': 'No homework set'};
 
-/// Noto fonts (with Arabic) when the phone is online; the built-in font
-/// otherwise.
-Future<pw.ThemeData?> _theme() async {
-  try {
-    final base = await PdfGoogleFonts.notoSansRegular().timeout(const Duration(seconds: 6));
-    final bold = await PdfGoogleFonts.notoSansBold().timeout(const Duration(seconds: 6));
-    final arabic = await PdfGoogleFonts.notoNaskhArabicRegular().timeout(const Duration(seconds: 6));
-    return pw.ThemeData.withFont(base: base, bold: bold, fontFallback: [arabic]);
-  } catch (_) {
-    return null;
-  }
-}
 
 pw.Widget _header(String title, String name, String line) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Text('Rattil Quran Academy', style: pw.TextStyle(color: _ink, fontSize: 12, fontWeight: pw.FontWeight.bold)),
-        pw.Text(title, style: const pw.TextStyle(color: _grey, fontSize: 12)),
-      ]),
-      pw.Divider(color: _ink, thickness: 2),
+      pdfMasthead(title),
       pw.SizedBox(height: 6),
       pw.Text(name, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
       pw.Text(line, style: const pw.TextStyle(color: _grey)),
@@ -50,14 +35,14 @@ pw.Widget _section(String title, String? body) => body == null || body.trim().is
     : pw.Padding(
         padding: const pw.EdgeInsets.only(bottom: 10),
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _ink)),
+          pdfHeading(title),
           pw.SizedBox(height: 2),
           pw.Text(body),
         ]),
       );
 
 pw.Widget _table(List<(String, String)> rows) => pw.Table(
-      border: pw.TableBorder.all(color: PdfColors.grey300),
+      border: pw.TableBorder.all(color: pdfRule),
       columnWidths: const {0: pw.FlexColumnWidth(2), 1: pw.FlexColumnWidth(3)},
       children: [
         for (final (k, v) in rows)
@@ -72,7 +57,7 @@ String _rating(int? r) => r == null ? '-' : '$r / 5  (${scoreLabels[r]})';
 
 pw.Widget _footer(String? by) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       pw.SizedBox(height: 16),
-      pw.Divider(color: PdfColors.grey300),
+      pw.Divider(color: pdfRule),
       pw.Text(
         '${by == null ? '' : 'Prepared by $by (QC). '}Questions? Message us in the Rattil app.',
         style: const pw.TextStyle(color: _grey, fontSize: 9),
@@ -80,7 +65,7 @@ pw.Widget _footer(String? by) => pw.Column(crossAxisAlignment: pw.CrossAxisAlign
     ]);
 
 Future<Uint8List> dailyReportPdf(ClassReport r, {bool withFonts = true}) async {
-  final theme = withFonts ? await _theme() : null;
+  final theme = withFonts ? await pdfTheme() : null;
   final doc = pw.Document(theme: theme, title: 'Daily report ${r.studentName}');
   final when = r.startsAt.toLocal();
   const time = timeFormat;
@@ -114,7 +99,7 @@ Future<Uint8List> dailyReportPdf(ClassReport r, {bool withFonts = true}) async {
 }
 
 Future<Uint8List> weeklyReportPdf(WeeklyReport w, {bool withFonts = true}) async {
-  final theme = withFonts ? await _theme() : null;
+  final theme = withFonts ? await pdfTheme() : null;
   final doc = pw.Document(theme: theme, title: 'Weekly report ${w.studentName}');
   const d = shortDayFormat;
   doc.addPage(pw.Page(
@@ -132,7 +117,7 @@ Future<Uint8List> weeklyReportPdf(WeeklyReport w, {bool withFonts = true}) async
       ]),
       pw.SizedBox(height: 14),
       if (w.covered.isNotEmpty) ...[
-        pw.Text('Lessons this week', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _ink)),
+        pdfHeading('Lessons this week'),
         for (final c in w.covered) pw.Bullet(text: c),
         pw.SizedBox(height: 8),
       ],
@@ -145,7 +130,7 @@ Future<Uint8List> weeklyReportPdf(WeeklyReport w, {bool withFonts = true}) async
 }
 
 Future<Uint8List> assessmentPdf(Assessment a, {bool withFonts = true}) async {
-  final theme = withFonts ? await _theme() : null;
+  final theme = withFonts ? await pdfTheme() : null;
   final doc = pw.Document(theme: theme, title: 'Assessment ${a.studentName}');
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,

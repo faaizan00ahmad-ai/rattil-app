@@ -93,6 +93,10 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
+    - assets/fonts/NotoSans-Regular.ttf
+    - assets/fonts/NotoSans-Bold.ttf
+    - assets/fonts/NotoNaskhArabic-Regular.ttf
   fonts:
     - family: AmiriQuran
       fonts:

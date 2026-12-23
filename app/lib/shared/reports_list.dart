@@ -16,6 +16,7 @@ import '../features/qc/assessment_screen.dart';
 import '../features/qc/class_report_screen.dart';
 import '../features/qc/qc_reports_lists.dart';
 import '../features/qc/weekly_report_screen.dart';
+import 'arabic_text.dart';
 import 'report_pdf.dart';
 import 'async_view.dart';
 import '../core/formats.dart';
@@ -263,7 +264,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: text.titleSmall),
               const SizedBox(height: 4),
-              Text(body, style: text.bodyLarge),
+              // B-113: Arabic in notes in the Arabic font, about 1.2x.
+              ArabicAwareText(body, style: text.bodyLarge),
             ]),
           );
     Widget stars(String label, int? v) => v == null
