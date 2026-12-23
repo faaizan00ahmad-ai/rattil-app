@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -194,7 +193,7 @@ void main() {
       real = HadithIndex.fromJson(jsonDecode(await rootBundle.loadString(hadithIndexAsset)) as Map<String, dynamic>);
     });
 
-    Future<void> pump(WidgetTester tester, Widget home) async {
+    Future<void> pump(WidgetTester tester, Widget home, {HadithSettingsRepository? settings}) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -205,7 +204,7 @@ void main() {
           hadithIndexProvider.overrideWith((ref) async => HadithIndex(commit: 'c', books: [_book, real.book('nawawi')!])),
           hadithStoreProvider.overrideWithValue(store),
           hadithFetchProvider.overrideWithValue(server.fetch),
-          hadithSettingsRepositoryProvider.overrideWithValue(DemoHadithSettingsRepository()),
+          hadithSettingsRepositoryProvider.overrideWithValue(settings ?? DemoHadithSettingsRepository()),
         ],
         child: MaterialApp(theme: RattilTheme.light(), home: home),
       ));
@@ -251,9 +250,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('hadith-bookmark')));
       await tester.pumpAndSettle();
       expect(find.text('Saved'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next hadith'));
+      // Next and Previous stay within the chapter (1 and 2).
+      expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right)).onPressed, isNull);
+      await tester.tap(find.byTooltip('Previous hadith'));
       await tester.pumpAndSettle();
-      expect(find.text('This edition has no English text for this hadith.'), findsOneWidget);
+      expect(find.text('Translation one about patience'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -272,6 +273,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(await store.has('ara-testbook.min.json'), isFalse);
       expect(find.textContaining('On this phone'), findsNothing);
+    });
+
+    testWidgets('without the licence on file the library is one Coming soon card; the Admin ticks it', (tester) async {
+      final settings = DemoHadithSettingsRepository();
+      await settings.setLicensed(false);
+      await pump(tester, const Scaffold(body: HadithSourceAdminTile()), settings: settings);
+      expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('hadith-licence-admin'))).value, isFalse);
+      expect(find.text('The dataset\'s own copy (default)'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, const HadithLibraryScreen(), settings: settings);
+      expect(find.byKey(const ValueKey('hadith-coming-soon')), findsOneWidget);
+      expect(find.text('Test Book'), findsNothing);
+      await settings.setLicensed(true);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, const HadithLibraryScreen(), settings: settings);
+      expect(find.byKey(const ValueKey('hadith-coming-soon')), findsNothing);
+      expect(find.text('Test Book'), findsOneWidget);
     });
 
     testWidgets('a Nawawi hadith page in the bundled book', (tester) async {

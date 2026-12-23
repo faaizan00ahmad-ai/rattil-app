@@ -32,6 +32,10 @@ const fallbackHadithBaseUrl = 'https://raw.githubusercontent.com/fawazahmed0/had
 /// app_settings key for the Admin's base address.
 const hadithBaseUrlKey = 'hadith_base_url';
 
+/// app_settings key: the Admin has the permission for the hadith text and
+/// translations on file (Q-12). Off: a live build shows "Coming soon".
+const hadithLicenceKey = 'hadith_licence_on_file';
+
 const hadithIndexAsset = 'assets/hadith/index.json';
 
 /// Not in the dataset: no openly licensed copy was found (SOURCE.md).
@@ -325,6 +329,12 @@ String? cleanHadithBaseUrl(String raw) {
 abstract class HadithSettingsRepository {
   Future<String> baseUrl();
   Future<void> setBaseUrl(String url);
+
+  /// Whether the books may show (B-264): always in demo mode; in a live
+  /// build only once the Admin records the licence. Guests cannot read
+  /// app_settings, so they see "Coming soon" in a live build.
+  Future<bool> licensed();
+  Future<void> setLicensed(bool on);
 }
 
 /// Signed-in people read it from app_settings; guests (who cannot) use the
@@ -350,6 +360,17 @@ class SupabaseHadithSettingsRepository implements HadithSettingsRepository {
     if (clean == null) throw StateError('Enter an https address.');
     await _db.from('app_settings').upsert({'key': hadithBaseUrlKey, 'value': clean, 'updated_at': DateTime.now().toUtc().toIso8601String()});
   }
+
+  @override
+  Future<bool> licensed() async {
+    if (_db.auth.currentUser == null) return false;
+    final row = await _db.from('app_settings').select('value').eq('key', hadithLicenceKey).maybeSingle();
+    return row?['value'] == true;
+  }
+
+  @override
+  Future<void> setLicensed(bool on) =>
+      _db.from('app_settings').upsert({'key': hadithLicenceKey, 'value': on, 'updated_at': DateTime.now().toUtc().toIso8601String()});
 }
 
 class DemoHadithSettingsRepository implements HadithSettingsRepository {
@@ -364,6 +385,13 @@ class DemoHadithSettingsRepository implements HadithSettingsRepository {
     if (clean == null) throw StateError('Enter an https address.');
     await (await SharedPreferences.getInstance()).setString(_key, clean);
   }
+
+  /// Demo mode shows the books (marked as needing the licence in SOURCE.md).
+  @override
+  Future<bool> licensed() async => (await SharedPreferences.getInstance()).getBool('hadith.demo.licensed') ?? true;
+
+  @override
+  Future<void> setLicensed(bool on) async => (await SharedPreferences.getInstance()).setBool('hadith.demo.licensed', on);
 }
 
 final hadithSettingsRepositoryProvider = Provider<HadithSettingsRepository>((ref) {
@@ -373,6 +401,8 @@ final hadithSettingsRepositoryProvider = Provider<HadithSettingsRepository>((ref
 });
 
 final hadithBaseUrlProvider = FutureProvider<String>((ref) => ref.watch(hadithSettingsRepositoryProvider).baseUrl());
+
+final hadithLicensedProvider = FutureProvider<bool>((ref) => ref.watch(hadithSettingsRepositoryProvider).licensed());
 
 // ------------------------------------------------------------------ providers
 

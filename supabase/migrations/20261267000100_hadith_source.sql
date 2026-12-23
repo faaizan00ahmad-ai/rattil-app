@@ -7,11 +7,16 @@
 -- through the existing "read settings" policy; guests use the app's default.
 -- Only the Admin writes app_settings (existing policy).
 
+-- hadith_licence_on_file: the Admin ticks it once the permission for the
+-- hadith text and translations is on file (owner decision Q-12). Until then
+-- a live build shows the books as "Coming soon".
 insert into public.app_settings (key, value) values
+  ('hadith_licence_on_file', 'false'),
   ('hadith_base_url', '"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784"')
 on conflict (key) do nothing;
 
--- The address must be an https URL with no spaces, at most 300 characters.
+-- The address must be an https URL with no spaces, at most 300 characters;
+-- the licence flag true or false.
 create or replace function private.guard_hadith_settings()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -20,6 +25,9 @@ begin
       or (new.value #>> '{}') !~ '^https://[^\s/]+(/\S*)?$'
       or char_length(new.value #>> '{}') > 300) then
     raise exception 'The hadith books address must be an https address.' using errcode = '22023';
+  end if;
+  if new.key = 'hadith_licence_on_file' and jsonb_typeof(new.value) <> 'boolean' then
+    raise exception 'hadith_licence_on_file must be true or false' using errcode = '22023';
   end if;
   return new;
 end $$;

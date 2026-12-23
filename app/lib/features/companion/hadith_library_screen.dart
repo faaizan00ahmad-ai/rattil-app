@@ -54,6 +54,9 @@ class HadithLibraryScreen extends ConsumerWidget {
         value: ref.watch(hadithLibraryProvider),
         onRetry: () => ref.invalidate(hadithLibraryProvider),
         builder: (lib) {
+          if (ref.watch(hadithLicensedProvider).value == false) {
+            return const _ComingSoonCard();
+          }
           final downloaded = ref.watch(hadithDownloadedProvider).value ?? const <String>{};
           final text = Theme.of(context).textTheme;
           return GutterList(
@@ -107,6 +110,27 @@ class HadithLibraryScreen extends ConsumerWidget {
 
 /// "7,563 hadith".
 String _count(int n) => '${NumberFormat.decimalPattern('en_US').format(n)} hadith';
+
+/// B-209: one card while the books' licence is not on file (live build).
+class _ComingSoonCard extends StatelessWidget {
+  const _ComingSoonCard();
+
+  @override
+  Widget build(BuildContext context) => GutterList(children: [
+    Glass(
+      key: const ValueKey('hadith-coming-soon'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Coming soon', style: TextStyle(fontSize: RattilType.cardTitle, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Text(
+          'Sahih al-Bukhari, Sahih Muslim, Abu Dawud, Tirmidhi, Nasa\'i, Ibn Majah, Muwatta Malik, Riyad as-Salihin '
+          'and the 40 Hadith of an-Nawawi.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ]),
+    ),
+  ]);
+}
 
 /// Opens a book: at once when it is on the phone, else after the download
 /// sheet.
@@ -502,20 +526,23 @@ class _HadithPageState extends ConsumerState<HadithPage> {
     final key = (widget.bookId, lang);
     final value = ref.watch(hadithVolumeProvider(key));
     final v = value.value;
-    final i = v?.entries.indexWhere((h) => h.number == _number) ?? -1;
+    // Previous and Next stay within the chapter.
+    final chapter = v?.book.chapterOf(_number);
+    final list = v == null ? const <HadithEntry>[] : (chapter == null ? v.entries : v.chapter(chapter.number));
+    final i = list.indexWhere((h) => h.number == _number);
     return Scaffold(
       appBar: AppBar(
-        title: Text(v == null || i < 0 ? 'Hadith' : hadithReference(v.book, v.entries[i]), maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(v == null || i < 0 ? 'Hadith' : hadithReference(v.book, list[i]), maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             tooltip: 'Previous hadith',
             icon: const Icon(Icons.chevron_left),
-            onPressed: i > 0 ? () => setState(() => _number = v!.entries[i - 1].number) : null,
+            onPressed: i > 0 ? () => setState(() => _number = list[i - 1].number) : null,
           ),
           IconButton(
             tooltip: 'Next hadith',
             icon: const Icon(Icons.chevron_right),
-            onPressed: v != null && i >= 0 && i < v.entries.length - 1 ? () => setState(() => _number = v.entries[i + 1].number) : null,
+            onPressed: i >= 0 && i < list.length - 1 ? () => setState(() => _number = list[i + 1].number) : null,
           ),
         ],
       ),
@@ -545,6 +572,7 @@ class _HadithBody extends ConsumerWidget {
       if (hadith.arabic.isNotEmpty) hadith.arabic,
       if (hadith.translation.isNotEmpty) hadith.translation,
       '${hadithReference(book, hadith)}$grade',
+      'Source: hadith-api (fawazahmed0), ${lang.label}${book.editions[lang.code]?.translator == null ? '' : ' translation by ${book.editions[lang.code]!.translator}'}',
     ].join('\n\n');
   }
 
@@ -714,7 +742,24 @@ class HadithSourceAdminTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final url = ref.watch(hadithBaseUrlProvider).value ?? defaultHadithBaseUrl;
-    return ListTile(
+    final licensed = ref.watch(hadithLicensedProvider).value ?? false;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      SwitchListTile(
+        key: const ValueKey('hadith-licence-admin'),
+        title: const Text('Hadith licence on file'),
+        subtitle: const Text('Shows the books to everyone (Q-12)'),
+        value: licensed,
+        onChanged: (v) async {
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await ref.read(hadithSettingsRepositoryProvider).setLicensed(v);
+            ref.invalidate(hadithLicensedProvider);
+          } catch (e) {
+            showMessage(messenger, 'Could not save: ${friendlyError(e)}');
+          }
+        },
+      ),
+      ListTile(
       key: const ValueKey('hadith-source-admin'),
       title: const Text('Hadith books address'),
       subtitle: Text(url == defaultHadithBaseUrl ? 'The dataset\'s own copy (default)' : url, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -739,6 +784,7 @@ class HadithSourceAdminTile extends ConsumerWidget {
           showMessage(messenger, 'Could not save: ${friendlyError(e)}');
         }
       },
-    );
+    ),
+    ]);
   }
 }

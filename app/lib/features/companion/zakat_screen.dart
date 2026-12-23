@@ -15,7 +15,9 @@ import '../../data/companion/zakat_prices.dart';
 import '../../data/donations_repository.dart';
 import '../../shared/info_button.dart';
 import '../../shared/text_dialog.dart';
+import '../../data/scholars_repository.dart';
 import '../donations/donate_screen.dart';
+import '../scholars/scholars_screen.dart';
 import 'learn_banner.dart';
 
 /// "£1,250", "£12.50", "CA$135", "Rs 30,000" (core/formats.dart).
@@ -416,14 +418,15 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
       key: const ValueKey('zakat-result-card'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
-          r.payable ? 'Zakat due: ${amount(r.due, cur)}' : 'Below the nisab: no zakat due',
+          r.payable
+              ? 'Zakat due: ${amount(r.due, cur)} (2.5% of ${amount(r.wealth, cur)})'
+              : 'Below the nisab of ${amount(r.nisab, cur)}: no Zakat due',
           key: const ValueKey('zakat-result'),
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: RattilColors.ink),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: RattilColors.ink),
         ),
         const SizedBox(height: 8),
         line('Total zakatable wealth', amount(r.wealth, cur), strong: true, key: const ValueKey('zakat-wealth')),
         line('Nisab (${_form.basis == NisabBasis.silver ? '612.36 g silver' : '87.48 g gold'})', amount(r.nisab, cur), key: const ValueKey('zakat-nisab')),
-        if (r.payable) line('Zakat: 2.5% of ${amount(r.wealth, cur)}', amount(r.due, cur), strong: true),
         if (r.lines.isNotEmpty) ...[
           const Divider(height: 20),
           Text('Breakdown', style: text.labelLarge),
@@ -437,6 +440,16 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           style: text.bodySmall,
         ),
         if (r.payable) const _GiveZakat(),
+        if (ref.watch(scholarsOpenProvider))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('zakat-ask-scholar'),
+              onPressed: () => ScholarsScreen.open(context),
+              icon: const Icon(Icons.mosque_outlined, size: RattilType.buttonIcon),
+              label: const Text('Ask a scholar'),
+            ),
+          ),
       ]),
     );
   }

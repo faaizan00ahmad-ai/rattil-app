@@ -75,6 +75,16 @@ void main() {
       expect(r.due, 172.5);
     });
 
+    test('above the silver nisab but below the gold; debts larger than assets; PKR', () {
+      const pkr = MetalPrices(goldPerGram: 30000, silverPerGram: 350);
+      const i = ZakatInput(cash: 500000);
+      expect(calculateZakat(i, pkr).nisab, 214326); // 612.36 x 350
+      expect(calculateZakat(i, pkr).due, 12500);
+      expect(calculateZakat(i, pkr, basis: NisabBasis.gold).payable, isFalse); // 87.48 x 30,000 = 2,624,400
+      expect(calculateZakat(const ZakatInput(cash: 1000, debtsDue: 5000), pkr).wealth, 0);
+      expect(moneyAmount(12500, 'PKR'), 'Rs 12,500');
+    });
+
     test('below the nisab nothing is due', () {
       final r = calculateZakat(const ZakatInput(cash: 612), prices);
       expect(r.payable, isFalse);
@@ -178,7 +188,7 @@ void main() {
       expect(find.textContaining('Silver (612.36 g) is the default'), findsOneWidget);
       await scrollTo(tester, const ValueKey('zakat-hawl'));
       // 10,000 + 24 g x 100 - 400 = 12,000; 2.5% = 300.
-      expect(find.text('Zakat due: £300'), findsOneWidget);
+      expect(find.text('Zakat due: £300 (2.5% of £12,000)'), findsOneWidget);
       expect(find.text('£12,000'), findsWidgets);
       expect(find.textContaining('AH (about'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -195,7 +205,7 @@ void main() {
       await tester.tap(find.descendant(of: find.byKey(const ValueKey('zakat-basis')), matching: find.text('Gold')));
       await tester.pumpAndSettle();
       await scrollTo(tester, const ValueKey('zakat-hawl'));
-      expect(find.text('Below the nisab: no zakat due'), findsOneWidget);
+      expect(find.text('Below the nisab of £8,748: no Zakat due'), findsOneWidget);
       expect(find.text('£8,748'), findsOneWidget);
     });
 

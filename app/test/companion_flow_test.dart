@@ -137,7 +137,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('zakat-cash')), '10000');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const ValueKey('zakat-result')), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Zakat due: £250'), findsOneWidget);
+    expect(find.text('Zakat due: £250 (2.5% of £10,000)'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
