@@ -307,7 +307,7 @@ class _ContinueReading extends ConsumerWidget {
         title: const Text('Continue reading'),
         subtitle: Text('${s.name} ${place.surah}:${place.ayah}'),
         trailing: Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20, color: RattilColors.ink)),
-        onTap: () => openSurah(context, place.surah, ayah: place.ayah),
+        onTap: () => continueReading(context, ref, place),
       ),
     );
   }
