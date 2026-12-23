@@ -76,8 +76,14 @@ void main() {
     await startAsQc(tester);
     await tester.tap(find.text('Meet links'));
     await tester.pumpAndSettle();
-    expect(find.text('Test meeting'), findsOneWidget);
     expect(find.text('No saved links yet'), findsOneWidget);
+    // B-138: Upcoming classes come first, then saved links; the test
+    // meeting is last and starts closed.
+    expect(tester.getTopLeft(find.text('Upcoming classes')).dy, lessThan(tester.getTopLeft(find.text('My saved links')).dy));
+    expect(find.text('Test meeting link'), findsNothing);
+    await tester.ensureVisible(find.text('Test meeting'));
+    await tester.tap(find.text('Test meeting'));
+    await tester.pumpAndSettle();
 
     // Back from Meet with a copied link: paste, then save it with a name.
     await tester.tap(find.byTooltip('Paste'));
@@ -135,6 +141,10 @@ void main() {
     await DemoClassLinkRepository('qc').saveRoom('A rather long name for the team meeting room', 'https://meet.google.com/tea-mroo-mab');
     await startAsQc(tester, size: const Size(360, 780));
     await tester.tap(find.text('Meet links'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test meeting'));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
     await tester.pumpAndSettle();

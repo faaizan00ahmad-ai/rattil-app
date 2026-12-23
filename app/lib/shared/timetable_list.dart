@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 
 import '../core/domain.dart';
+import '../core/roles.dart';
+import '../core/session.dart';
+import '../core/time_zones.dart';
 import '../data/class_item.dart';
 import '../data/classes_repository.dart';
 import 'async_view.dart';
@@ -44,6 +47,8 @@ class _TimetableListState extends ConsumerState<TimetableList> {
   @override
   Widget build(BuildContext context) {
     final week = ref.watch(weekClassesProvider(_monday));
+    final role = ref.watch(sessionProvider)?.role;
+    final staff = role == AppRole.teacher || role == AppRole.qc;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final today = clock.now();
@@ -112,7 +117,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
                       child: Text(DateFormat('EEEE d MMMM').format(_day), style: text.titleMedium),
                     ),
-                    for (final c in dayItems) _ClassRow(item: c),
+                    for (final c in dayItems) _ClassRow(item: c, staff: staff),
                   ]),
           ),
         ),
@@ -163,8 +168,11 @@ class _TimetableListState extends ConsumerState<TimetableList> {
 }
 
 class _ClassRow extends StatelessWidget {
-  const _ClassRow({required this.item});
+  const _ClassRow({required this.item, this.staff = false});
   final ClassItem item;
+
+  /// Staff also see the family's time (B-124).
+  final bool staff;
 
   @override
   Widget build(BuildContext context) {
@@ -227,6 +235,8 @@ class _ClassRow extends StatelessWidget {
                       ]),
                       const SizedBox(height: 2),
                       Text('${courseLabel(item.course)} · ${time.format(start)} – ${time.format(end)}'),
+                      if (staff)
+                        if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
                     ]),
                   ),
                 ),

@@ -2,7 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/clock.dart';
+import '../core/roles.dart';
+import '../core/session.dart';
+import '../core/time_zones.dart';
 import '../data/chat_repository.dart';
+import '../data/class_flow_repository.dart';
 import '../data/notifications_repository.dart';
 import 'async_view.dart';
 
@@ -16,6 +21,8 @@ class ChatInboxScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inbox = ref.watch(chatInboxProvider);
+    final role = ref.watch(sessionProvider)?.role;
+    final staff = role == AppRole.teacher || role == AppRole.qc || role == AppRole.coordinator || role == AppRole.admin;
     return RefreshIndicator(
       onRefresh: () => ref.refresh(chatInboxProvider.future),
       child: inbox.when(
@@ -43,7 +50,7 @@ class ChatInboxScreen extends ConsumerWidget {
                       final navigator = Navigator.of(context);
                       final threadId = c.threadId ?? await ref.read(chatRepositoryProvider).openChat(c.studentId);
                       await navigator.push(MaterialPageRoute<void>(
-                        builder: (_) => ChatScreen(threadId: threadId, title: c.studentName),
+                        builder: (_) => ChatScreen(threadId: threadId, title: c.studentName, studentId: staff ? c.studentId : null),
                       ));
                       // Reading the chat also clears its notifications.
                       ref.invalidate(chatInboxProvider);
@@ -57,9 +64,15 @@ class ChatInboxScreen extends ConsumerWidget {
 }
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.threadId, required this.title});
+  const ChatScreen({super.key, required this.threadId, required this.title, this.studentId, this.staff});
   final String threadId;
   final String title;
+
+  /// The learner, so staff see the family's time in the header (B-124).
+  final String? studentId;
+
+  /// The other staff member in the chat, e.g. "Sana (QC)".
+  final String? staff;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -103,12 +116,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  /// "Aisha" over "Family · Aisha · Sana (QC) · 9:14 PM in London".
+  Widget _header(BuildContext context) {
+    final id = widget.studentId;
+    if (id == null) return Text(widget.title);
+    final zone = ref.watch(homeZonesProvider(zoneKey([id]))).value?[id];
+    final line = [
+      'Family · ${widget.title}',
+      ?widget.staff,
+      ?familyNowIn(zone, clock.now()),
+    ].join(' · ');
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final time = DateFormat('d MMM, h:mm a');
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: _header(context)),
       body: Column(children: [
         Expanded(
           child: StreamBuilder<List<ChatMessage>>(

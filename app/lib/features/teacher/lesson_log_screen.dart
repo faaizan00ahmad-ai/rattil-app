@@ -5,6 +5,26 @@ import '../../data/class_item.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/async_view.dart';
 
+/// B-135: the learner's last class with a lesson logged, before [before].
+final lastLessonProvider = FutureProvider.family<ClassReport?, (String, DateTime)>((ref, k) async {
+  final (learner, before) = k;
+  final reports = await ref.watch(recentReportsProvider(false).future);
+  final earlier = reports
+      .where((r) => r.studentName == learner && r.startsAt.isBefore(before) && (r.lesson ?? '').trim().isNotEmpty)
+      .toList()
+    ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+  return earlier.firstOrNull;
+});
+
+/// "Last time: Lesson 7, to page 15 · Homework: read page 15 twice".
+String lastTimeLine(ClassReport r) => [
+      'Last time: ${r.lesson}${(r.toRef ?? '').isEmpty ? '' : ', to ${r.toRef}'}',
+      if ((r.homework ?? '').isNotEmpty) 'Homework: ${r.homework}',
+    ].join(' · ');
+
+/// Quick homework for the Teacher (B-135).
+const homeworkChips = ['Revise this page', 'Read twice', 'Learn next ayahs'];
+
 /// The Teacher's remarks on a class: what was taught, mistakes, homework
 /// and a note. The QC uses them for the daily report, and the family sees the
 /// note as "From the Teacher". Opens with any earlier entry for this class.
@@ -27,6 +47,7 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
   final _homework = TextEditingController();
   final _notes = TextEditingController();
   bool _loaded = false;
+  bool _fromPrefilled = false;
   bool _busy = false;
   String? _error;
 
@@ -96,6 +117,7 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
   @override
   Widget build(BuildContext context) {
     final report = ref.watch(reportProvider(widget.item.id));
+    final last = ref.watch(lastLessonProvider((widget.item.studentName, widget.item.startsAt))).value;
     return Scaffold(
       appBar: AppBar(title: Text('Class remarks · ${widget.item.studentName}')),
       body: report.when(
@@ -103,9 +125,24 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
         error: (e, _) => Center(child: Text('Could not load. ${friendlyError(e)}')),
         data: (r) {
           _fill(r);
+          // "From" starts where the learner stopped last time (once, on a new log).
+          if (last != null && !_fromPrefilled) {
+            _fromPrefilled = true;
+            if (_from.text.isEmpty && _lesson.text.isEmpty && (last.toRef ?? '').isNotEmpty) _from.text = last.toRef!;
+          }
+          final text = Theme.of(context).textTheme;
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              if (last != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.history, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(lastTimeLine(last), style: text.bodyMedium)),
+                  ]),
+                ),
               _field(_lesson, 'Lesson or surah', hint: 'e.g. Surah Al-Mulk, or Qaida lesson 7'),
               Row(children: [
                 Expanded(child: _field(_from, 'From', hint: 'ayah or page')),
@@ -113,6 +150,13 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
                 Expanded(child: _field(_to, 'To', hint: 'ayah or page')),
               ]),
               _field(_mistakes, 'Mistakes to revise', lines: 2),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final h in homeworkChips)
+                    ActionChip(label: Text(h), onPressed: () => setState(() => _homework.text = h)),
+                ]),
+              ),
               _field(_homework, 'Homework', lines: 2),
               _field(_notes, 'Your remarks on today\'s class', hint: 'How the learner did, what to work on', lines: 3),
               Text('The QC reads these for the daily report, and the family sees your remarks as "From the Teacher".',

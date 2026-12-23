@@ -8,6 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/live_data.dart';
+import '../../core/office_time.dart';
+import '../../core/time_zones.dart';
+import '../../data/class_flow_repository.dart';
 import '../../data/oversight_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../shared/async_view.dart';
@@ -28,16 +32,22 @@ Color monitorColor(BuildContext context, MonitorStage s) {
 }
 
 class MonitorChip extends StatelessWidget {
-  const MonitorChip(this.stage, {super.key});
+  const MonitorChip(this.stage, {super.key, this.lateMinutes});
   final MonitorStage stage;
+
+  /// B-133: "Late start · 6 min".
+  final int? lateMinutes;
 
   @override
   Widget build(BuildContext context) {
     final color = monitorColor(context, stage);
+    final label = stage == MonitorStage.lateStart && lateMinutes != null
+        ? 'Late start · $lateMinutes min'
+        : monitorStageLabels[stage]!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(monitorStageLabels[stage]!, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
     );
   }
 }
@@ -92,6 +102,9 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
   late DateTime _now = clock.now().toUtc();
   Timer? _tick;
 
+  /// B-156: when the list was last fetched.
+  DateTime? _updatedAt;
+
   static DateTime _today() {
     final n = clock.now();
     return DateTime(n.year, n.month, n.day);
@@ -100,11 +113,9 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
   @override
   void initState() {
     super.initState();
+    // The clock for the stages; fetching again is the live tick's job (B-156).
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!mounted) return;
-      setState(() => _now = clock.now().toUtc());
-      // Fetch again too, so a class a QC just started shows as live.
-      ref.invalidate(monitorProvider(_day));
+      if (mounted) setState(() => _now = clock.now().toUtc());
     });
   }
 
@@ -122,6 +133,19 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(monitorProvider(_day));
+    final lateAfter = ref.watch(lateStartMinutesProvider);
+    final timeFirst = ref.watch(officeTimeFirstProvider);
+    // B-156: a class a QC just started shows without a pull: Realtime on
+    // class_sessions, or a fetch every 30 seconds.
+    ref.listen(liveTickProvider('class_sessions'), (_, _) {
+      setState(() => _now = clock.now().toUtc());
+      ref.invalidate(monitorProvider(_day));
+    });
+    ref.listen(monitorProvider(_day), (_, next) {
+      if (next.hasValue && !next.isLoading) setState(() => _updatedAt = clock.now());
+    });
+    _updatedAt ??= value.hasValue ? clock.now() : null;
+    final zones = ref.watch(homeZonesProvider(zoneKey((value.value ?? const <MonitorClass>[]).map((c) => c.studentId)))).value ?? const {};
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
@@ -131,11 +155,29 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
             onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day - 1)),
             icon: const Icon(Icons.chevron_left),
           ),
-          Expanded(child: Text(_dayLabel, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(
+            child: Column(children: [
+              Text(_dayLabel, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+              if (_updatedAt != null)
+                Text('Updated ${DateFormat.jm().format(_updatedAt!)}',
+                    textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
           IconButton(
             tooltip: 'Next day',
             onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day + 1)),
             icon: const Icon(Icons.chevron_right),
+          ),
+          // B-125: which time comes first (both always show).
+          PopupMenuButton<String>(
+            tooltip: 'Show office times in',
+            icon: const Icon(Icons.schedule),
+            initialValue: timeFirst,
+            onSelected: (v) => ref.read(officeTimeFirstProvider.notifier).set(v),
+            itemBuilder: (_) => [
+              const PopupMenuItem<String>(enabled: false, child: Text('Show office times in')),
+              for (final e in officeTimeChoices.entries) CheckedPopupMenuItem(value: e.key, checked: e.key == timeFirst, child: Text(e.value)),
+            ],
           ),
         ]),
       ),
@@ -144,7 +186,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
           value: value,
           onRetry: () => ref.invalidate(monitorProvider(_day)),
           builder: (all) {
-            final stages = {for (final c in all) c.sessionId: c.stage(_now)};
+            final stages = {for (final c in all) c.sessionId: c.stage(_now, lateMinutes: lateAfter)};
             final count = <MonitorStage, int>{};
             for (final s in stages.values) {
               count[s] = (count[s] ?? 0) + 1;
@@ -184,7 +226,13 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
                     child: Text(_attentionOnly ? 'Nothing needs you. Every QC is on track.' : 'No classes on this day.',
                         textAlign: TextAlign.center),
                   ),
-                for (final c in shown) MonitorCard(item: c, stage: stages[c.sessionId]!),
+                for (final c in shown)
+                  MonitorCard(
+                    item: c,
+                    stage: stages[c.sessionId]!,
+                    time: officeClassTime(c.startsAt, zones[c.studentId], first: timeFirst),
+                    lateMinutes: _now.difference(c.startsAt).inMinutes,
+                  ),
               ]),
             );
           },
@@ -219,9 +267,15 @@ String _hm(DateTime? t) => t == null ? '–' : DateFormat.jm().format(t.toLocal(
 
 /// One class in the monitor.
 class MonitorCard extends ConsumerWidget {
-  const MonitorCard({super.key, required this.item, required this.stage});
+  const MonitorCard({super.key, required this.item, required this.stage, this.time, this.lateMinutes});
   final MonitorClass item;
   final MonitorStage stage;
+
+  /// "9:00 PM UK · 2:00 AM PKT" (B-125); the phone's time when null.
+  final String? time;
+
+  /// Minutes since the start, for "Late start · 6 min" (B-133).
+  final int? lateMinutes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -245,14 +299,15 @@ class MonitorCard extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Both times on their own line (B-125); the stage sits by the name.
+          Text(time ?? _hm(c.startsAt), maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
           Row(children: [
-            Text(_hm(c.startsAt), style: text.titleSmall),
-            const SizedBox(width: 8),
             Expanded(
               child: Text('${c.studentName}${c.isAssessment ? ' · Assessment' : ''}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleMedium),
             ),
-            MonitorChip(stage),
+            const SizedBox(width: 8),
+            Flexible(flex: 0, child: MonitorChip(stage, lateMinutes: lateMinutes)),
             const SizedBox(width: 8),
           ]),
           const SizedBox(height: 2),

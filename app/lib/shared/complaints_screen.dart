@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/live_data.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
 import '../data/complaints_repository.dart';
@@ -67,6 +68,8 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
   Widget build(BuildContext context) {
     final role = ref.watch(sessionProvider)?.role ?? AppRole.qc;
     final all = ref.watch(complaintsProvider);
+    // B-156: new complaints show without a pull.
+    ref.listen(liveTickProvider('requests'), (_, _) => ref.invalidate(complaintsProvider));
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),

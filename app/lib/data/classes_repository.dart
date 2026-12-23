@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/learner_focus.dart';
+import '../core/roles.dart';
 import '../core/session.dart';
+import '../core/shift.dart';
+import 'class_flow_repository.dart';
 import 'class_item.dart';
 import 'local/app_database.dart';
 import 'local/database_provider.dart';
@@ -22,6 +25,19 @@ class ClassesRepository {
     final now = clock.now();
     final from = DateTime(now.year, now.month, now.day).toUtc();
     return between(from, from.add(const Duration(days: 1)));
+  }
+
+  /// The staff's night shift (B-122): 12:00 noon Pakistan time to 11:59
+  /// the next day, so classes after midnight stay on the same "Today".
+  Future<List<ClassItem>> shift(StaffShift shift) async {
+    if (_user.demo) {
+      final now = clock.now();
+      if (shiftAt(now) == shift) return SampleData.shiftClasses(shift);
+      // An earlier shift: the demo's past classes (their reports are seeded).
+      if (!shift.end.isAfter(now.toUtc())) return SampleData.recentClasses().where((c) => shift.contains(c.startsAt)).toList();
+      return SampleData.classesBetween(shift.start, shift.end);
+    }
+    return between(shift.start, shift.end);
   }
 
   /// Classes starting in [from, to). Fetches from the server and refreshes
@@ -56,7 +72,7 @@ class ClassesRepository {
     }
 
     final cached = await _db.sessionsBetween(from.toUtc(), to.toUtc());
-    return cached
+    final items = cached
         .map((s) => ClassItem(
               id: s.id,
               studentId: s.studentId,
@@ -67,6 +83,20 @@ class ClassesRepository {
               status: s.status,
             ))
         .toList();
+    return _withZones(items);
+  }
+
+  /// Staff see the family's time next to theirs (B-124). Parents and
+  /// learners are in their own zone, and offline the times show alone.
+  Future<List<ClassItem>> _withZones(List<ClassItem> items) async {
+    const staff = {AppRole.teacher, AppRole.qc, AppRole.coordinator, AppRole.admin};
+    if (!staff.contains(_user.role) || items.isEmpty) return items;
+    try {
+      final zones = await SupabaseClassFlowRepository().homeZones(items.map((c) => c.studentId).toSet().toList());
+      return [for (final c in items) c.withZone(zones[c.studentId])];
+    } catch (_) {
+      return items;
+    }
   }
 }
 
@@ -78,6 +108,22 @@ final classesRepositoryProvider = Provider<ClassesRepository?>((ref) {
 
 List<ClassItem> _forLearner(List<ClassItem> items, String? learner) =>
     learner == null ? items : items.where((c) => c.studentName == learner).toList();
+
+/// The Teacher's and QC's "Today": tonight's shift (B-122). Keyed by the
+/// shift, so the list moves on at noon Pakistan time.
+final shiftClassesProvider = FutureProvider.family<List<ClassItem>, StaffShift>((ref, shift) async {
+  final repo = ref.watch(classesRepositoryProvider);
+  return repo == null ? const [] : repo.shift(shift);
+});
+
+/// The shift before [shift], for "Still to do" (classes of the last 24
+/// hours with remarks, attendance or a report missing).
+final previousShiftClassesProvider = FutureProvider.family<List<ClassItem>, StaffShift>((ref, shift) async {
+  final repo = ref.watch(classesRepositoryProvider);
+  if (repo == null) return const [];
+  final items = await repo.shift(shift.previous);
+  return items.where((c) => c.status != 'cancelled').toList();
+});
 
 final todayClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   final repo = ref.watch(classesRepositoryProvider);

@@ -47,7 +47,8 @@ void main() {
       expect(find.text(name), findsWidgets);
     }
     expect(find.byTooltip('Attendance'), findsWidgets);
-    expect(find.byTooltip('Message family'), findsNWidgets(3));
+    // Tonight's three classes; "Still to do" (B-122) may add last shift's.
+    expect(find.byTooltip('Message family'), findsAtLeastNWidgets(3));
   });
 
   testWidgets('QC scores the placement assessment and the parent sees the result', (tester) async {

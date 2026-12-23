@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,11 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/clock.dart';
+import '../../data/class_flow_repository.dart';
 import '../../data/class_item.dart';
 import '../../data/homework_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/report_pdf.dart';
+import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
 import '../../shared/async_view.dart';
 
@@ -37,13 +42,30 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   int? _tajweed;
   int? _focus;
   String? _homework;
+
+  /// B-134: ratings the QC chose not to give ("Not rated").
+  final _notRated = <String>{};
+  Timer? _tick;
   bool _homeworkPrefilled = false;
   bool _loaded = false;
   bool _busy = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Send opens by itself when the class ends.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// B-134: the report goes out only after the class.
+  bool get _ended => !clock.now().toUtc().isBefore(widget.item.endsAt);
+
+  @override
   void dispose() {
+    _tick?.cancel();
     _notes.dispose();
     _minutes.dispose();
     super.dispose();
@@ -70,10 +92,51 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
       );
 
   Future<void> _send(ClassReport r) async {
+    if (!_ended) {
+      setState(() => _error = 'Send the report after the class ends.');
+      return;
+    }
     if (r.studentMark == null) {
       setState(() => _error = 'Mark the learner\'s attendance first');
       return;
     }
+    final missing = [
+      if (_recitation == null && !_notRated.contains('recitation')) 'Recitation',
+      if (_tajweed == null && !_notRated.contains('tajweed')) 'Tajweed',
+      if (_focus == null && !_notRated.contains('focus')) 'Focus',
+    ];
+    if (missing.isNotEmpty) {
+      setState(() => _error = 'Give ${missing.join(', ')} a score, or choose Not rated.');
+      return;
+    }
+    if ((r.lesson ?? '').trim().isEmpty && r.studentMark != 'absent') {
+      final teacher = r.teacherName ?? 'The Teacher';
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('$teacher has not written remarks.'),
+          content: const Text('The family sees the Teacher\'s lesson log in the report. Ask for it, or send without it.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, 'remind'), child: const Text('Remind Teacher')),
+            FilledButton(onPressed: () => Navigator.pop(c, 'send'), child: const Text('Send anyway')),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      if (choice == 'remind') {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          final sent = await ref.read(classFlowRepositoryProvider).remindTeacher(widget.item);
+          showMessage(messenger, sent ? 'Reminder sent to $teacher.' : 'You reminded $teacher less than 5 minutes ago.');
+        } on PostgrestException catch (e) {
+          showMessage(messenger, e.message);
+        } catch (e) {
+          showMessage(messenger, 'Could not send the reminder. ${friendlyError(e)}');
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -87,7 +150,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
       ref.invalidate(recentReportsProvider);
       ref.invalidate(monthSheetProvider);
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text('Report sent to ${widget.item.studentName}\'s family')));
+      showMessage(messenger, 'Report sent to ${widget.item.studentName}\'s family');
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } on StateError catch (e) {
@@ -99,7 +162,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     }
   }
 
-  Widget _rating(String title, String hint, int? value, ValueChanged<int> onChanged) => Padding(
+  Widget _rating(String key, String title, String hint, int? value, ValueChanged<int?> onChanged) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -109,14 +172,27 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
           ]),
           Text(hint, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Row(children: [
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (var i = 1; i <= 5; i++)
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: '$i ${scoreLabels[i]}',
-                onPressed: () => onChanged(i),
+                onPressed: () => setState(() {
+                  _notRated.remove(key);
+                  onChanged(i);
+                }),
                 icon: Icon(value != null && i <= value ? Icons.star : Icons.star_border, color: RattilColors.ink),
               ),
+            const SizedBox(width: 4),
+            // B-134: every rating needs a score, or "Not rated" on purpose.
+            ChoiceChip(
+              label: const Text('Not rated'),
+              selected: value == null && _notRated.contains(key),
+              onSelected: (_) => setState(() {
+                _notRated.add(key);
+                onChanged(null);
+              }),
+            ),
           ]),
         ]),
       );
@@ -172,9 +248,9 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            _rating('Recitation', 'Reading accuracy and flow', _recitation, (v) => setState(() => _recitation = v)),
-            _rating('Tajweed', 'Pronunciation and rules', _tajweed, (v) => setState(() => _tajweed = v)),
-            _rating('Focus', 'Attention and behaviour in class', _focus, (v) => setState(() => _focus = v)),
+            _rating('recitation', 'Recitation', 'Reading accuracy and flow', _recitation, (v) => setState(() => _recitation = v)),
+            _rating('tajweed', 'Tajweed', 'Pronunciation and rules', _tajweed, (v) => setState(() => _tajweed = v)),
+            _rating('focus', 'Focus', 'Attention and behaviour in class', _focus, (v) => setState(() => _focus = v)),
             Text('Last homework', style: text.titleSmall),
             Builder(builder: (context) {
               if (prev == null) return const SizedBox.shrink();
@@ -217,23 +293,31 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(children: [
-            OutlinedButton.icon(
-              onPressed: report.value == null
-                  ? null
-                  : () => sharePdf(context, () => dailyReportPdf(_draft(report.value!)),
-                      pdfName('Daily', widget.item.studentName, widget.item.startsAt)),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('PDF'),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _busy || report.value == null ? null : () => _send(report.value!),
-                icon: const Icon(Icons.send),
-                label: const Text('Send report'),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!_ended)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('You can send the report when the class ends at ${time.format(widget.item.endsAt.toLocal())}.',
+                    style: text.bodySmall, textAlign: TextAlign.center),
               ),
-            ),
+            Row(children: [
+              OutlinedButton.icon(
+                onPressed: report.value == null
+                    ? null
+                    : () => sharePdf(context, () => dailyReportPdf(_draft(report.value!)),
+                        pdfName('Daily', widget.item.studentName, widget.item.startsAt)),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const Text('PDF'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _busy || report.value == null || !_ended ? null : () => _send(report.value!),
+                  icon: const Icon(Icons.send),
+                  label: const Text('Send report'),
+                ),
+              ),
+            ]),
           ]),
         ),
       ),

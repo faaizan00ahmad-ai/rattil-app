@@ -145,12 +145,57 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
           final _ = await ref.refresh(upcomingLinksProvider.future);
         },
         child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 32), children: [
+          // ---------------------------------------------------------- upcoming
+          Text('Upcoming classes', style: text.titleMedium),
+          Text('Attach a link ahead of time. The Teacher and family see Join class from 10 minutes before the start.',
+              style: text.bodySmall),
+          upcoming.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (e, _) => Text('Could not load: ${_err(e)}'),
+            data: (items) {
+              if (items.isEmpty) return const ListTile(title: Text('No classes in the next 7 days'));
+              final out = <Widget>[];
+              String? day;
+              for (final u in items) {
+                final d = DateFormat('EEEE d MMM').format(u.item.startsAt.toLocal());
+                if (d != day) {
+                  day = d;
+                  out.add(Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 2), child: Text(d, style: text.labelLarge)));
+                }
+                out.add(_UpcomingTile(link: u, all: items));
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
+            },
+          ),
+          const SizedBox(height: 12),
+          // ---------------------------------------------------------- saved
+          Row(children: [
+            Expanded(child: Text('My saved links', style: text.titleMedium)),
+            TextButton.icon(onPressed: _addRoom, icon: const Icon(Icons.add), label: const Text('Add')),
+          ]),
+          Text('In Google Meet, "Create a meeting for later" gives a link you can use again and again. '
+              'Mark one as the Team room: Start class offers it first.', style: text.bodySmall),
+          rooms.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (e, _) => Text('Could not load: ${_err(e)}'),
+            data: (items) => Column(children: [
+              if (items.isEmpty) const ListTile(title: Text('No saved links yet')),
+              for (final r in items) _RoomTile(room: r),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          const SizedBox(height: 12),
           // ---------------------------------------------------------- test
+          // B-138: rarely used, so it sits last and starts closed.
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Test meeting', style: text.titleMedium),
+            child: ExpansionTile(
+              key: const ValueKey('test-meeting'),
+              title: Text('Test meeting', style: text.titleMedium),
+              subtitle: const Text('Check Google Meet works on this phone'),
+              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              children: [
                 const Text('Make a meeting any time to check Google Meet works on this phone. '
                     'No class or family is affected.'),
                 const SizedBox(height: 10),
@@ -204,46 +249,8 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
                     ),
                   ),
                 ]),
-              ]),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          // ---------------------------------------------------------- saved
-          Row(children: [
-            Expanded(child: Text('My saved links', style: text.titleMedium)),
-            TextButton.icon(onPressed: _addRoom, icon: const Icon(Icons.add), label: const Text('Add')),
-          ]),
-          Text('In Google Meet, "Create a meeting for later" gives a link you can use again and again.', style: text.bodySmall),
-          rooms.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Could not load: ${_err(e)}'),
-            data: (items) => Column(children: [
-              if (items.isEmpty) const ListTile(title: Text('No saved links yet')),
-              for (final r in items) _RoomTile(room: r),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          // ---------------------------------------------------------- upcoming
-          Text('Upcoming classes', style: text.titleMedium),
-          Text('Attach a link ahead of time. The Teacher and family see Join class from 10 minutes before the start.',
-              style: text.bodySmall),
-          upcoming.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Could not load: ${_err(e)}'),
-            data: (items) {
-              if (items.isEmpty) return const ListTile(title: Text('No classes in the next 7 days'));
-              final out = <Widget>[];
-              String? day;
-              for (final u in items) {
-                final d = DateFormat('EEEE d MMM').format(u.item.startsAt.toLocal());
-                if (d != day) {
-                  day = d;
-                  out.add(Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 2), child: Text(d, style: text.labelLarge)));
-                }
-                out.add(_UpcomingTile(link: u, all: items));
-              }
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
-            },
           ),
         ]),
       ),
@@ -258,8 +265,8 @@ class _RoomTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Card(
         child: ListTile(
-          leading: const Icon(Icons.meeting_room_outlined),
-          title: Text(room.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          leading: Icon(room.teamRoom ? Icons.star : Icons.meeting_room_outlined),
+          title: Text(room.teamRoom ? '${room.label} · Team room' : room.label, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(room.url, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: PopupMenuButton<String>(
             tooltip: 'Link options',
@@ -271,15 +278,20 @@ class _RoomTile extends ConsumerWidget {
                 case 'copy':
                   await Clipboard.setData(ClipboardData(text: room.url));
                   showMessage(messenger, 'Link copied');
+                case 'team':
+                  await ref.read(classLinkRepositoryProvider).setTeamRoom(room.id);
+                  ref.invalidate(meetingRoomsProvider);
+                  showMessage(messenger, '${room.label} is the Team room. Start class offers it first.');
                 case 'delete':
                   await ref.read(classLinkRepositoryProvider).deleteRoom(room.id);
                   ref.invalidate(meetingRoomsProvider);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'open', child: Text('Open')),
-              PopupMenuItem(value: 'copy', child: Text('Copy')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
+            itemBuilder: (_) => [
+              if (!room.teamRoom) const PopupMenuItem(value: 'team', child: Text('Make Team room')),
+              const PopupMenuItem(value: 'open', child: Text('Open')),
+              const PopupMenuItem(value: 'copy', child: Text('Copy')),
+              const PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),
         ),

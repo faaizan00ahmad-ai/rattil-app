@@ -9,6 +9,8 @@ import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
+import '../../core/shift.dart';
+import '../../core/time_zones.dart';
 import '../../data/chat_repository.dart';
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
@@ -59,7 +61,9 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
     ref.invalidate(checkInsProvider);
     ref.invalidate(classLinkProvider);
     ref.invalidate(reportProvider);
-    final _ = await ref.refresh(todayClassesProvider.future);
+    final shift = shiftAt();
+    ref.invalidate(previousShiftClassesProvider(shift));
+    final _ = await ref.refresh(shiftClassesProvider(shift).future);
   }
 
   Future<void> _acceptAll(List<ClassItem> items) async {
@@ -77,7 +81,11 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final classes = ref.watch(todayClassesProvider);
+    // B-122: "Today" is tonight's shift (noon to noon, Pakistan time), so
+    // classes after midnight stay here.
+    final shift = shiftAt();
+    final classes = ref.watch(shiftClassesProvider(shift));
+    final earlier = ref.watch(previousShiftClassesProvider(shift)).value ?? const <ClassItem>[];
     final text = Theme.of(context).textTheme;
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -92,11 +100,15 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
               if (ref.watch(acceptedAtProvider(c.id)).value == null && c.endsAt.isAfter(now)) c,
           ];
           final remarksDone = open.where((c) => (ref.watch(reportProvider(c.id)).value?.lesson ?? '').isNotEmpty).length;
+          final stillToDo = [
+            for (final c in earlier)
+              if (!c.endsAt.isAfter(now) && teacherRemarksMissing(ref.watch(reportProvider(c.id)).value)) c,
+          ];
           return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 24), children: [
-            Text(DateFormat('EEEE d MMMM').format(clock.now()), style: text.titleLarge),
+            Text(shift.title, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
             Text('Accept your classes, join when the QC starts them, teach, then write your remarks. '
-                'Times are in your time zone (${clock.now().timeZoneName}).',
+                'Times are in your time zone (${clock.now().timeZoneName}), then the family\'s.',
                 style: text.bodySmall),
             const SizedBox(height: 10),
             Row(children: [
@@ -123,8 +135,14 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
                 ),
               ),
             if (open.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Text('No classes today.', textAlign: TextAlign.center)),
+              const Padding(padding: EdgeInsets.all(24), child: Text('No classes tonight.', textAlign: TextAlign.center)),
             for (final c in open) TeacherClassCard(item: c, now: now),
+            if (stillToDo.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Still to do', style: text.titleMedium),
+              Text('From the last shift: ${plural(stillToDo.length, 'class', 'classes')} without remarks.', style: text.bodySmall),
+              for (final c in stillToDo) TeacherClassCard(item: c, now: now, showDay: true),
+            ],
           ]);
         },
       ),
@@ -153,9 +171,30 @@ class _Stat extends StatelessWidget {
 
 /// One class with its three steps: Accept, Join, Remarks.
 class TeacherClassCard extends ConsumerWidget {
-  const TeacherClassCard({super.key, required this.item, required this.now});
+  const TeacherClassCard({super.key, required this.item, required this.now, this.showDay = false});
   final ClassItem item;
   final DateTime now;
+
+  /// Show the class's day (a class from the last shift, in "Still to do").
+  final bool showDay;
+
+  /// B-130: Accept is offered only for classes more than this far away;
+  /// nearer classes show Join class, which accepts on the way in.
+  static const acceptAhead = Duration(minutes: 30);
+
+  /// Join class accepts the class first (B-130), then joins.
+  Future<void> _join(BuildContext context, WidgetRef ref, {required bool accepted}) async {
+    final container = ProviderScope.containerOf(context);
+    if (!accepted && container.read(moduleAccessProvider).on('teacher_accept')) {
+      try {
+        await container.read(checkInRepositoryProvider).accept(item.id);
+      } catch (_) {
+        // Joining matters more: the server accepts on check-in too.
+      }
+    }
+    if (context.mounted) await joinClass(context, item);
+    container.invalidate(acceptedAtProvider(item.id));
+  }
 
   Future<void> _accept(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -171,7 +210,10 @@ class TeacherClassCard extends ConsumerWidget {
   Future<void> _message(BuildContext context, WidgetRef ref) async {
     final navigator = Navigator.of(context);
     final threadId = await ref.read(chatRepositoryProvider).openChat(item.studentId);
-    await navigator.push(MaterialPageRoute<void>(builder: (_) => ChatScreen(threadId: threadId, title: item.studentName)));
+    final qc = ref.read(reportProvider(item.id)).value?.qcName;
+    await navigator.push(MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+            threadId: threadId, title: item.studentName, studentId: item.studentId, staff: qc == null ? null : '$qc (QC)')));
     ref.invalidate(chatInboxProvider);
   }
 
@@ -187,15 +229,19 @@ class TeacherClassCard extends ConsumerWidget {
     final remarks = (report?.lesson ?? '').isNotEmpty;
     final ended = !item.endsAt.isAfter(now);
     final live = !now.isBefore(item.startsAt.subtract(const Duration(minutes: 10))) && !ended;
+    final waiting = !ended && !started && !now.isBefore(item.startsAt);
+    final offerAccept = accepted == null && !ended && item.startsAt.difference(now) > acceptAhead && access.on('teacher_accept');
+    final qcName = report?.qcName ?? 'the QC';
     final assessment = item.status == 'assessment';
 
     final String state;
     if (ended) {
       state = remarks ? 'Done' : 'Write remarks';
-    } else if (accepted == null) {
-      state = 'Accept';
     } else if (started) {
       state = joined == null ? 'Join now' : 'In class';
+    } else if (accepted == null) {
+      // Join accepts too (B-130), so the chip names the step, not a button.
+      state = 'To accept';
     } else {
       state = live ? 'Waiting for the QC' : 'Accepted';
     }
@@ -203,7 +249,7 @@ class TeacherClassCard extends ConsumerWidget {
       'Done' || 'In class' => RattilColors.good,
       'Join now' => RattilColors.ink,
       // Things to do, not errors: red stays for real problems.
-      'Write remarks' || 'Accept' || 'Waiting for the QC' => RattilColors.warn,
+      'Write remarks' || 'To accept' || 'Waiting for the QC' => RattilColors.warn,
       _ => scheme.outline,
     };
 
@@ -212,20 +258,16 @@ class TeacherClassCard extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            // Shrinks rather than overflows when the times are long.
+            // The phone's time; the family's is on its own line below
+            // (B-124), so the row fits the narrowest phones at any hour.
             Flexible(
-              flex: 3,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text('${_hm(item.startsAt)} – ${_hm(item.endsAt)}', style: text.titleSmall),
-              ),
+              child: Text('${showDay ? '${DateFormat('EEE').format(item.startsAt.toLocal())} ' : ''}${_hm(item.startsAt)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
             ),
             const SizedBox(width: 8),
             // The chip takes the room left (no Spacer sharing it), so it
             // only shortens on the narrowest phones.
             Expanded(
-              flex: 4,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Container(
@@ -245,7 +287,9 @@ class TeacherClassCard extends ConsumerWidget {
               ),
           ]),
           Text(item.studentName, style: text.titleMedium),
-          Text('${courseLabel(item.course)}${assessment ? ' · Placement assessment with the QC' : ''}', style: text.bodySmall),
+          Text('${courseLabel(item.course)} · ${_hm(item.startsAt)} – ${_hm(item.endsAt)}'
+              '${assessment ? ' · Placement assessment with the QC' : ''}', style: text.bodySmall),
+          if (staffFamilyLine(item) case final fam?) Text(fam, style: text.bodySmall),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 4, children: [
             _Step('Accepted', accepted == null ? null : _hm(accepted)),
@@ -254,16 +298,32 @@ class TeacherClassCard extends ConsumerWidget {
             _Step('Remarks written', remarks ? '' : null),
             if (report?.teacherMark != null) _Step('QC marked you', report!.teacherMark),
           ]),
-          const SizedBox(height: 6),
+          if (waiting)
+            // B-131: from the start time, remind a QC who has not started.
+            Row(children: [
+              const Icon(Icons.hourglass_top, size: 16, color: RattilColors.warn),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('${qcName[0].toUpperCase()}${qcName.substring(1)} has not started the class yet.',
+                    style: text.bodySmall, maxLines: 2),
+              ),
+              TextButton.icon(
+                onPressed: () => remindQcToStart(context, ref, item, qcName),
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Remind QC'),
+              ),
+            ])
+          else
+            const SizedBox(height: 6),
           Row(children: [
-            if (accepted == null && !ended && access.on('teacher_accept'))
+            if (offerAccept)
               Expanded(child: FilledButton.icon(onPressed: () => _accept(context, ref), icon: const Icon(Icons.check), label: const Text('Accept')))
             else if (!ended)
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => joinClass(context, item),
+                  onPressed: () => _join(context, ref, accepted: accepted != null),
                   icon: const Icon(Icons.video_call),
-                  label: const Text('Join class'),
+                  label: const Text('Join class', maxLines: 1),
                 ),
               ),
             if (!ended && access.on('teacher_remarks')) const SizedBox(width: 8),
@@ -283,6 +343,11 @@ class TeacherClassCard extends ConsumerWidget {
   }
 }
 
+/// True when the Teacher still owes remarks for a class that ran (B-122
+/// "Still to do"): none written, and the learner was not marked absent.
+bool teacherRemarksMissing(ClassReport? r) =>
+    r != null && (r.lesson ?? '').isEmpty && r.studentMark != 'absent' && r.studentMark != 'excused';
+
 class _Step extends StatelessWidget {
   const _Step(this.label, this.value);
   final String label;
@@ -301,3 +366,6 @@ class _Step extends StatelessWidget {
     ]);
   }
 }
+
+/// "9:05 PM Toronto for the family" (B-124), or null.
+String? staffFamilyLine(ClassItem item) => familyLine(item.startsAt, item.homeZone);

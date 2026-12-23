@@ -265,6 +265,11 @@ do $$ begin
 end $$;
 
 -- ================================================================ QC sends the report; then the family reads it
+-- B-134: a report goes out after the class, so this class has just ended.
+reset role;
+update public.class_sessions set starts_at = now() - interval '40 minutes', ends_at = now() - interval '10 minutes'
+ where id = (select yusuf_next from qa);
+set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000012', true);
 select public.send_class_report((select yusuf_next from qa), 'Good effort', 30, 4, 4, 5, 'done');
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true);

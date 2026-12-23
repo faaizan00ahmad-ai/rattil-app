@@ -3,8 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'dart:async';
+
+import '../core/clock.dart';
+import '../core/roles.dart';
+import '../core/session.dart';
+import '../data/class_flow_repository.dart';
 import '../data/class_item.dart';
 import '../data/class_link_repository.dart';
+import '../data/reports_repository.dart';
 import '../data/teacher_repository.dart';
 import '../features/class_room/class_room_screen.dart';
 import 'text_dialog.dart';
@@ -60,6 +67,20 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
     return;
   }
   final url = link.meetUrl;
+  if (url == null && container.read(sessionProvider)?.role == AppRole.teacher) {
+    // B-131: the Teacher waits here; the meeting opens when the QC starts it.
+    String qc = 'The QC';
+    try {
+      qc = (await container.read(reportProvider(item.id).future).timeout(const Duration(seconds: 3))).qcName ?? qc;
+    } catch (_) {}
+    if (!context.mounted) return;
+    final started = await showDialog<bool>(
+      context: context,
+      builder: (_) => TeacherWaitingDialog(item: item, qcName: qc),
+    );
+    if (started == true && context.mounted) await joinClass(context, item);
+    return;
+  }
   if (url == null) {
     final again = await showDialog<bool>(
       context: context,
@@ -84,5 +105,85 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
   // otherwise Chrome.
   if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
     showMessage(messenger, 'Could not open Google Meet. Install the Google Meet app or Chrome.');
+  }
+}
+
+/// How often the Teacher's waiting dialog checks whether the QC started.
+const teacherWaitPoll = Duration(seconds: 10);
+
+/// B-131: "Sana hasn't started Aisha's class yet." The dialog checks every
+/// 10 seconds and closes with true once the QC starts the class; from the
+/// start time the Teacher can remind the QC.
+class TeacherWaitingDialog extends ConsumerStatefulWidget {
+  const TeacherWaitingDialog({super.key, required this.item, required this.qcName});
+  final ClassItem item;
+  final String qcName;
+
+  @override
+  ConsumerState<TeacherWaitingDialog> createState() => _TeacherWaitingDialogState();
+}
+
+class _TeacherWaitingDialogState extends ConsumerState<TeacherWaitingDialog> {
+  Timer? _poll;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(teacherWaitPoll, (_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    if (_checking) return;
+    _checking = true;
+    try {
+      final link = await ref.read(classLinkRepositoryProvider).info(widget.item.id);
+      if (mounted && (link.meetUrl != null || (!link.isMeet && link.canJoin))) Navigator.of(context).pop(true);
+    } catch (_) {
+      // Offline for a moment: try again at the next tick.
+    } finally {
+      _checking = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final qc = widget.qcName;
+    final canRemind = !clock.now().toUtc().isBefore(widget.item.startsAt);
+    return AlertDialog(
+      icon: const Icon(Icons.hourglass_top),
+      title: const Text('Please wait'),
+      content: Text('$qc hasn\'t started ${widget.item.studentName}\'s class yet. '
+          'We\'ll open it as soon as $qc does.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close')),
+        if (canRemind)
+          FilledButton(
+            onPressed: () => remindQcToStart(context, ref, widget.item, qc),
+            child: Text('Remind $qc', maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+    );
+  }
+}
+
+/// The Teacher reminds the QC to start [item] (at most once every 5 minutes).
+Future<void> remindQcToStart(BuildContext context, WidgetRef ref, ClassItem item, String qcName) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final sent = await ref.read(classFlowRepositoryProvider).remindQc(item);
+    showMessage(messenger, sent ? 'Reminder sent to $qcName.' : 'You reminded $qcName less than 5 minutes ago.');
+  } on PostgrestException catch (e) {
+    showMessage(messenger, e.message);
+  } on StateError catch (e) {
+    showMessage(messenger, e.message);
+  } catch (e) {
+    showMessage(messenger, 'Could not send the reminder. Check your connection and try again.');
   }
 }

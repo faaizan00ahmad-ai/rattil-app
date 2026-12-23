@@ -494,3 +494,41 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - Left: deploy the function; the Stripe customer reuse in `create-donation` was not needed for this.
 
 **Checks**: `flutter analyze` clean; `flutter test` 291 passed, also with `--dart-define=RATTIL_TEST_CLOCK=2027-03-28T00:59:00Z`; `docs/team/db_checks.sh` → UX BATCH 1 CHECKS PASSED, DB CHECKS OK, ONE-FILE INSTALL PASSED (61 tables); `deno test stop-monthly-gift/` 4 passed.
+
+## UX Batch 1, Dev A: the night shift and the class flow (B-122, B-124, B-125 part, B-130 to B-135, B-138, B-156, B-172, B-038)
+
+**What changed**
+- B-122: Teacher and QC Today show the whole night shift, from 12:00 noon Pakistan time to noon the next day, whatever zone the phone is in. The title reads "Tonight · Tue 22 → Wed 23 Dec". A "Still to do" group lists the last shift's classes that still need remarks, attendance or a report. Code: `core/shift.dart`; `shiftClassesProvider` and `previousShiftClassesProvider` in `data/classes_repository.dart`; demo data in `SampleData.shiftClasses`.
+- B-124: staff see the family's time.
+  - Teacher and QC cards, the Start class sheet and the Timetable: "9:05 PM Toronto for the family" on its own line under the class time (`familyLine`). The phone's time is not repeated, and both times on one line did not fit 360 px.
+  - Students: "Family: 9:14 PM in London".
+  - Chat header: "Family · Aisha · Sana (QC) · 9:14 PM in London".
+  - Zone rules for the UK, Ireland, the US, Canada and PKT are in `core/time_zones.dart`; no package was added. `ClassItem.homeZone` is filled from the new RPC `learner_home_zones`.
+- B-125: each class monitor card shows "9:00 PM UK · 2:00 AM PKT" on its own line, with the stage chip next to the learner's name. A clock menu, "Show office times in" (This device / Pakistan / UK), sets which time comes first and is saved on the phone (`core/office_time.dart`).
+- B-130: Join accepts the class and joins in one tap. Accept shows only when the class is more than 30 minutes away. The card's chip now reads "To accept" rather than "Accept", so it does not look like a button. In SQL, `check_in` by a Teacher sets `teacher_accepted_at`.
+- B-131: when the QC has not started the class, the join dialog says "Sana hasn't started Aisha's class yet…" and offers "Remind Sana" and "Close". It checks every 10 seconds and opens the class once the QC starts it. A "Remind QC" button also appears on the card. Reminders are limited to one per 5 minutes (RPC `remind_qc`).
+- B-132: QC cards and the Start class sheet show "Teacher: accepted · joined 2:06" and "Learner joined 2:07" (`features/qc/class_people_line.dart`).
+- B-038: Start class warns "<Teacher> has not accepted / joined yet". Coordinators get one alert per class from the job `alert_late_classes`, which runs every minute through pg_cron and records what it sent in the table `class_alerts`.
+- B-133: "Late start · N min" shows in the bad colour on QC Today and on the class monitor, using the `late_start_minutes` setting. The same job sends coordinators one notice per class.
+- B-134: Send is disabled until the class ends, and the screen says why. Each rating needs a score or "Not rated". When the remarks are missing, a dialog offers "Remind Teacher" (RPC `remind_teacher_remarks`) or "Send anyway". `send_daily_report` refuses a class that has not ended.
+- B-135: the remarks form shows "Last time: … · Homework: …", fills From from the last To, and has homework chips.
+- B-138: the QC can mark a saved link as the Team room, which makes "Start with Team room" the first button. "Use for all tonight's classes" can be used once per shift (RPC `use_room_for_classes`; it still applies the B-009 one-family rule to each class). Meet links are ordered Upcoming, Saved, then Test meeting (collapsed).
+- B-156: `core/live_data.dart` provides `liveTickProvider(table)`, which fires every 30 seconds and also on Supabase Realtime changes. The class monitor, complaints, requests and the bell use it. The monitor shows "Updated 9:01 PM". Migration `20261258000300_live_tables.sql` adds the tables to `supabase_realtime` when that publication exists.
+- B-172: the Admin settings now read "Learner or Teacher counts as late after (min)" and "QC started the class late after (min)". They sit side by side, each with a line of help, and the setting keys are unchanged.
+
+**Files**
+- Migrations: `supabase/migrations/20261258000100_class_flow.sql`, `20261258000200_team_room.sql`, `20261258000300_live_tables.sql`.
+- New check `supabase/tests/class_flow_check.sql`, added to `docs/team/db_checks.sh` and CI. `rls_check.sql` and `qa_round1_probe.sql` now move a class into the past before sending its report.
+- App: `core/shift.dart`, `core/time_zones.dart`, `core/live_data.dart`, `core/office_time.dart`, `data/class_flow_repository.dart`, plus the Teacher, QC and office screens listed above.
+- Tests: `test/batch1_class_flow_test.dart`. Existing tests were updated to the new flow.
+
+**See it in the demo**
+- Teacher: Today shows tonight's title. Aisha's class: Join → wait dialog → Remind Sana. Remarks shows "Last time".
+- QC: Today shows a late chip and the Teacher/Learner line. Start class shows the warning. Meet links → ⋮ → Make Team room → Start class → Start with Team room. Report: Send is disabled until the class ends.
+- Coordinator: Classes shows "Updated …"; the clock menu swaps UK and PKT.
+
+**Left**
+- B-125: the allotment time chips and makeup booking are in Dev B's files and still show one time.
+- `late_after_minutes` is still 15 in the database seed, while docs/03 says 10 (B-051, screen auditor). The B-038 alert follows the setting.
+- Realtime is used only where the `supabase_realtime` publication exists. Everywhere else the 30-second refetch runs.
+- The demo family zone is always London.

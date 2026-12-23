@@ -91,6 +91,8 @@ class DemoClassCheckInRepository implements ClassCheckInRepository {
     final byRole = _checkIns.putIfAbsent(sessionId, () => {});
     final old = byRole[_role];
     byRole[_role] = CheckIn(role: _role, firstJoinedAt: old?.firstJoinedAt ?? clock.now().toUtc(), joins: (old?.joins ?? 0) + 1);
+    // B-130: as the server's check_in, a Teacher who joins has accepted.
+    if (_role == 'teacher') _accepted.putIfAbsent(sessionId, () => clock.now().toUtc());
   }
 
   @override

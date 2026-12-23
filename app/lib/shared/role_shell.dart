@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/live_data.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../data/modules_repository.dart';
@@ -64,27 +63,13 @@ class RoleShell extends ConsumerStatefulWidget {
 
 class _RoleShellState extends ConsumerState<RoleShell> {
   int _index = 0;
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    // The bell's count follows new notices without a restart.
-    _tick = Timer.periodic(const Duration(seconds: 60), (_) {
-      if (mounted && widget.showNotifications) ref.invalidate(notificationsProvider);
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionProvider);
     final unread = ref.watch(unreadNotificationsProvider);
+    // B-156: the bell follows new notices (Realtime, or every 30 seconds).
+    if (widget.showNotifications) ref.listen(liveTickProvider('notifications'), (_, _) => ref.invalidate(notificationsProvider));
     final access = ref.watch(moduleAccessProvider);
     final tabs = [for (final t in widget.tabs) if (t.modules.isEmpty || access.any(t.modules)) t];
     final index = tabs.isEmpty ? 0 : _index.clamp(0, tabs.length - 1);

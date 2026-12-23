@@ -7,6 +7,7 @@ import 'package:rattil/core/clock.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
+import 'package:rattil/data/class_flow_repository.dart';
 import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/classes_repository.dart';
@@ -67,6 +68,8 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         initialUserProvider.overrideWithValue(user),
         todayClassesProvider.overrideWith((ref) async => [aisha()]),
+        shiftClassesProvider.overrideWith((ref, shift) async => [aisha()]),
+        previousShiftClassesProvider.overrideWith((ref, shift) async => const []),
       ],
       child: const RattilApp(),
     ));
@@ -79,19 +82,29 @@ void main() {
   testWidgets('teacher accepts, waits for the QC, joins and writes remarks; the QC sees both sides', (tester) async {
     await start(tester, teacher);
     expect(find.text('1 class to accept'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.check));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Accepted Aisha'), findsOneWidget);
-    expect(DemoClassCheckInRepository.acceptedFor('today-Aisha'), isNotNull);
-    expect(find.text('Waiting for the QC'), findsOneWidget);
+    // B-130: the class is on now, so the card offers Join class (no Accept
+    // button); joining accepts it.
+    expect(find.widgetWithText(FilledButton, 'Accept'), findsNothing);
+    expect(find.text('Remind QC'), findsOneWidget);
 
     // Before the QC starts the meeting: please wait, and no join recorded.
     await tester.tap(find.text('Join class'));
     await tester.pumpAndSettle();
+    expect(DemoClassCheckInRepository.acceptedFor('today-Aisha'), isNotNull);
     expect(find.text('Please wait'), findsOneWidget);
-    await tester.tap(find.text('OK'));
+    expect(find.text('Sana hasn\'t started Aisha\'s class yet. We\'ll open it as soon as Sana does.'), findsOneWidget);
+    // B-131: remind the QC from the dialog (once per 5 minutes).
+    await tester.tap(find.text('Remind Sana'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reminder sent to Sana.'), findsOneWidget);
+    expect(DemoClassFlowRepository.sentAt('teacher_waiting', 'today-Aisha'), isNotNull);
+    await tester.tap(find.text('Remind Sana'));
+    await tester.pumpAndSettle();
+    expect(find.text('You reminded Sana less than 5 minutes ago.'), findsOneWidget);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNull);
+    expect(find.text('Waiting for the QC'), findsOneWidget);
 
     // The QC starts it; the Teacher joins and the join is recorded.
     await DemoClassLinkRepository('qc').setLink('today-Aisha', 'https://meet.google.com/abc-defg-hij');
@@ -122,8 +135,11 @@ void main() {
     await tester.pumpAndSettle();
     AttendanceSheet.open(tester.element(find.byType(NavigationBar)), 'today-Aisha', 'Aisha');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Accepted '), findsOneWidget);
-    expect(find.textContaining('joined '), findsOneWidget);
+    final sheet = find.byType(AttendanceSheet);
+    expect(find.descendant(of: sheet, matching: find.textContaining('Accepted ')), findsOneWidget);
+    expect(find.descendant(of: sheet, matching: find.textContaining('joined ')), findsOneWidget);
+    // B-132: QC Today's card shows the same, behind the sheet.
+    expect(find.textContaining('Teacher: accepted · joined'), findsWidgets);
     expect(find.text('Has not tapped Join class in the app'), findsOneWidget);
     // (The demo report keeps the sample class time, so the suggestion may be Late.)
     bool chosen(String mark) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, mark).last).selected;
@@ -151,9 +167,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: t);
     }
-    await tester.ensureVisible(find.byIcon(Icons.check));
+    await tester.ensureVisible(find.text('Accept all'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.check));
+    await tester.tap(find.text('Accept all'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'after accept');
   });

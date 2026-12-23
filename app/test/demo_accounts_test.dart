@@ -130,6 +130,10 @@ void main() {
     await signIn(tester, 'Staff', 'sana@rattil.demo', demoPassword);
     await tester.tap(find.text('Meet links'));
     await tester.pumpAndSettle();
+    // The test meeting sits last and starts closed (B-138).
+    await tester.ensureVisible(find.text('Test meeting'));
+    await tester.tap(find.text('Test meeting'));
+    await tester.pumpAndSettle();
 
     // Chrome opens on top of Rattil at meet.google.com/new.
     await tester.tap(find.text('Chrome in app'));

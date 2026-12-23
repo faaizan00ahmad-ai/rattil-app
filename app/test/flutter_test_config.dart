@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rattil/core/clock.dart';
 import 'package:rattil/data/catalog.dart';
 import 'package:rattil/data/chat_repository.dart';
+import 'package:rattil/data/class_flow_repository.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/complaints_repository.dart';
 import 'package:rattil/data/consents_repository.dart';
@@ -42,6 +43,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoAttendanceMonths.resetForTests();
     DemoChatRepository.resetForTests();
     DemoClassLinkRepository.resetForTests();
+    DemoClassFlowRepository.resetForTests();
     DemoOversightRepository.resetForTests();
     DemoClassCheckInRepository.resetForTests();
     DemoHomeworkRepository.resetForTests();

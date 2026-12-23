@@ -317,7 +317,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 3: Night shift and time zones
 
-### B-122 · P0 · M · todo — Teacher and QC "Today" is tonight's shift, with "Still to do"
+### B-122 · P0 · M · done (Dev A, Batch 1) — Teacher and QC "Today" is tonight's shift, with "Still to do"
 - Source: R2 X1 (P0). Roles: Teacher, QC. Decision: none (shift times are in docs/03).
 - Files: `data/classes_repository.dart` (`today()`), `features/teacher/teacher_today_screen.dart`, `features/qc/qc_today_screen.dart`, `core/clock.dart`.
 - Acceptance:
@@ -332,7 +332,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] In staff Timetable, classes from 00:00 to the shift end show under the previous evening with "after midnight".
   - [ ] The week total does not change.
 
-### B-124 · P1 · M · todo — Staff see the family's local time
+### B-124 · P1 · M · done (Dev A, Batch 1) — Staff see the family's local time
 - Source: R2 X2 (P1), M2, S1. Roles: Teacher, QC. Decision: none.
 - Files: `data/class_item.dart` (add the learner's home zone), `data/classes_repository.dart`, Teacher and QC Today, Timetable, Students, `shared/chat_screens.dart`.
 - Acceptance:
@@ -340,7 +340,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Chat header subtitle: "Family · Aisha · Sana (QC) · 9:14 PM in London".
   - [ ] A test with a Toronto and a London learner shows both correctly, including in a clock-change week.
 
-### B-125 · P1 · M · todo — Office times show the family time and Pakistan time
+### B-125 · P1 · M · partly done (Dev A: class monitor; allotment chips and makeup booking left for the owner of those screens) — Office times show the family time and Pakistan time
 - Source: R3 Across (time zones, P1), Allotment, Requests. Roles: Coordinator, Admin. Uses B-124's helper. Decision: Q-15 sets which time is shown first; until then the device's time first, both always shown. Not blocked.
 - Files: `features/office/oversight_screens.dart`, `features/coordinator/allotment_screen.dart`, `features/coordinator/requests_screen.dart`.
 - Acceptance:
@@ -378,7 +378,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] The list rebuilds every minute and on app resume (test with an injected clock).
   - [ ] Bold name, time on its own line, course as a small chip.
 
-### B-130 · P1 · S · todo — Joining a class accepts it
+### B-130 · P1 · S · done (Dev A, Batch 1) — Joining a class accepts it
 - Source: R2 T1 (P1). Roles: Teacher. Decision: the accept deadline is Q-24 (not needed for this item).
 - Files: `features/teacher/teacher_today_screen.dart`, `data/teacher_repository.dart`.
 - Acceptance:
@@ -386,20 +386,20 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] The Accept button shows only for classes more than 30 minutes away; nearer classes show Join.
   - [ ] SQL: after Join, the class has an accepted record for that Teacher.
 
-### B-131 · P1 · M · todo — A waiting Teacher can remind the QC; the class opens when it starts
+### B-131 · P1 · M · done (Dev A, Batch 1) — A waiting Teacher can remind the QC; the class opens when it starts
 - Source: R2 T2 (P1), J1. Roles: Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] From start time, a class the QC has not started shows "Remind QC"; tapping sends the QC a notice "Ustadha Amina is waiting for Aisha's class" (once per 5 minutes).
   - [ ] The join dialog reads "Sana hasn't started Aisha's class yet. We'll open it as soon as she does." with "Remind Sana" and "Close".
   - [ ] While the dialog is open the app checks every 10 seconds and opens the meeting when the QC starts it (demo: start as QC in a second session or via a test hook).
 
-### B-132 · P1 · S · todo — QC card shows the Teacher's and learner's status
+### B-132 · P1 · S · done (Dev A, Batch 1) — QC card shows the Teacher's and learner's status
 - Source: R2 Q1 (P1), SC2. Roles: QC. Pairs with B-038. Decision: none.
 - Acceptance:
   - [ ] Each QC Today card shows "Teacher: accepted · joined 2:06" (or "not accepted") and "Learner joined 2:07".
   - [ ] The Start class sheet shows the same line under its title.
 
-### B-133 · P1 · M · todo — Late start state and Coordinator alert
+### B-133 · P1 · M · done (Dev A, Batch 1) — Late start state and Coordinator alert
 - Source: R2 Q2 (P1); R3 Classes monitor (late minutes). Roles: QC, Coordinator. Decision: none; uses the Admin setting "QC started the class late after" (B-172 label), not a new number.
 - Files: `features/qc/qc_today_screen.dart`, `features/office/oversight_screens.dart`, alert job in `supabase/`.
 - Acceptance:
@@ -407,7 +407,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] At that point the Coordinator gets one notice for that class (SQL check of the job; no duplicate on re-run).
   - [ ] Demo shows one late class with minutes.
 
-### B-134 · P1 · M · todo — Daily report only after the class, with remarks and ratings checked
+### B-134 · P1 · M · done (Dev A, Batch 1) — Daily report only after the class, with remarks and ratings checked
 - Source: R2 DR1 (P1), DR2. Roles: QC, Teacher, Parent. Decision: none (docs/03: Teacher logs, QC sends within 2 hours).
 - Files: `features/qc/class_report_screen.dart`, server send RPC.
 - Acceptance:
@@ -416,7 +416,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Each of the three ratings needs a score or "Not rated" before Send.
   - [ ] SQL: the send RPC refuses a report for a class that has not ended.
 
-### B-135 · P1 · M · todo — Remarks start from "Last time"
+### B-135 · P1 · M · done (Dev A, Batch 1) — Remarks start from "Last time"
 - Source: R2 R1 (P1). Roles: Teacher. Decision: none (the course-aware picker is B-151, blocked).
 - Files: `features/teacher/lesson_log_screen.dart`, `data/teacher_repository.dart`.
 - Acceptance:
@@ -439,7 +439,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] A sent report has "Edit and resend"; the parent sees the latest and the history keeps both.
   - [ ] Report-due cards show "Report due · 1 h 20 m left", warn under 30 minutes.
 
-### B-138 · P1 · M · todo — Start with the Team room
+### B-138 · P1 · M · done (Dev A, Batch 1) — Start with the Team room
 - Source: R2 SC1 (P1), ML2, ML3. Roles: QC. Decision: none.
 - Files: `features/qc/start_class_sheet.dart`, `features/qc/meeting_links_screen.dart`, `data/class_link_repository.dart`.
 - Acceptance:
@@ -565,7 +565,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Demo: open a report from Learner view; back as the parent, it is still bold.
   - [ ] Only the parent opening it marks it read (test).
 
-### B-156 · P1 · M · todo — Office screens update by themselves
+### B-156 · P1 · M · done (Dev A, Batch 1) — Office screens update by themselves
 - Source: R3 Across (P1). Roles: Coordinator, Admin. Decision: none.
 - Files: a shared live-data provider (Supabase Realtime with a 30-second refetch fallback), `features/office/oversight_screens.dart`, complaints, requests, notification badge.
 - Acceptance:
@@ -669,7 +669,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Changing a team's Teacher or QC confirms "3 learners move to Ustadh Bilal from their next class. 2 families asked for a female teacher."; a gender mismatch is blocked unless the Admin ticks an override (B-005 rule kept).
   - [ ] A price change confirms "New price for new sign-ups now; 12 families get a notice and pay it from their renewal on or after 22 Jan." (B-018 notice still sent.)
 
-### B-172 · P1 · S · todo — Rename the two "late" settings
+### B-172 · P1 · S · done (Dev A, Batch 1) — Rename the two "late" settings
 - Source: R3 Settings (P1). Roles: Admin. Decision: none.
 - Acceptance:
   - [ ] Labels "Learner or Teacher counts as late after (min)" and "QC started the class late after (min)", side by side, each with one line of help.

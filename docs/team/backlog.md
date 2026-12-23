@@ -455,7 +455,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] Demo: Coordinator → class → Cancel by academy; the parent's Account shows the credit and the notice.
 
 ### B-038 (R1-38) Teacher not joined alerts
-- Source: G10 (part 4), docs/03 table ("Start class warns Teacher has not joined"). Priority P2. Size S. Status: **todo**.
+- Source: G10 (part 4), docs/03 table ("Start class warns Teacher has not joined"). Priority P2. Size S. Status: **done** (Dev A, UX Batch 1: Start class warning, `alert_late_classes` job).
 - Acceptance:
   - [ ] No Teacher `check_in` 10 minutes after the start sends a Coordinator alert (SQL check of the job).
   - [ ] Start class shows "Your Teacher has not joined yet" when there is no Teacher check-in.

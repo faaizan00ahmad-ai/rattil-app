@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock.dart';
 import '../../core/domain.dart';
+import '../../core/time_zones.dart';
+import '../../data/class_flow_repository.dart';
 import '../../data/chat_repository.dart';
 import '../../data/homework_repository.dart';
 import '../../data/reports_repository.dart';
@@ -17,6 +20,8 @@ class StudentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final students = ref.watch(studentProgressProvider);
+    // B-124: the family's time now, under each learner.
+    final zones = ref.watch(homeZonesProvider(zoneKey((students.value ?? const <StudentProgress>[]).map((s) => s.studentId)))).value ?? const {};
     return RefreshIndicator(
       onRefresh: () => ref.refresh(studentProgressProvider.future),
       child: students.when(
@@ -38,6 +43,7 @@ class StudentsScreen extends ConsumerWidget {
                         else 'No lessons logged yet',
                         if (s.homework != null) 'Homework: ${s.homework}',
                         if (s.lastClassAt != null) DateFormat('EEE d MMM').format(s.lastClassAt!.toLocal()),
+                        if (familyNowIn(zones[s.studentId], clock.now()) case final now?) 'Family: $now',
                       ].join('\n')),
                       isThreeLine: true,
                       trailing: const Icon(Icons.chevron_right),
@@ -69,7 +75,8 @@ class StudentHistoryScreen extends ConsumerWidget {
           onPressed: () async {
             final navigator = Navigator.of(context);
             final threadId = await ref.read(chatRepositoryProvider).openChat(student.studentId);
-            await navigator.push(MaterialPageRoute<void>(builder: (_) => ChatScreen(threadId: threadId, title: student.name)));
+            await navigator.push(MaterialPageRoute<void>(
+                builder: (_) => ChatScreen(threadId: threadId, title: student.name, studentId: student.studentId)));
           },
         ),
       ]),

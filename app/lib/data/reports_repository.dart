@@ -453,6 +453,10 @@ class DemoReportsRepository implements ReportsRepository {
   Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
       {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) async {
     final r = _ensure(sessionId);
+    // B-134: as the server, only after the class.
+    if (r.endsAt != null && clock.now().toUtc().isBefore(r.endsAt!)) {
+      throw StateError('The class has not ended yet: send the report after it.');
+    }
     if (r.studentMark == null) throw StateError('Mark the learner\'s attendance first');
     _reports[sessionId] = r.copyWith(
         qcNotes: qcNotes,

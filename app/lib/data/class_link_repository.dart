@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/demo_people.dart';
+import '../core/shift.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
 import 'class_item.dart';
@@ -30,11 +31,23 @@ class ClassLink {
 
 /// A Meet room the QC made and kept, to use for classes or a test.
 class MeetingRoom {
-  const MeetingRoom({required this.id, required this.label, required this.url, this.lastUsedAt});
+  const MeetingRoom({required this.id, required this.label, required this.url, this.lastUsedAt, this.teamRoom = false});
   final String id;
   final String label;
   final String url;
   final DateTime? lastUsedAt;
+
+  /// The team's room (B-138): one per QC, offered first on Start class.
+  final bool teamRoom;
+}
+
+/// What happened to one class when a room was put on tonight's classes.
+class RoomAttach {
+  const RoomAttach({required this.sessionId, required this.studentName, required this.attached, this.reason});
+  final String sessionId;
+  final String studentName;
+  final bool attached;
+  final String? reason;
 }
 
 /// An upcoming class and the link attached to it, if any.
@@ -70,6 +83,14 @@ abstract class ClassLinkRepository {
 
   /// The QC's classes in the next [days] days with their links.
   Future<List<UpcomingLink>> upcoming({int days = 7});
+
+  /// Makes a saved room the team room (B-138).
+  Future<void> setTeamRoom(String id);
+
+  /// B-138: puts [url] on every class of the QC's starting in [from, to)
+  /// that has not ended. A class of another family that used the room is
+  /// skipped (B-009), with the reason.
+  Future<List<RoomAttach>> useRoomForClasses(String url, DateTime from, DateTime to);
 }
 
 /// Join opens 10 minutes before the start for the Teacher and family.
@@ -139,7 +160,33 @@ class SupabaseClassLinkRepository implements ClassLinkRepository {
         label: r['label'] as String,
         url: r['url'] as String,
         lastUsedAt: r['last_used_at'] == null ? null : DateTime.parse(r['last_used_at'] as String).toUtc(),
+        teamRoom: r['team_room'] == true,
       );
+
+  @override
+  Future<void> setTeamRoom(String id) async {
+    final me = _db.auth.currentUser!.id;
+    await _db.from('meeting_rooms').update({'team_room': false}).eq('owner_id', me).eq('team_room', true);
+    await _db.from('meeting_rooms').update({'team_room': true}).eq('id', id);
+  }
+
+  @override
+  Future<List<RoomAttach>> useRoomForClasses(String url, DateTime from, DateTime to) async {
+    final rows = await _db.rpc('use_room_for_classes', params: {
+      'p_url': url,
+      'p_from': from.toUtc().toIso8601String(),
+      'p_to': to.toUtc().toIso8601String(),
+    }) as List;
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        RoomAttach(
+          sessionId: r['session_id'] as String,
+          studentName: r['student_name'] as String,
+          attached: r['attached'] == true,
+          reason: r['reason'] as String?,
+        ),
+    ];
+  }
 
   @override
   Future<MeetingRoom> saveRoom(String label, String url) async {
@@ -147,8 +194,11 @@ class SupabaseClassLinkRepository implements ClassLinkRepository {
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
     final row = await _db
         .from('meeting_rooms')
-        .upsert({'label': label.trim().isEmpty ? 'Meeting' : label.trim(), 'url': clean, 'owner_id': _db.auth.currentUser!.id},
-            onConflict: 'owner_id,url')
+        .upsert({
+          'label': label.trim().isEmpty ? 'Meeting' : label.trim(),
+          'url': clean,
+          'owner_id': _db.auth.currentUser!.id,
+        }, onConflict: 'owner_id,url')
         .select()
         .single();
     return _room(row);
@@ -248,10 +298,43 @@ class DemoClassLinkRepository implements ClassLinkRepository {
   Future<MeetingRoom> saveRoom(String label, String url) async {
     final clean = cleanMeetLink(url);
     if (clean == null) throw StateError('Paste a Google Meet link, like https://meet.google.com/abc-defg-hij');
+    final old = _rooms.where((r) => r.url == clean).firstOrNull;
     _rooms.removeWhere((r) => r.url == clean);
-    final room = MeetingRoom(id: 'room-${_rooms.length + 1}-${clean.hashCode}', label: label.trim().isEmpty ? 'Meeting' : label.trim(), url: clean);
+    final room = MeetingRoom(
+      id: 'room-${_rooms.length + 1}-${clean.hashCode}',
+      label: label.trim().isEmpty ? 'Meeting' : label.trim(),
+      url: clean,
+      teamRoom: old?.teamRoom ?? false,
+    );
     _rooms.insert(0, room);
     return room;
+  }
+
+  @override
+  Future<void> setTeamRoom(String id) async {
+    for (var i = 0; i < _rooms.length; i++) {
+      final r = _rooms[i];
+      _rooms[i] = MeetingRoom(id: r.id, label: r.label, url: r.url, lastUsedAt: r.lastUsedAt, teamRoom: r.id == id);
+    }
+  }
+
+  @override
+  Future<List<RoomAttach>> useRoomForClasses(String url, DateTime from, DateTime to) async {
+    if (_role != 'qc') throw StateError('Only a QC attaches a room to their classes');
+    final now = clock.now().toUtc();
+    final shift = shiftAt(now);
+    final items = [
+      ...SampleData.shiftClasses(shift),
+      ...SampleData.classesBetween(shift.end, to),
+    ].where((c) => !c.startsAt.isBefore(from) && c.startsAt.isBefore(to) && c.endsAt.isAfter(now));
+    return [
+      for (final c in items)
+        await setLink(c.id, url).then(
+          (_) => RoomAttach(sessionId: c.id, studentName: c.studentName, attached: true),
+          onError: (Object e) =>
+              RoomAttach(sessionId: c.id, studentName: c.studentName, attached: false, reason: e is StateError ? e.message : '$e'),
+        ),
+    ];
   }
 
   @override

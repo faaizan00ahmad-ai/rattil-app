@@ -1,6 +1,10 @@
 import 'package:rattil/core/clock.dart';
 import '../core/demo_people.dart';
+import '../core/shift.dart';
 import 'class_item.dart';
+
+/// Both demo families live in the UK (the staff see their time, B-124).
+const demoHomeZone = 'Europe/London';
 
 /// Sample data for demo mode (no backend configured). Team Amina teaches the
 /// Khan family; Team Bilal teaches Ibrahim Rahman (his brother Zaid is still
@@ -55,6 +59,7 @@ class SampleData {
             startsAt: start,
             endsAt: start.add(Duration(minutes: minutes)),
             status: 'scheduled',
+            homeZone: demoHomeZone,
           ));
         }
       }
@@ -97,8 +102,31 @@ class SampleData {
           endsAt: startOf(name).add(Duration(minutes: minutes)),
           // Maryam is new: today's class is her placement assessment.
           status: name == 'Maryam' ? 'assessment' : 'scheduled',
+          homeZone: demoHomeZone,
         ),
     ];
+  }
+
+  /// The staff's shift (B-122): today's classes (same ids and times), kept
+  /// inside the shift so they stay on "Tonight" after midnight.
+  static List<ClassItem> shiftClasses(StaffShift shift) {
+    final latest = shift.start.add(const Duration(hours: 23, minutes: 50));
+    return [
+      for (final c in todayClasses())
+        if (c.startsAt.isBefore(shift.start) || c.startsAt.isAfter(latest))
+          ClassItem(
+            id: c.id,
+            studentId: c.studentId,
+            studentName: c.studentName,
+            course: c.course,
+            startsAt: c.startsAt.isBefore(shift.start) ? shift.start : latest,
+            endsAt: (c.startsAt.isBefore(shift.start) ? shift.start : latest).add(c.endsAt.difference(c.startsAt)),
+            status: c.status,
+            homeZone: c.homeZone,
+          )
+        else
+          c,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 
   /// A demo class by id (today's, upcoming or past), or null.
@@ -141,6 +169,7 @@ class SampleData {
           startsAt: start,
           endsAt: start.add(Duration(minutes: minutes)),
           status: 'done',
+          homeZone: demoHomeZone,
         ));
       }
     }

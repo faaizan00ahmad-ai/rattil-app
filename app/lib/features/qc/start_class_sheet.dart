@@ -6,9 +6,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/clock.dart';
+import '../../core/shift.dart';
+import '../../core/time_zones.dart';
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
+import '../../data/classes_repository.dart';
+import '../../data/reports_repository.dart';
+import '../../data/teacher_repository.dart';
 import '../../data/video_repository.dart';
+import '../../shared/async_view.dart' show plural;
+import 'class_people_line.dart';
 import '../../shared/join_class.dart';
 import '../../shared/meet_start.dart';
 import '../../shared/text_dialog.dart';
@@ -80,6 +90,9 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
   /// With both ways on, the QC picked Google Meet.
   bool _meetChosen = false;
 
+  /// B-138: the team room was put on tonight's classes this shift.
+  bool _usedForShift = true;
+
   @override
   void initState() {
     super.initState();
@@ -87,7 +100,55 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     _openedMeet = widget.resumed;
     _meetChosen = widget.resumed;
     _load();
+    _loadShiftUse();
     if (widget.resumed) _pasteSoon();
+  }
+
+  String get _shiftKey => 'team_room_all_${shiftAt().start.toIso8601String()}';
+
+  Future<void> _loadShiftUse() async {
+    final used = (await SharedPreferences.getInstance()).getBool(_shiftKey) ?? false;
+    if (mounted) setState(() => _usedForShift = used);
+  }
+
+  /// B-138: the team room on every class of tonight's shift, in one step.
+  Future<void> _useForTonight(MeetingRoom room) async {
+    final ok = await confirmAction(context,
+        title: 'Use the team room tonight?',
+        message: 'Every class of yours tonight that has not ended gets ${room.label}. '
+            'You can still change one class with its own link.',
+        confirm: 'Use for all');
+    if (!ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final shift = shiftAt();
+    setState(() => _saving = true);
+    try {
+      final results = await ref.read(classLinkRepositoryProvider).useRoomForClasses(room.url, shift.start, shift.end);
+      await (await SharedPreferences.getInstance()).setBool(_shiftKey, true);
+      ref.invalidate(classLinkProvider);
+      ref.invalidate(upcomingLinksProvider);
+      ref.invalidate(shiftClassesProvider(shift));
+      final done = results.where((r) => r.attached).length;
+      final skipped = results.where((r) => !r.attached).toList();
+      if (results.any((r) => r.sessionId == widget.item.id && r.attached)) {
+        setState(() {
+          _current = room.url;
+          _provider = googleMeet;
+          _started = true;
+        });
+      }
+      if (mounted) setState(() => _usedForShift = true);
+      showMessage(
+          messenger,
+          'Team room added to ${plural(done, 'class', 'classes')}.'
+          '${skipped.isEmpty ? '' : ' Skipped ${skipped.map((r) => r.studentName).join(', ')}: ${skipped.first.reason ?? 'not allowed'}'}');
+    } on PostgrestException catch (e) {
+      showMessage(messenger, e.message);
+    } on StateError catch (e) {
+      showMessage(messenger, e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   /// Back from Google Meet: if a Meet link was copied, put it in the box.
@@ -228,6 +289,21 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     }
   }
 
+  /// "Ustadha Amina has not accepted this class" / "... has not joined yet".
+  String? _teacherWarning() {
+    final item = widget.item;
+    final now = clock.now().toUtc();
+    if (!now.isBefore(item.endsAt)) return null;
+    final accepted = ref.watch(acceptedAtProvider(item.id));
+    final checkIns = ref.watch(checkInsProvider(item.id));
+    if (accepted.isLoading || checkIns.isLoading) return null;
+    final teacher = ref.watch(reportProvider(item.id)).value?.teacherName ?? 'The Teacher';
+    if (accepted.value == null) return '$teacher has not accepted this class.';
+    final (joined, _) = joinTimes(checkIns.value ?? const []);
+    if (joined == null && !now.isBefore(item.startsAt)) return '$teacher has not joined yet.';
+    return null;
+  }
+
   Widget _startInAppButton({bool primary = true}) {
     const icon = Icon(Icons.videocam_outlined);
     const label = Text('Start in-app video', maxLines: 1);
@@ -247,6 +323,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     // way, the QC picked it, or the class already runs on Meet.
     final showMeet = options.meetEnabled && (_meetChosen || (!inAppLive && (meetStarted || !options.inAppEnabled)));
     final chooseWay = options.both && !inAppLive && !meetStarted && !_meetChosen;
+    final teamRoom = (ref.watch(meetingRoomsProvider).value ?? const <MeetingRoom>[]).where((r) => r.teamRoom).firstOrNull;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
@@ -258,7 +335,46 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text('${item.studentName} · ${DateFormat.jm().format(item.startsAt.toLocal())}', style: text.titleLarge),
+                    if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
+                    const SizedBox(height: 4),
+                    // B-132: the same line as the class card.
+                    ClassPeopleLine(item: item),
+                    // B-038: say so when the Teacher has not accepted or joined.
+                    if (_teacherWarning() case final warning?)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: RattilColors.warn.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(children: [
+                          const Icon(Icons.warning_amber_rounded, size: 18, color: RattilColors.warn),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(warning, style: const TextStyle(color: RattilColors.warn, fontWeight: FontWeight.w600))),
+                        ]),
+                      ),
                     const SizedBox(height: 12),
+                    if (teamRoom != null && !meetStarted && !inAppLive && options.meetEnabled) ...[
+                      // B-138: the team room first.
+                      FilledButton.icon(
+                        onPressed: _saving ? null : () => _save(teamRoom.url),
+                        icon: const Icon(Icons.meeting_room_outlined),
+                        label: const Text('Start with Team room', maxLines: 1),
+                      ),
+                      Text('${teamRoom.label} · ${teamRoom.url.replaceFirst('https://', '')}',
+                          style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      if (!_usedForShift)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _saving ? null : () => _useForTonight(teamRoom),
+                            icon: const Icon(Icons.playlist_add_check, size: 18),
+                            label: const Text('Use for all tonight\'s classes'),
+                          ),
+                        ),
+                      const Divider(height: 20),
+                    ],
                     if (inAppLive) ...[
                       const ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -422,7 +538,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                         child: Text(_current == null ? 'Start class with this link' : 'Use this link instead'),
                       ),
                       ...[
-                        for (final r in (ref.watch(meetingRoomsProvider).value ?? const <MeetingRoom>[]).where((r) => r.url != _current))
+                        for (final r in (ref.watch(meetingRoomsProvider).value ?? const <MeetingRoom>[]).where((r) => r.url != _current && !(r.teamRoom && !meetStarted)))
                           TextButton.icon(
                             onPressed: _saving ? null : () => _save(r.url),
                             icon: const Icon(Icons.bookmark_outline, size: 18),

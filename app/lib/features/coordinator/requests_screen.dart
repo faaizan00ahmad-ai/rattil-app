@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/live_data.dart';
 import '../../data/account_repository.dart';
 import '../../shared/request_inbox.dart';
 import 'slots_overdue_screens.dart';
@@ -16,6 +17,8 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final credits = ref.watch(makeupCreditsProvider);
+    // B-156: new requests show without a pull.
+    ref.listen(liveTickProvider('requests'), (_, _) => ref.invalidate(makeupCreditsProvider));
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

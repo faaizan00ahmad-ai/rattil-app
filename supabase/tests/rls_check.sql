@@ -375,7 +375,26 @@ do $$ begin
 end $$;
 select public.mark_attendance('00000000-0000-0000-0000-0000000000a5', 'student', 'late');
 select public.mark_attendance('00000000-0000-0000-0000-0000000000a5', 'teacher', 'present');
+-- B-134: the report goes out only after the class, so the class has ended.
+do $$ begin
+  begin
+    perform public.send_daily_report('00000000-0000-0000-0000-0000000000a5', 'Too early', 28);
+    raise exception 'FAIL: report sent before the class ended';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+update public.class_sessions set starts_at = now() - interval '1 hour', ends_at = now() - interval '30 minutes'
+ where id = '00000000-0000-0000-0000-0000000000a5';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
 select public.send_daily_report('00000000-0000-0000-0000-0000000000a5', 'Aisha read well today.', 28);
+-- Back to its date (January 2027) for the monthly report below.
+reset role;
+update public.class_sessions set starts_at = '2027-01-04 16:00Z', ends_at = '2027-01-04 16:30Z'
+ where id = '00000000-0000-0000-0000-0000000000a5';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
 do $$ begin
   assert (select status from public.class_sessions where id = '00000000-0000-0000-0000-0000000000a5') = 'done', 'class closed';
 end $$;

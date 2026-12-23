@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
@@ -54,6 +55,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Daily report · Aisha'), findsOneWidget);
 
+    // B-134: during the class, Send waits for the end (and says so); then
+    // move the clock past the end.
+    if (find.textContaining('You can send the report when the class ends').evaluate().isNotEmpty) {
+      expect(tester.widget<ButtonStyleButton>(find.widgetWithText(FilledButton, 'Send report')).onPressed, isNull);
+      final previous = debugClockOverride;
+      final base = clock.now().add(const Duration(minutes: 40));
+      final started = DateTime.now();
+      debugSetClock(Clock(() => base.add(DateTime.now().difference(started))));
+      addTearDown(() => debugSetClock(previous));
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('You can send the report when'), findsNothing);
+
     await tester.tap(find.text('Send report'));
     await tester.pumpAndSettle();
     expect(find.textContaining('attendance first'), findsOneWidget);
@@ -71,7 +86,24 @@ void main() {
     await tester.tap(find.byTooltip('4 Good').first); // recitation
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Notes for the family (English)'), 'Lovely reading today.');
+    // B-134: every rating needs a score or "Not rated".
     await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Give Tajweed, Focus a score, or choose Not rated.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Not rated').at(1));
+    await tester.tap(find.text('Not rated').at(1)); // tajweed
+    await tester.tap(find.byTooltip('5 Excellent').at(2)); // focus
+    await tester.pumpAndSettle();
+    // No Teacher remarks: remind the Teacher, or send anyway.
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ustadha Amina has not written remarks.'), findsOneWidget);
+    await tester.tap(find.text('Remind Teacher'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reminder sent to Ustadha Amina.'), findsOneWidget);
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send anyway'));
     await tester.pumpAndSettle();
     expect(find.text("Report sent to Aisha's family"), findsOneWidget);
 

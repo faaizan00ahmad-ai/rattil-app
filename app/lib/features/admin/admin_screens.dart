@@ -927,7 +927,7 @@ String payrollCsv(List<PayLine> items) {
 const settingLabels = {
   'cancel_notice_hours': 'Hours notice to cancel without losing the class',
   'grace_days': 'Days to pay before classes pause',
-  'late_after_minutes': 'Learner or Teacher counts as late after (minutes)',
+  'late_after_minutes': 'Learner or Teacher counts as late after (min)',
   'absent_after_minutes': 'Learner or Teacher counts as absent after (minutes, no join)',
   'makeup_credits_per_month': 'Makeup classes per learner per month',
   'time_changes_per_month': 'Class time changes per month',
@@ -941,9 +941,15 @@ const settingLabels = {
   'complaint_resolve_hours': 'Hours to resolve a complaint before it moves up a level',
   'complaint_reopen_days': 'Days a family can reopen a resolved complaint',
   'report_due_hours': 'Hours after class for the QC to send the daily report',
-  'late_start_minutes': 'QC started the class late after (minutes)',
+  'late_start_minutes': 'QC started the class late after (min)',
   'team_hold_hours': 'Hours a team is held for a family to pay',
   'team_wait_days': 'Days we promise to find a team in',
+};
+
+/// One line of help under a setting (B-172: the two "late" settings).
+const settingHelp = {
+  'late_after_minutes': 'Joins this many minutes after the start are marked Late.',
+  'late_start_minutes': 'Not started this many minutes in: Late start, and the Coordinator is told.',
 };
 
 class SettingsScreen extends ConsumerWidget {
@@ -959,6 +965,13 @@ class SettingsScreen extends ConsumerWidget {
       builder: (items) {
         // Scholar hours are set under Scholars; the Hijri correction under Islamic companion.
         final numbers = items.where((s) => s.value is num && !s.key.startsWith('scholar_') && s.key != hijriAdjustKey).toList();
+        // B-172: the two "late" settings side by side.
+        final lateStart = numbers.where((s) => s.key == 'late_start_minutes').firstOrNull;
+        final lateAfter = numbers.indexWhere((s) => s.key == 'late_after_minutes');
+        if (lateStart != null && lateAfter >= 0) {
+          numbers.remove(lateStart);
+          numbers.insert(numbers.indexWhere((s) => s.key == 'late_after_minutes') + 1, lateStart);
+        }
         return ListView(padding: const EdgeInsets.all(12), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -1034,6 +1047,7 @@ class SettingsScreen extends ConsumerWidget {
           for (final s in numbers)
             ListTile(
               title: Text(settingLabels[s.key] ?? s.key),
+              subtitle: settingHelp[s.key] == null ? null : Text(settingHelp[s.key]!, maxLines: 2),
               trailing: Text('${s.value}', style: text.titleMedium),
               onTap: () => _edit(context, ref, s),
             ),

@@ -8,13 +8,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 
 import '../../core/domain.dart';
+import '../../core/shift.dart';
+import '../../core/time_zones.dart';
 import '../../data/chat_repository.dart';
+import '../../data/class_flow_repository.dart';
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
 import '../../data/classes_repository.dart';
 import '../../data/complaints_repository.dart';
 import '../../data/modules_repository.dart';
 import '../../data/reports_repository.dart';
+import '../../data/teacher_repository.dart';
 import '../../data/video_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/join_class.dart';
@@ -22,6 +26,7 @@ import '../../shared/reports_list.dart';
 import '../../shared/text_dialog.dart';
 import 'assessment_screen.dart';
 import 'attendance_sheet.dart';
+import 'class_people_line.dart';
 import 'class_report_screen.dart';
 import 'meeting_links_screen.dart';
 import 'start_class_sheet.dart';
@@ -106,12 +111,17 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
     ref.invalidate(classLinkProvider);
     ref.invalidate(reportProvider);
     ref.invalidate(complaintsProvider);
-    final _ = await ref.refresh(todayClassesProvider.future);
+    ref.invalidate(acceptedAtProvider);
+    ref.invalidate(checkInsProvider);
+    final shift = shiftAt();
+    ref.invalidate(previousShiftClassesProvider(shift));
+    final _ = await ref.refresh(shiftClassesProvider(shift).future);
   }
 
   @override
   Widget build(BuildContext context) {
-    final classes = ref.watch(todayClassesProvider);
+    // B-122: "Today" is tonight's shift (noon to noon, Pakistan time).
+    final classes = ref.watch(shiftClassesProvider(shiftAt()));
     return RefreshIndicator(
       onRefresh: _refresh,
       child: classes.when(
@@ -124,6 +134,13 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
 
   Widget _body(BuildContext context, List<ClassItem> items) {
     final now = clock.now();
+    final shift = shiftAt(now);
+    final lateAfter = ref.watch(lateStartMinutesProvider);
+    // B-122: classes of the last shift with attendance or the report missing.
+    final stillToDo = [
+      for (final c in ref.watch(previousShiftClassesProvider(shift)).value ?? const <ClassItem>[])
+        if (now.isAfter(c.endsAt) && qcStillToDo(c, ref.watch(reportProvider(c.id)).value)) c,
+    ];
     final stages = {
       for (final c in items)
         c.id: stageOf(
@@ -148,12 +165,8 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
       Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(DateFormat('EEE d MMMM').format(now), style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text('Your time zone (${now.timeZoneName})', style: text.bodySmall),
-          ]),
-        ),
+        // The whole title, on up to two lines: it is the shift's dates.
+        Expanded(child: Text(shift.title, style: text.titleLarge, maxLines: 2)),
         // Meet links (rooms prepared ahead) only while Google Meet is on.
         if ((ref.watch(videoOptionsProvider).value?.meetEnabled ?? true) && ref.watch(moduleAccessProvider).on('qc_meet_links'))
           OutlinedButton.icon(
@@ -162,6 +175,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
             label: const Text('Meet links'),
           ),
       ]),
+      Text('Times are yours (${now.timeZoneName}), with the family\'s under them', style: text.bodySmall),
       const SizedBox(height: 10),
       Row(children: [
         _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event),
@@ -174,14 +188,14 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       ]),
       const SizedBox(height: 14),
       if (items.isEmpty)
-        const Card(child: ListTile(leading: Icon(Icons.free_breakfast_outlined), title: Text('No classes today')))
+        const Card(child: ListTile(leading: Icon(Icons.free_breakfast_outlined), title: Text('No classes tonight')))
       else if (next != null)
-        _UpNext(item: next, stage: stages[next.id]!, now: now)
+        _UpNext(item: next, stage: stages[next.id]!, now: now, lateAfter: lateAfter)
       else
         const Card(
           child: ListTile(
             leading: Icon(Icons.task_alt, color: RattilColors.good),
-            title: Text('All of today\'s classes are done'),
+            title: Text('All of tonight\'s classes are done'),
             subtitle: Text('Remember the weekly reports on Friday.'),
           ),
         ),
@@ -203,7 +217,21 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
         ),
         const SizedBox(height: 8),
         if (shown.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Nothing here.')),
-        for (final c in shown) _ClassCard(item: c, stage: stages[c.id]!, now: now),
+        for (final c in shown) _ClassCard(item: c, stage: stages[c.id]!, now: now, lateAfter: lateAfter),
+      ],
+      if (stillToDo.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('Still to do', style: text.titleMedium),
+        Text('From the last shift: ${plural(stillToDo.length, 'class', 'classes')} with attendance or the report missing.',
+            style: text.bodySmall),
+        const SizedBox(height: 6),
+        for (final c in stillToDo)
+          _ClassCard(
+            item: c,
+            stage: stageOf(c, hasLink: false, reportSent: ref.watch(reportProvider(c.id)).value?.isSent ?? false, now: now),
+            now: now,
+            showDay: true,
+          ),
       ],
     ]);
   }
@@ -236,26 +264,40 @@ class _Stat extends StatelessWidget {
 }
 
 class StageChip extends StatelessWidget {
-  const StageChip(this.stage, {super.key});
+  const StageChip(this.stage, {super.key, this.lateMinutes});
   final ClassStage stage;
+
+  /// B-133: an unstarted class past the Admin's "QC started the class late
+  /// after" setting shows "Late start · 6 min" in the bad style.
+  final int? lateMinutes;
 
   @override
   Widget build(BuildContext context) {
-    final color = stageColor(context, stage);
+    final color = lateMinutes != null ? RattilColors.bad : stageColor(context, stage);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(stage.label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+      child: Text(lateMinutes != null ? 'Late start · $lateMinutes min' : stage.label,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
     );
   }
 }
 
+/// True when the QC still owes something for a class that ran (B-122
+/// "Still to do"): the learner's attendance, or the daily report.
+bool qcStillToDo(ClassItem c, ClassReport? r) {
+  if (r == null) return false;
+  if (r.studentMark == null) return true;
+  return c.status != 'assessment' && !r.isSent;
+}
+
 /// The class to act on now, with one big button.
 class _UpNext extends ConsumerWidget {
-  const _UpNext({required this.item, required this.stage, required this.now});
+  const _UpNext({required this.item, required this.stage, required this.now, required this.lateAfter});
   final ClassItem item;
   final ClassStage stage;
   final DateTime now;
+  final int lateAfter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -265,6 +307,7 @@ class _UpNext extends ConsumerWidget {
     final live = stage == ClassStage.live;
     final inApp = !(ref.watch(classLinkProvider(item.id)).value?.isMeet ?? true);
     final assessment = item.status == 'assessment';
+    final late = lateStartMinutes(item, started: live, now: now, lateAfter: lateAfter);
     return Card(
       color: scheme.primaryContainer,
       child: Padding(
@@ -272,10 +315,15 @@ class _UpNext extends ConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text(live ? 'IN CLASS NOW' : 'UP NEXT · ${untilText(item.startsAt, now).toUpperCase()}',
+              child: Text(
+                  live
+                      ? 'IN CLASS NOW'
+                      : late != null
+                          ? 'LATE START · $late MIN'
+                          : 'UP NEXT · ${untilText(item.startsAt, now).toUpperCase()}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer, letterSpacing: 1)),
+                  style: text.labelMedium?.copyWith(color: late != null ? RattilColors.bad : scheme.onPrimaryContainer, letterSpacing: 1)),
             ),
             if (assessment) const Chip(label: Text('Assessment'), visualDensity: VisualDensity.compact),
           ]),
@@ -284,6 +332,9 @@ class _UpNext extends ConsumerWidget {
               maxLines: 1, overflow: TextOverflow.ellipsis, style: text.headlineSmall?.copyWith(color: scheme.onPrimaryContainer)),
           Text('${courseLabel(item.course)} · ${time.format(item.startsAt.toLocal())} – ${time.format(item.endsAt.toLocal())}',
               style: TextStyle(color: scheme.onPrimaryContainer)),
+          if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
+          const SizedBox(height: 4),
+          ClassPeopleLine(item: item),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -310,15 +361,24 @@ class _UpNext extends ConsumerWidget {
 }
 
 class _ClassCard extends ConsumerWidget {
-  const _ClassCard({required this.item, required this.stage, required this.now});
+  const _ClassCard({required this.item, required this.stage, required this.now, this.lateAfter, this.showDay = false});
   final ClassItem item;
   final ClassStage stage;
   final DateTime now;
 
+  /// Minutes after the start a class counts as a late start (null: never).
+  final int? lateAfter;
+
+  /// Show the day (a class from the last shift).
+  final bool showDay;
+
   Future<void> _message(BuildContext context, WidgetRef ref) async {
     final navigator = Navigator.of(context);
     final threadId = await ref.read(chatRepositoryProvider).openChat(item.studentId);
-    await navigator.push(MaterialPageRoute<void>(builder: (_) => ChatScreen(threadId: threadId, title: item.studentName)));
+    final teacher = ref.read(reportProvider(item.id)).value?.teacherName;
+    await navigator.push(MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+            threadId: threadId, title: item.studentName, studentId: item.studentId, staff: teacher == null ? null : '$teacher (Teacher)')));
     ref.invalidate(chatInboxProvider);
   }
 
@@ -347,6 +407,7 @@ class _ClassCard extends ConsumerWidget {
     final report = ref.watch(reportProvider(item.id)).value;
     final assessment = item.status == 'assessment';
     final inApp = !(ref.watch(classLinkProvider(item.id)).value?.isMeet ?? true);
+    final late = lateAfter == null ? null : lateStartMinutes(item, started: stage == ClassStage.live, now: now, lateAfter: lateAfter!);
     final (label, icon, action) = switch (stage) {
       ClassStage.upcoming || ClassStage.startNow => ('Start class', Icons.video_call, () => StartClassSheet.open(context, item)),
       ClassStage.live => inApp
@@ -369,6 +430,7 @@ class _ClassCard extends ConsumerWidget {
                   Flexible(
                     child: Text.rich(
                       TextSpan(children: [
+                        if (showDay) TextSpan(text: '${DateFormat('EEE').format(item.startsAt.toLocal())} ', style: text.titleMedium),
                         TextSpan(text: time.format(item.startsAt.toLocal()), style: text.titleMedium),
                         TextSpan(text: '  –  ${time.format(item.endsAt.toLocal())}', style: text.bodySmall),
                       ]),
@@ -377,8 +439,10 @@ class _ClassCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  StageChip(stage),
+                  Flexible(flex: 0, child: StageChip(stage, lateMinutes: late)),
                 ]),
+                // B-124: the family's time under the class time.
+                if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
                 const SizedBox(height: 4),
                 Row(children: [
                   Flexible(child: Text(item.studentName, style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
@@ -388,6 +452,10 @@ class _ClassCard extends ConsumerWidget {
                     const Flexible(child: Text(' Assessment', overflow: TextOverflow.ellipsis)),
                   ],
                 ]),
+                if (stage != ClassStage.done) ...[
+                  const SizedBox(height: 2),
+                  ClassPeopleLine(item: item),
+                ],
                 Text([
                   courseLabel(item.course),
                   if (stage == ClassStage.upcoming) untilText(item.startsAt, now),

@@ -55,7 +55,8 @@ void main() {
     expect(find.textContaining('Team Bilal'), findsWidgets);
     await tester.tap(find.textContaining('Needs attention'));
     await tester.pumpAndSettle();
-    expect(find.text('Late start'), findsWidgets);
+    // B-133: the late start shows its minutes.
+    expect(find.textContaining(RegExp(r'^Late start · \d+ min$')), findsWidgets);
     await tester.tap(find.text('Remind QC').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('Suggested:'), findsOneWidget);
