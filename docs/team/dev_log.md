@@ -637,3 +637,34 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 **Left**
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
+
+## UX fixes, teaching dev: Teacher and QC screens (B-051, B-112 part, B-123, B-128, B-137 rest, B-139 to B-142, B-144 rest, B-147, B-153 to B-155, B-244)
+
+**What changed**
+- B-051: the attendance sheet reads "Learner or Teacher counts as late after" and "absent after" from the Admin settings (`lateAfterMinutesProvider`, `absentAfterMinutesProvider`), not constants. The Teacher line reads "Joined 2:13 AM · 8 min after start → Present"; no join by 20 minutes suggests Absent (`suggestedTeacherMark`, `teacherJoinLine`). The demo's settings now live for the whole run, so an Admin's change shows to the QC.
+- B-139: choosing Late for a learner asks "When did they join?" (their own Join, else now) and shows "12 min late". A time after midnight stays on the class's night.
+- B-128, B-142: QC Today has the date on one line, Meet links on the "Updated" line, tiles "Classes · Live · Due · Complaints" that set the filter (Complaints opens the Inbox and counts only "To handle"), a wrap of chips with counts ("All 3 · To start 2 · Live 0 · Report due 1 · Done 0"), and "✓ Attendance" / "✓ Report sent" on each card. Meet buttons read "Chrome".
+- B-128, B-141: Teacher Today puts the status pill on its own line with short labels (To accept, Accepted, Waiting for QC, Join now, In class, Remarks due, Done). The three stat tiles became a "Next: Yusuf in 8 min · Join" card, a "Remarks due N" chip that filters the list, and a glass "N classes to accept" card with a full-width "Accept all N". "Edit remarks" has no icon, so it is never cut. Messages keeps one short line with the rules behind an "i".
+- B-140: five minutes into a started class with no learner join, the card says "Aisha hasn't joined · Message family", which opens the chat with "Assalamu alaikum, we are waiting for Aisha in class." ready to send (`ChatScreen.draft`).
+- B-244: staff chats have three quick replies that fill the message box.
+- B-147: the assessment title is the learner's name with "Placement assessment" under it, and one score legend at the top.
+- B-123: staff Timetable groups by night shift: a class from midnight to noon (Pakistan time) shows under the evening before with "after midnight", and the week counts each shift's classes once (`shiftDayOf`, `staffWeekClassesProvider`). The Timetable opens on tonight's shift after midnight.
+- B-153, B-154: notices carry their data (`AppNotification.data`). Tapping a report notice opens the report (family), a chat notice the thread, a complaint notice the complaint, a class notice its tab and the class's sheet; anything else its tab, as before. Demo notices use the real demo class time and the learner's real last lesson, and the QC notice gives the 2-hour rule.
+- B-137, B-052: report due after 2 hours. Migration `20261263000100_teaching_fixes.sql` changes `report_due_hours` from 12 to 2 only where nobody saved it (the row still has the timestamp it shares with `late_start_minutes`); `seed.sql` has 2; the app's fallback and the demo are 2.
+- B-144: new RPC `class_cancel_outcomes(ids)` (security definer, only classes the caller can see, revoked from public and anon) tells a Teacher or QC how a cancellation counts, so their Timetable says "Cancelled · counts as taken" instead of "Missed".
+- Report detail: the rating word no longer overflows at 360 px; the attendance sheet's "Joined now / Left now" row wraps.
+
+**Files**
+- Migration `supabase/migrations/20261263000100_teaching_fixes.sql`; new check `supabase/tests/teaching_check.sql` (also B-154: each person reads only their own notices), in `docs/team/db_checks.sh` and CI; `supabase/seed.sql`; `dist/rattil_database.sql` rebuilt.
+- App: `features/qc/attendance_sheet.dart`, `qc_today_screen.dart`, `assessment_screen.dart`, `meeting_links_screen.dart`, `start_class_sheet.dart`, `features/teacher/teacher_today_screen.dart`, `shared/timetable_list.dart`, `shared/notifications_screen.dart`, `shared/chat_screens.dart`, `shared/reports_list.dart`, `data/class_flow_repository.dart`, `data/classes_repository.dart`, `data/notifications_repository.dart`, `data/reports_repository.dart` (`latestSent`), `data/admin_repository.dart` (demo settings).
+- Tests: new `test/teaching_fixes_test.dart` (23 tests, all on a fixed clock); label updates in `teacher_workspace_test`, `qc_workspace_test`, `class_room_test`, `demo_accounts_test`, `demo_story_test`, `batch1_class_flow_test`.
+
+**See it in the demo**
+- Staff → QC: Today's chips and tiles; tap Due; Attendance → Late asks the join time; Reports → Assessment → Score.
+- Staff → Quran Teacher: the Next card, Remarks due chip, Accept all N; Timetable after midnight; bell → "Class at …" opens the class sheet; Messages → a chat → quick replies.
+- Admin → Settings → change "counts as late after", then sign in as QC: the sheet follows it.
+
+**Left**
+- B-052 (old backlog): the office monitor and QC scorecard in demo still use `reportHours = 12` as the default in `data/oversight_repository.dart` (office files); the server already reads the setting, now 2.
+- B-112: QC score cards and dashboard tiles are in the office and admin files.
+- B-150 (P3, report wording) and B-149 (parent report filters) were not done.
