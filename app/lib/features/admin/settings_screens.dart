@@ -219,11 +219,17 @@ class SettingsGroupScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.edit_outlined),
                   onTap: () => _editPlan(context, ref, p),
                 ),
+              // One line; the rule is behind the "i".
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('New prices apply to new sign-ups. Families already paying get a notice '
-                    'and the date it applies from (their first renewal 30 or more days later).',
-                    style: TextStyle(color: RattilColors.ink2, fontSize: 13)),
+                padding: EdgeInsets.only(left: 16),
+                child: Row(children: [
+                  Expanded(child: Text('New prices are for new sign-ups first.', style: TextStyle(color: RattilColors.ink2, fontSize: 13))),
+                  InfoButton(
+                    title: 'Price changes',
+                    text: 'Families already paying get a notice and pay the new price from their first renewal '
+                        '30 or more days later.',
+                  ),
+                ]),
               ),
             ],
           ),
