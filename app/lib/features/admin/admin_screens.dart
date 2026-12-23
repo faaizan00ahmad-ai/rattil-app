@@ -9,7 +9,7 @@ import '../coordinator/allotment_screen.dart';
 import '../coordinator/slots_overdue_screens.dart' show OverdueScreen;
 import '../../data/oversight_repository.dart';
 import '../../data/class_flow_repository.dart' show lateStartMinutesProvider;
-import '../../shared/role_shell.dart' show shellTabRequestProvider;
+import '../../shared/role_shell.dart' show shellTabRequestProvider, ProfileButton;
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
@@ -227,6 +227,16 @@ class FreeSlotsRow extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ Staff and teams
+/// "Teacher · Male · Team Bilal" (B-121: the first of two lines).
+String staffRowLine(StaffMember s) =>
+    [StaffScreen._roleLabel(s.role), s.gender == 'female' ? 'Female' : 'Male', s.teamName ?? 'No team'].join(' · ');
+
+/// "$250.00 / month · $1.14 off per missed class" (B-121: the second line).
+String? staffPayLine(StaffMember s) => s.payRateCents == null
+    ? null
+    : '${money(s.payRateCents!, payCurrency)}${s.payType == 'per_class' ? ' / class' : ' / month'}'
+        '${s.isPaidStaff ? ' · ${payRuleText(s)}' : ''}';
+
 class StaffScreen extends ConsumerWidget {
   const StaffScreen({super.key});
 
@@ -235,19 +245,17 @@ class StaffScreen extends ConsumerWidget {
     final staff = ref.watch(staffProvider);
     final teams = ref.watch(teamsProvider);
     final accounts = ref.watch(staffAccountsProvider).value;
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _invite(context, ref),
-        icon: const Icon(Icons.person_add_alt),
-        label: const Text('Invite staff'),
-      ),
-      body: AsyncView(
-        value: staff,
-        onRetry: () => ref.invalidate(staffProvider),
-        builder: (people) => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+    final text = Theme.of(context).textTheme;
+    return AsyncView(
+      value: staff,
+      onRetry: () => ref.invalidate(staffProvider),
+      builder: (people) {
+        // B-030: someone whose employment ended is not offered for a team.
+        final current = [for (final p in people) if (accounts?[p.id]?.state != 'ended') p];
+        return GutterList(children: [
           Row(children: [
-            Expanded(child: Text('Teams', style: Theme.of(context).textTheme.titleMedium)),
-            TextButton.icon(onPressed: () => _newTeam(context, ref, people), icon: const Icon(Icons.add), label: const Text('New team')),
+            Expanded(child: Text('Teams', style: text.titleMedium)),
+            TextButton.icon(onPressed: () => _newTeam(context, ref, current), icon: const Icon(Icons.add), label: const Text('New team')),
           ]),
           ...teams.maybeWhen(
             data: (list) => [
@@ -258,33 +266,44 @@ class StaffScreen extends ConsumerWidget {
                     title: Text(t.name),
                     subtitle: Text('${t.teacherName} (teacher) · ${t.qcName} (QC)'),
                     trailing: Text(plural(t.learners, 'learner')),
-                    onTap: () => _editTeam(context, ref, t, people),
+                    onTap: () => _editTeam(context, ref, t, current, people),
                   ),
                 ),
             ],
             orElse: () => [const LinearProgressIndicator()],
           ),
           const SizedBox(height: 12),
-          Text('Staff', style: Theme.of(context).textTheme.titleMedium),
-          for (final s in people)
-            ListTile(
-              leading: CircleAvatar(child: Text(s.name.isEmpty ? '?' : s.name[0])),
-              title: Text(s.name),
-              subtitle: Text([
-                if (accounts?[s.id]?.state == 'invited') 'Invited',
-                _roleLabel(s.role),
-                s.gender == 'female' ? 'Female' : 'Male',
-                s.teamName ?? 'No team',
-                if (s.isPaidStaff) payRuleText(s),
-              ].join(' · ')),
-              trailing: s.payRateCents == null
-                  ? null
-                  : Text('${money(s.payRateCents!, payCurrency)}${s.payType == 'per_class' ? ' / class' : ' / month'}'),
-              // B-120: every staff row opens the person's page.
-              onTap: s.role == 'scholar' ? null : () => StaffPersonScreen.open(context, s),
+          // B-121: Invite sits by the heading, not over the list.
+          Row(children: [
+            Expanded(child: Text('Staff', style: text.titleMedium)),
+            TextButton.icon(
+              onPressed: () => _invite(context, ref),
+              icon: const Icon(Icons.person_add_alt),
+              label: const Text('Invite staff'),
             ),
-        ]),
-      ),
+          ]),
+          Card(
+            child: Column(children: [
+              for (final s in people)
+                ListTile(
+                  key: ValueKey('staff-${s.id}'),
+                  leading: CircleAvatar(child: Text(ProfileButton.initials(s.name))),
+                  title: Row(children: [
+                    Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    if (accounts?[s.id] case final a? when a.state != 'active') ...[
+                      const SizedBox(width: 8),
+                      StatusPill(a.stateLabel, tone: staffStateTone(a.state)),
+                    ],
+                  ]),
+                  subtitle: Text([staffRowLine(s), ?staffPayLine(s)].join('\n'), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  isThreeLine: staffPayLine(s) != null,
+                  // B-120: every staff row opens the person's page.
+                  onTap: s.role == 'scholar' ? null : () => StaffPersonScreen.open(context, s),
+                ),
+            ]),
+          ),
+        ]);
+      },
     );
   }
 
@@ -312,8 +331,9 @@ class StaffScreen extends ConsumerWidget {
   }
 
   /// Admin assigns a different Quran Teacher or QC to a team. Its learners
-  /// get them from the next class.
-  Future<void> _editTeam(BuildContext context, WidgetRef ref, TeamInfo team, List<StaffMember> people) async {
+  /// get them from the next class. [all] includes ended staff, to name who
+  /// is leaving the team.
+  Future<void> _editTeam(BuildContext context, WidgetRef ref, TeamInfo team, List<StaffMember> people, List<StaffMember> all) async {
     final messenger = ScaffoldMessenger.of(context);
     final teachers = people.where((s) => s.role == 'teacher').toList();
     final qcs = people.where((s) => s.role == 'qc').toList();
@@ -323,23 +343,20 @@ class StaffScreen extends ConsumerWidget {
       builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, initial: team, teams: ref.read(teamsProvider).value ?? const []),
     );
     if (result == null || !context.mounted) return;
-    // A new Teacher or QC changes every learner's classes: say so, and warn
-    // when the gender changes (families may have asked for a female teacher).
     if (result.$2 != team.teacherId || result.$3 != team.qcId) {
-      StaffMember? byId(String id) => people.where((p) => p.id == id).firstOrNull;
-      final changes = [
-        if (result.$2 != team.teacherId) ('Teacher', byId(team.teacherId), byId(result.$2)),
-        if (result.$3 != team.qcId) ('QC', byId(team.qcId), byId(result.$3)),
-      ];
-      final lines = [
-        for (final (role, from, to) in changes)
-          '$role: ${from?.name ?? 'none'} → ${to?.name ?? '?'}'
-              '${from != null && to != null && from.gender != to.gender ? ' (now ${to.gender}; check families who asked for a ${from.gender} $role)' : ''}',
-      ];
+      StaffMember? byId(String id) => all.where((p) => p.id == id).firstOrNull;
+      TeamImpact impact;
+      try {
+        impact = await ref.read(adminRepositoryProvider).teamImpact(team.id);
+      } catch (_) {
+        impact = TeamImpact(learners: team.learners);
+      }
+      if (!context.mounted) return;
       final ok = await confirmAction(
         context,
         title: 'Change ${team.name}?',
-        message: '${lines.join('\n')}\n\n${plural(team.learners, 'learner')} get the new staff from their next class.',
+        message: teamChangeText(team, impact,
+            teacher: result.$2 == team.teacherId ? null : byId(result.$2), qc: result.$3 == team.qcId ? null : byId(result.$3)),
         confirm: 'Change team',
       );
       if (!ok) return;
@@ -377,6 +394,25 @@ class StaffScreen extends ConsumerWidget {
     }
   }
 }
+
+/// B-171: what a new Teacher or QC means, in numbers. "3 learners move to
+/// Ustadh Umar from their next class. 1 family asked for a female Teacher."
+String teamChangeText(TeamInfo team, TeamImpact impact, {StaffMember? teacher, StaffMember? qc}) {
+  final who = [if (teacher != null) teacher.name, if (qc != null) '${qc.name} (QC)'].join(' and ');
+  final lines = <String>[
+    '${plural(impact.learners, 'learner')} ${impact.learners == 1 ? 'moves' : 'move'} to $who from their next class.',
+    if (teacher != null && impact.familiesFemaleTeacher > 0)
+      '${plural(impact.familiesFemaleTeacher, 'family', 'families')} asked for a female Teacher'
+          '${teacher.gender == 'female' ? '.' : ', so a male Teacher will be refused.'}',
+    if (qc != null && impact.familiesFemaleQc > 0)
+      '${plural(impact.familiesFemaleQc, 'family', 'families')} asked for a female QC'
+          '${qc.gender == 'female' ? '.' : ', so a male QC will be refused.'}',
+  ];
+  return lines.join(' ');
+}
+
+/// B-101: the staff sign-in state in the shared pill tones.
+PillTone staffStateTone(String state) => switch (state) { 'invited' => PillTone.warn, 'ended' => PillTone.bad, _ => PillTone.good };
 
 
 /// How absences are deducted from this person's pay, in words.
@@ -525,7 +561,8 @@ class _InviteDialogState extends State<_InviteDialog> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _name = TextEditingController();
-  final _pay = TextEditingController(text: '250');
+  // B-121: no made-up default; the Admin types the agreed amount.
+  final _pay = TextEditingController();
   var _role = 'teacher';
   var _gender = 'male';
   var _payType = 'monthly';
@@ -597,9 +634,10 @@ class _InviteDialogState extends State<_InviteDialog> {
               ),
               if (_role != 'scholar') TextFormField(
                 controller: _pay,
-                decoration: const InputDecoration(labelText: 'Amount (US\$)', prefixText: r'$'),
+                decoration: InputDecoration(
+                    labelText: _payType == 'monthly' ? 'Monthly salary' : 'Pay per class', prefixText: r'$ ', suffixText: 'USD'),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                validator: (v) => (double.tryParse((v ?? '').trim()) ?? -1) < 0 ? 'Enter an amount' : null,
+                validator: (v) => (double.tryParse((v ?? '').trim()) ?? 0) <= 0 ? 'Enter the agreed amount' : null,
               ),
             ]),
           ),

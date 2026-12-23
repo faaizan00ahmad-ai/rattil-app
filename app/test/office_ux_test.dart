@@ -100,4 +100,69 @@ void main() {
     expect(payLineWorking(line(type: 'per_class', rate: 1000, base: 18000, classes: 18)), r'18 classes × $10.00 = $180.00');
     expect(payrollStatusText(const []), 'Not built yet');
   });
+  testWidgets('B-030: a Teacher moved off their team can be ended, and is not offered for a team', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Staff').last);
+    await tester.pumpAndSettle();
+    // Bilal is on Team Bilal, so ending him is refused with what to do.
+    await tester.tap(find.text('Ustadh Bilal').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End employment'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Move Ustadh Bilal off Team Bilal first'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // A new Teacher takes Team Bilal.
+    await tester.tap(find.text('Invite staff'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full name'), 'Ustadh Umar');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'umar@example.com');
+    await tester.tap(find.text('Send invite'));
+    await tester.pumpAndSettle();
+    // B-121: the amount starts empty and is required.
+    expect(find.text('Enter the agreed amount'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Monthly salary'), '240');
+    await tester.tap(find.text('Send invite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team Bilal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ustadh Bilal').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ustadh Umar').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
+    await tester.pumpAndSettle();
+
+    // Now Bilal can be ended; he shows as Ended.
+    await tester.tap(find.text('Ustadh Bilal').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End employment'));
+    await tester.pumpAndSettle();
+    expect(find.text("End Ustadh Bilal's employment?"), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'End employment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ended'), findsOneWidget);
+    expect(find.text('Reactivate'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('staff-t2')), matching: find.text('Ended')), findsOneWidget);
+
+    // He is no longer offered for a team.
+    await tester.tap(find.text('Team Bilal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ustadh Umar').last);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(DropdownMenuItem<String>, 'Ustadh Bilal'), findsNothing);
+  });
+
+  test('B-171: the team change says how many learners move and who asked for a female teacher', () {
+    const team = TeamInfo(id: 't', name: 'Team Amina', teacherName: 'Ustadha Amina', qcName: 'Sana', teacherGender: 'female', learners: 3, teacherId: 'a', qcId: 'b');
+    const umar = StaffMember(id: 'u', name: 'Ustadh Umar', role: 'teacher', gender: 'male');
+    expect(teamChangeText(team, const TeamImpact(learners: 3, familiesFemaleTeacher: 1), teacher: umar),
+        '3 learners move to Ustadh Umar from their next class. 1 family asked for a female Teacher, so a male Teacher will be refused.');
+    expect(teamChangeText(team, const TeamImpact(learners: 1), teacher: umar), '1 learner moves to Ustadh Umar from their next class.');
+  });
 }

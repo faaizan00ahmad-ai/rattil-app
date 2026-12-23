@@ -646,7 +646,18 @@ class DemoAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<List<StaffMember>> staff() async => List.of(_staff);
+  Future<List<StaffMember>> staff() async => [
+        // As the server's staff_directory: the team comes from the teams.
+        for (final s in _staff)
+          StaffMember(
+            id: s.id, name: s.name, role: s.role, gender: s.gender,
+            teamName: s.role == 'teacher' || s.role == 'qc'
+                ? _teams.where((t) => t.teacherId == s.id || t.qcId == s.id).map((t) => t.name).firstOrNull
+                : s.teamName,
+            payType: s.payType, payRateCents: s.payRateCents,
+            classesPerMonth: s.classesPerMonth, absenceDeductionCents: s.absenceDeductionCents,
+          ),
+      ];
 
   @override
   Future<List<TeamInfo>> teams() async => List.of(_teams);

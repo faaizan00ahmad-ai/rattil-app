@@ -34,6 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Full name'), name);
     await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'umar@example.com');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Monthly salary'), '250'); // B-121: required, no default
     await tester.tap(find.text('Send invite'));
     await tester.pumpAndSettle();
   }
@@ -180,9 +181,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    // The Admin is asked first, with the effect and the gender change.
+    // B-171: the Admin is asked first, with the numbers.
     expect(find.text('Change Team Amina?'), findsOneWidget);
-    expect(find.textContaining('now male'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d+ learners? moves? to Ustadh Umar from their next class\. '
+        r'1 family asked for a female Teacher, so a male Teacher will be refused\.$')), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
     await tester.pumpAndSettle();
     expect(find.textContaining('asked for a female Teacher'), findsOneWidget);
