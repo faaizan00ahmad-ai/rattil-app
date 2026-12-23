@@ -30,25 +30,25 @@ String dueText(Complaint c, {DateTime? now}) {
   return d.isNegative ? 'Overdue ${span(-d)}' : 'Due in ${span(d)}';
 }
 
-Color priorityColor(BuildContext context, String p) => switch (p) {
-      'urgent' => Theme.of(context).colorScheme.error,
-      'high' => RattilColors.warn,
-      'low' => Theme.of(context).colorScheme.outline,
-      _ => RattilColors.ink,
+/// B-101: urgent is bad, high is warn, the rest neutral.
+PillTone priorityTone(String p) => switch (p) {
+      'urgent' => PillTone.bad,
+      'high' => PillTone.warn,
+      _ => PillTone.neutral,
     };
 
+/// B-101: the one due rule (neutral over 24 hours, warn under, bad overdue).
+PillTone complaintDueTone(Complaint c, {DateTime? now}) =>
+    c.dueAt == null ? PillTone.neutral : dueTone(c.dueAt!, now ?? clock.now());
+
 class _Pill extends StatelessWidget {
-  const _Pill(this.text, this.color);
+  const _Pill(this.text, [this.tone = PillTone.neutral]);
   final String text;
-  final Color color;
+  final PillTone tone;
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(right: 6, top: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-        child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
-      );
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.only(right: 6, top: 4), child: StatusPill(text, tone: tone));
 }
 
 enum _Box { mine, escalated, closed }
@@ -131,7 +131,6 @@ class ComplaintCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = complaint;
     final due = dueText(c);
-    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: InkWell(
         onTap: () => Navigator.of(context).push(
@@ -149,11 +148,11 @@ class ComplaintCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(c.details ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
             Wrap(children: [
-              _Pill(complaintStatuses[c.status] ?? c.status, c.isClosed ? RattilColors.good : scheme.primary),
-              if (!forFamily) _Pill(complaintPriorities[c.priority]!, priorityColor(context, c.priority)),
-              if (!forFamily && !c.isClosed) _Pill('With ${complaintLevels[c.level]}', scheme.tertiary),
-              if (!forFamily && due.isNotEmpty) _Pill(due, c.isOverdue ? scheme.error : scheme.outline),
-              if (c.reopenedCount > 0) _Pill('Reopened', scheme.error),
+              _Pill(complaintStatuses[c.status] ?? c.status, c.isClosed ? PillTone.good : PillTone.neutral),
+              if (!forFamily) _Pill(complaintPriorities[c.priority]!, priorityTone(c.priority)),
+              if (!forFamily && !c.isClosed) _Pill('With ${complaintLevels[c.level]}'),
+              if (!forFamily && due.isNotEmpty) _Pill(due, complaintDueTone(c)),
+              if (c.reopenedCount > 0) _Pill('Reopened', PillTone.warn),
             ]),
           ]),
         ),

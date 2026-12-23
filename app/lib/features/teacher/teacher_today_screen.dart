@@ -93,7 +93,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}'))]),
         data: (items) {
-          final open = items.where((c) => c.status != 'cancelled').toList();
+          final open = items.where((c) => !c.isNotRunning).toList();
           final now = clock.now().toUtc();
           final toAccept = [
             for (final c in open)
@@ -220,7 +220,6 @@ class TeacherClassCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final access = ref.watch(moduleAccessProvider);
     final accepted = ref.watch(acceptedAtProvider(item.id)).value;
     final started = ref.watch(classLinkProvider(item.id)).value?.started ?? false;
@@ -245,12 +244,12 @@ class TeacherClassCard extends ConsumerWidget {
     } else {
       state = live ? 'Waiting for the QC' : 'Accepted';
     }
-    final stateColor = switch (state) {
-      'Done' || 'In class' => RattilColors.good,
-      'Join now' => RattilColors.ink,
-      // Things to do, not errors: red stays for real problems.
-      'Write remarks' || 'To accept' || 'Waiting for the QC' => RattilColors.warn,
-      _ => scheme.outline,
+    // B-101: things to do are warn, not errors (bad stays for real
+    // problems); good only for a finished class.
+    final tone = switch (state) {
+      'Done' => PillTone.good,
+      'Write remarks' || 'To accept' || 'Waiting for the QC' => PillTone.warn,
+      _ => PillTone.neutral,
     };
 
     return Card(
@@ -270,12 +269,7 @@ class TeacherClassCard extends ConsumerWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: stateColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                  child: Text(state,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: stateColor, fontWeight: FontWeight.w600, fontSize: 12)),
-                ),
+                child: StatusPill(state, tone: tone),
               ),
             ),
             if (access.on('teacher_messages'))
@@ -356,13 +350,14 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = value != null;
-    final color = done ? RattilColors.good : Theme.of(context).colorScheme.outline;
+    // B-103: steps not done yet in ink2 at 13 px, readable on glass.
+    final color = done ? RattilColors.good : RattilColors.ink2;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 14, color: color),
       const SizedBox(width: 3),
       // Flexible: a long step ("Learner joined 12:58 AM") wraps instead of
       // overflowing a narrow card.
-      Flexible(child: Text(done && value!.isNotEmpty ? '$label $value' : label, style: TextStyle(fontSize: 12, color: color))),
+      Flexible(child: Text(done && value!.isNotEmpty ? '$label $value' : label, style: TextStyle(fontSize: 13, color: color))),
     ]);
   }
 }

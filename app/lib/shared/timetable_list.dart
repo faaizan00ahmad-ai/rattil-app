@@ -12,16 +12,9 @@ import '../core/time_zones.dart';
 import '../data/class_item.dart';
 import '../data/classes_repository.dart';
 import 'async_view.dart';
+import 'class_actions.dart';
 import '../core/formats.dart';
 
-/// A colour per course, so a week reads at a glance.
-Color courseColor(String course) => switch (course) {
-      'noorani_qaida' => RattilColors.good,
-      'nazra' => const Color(0xFF3E5C8A),
-      'tajweed' => const Color(0xFF6B4E8E),
-      'hifz' => RattilColors.warn,
-      _ => RattilColors.ink2,
-    };
 
 DateTime _mondayLocal(DateTime d) {
   final day = DateTime(d.year, d.month, d.day);
@@ -53,9 +46,11 @@ class _TimetableListState extends ConsumerState<TimetableList> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final today = clock.now();
-    final items = week.value ?? const <ClassItem>[];
+    final all = week.value ?? const <ClassItem>[];
+    // Cancelled and moved classes stay on the day (B-144) but not in the totals.
+    final items = all.where((c) => !c.isNotRunning).toList();
     final minutes = items.fold<int>(0, (s, c) => s + c.endsAt.difference(c.startsAt).inMinutes);
-    final dayItems = items.where((c) => _sameDay(c.startsAt.toLocal(), _day)).toList()
+    final dayItems = all.where((c) => _sameDay(c.startsAt.toLocal(), _day)).toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
     return Column(children: [
@@ -177,32 +172,34 @@ class _ClassRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const time = timeFormat;
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final now = clock.now();
     final start = item.startsAt.toLocal();
     final end = item.endsAt.toLocal();
     final live = now.isAfter(start) && now.isBefore(end);
     final past = now.isAfter(end);
-    final color = courseColor(item.course);
-    final (badge, badgeColor) = switch (item.status) {
-      'assessment' => ('Assessment', RattilColors.ink),
-      'done' => ('Done', RattilColors.good),
-      'missed' => ('Missed', scheme.error),
-      'cancelled' => ('Cancelled', scheme.outline),
-      _ when live => ('Now', RattilColors.ink),
-      _ => ('', scheme.outline),
+    final off = item.notRunningLabel;
+    // B-101: one set of status styles; no colour per course.
+    final (badge, tone) = switch (item.status) {
+      _ when off != null => (off, PillTone.neutral),
+      'assessment' => ('Assessment', PillTone.neutral),
+      'makeup' => ('Makeup', PillTone.neutral),
+      'done' => ('Done', PillTone.good),
+      'missed' => ('Missed', PillTone.bad),
+      _ when live => ('Now', PillTone.neutral),
+      _ => ('', PillTone.neutral),
     };
     return Opacity(
-      opacity: past && !live ? 0.6 : 1,
+      // B-144: a class that will not run stays, greyed.
+      opacity: off != null ? 0.55 : past && !live ? 0.7 : 1,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
-          width: 64,
+          width: 68,
           child: Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(time.format(start), style: text.labelLarge),
+              Text(clockTime(start),
+                  style: text.labelLarge?.copyWith(decoration: off != null ? TextDecoration.lineThrough : null), maxLines: 1),
               Text('${end.difference(start).inMinutes} min', style: text.bodySmall),
             ]),
           ),
@@ -211,37 +208,32 @@ class _ClassRow extends StatelessWidget {
         Expanded(
           child: Card(
             margin: const EdgeInsets.only(bottom: 8),
-            clipBehavior: Clip.antiAlias,
-            shape: live ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: RattilColors.ink, width: 1.5)) : null,
-            child: IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(width: 5, color: color),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(child: Text(item.studentName, style: text.titleMedium)),
-                        if (badge.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            // "Now" is a solid black pill; the others are tinted.
-                            decoration: BoxDecoration(
-                              color: live && badge == 'Now' ? RattilColors.ink : badgeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(badge,
-                                style: TextStyle(color: live && badge == 'Now' ? Colors.white : badgeColor, fontSize: 12, fontWeight: FontWeight.w600)),
-                          ),
-                      ]),
-                      const SizedBox(height: 2),
-                      Text('${courseLabel(item.course)} · ${time.format(start)} – ${time.format(end)}'),
-                      if (staff)
-                        if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
+            shape: live && off == null
+                ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: RattilColors.ink, width: 1.5))
+                : null,
+            // B-143: the row opens what can be done with the class.
+            child: InkWell(
+              onTap: () => openClassActions(context, item),
+              child: Semantics(
+                button: true,
+                label: '${item.studentName}, ${clockTime(start)}, open actions',
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(item.studentName, style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      const Icon(Icons.chevron_right, size: 20, color: RattilColors.ink2),
                     ]),
-                  ),
+                    const SizedBox(height: 2),
+                    // The time is in the left column; staff see the family's
+                    // time here instead (B-124).
+                    Text(courseLabel(item.course), style: text.bodyMedium),
+                    if (staff)
+                      if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
+                    if (badge.isNotEmpty) ...[const SizedBox(height: 6), StatusPill(badge, tone: tone)],
+                  ]),
                 ),
-              ]),
+              ),
             ),
           ),
         ),

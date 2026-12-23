@@ -36,3 +36,16 @@ class ClassItem {
           homeZone: zone,
         );
 }
+
+/// B-144: classes that will not run stay on the timetable, greyed.
+extension ClassItemRunning on ClassItem {
+  /// How a class that will not run reads, or null when it runs.
+  String? get notRunningLabel => switch (status) {
+        'cancelled' => 'Cancelled · makeup pending',
+        'cancelled_taken' => 'Cancelled · counts as taken',
+        'rescheduled' => 'Moved to a new time',
+        _ => null,
+      };
+
+  bool get isNotRunning => notRunningLabel != null;
+}

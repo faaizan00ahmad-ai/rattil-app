@@ -9,6 +9,8 @@ import '../core/formats.dart';
 /// The tabs a notice opens, by kind: the first one the person has is used.
 List<String> tabsForNotice(String kind) => switch (kind) {
       'class_reminder' || 'reminder' || 'class_link' || 'allotment' => const ['Today', 'Home', 'Classes', 'Timetable'],
+      // B-158: a cancelled or moved class opens the Timetable, where it stays.
+      'class_cancelled' || 'time_change' || 'makeup_booked' => const ['Timetable', 'Today', 'Home'],
       'report' || 'daily_report' || 'weekly_report' || 'assessment' => const ['Reports', 'Progress', 'Today', 'Home'],
       'homework' => const ['Homework', 'Reports', 'Today'],
       'billing' || 'refund' || 'consent_withdrawn' => const ['Account', 'Dashboard', 'Settings'],
@@ -29,6 +31,8 @@ class NotificationsScreen extends ConsumerWidget {
 
   static IconData iconFor(String kind) => switch (kind) {
         'class_reminder' || 'reminder' => Icons.alarm,
+        'class_cancelled' => Icons.event_busy,
+        'time_change' || 'makeup_booked' => Icons.event_repeat,
         'report' => Icons.fact_check_outlined,
         'billing' => Icons.credit_card,
         'chat' => Icons.chat_bubble_outline,

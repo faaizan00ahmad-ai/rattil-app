@@ -53,16 +53,13 @@ ClassStage stageOf(ClassItem c, {required bool hasLink, required bool reportSent
   return ClassStage.upcoming;
 }
 
-Color stageColor(BuildContext context, ClassStage s) {
-  final scheme = Theme.of(context).colorScheme;
-  return switch (s) {
-    ClassStage.upcoming => scheme.outline,
-    ClassStage.startNow => RattilColors.warn,
-    ClassStage.live => RattilColors.ink,
-    ClassStage.reportDue => RattilColors.warn,
-    ClassStage.done => RattilColors.good,
-  };
-}
+/// B-101: things to do are warn, a running class is neutral, and good is
+/// only for a class that is finished (report sent).
+PillTone stageTone(ClassStage s) => switch (s) {
+      ClassStage.upcoming || ClassStage.live => PillTone.neutral,
+      ClassStage.startNow || ClassStage.reportDue => PillTone.warn,
+      ClassStage.done => PillTone.good,
+    };
 
 String untilText(DateTime start, DateTime now) {
   final d = start.difference(now);
@@ -127,7 +124,8 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       child: classes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}'))]),
-        data: (items) => _body(context, items),
+        // Cancelled and moved classes are not on tonight's list.
+        data: (items) => _body(context, items.where((c) => !c.isNotRunning).toList()),
       ),
     );
   }
@@ -273,13 +271,8 @@ class StageChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = lateMinutes != null ? RattilColors.bad : stageColor(context, stage);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(lateMinutes != null ? 'Late start · $lateMinutes min' : stage.label,
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
-    );
+    return StatusPill(lateMinutes != null ? 'Late start · $lateMinutes min' : stage.label,
+        tone: lateMinutes != null ? PillTone.bad : stageTone(stage));
   }
 }
 
@@ -403,7 +396,9 @@ class _ClassCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const time = timeFormat;
     final text = Theme.of(context).textTheme;
-    final color = stageColor(context, stage);
+    final tone = stageTone(stage);
+    // A side stripe only for things that need doing (warn) or are wrong.
+    final stripe = tone == PillTone.warn || tone == PillTone.bad ? StatusPill.colorOf(tone) : Colors.transparent;
     final report = ref.watch(reportProvider(item.id)).value;
     final assessment = item.status == 'assessment';
     final inApp = !(ref.watch(classLinkProvider(item.id)).value?.isMeet ?? true);
@@ -421,7 +416,7 @@ class _ClassCard extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(width: 5, color: color),
+          Container(width: 5, color: stripe),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),

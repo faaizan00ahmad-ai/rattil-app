@@ -8,8 +8,8 @@ class RattilColors {
   /// Text and every "on" control: switches, chips, buttons, the active tab.
   static const ink = Color(0xFF1D1D1F);
 
-  /// Secondary text.
-  static const ink2 = Color(0xFF6E6E73);
+  /// Secondary text. Dark enough for 4.5:1 on glass over the room (B-103).
+  static const ink2 = Color(0xFF5C5C61);
 
   /// Tracks, dividers and "off" switches.
   static const track = Color(0x3D787880);
@@ -21,7 +21,7 @@ class RattilColors {
 
   /// Status colours, muted so they sit on glass.
   static const good = Color(0xFF2F7D57);
-  static const warn = Color(0xFFC2622D);
+  static const warn = Color(0xFFB0531F);
   static const bad = Color(0xFFC4413A);
 
   // Old brand names still used by a few screens; they now follow the ink.
@@ -31,6 +31,83 @@ class RattilColors {
 }
 
 const rattilFont = 'Inter';
+
+/// B-102: the page gutter. Headings and cards line up 16 px from the edge.
+const pageGutter = 16.0;
+
+/// B-101: the four status styles. Good is only for finished things.
+enum PillTone { neutral, warn, bad, good }
+
+/// B-101: the one due rule (QC and office complaints, reports): neutral
+/// when more than 24 hours away, warn under 24 hours, bad when overdue.
+PillTone dueTone(DateTime due, DateTime now) {
+  if (!due.isAfter(now)) return PillTone.bad;
+  if (due.difference(now) < const Duration(hours: 24)) return PillTone.warn;
+  return PillTone.neutral;
+}
+
+/// A small status pill in one of the four styles (B-101).
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.label, {super.key, this.tone = PillTone.neutral, this.icon});
+  final String label;
+  final PillTone tone;
+  final IconData? icon;
+
+  /// Text colour of each style (at least 4.5:1 on its fill).
+  static Color colorOf(PillTone tone) => switch (tone) {
+        PillTone.neutral => RattilColors.ink,
+        PillTone.warn => RattilColors.warn,
+        PillTone.bad => RattilColors.bad,
+        PillTone.good => RattilColors.good,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = colorOf(tone);
+    final neutral = tone == PillTone.neutral;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: neutral ? const Color(0xD9FFFFFF) : fg.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: neutral ? RattilColors.glassEdge : fg.withValues(alpha: 0.28)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: rattilFont, color: fg, fontWeight: FontWeight.w600, fontSize: 12, height: 1.3)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// B-102: a page of cards on the 16 px gutter. Cards inside have no side
+/// margin, so they line up with the headings.
+class GutterList extends StatelessWidget {
+  const GutterList({super.key, required this.children, this.top = 12, this.bottom = 24, this.controller});
+  final List<Widget> children;
+  final double top;
+  final double bottom;
+  final ScrollController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(cardTheme: theme.cardTheme.copyWith(margin: const EdgeInsets.symmetric(vertical: 6))),
+      child: ListView(
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(pageGutter, top, pageGutter, bottom),
+        children: children,
+      ),
+    );
+  }
+}
 
 class RattilTheme {
   static ThemeData light() => _build();
@@ -82,8 +159,15 @@ class RattilTheme {
       titleLarge: t.titleLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.3),
       titleMedium: t.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       titleSmall: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-      bodySmall: t.bodySmall?.copyWith(color: RattilColors.ink2),
-      labelSmall: t.labelSmall?.copyWith(color: RattilColors.ink2),
+      // B-102: no letter spacing on body and label text, and a calm line
+      // height for reading.
+      bodyLarge: t.bodyLarge?.copyWith(letterSpacing: 0, height: 1.4),
+      bodyMedium: t.bodyMedium?.copyWith(letterSpacing: 0, height: 1.4),
+      bodySmall: t.bodySmall?.copyWith(color: RattilColors.ink2, letterSpacing: 0, height: 1.35),
+      labelLarge: t.labelLarge?.copyWith(letterSpacing: 0),
+      labelMedium: t.labelMedium?.copyWith(letterSpacing: 0),
+      // B-103: the smallest text in the app is 11 px.
+      labelSmall: t.labelSmall?.copyWith(color: RattilColors.ink2, fontSize: 11, letterSpacing: 0),
     );
 
     const stadium = StadiumBorder();
@@ -194,6 +278,8 @@ class RattilTheme {
         shape: StadiumBorder(),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
+        // B-102: a selected segment is the black fill only, no tick.
+        selectedIcon: const SizedBox.shrink(),
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((s) => onWhen(s, ink, const Color(0x4DFFFFFF))),
           foregroundColor: WidgetStateProperty.resolveWith((s) => onWhen(s, Colors.white, ink)),
@@ -224,10 +310,11 @@ class RattilTheme {
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: onWhen(s, Colors.white, ink), size: 22)),
+        // B-103: 12 px labels; unselected in ink2 (4.5:1 on the bar).
         labelTextStyle: WidgetStateProperty.resolveWith(
           (s) => TextStyle(
             fontFamily: rattilFont,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
             color: onWhen(s, ink, RattilColors.ink2),
           ),

@@ -196,6 +196,7 @@ class _LearnerCard extends ConsumerWidget {
       ref.invalidate(myLearnersProvider);
       ref.invalidate(upcomingClassesProvider);
       ref.invalidate(todayClassesProvider);
+      ref.invalidate(weekClassesProvider);
       showMessage(messenger, '${learner.fullName}\'s class time is changed. The teacher and QC are told.');
     } catch (e) {
       showMessage(messenger, _errorText(e));
@@ -244,6 +245,7 @@ class _LearnerCard extends ConsumerWidget {
       final result = await ref.read(accountRepositoryProvider).cancelClass(chosen, '');
       ref.invalidate(upcomingClassesProvider);
       ref.invalidate(todayClassesProvider);
+      ref.invalidate(weekClassesProvider);
       showMessage(
           messenger,
           result == 'makeup_credit'

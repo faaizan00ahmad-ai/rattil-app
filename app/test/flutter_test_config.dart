@@ -7,6 +7,7 @@ import 'package:rattil/data/catalog.dart';
 import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/class_flow_repository.dart';
 import 'package:rattil/data/class_link_repository.dart';
+import 'package:rattil/data/classes_repository.dart';
 import 'package:rattil/data/complaints_repository.dart';
 import 'package:rattil/data/consents_repository.dart';
 import 'package:rattil/data/donations_repository.dart';
@@ -54,6 +55,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoModuleStore.resetForTests();
     DemoRecordingStore.resetForTests();
     DemoConsentStore.resetForTests();
+    DemoClassChanges.resetForTests();
   });
   await testMain();
 }

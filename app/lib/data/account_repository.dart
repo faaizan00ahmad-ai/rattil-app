@@ -5,10 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/demo_people.dart';
+import '../core/formats.dart';
 import '../core/session.dart';
 import 'billing_repository.dart';
 import 'catalog.dart';
+import 'classes_repository.dart' show DemoClassChanges;
 import 'consents_repository.dart';
+import 'notifications_repository.dart';
+import 'sample_data.dart';
 import 'modules_repository.dart';
 import 'scholars_repository.dart';
 
@@ -321,12 +325,32 @@ class DemoAccountRepository implements AccountRepository {
     if (l.timeChangesLeft == 0) throw StateError('No time changes left this month. Ask the coordinator.');
     final hour = int.parse(slotId.split('-').last);
     _learners[i] = l.copyWith(nextSlotStart: nextWeekdayUtc(hour, 0), timeChangesLeft: l.timeChangesLeft - 1);
+    // B-158: the team is told.
+    _tellTeam('time_change', 'Class time changed',
+        '${l.fullName}\'s classes move to weekdays at ${localTime(nextWeekdayUtc(hour, 0))}.');
+  }
+
+  /// A notice for the family's Teacher and QC (the demo's notify_team).
+  static void _tellTeam(String kind, String title, String body) {
+    final bilal = DemoWorld.isBilal || DemoWorld.family == 'rahman';
+    for (final id in [bilal ? 'demo-teacher-bilal' : 'demo-teacher', bilal ? 'demo-qc-usman' : 'demo-qc']) {
+      DemoNotificationsRepository.addFor(id, kind: kind, title: title, body: body);
+    }
   }
 
   @override
   Future<String> cancelClass(String sessionId, String reason) async {
     DemoModuleStore.requireCurrent('parent_cancel_class');
-    return ++_cancels <= 2 ? 'makeup_credit' : 'counts_as_taken';
+    final result = ++_cancels <= 2 ? 'makeup_credit' : 'counts_as_taken';
+    // B-144: the class stays on the timetable, greyed, with the outcome.
+    DemoClassChanges.cancelled[sessionId] = result;
+    // B-158: the team is told, and the notice opens the class.
+    final now = clock.now();
+    final c = SampleData.classesBetween(now, now.add(const Duration(days: 35))).where((c) => c.id == sessionId).firstOrNull;
+    final what = c == null ? 'A class' : '${c.studentName}\'s class on ${dateTime(c.startsAt)}';
+    _tellTeam('class_cancelled', 'Class cancelled by the family',
+        '$what was cancelled. ${result == 'makeup_credit' ? 'A makeup class will be booked.' : 'Late cancellation: the class counts as taken.'}');
+    return result;
   }
 
   @override

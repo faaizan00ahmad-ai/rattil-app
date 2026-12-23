@@ -21,7 +21,7 @@ class ClassesRepository {
   final AppUser _user;
 
   Future<List<ClassItem>> today() async {
-    if (_user.demo) return SampleData.todayClasses();
+    if (_user.demo) return DemoClassChanges.apply(SampleData.todayClasses());
     final now = clock.now();
     final from = DateTime(now.year, now.month, now.day).toUtc();
     return between(from, from.add(const Duration(days: 1)));
@@ -32,7 +32,7 @@ class ClassesRepository {
   Future<List<ClassItem>> shift(StaffShift shift) async {
     if (_user.demo) {
       final now = clock.now();
-      if (shiftAt(now) == shift) return SampleData.shiftClasses(shift);
+      if (shiftAt(now) == shift) return DemoClassChanges.apply(SampleData.shiftClasses(shift));
       // An earlier shift: the demo's past classes (their reports are seeded).
       if (!shift.end.isAfter(now.toUtc())) return SampleData.recentClasses().where((c) => shift.contains(c.startsAt)).toList();
       return SampleData.classesBetween(shift.start, shift.end);
@@ -44,13 +44,14 @@ class ClassesRepository {
   /// the SQLite copy for that range; when offline, returns the copy.
   Future<List<ClassItem>> between(DateTime from, DateTime to) async {
     if (_user.demo) {
-      return SampleData.classesBetween(from, to);
+      return DemoClassChanges.apply(SampleData.classesBetween(from, to));
     }
 
     try {
       final rows = await Supabase.instance.client
           .from('class_sessions')
-          .select('id, starts_at, ends_at, status, is_assessment, enrollments!inner(students!inner(id, full_name, course))')
+          .select('id, starts_at, ends_at, status, is_assessment, is_makeup, requests(type, resolution), '
+              'enrollments!inner(students!inner(id, full_name, course))')
           .gte('starts_at', from.toUtc().toIso8601String())
           .lt('starts_at', to.toUtc().toIso8601String())
           .order('starts_at');
@@ -63,7 +64,7 @@ class ClassesRepository {
           course: student['course'] as String,
           startsAt: DateTime.parse(r['starts_at'] as String).toUtc(),
           endsAt: DateTime.parse(r['ends_at'] as String).toUtc(),
-          status: (r['is_assessment'] == true) ? 'assessment' : r['status'] as String,
+          status: classStatusOf(r),
         );
       }).toList();
       await _db.replaceSessionsBetween(from.toUtc(), to.toUtc(), companions);
@@ -100,6 +101,45 @@ class ClassesRepository {
   }
 }
 
+/// The status a screen shows for a class row: 'assessment', 'makeup'
+/// (B-144: a booked makeup), 'cancelled' (a parent's cancellation with a
+/// makeup to come), 'cancelled_taken' (a late cancellation that counts as
+/// taken; the server marks those 'missed'), else the server's status.
+String classStatusOf(Map<String, dynamic> r) {
+  final status = r['status'] as String;
+  if (r['is_assessment'] == true) return 'assessment';
+  final cancels = (r['requests'] as List?)?.whereType<Map<String, dynamic>>().where((q) => q['type'] == 'cancel_class') ?? const [];
+  if (status == 'missed' && cancels.any((q) => q['resolution'] == 'counts_as_taken')) return 'cancelled_taken';
+  if (status == 'scheduled' && r['is_makeup'] == true) return 'makeup';
+  return status;
+}
+
+/// Demo: classes a parent cancelled in this run (B-144), by class id, with
+/// the outcome ('makeup_credit' or 'counts_as_taken').
+class DemoClassChanges {
+  static final cancelled = <String, String>{};
+  static void resetForTests() => cancelled.clear();
+
+  static List<ClassItem> apply(List<ClassItem> items) => cancelled.isEmpty
+      ? items
+      : [
+          for (final c in items)
+            switch (cancelled[c.id]) {
+              null => c,
+              final outcome => ClassItem(
+                  id: c.id,
+                  studentId: c.studentId,
+                  studentName: c.studentName,
+                  course: c.course,
+                  startsAt: c.startsAt,
+                  endsAt: c.endsAt,
+                  status: outcome == 'makeup_credit' ? 'cancelled' : 'cancelled_taken',
+                  homeZone: c.homeZone,
+                ),
+            },
+        ];
+}
+
 final classesRepositoryProvider = Provider<ClassesRepository?>((ref) {
   final user = ref.watch(sessionProvider);
   if (user == null) return null;
@@ -122,7 +162,7 @@ final previousShiftClassesProvider = FutureProvider.family<List<ClassItem>, Staf
   final repo = ref.watch(classesRepositoryProvider);
   if (repo == null) return const [];
   final items = await repo.shift(shift.previous);
-  return items.where((c) => c.status != 'cancelled').toList();
+  return items.where((c) => !c.isNotRunning).toList();
 });
 
 final todayClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
