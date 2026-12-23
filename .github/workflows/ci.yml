@@ -121,6 +121,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/office_check.sql
       - name: Check UX batch 2 (the team is told when a parent cancels)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/ux_batch2_check.sql
+      - name: Check the office UX pass (setting limits, reminders, resolutions, ending employment)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/office_ux_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql
@@ -148,4 +150,4 @@ jobs:
         run: deno check */index.ts
       - name: Unit tests
         working-directory: supabase/functions
-        run: deno test stop-monthly-gift/
+        run: deno test stop-monthly-gift/ deactivate-staff/
