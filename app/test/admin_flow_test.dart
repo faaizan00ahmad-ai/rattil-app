@@ -198,6 +198,10 @@ void main() {
     expect(find.text('Change Team Amina?'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^\d+ learners? moves? to Ustadh Umar from their next class\. '
         r'1 family asked for a female Teacher, so a male Teacher will be refused\.$')), findsOneWidget);
+    // B-171: a gender change is blocked until the Admin ticks the override.
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Change team')).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('gender-override')));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
     await tester.pumpAndSettle();
     expect(find.textContaining('asked for a female Teacher'), findsOneWidget);
@@ -212,6 +216,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gender-override')));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
     await tester.pumpAndSettle();
     expect(find.text('Could not change the team: A learner on this team asked for a female QC.'), findsOneWidget);
@@ -224,6 +230,8 @@ void main() {
     await tester.tap(find.text('Sana').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gender-override'))); // Usman to Sana
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Change team'));
     await tester.pumpAndSettle();

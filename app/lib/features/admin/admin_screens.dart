@@ -352,14 +352,23 @@ class StaffScreen extends ConsumerWidget {
         impact = TeamImpact(learners: team.learners);
       }
       if (!context.mounted) return;
-      final ok = await confirmAction(
-        context,
-        title: 'Change ${team.name}?',
-        message: teamChangeText(team, impact,
-            teacher: result.$2 == team.teacherId ? null : byId(result.$2), qc: result.$3 == team.qcId ? null : byId(result.$3)),
-        confirm: 'Change team',
+      final newTeacher = result.$2 == team.teacherId ? null : byId(result.$2);
+      final newQc = result.$3 == team.qcId ? null : byId(result.$3);
+      // B-171: a different gender needs the Admin's tick (the server still
+      // refuses it where a family asked for female staff, B-005).
+      final mismatch = [
+        if (newTeacher != null && byId(team.teacherId) != null && byId(team.teacherId)!.gender != newTeacher.gender) 'Teacher',
+        if (newQc != null && byId(team.qcId) != null && byId(team.qcId)!.gender != newQc.gender) 'QC',
+      ];
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => TeamChangeDialog(
+          title: 'Change ${team.name}?',
+          message: teamChangeText(team, impact, teacher: newTeacher, qc: newQc),
+          genderChange: mismatch,
+        ),
       );
-      if (!ok) return;
+      if (ok != true) return;
     }
     try {
       await ref.read(adminRepositoryProvider).updateTeam(team.id, result.$1, result.$2, result.$3);
@@ -409,6 +418,52 @@ String teamChangeText(TeamInfo team, TeamImpact impact, {StaffMember? teacher, S
           '${qc.gender == 'female' ? '.' : ', so a male QC will be refused.'}',
   ];
   return lines.join(' ');
+}
+
+/// B-171: the team change confirm; a gender change needs a tick first.
+class TeamChangeDialog extends StatefulWidget {
+  const TeamChangeDialog({super.key, required this.title, required this.message, this.genderChange = const []});
+  final String title;
+  final String message;
+
+  /// 'Teacher' and/or 'QC' when the new person's gender differs.
+  final List<String> genderChange;
+
+  @override
+  State<TeamChangeDialog> createState() => _TeamChangeDialogState();
+}
+
+class _TeamChangeDialogState extends State<TeamChangeDialog> {
+  var _override = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final needsTick = widget.genderChange.isNotEmpty;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.message),
+          if (needsTick)
+            CheckboxListTile(
+              key: const Key('gender-override'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _override,
+              onChanged: (v) => setState(() => _override = v ?? false),
+              title: Text('Change the ${widget.genderChange.join(' and ')}\'s gender anyway'),
+            ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: needsTick && !_override ? null : () => Navigator.pop(context, true),
+          child: const Text('Change team'),
+        ),
+      ],
+    );
+  }
 }
 
 /// B-101: the staff sign-in state in the shared pill tones.
