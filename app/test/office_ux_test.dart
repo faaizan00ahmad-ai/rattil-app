@@ -11,6 +11,8 @@ import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
 import 'package:rattil/data/admin_repository.dart';
 import 'package:rattil/data/billing_repository.dart';
+import 'package:rattil/data/consents_repository.dart';
+import 'package:rattil/features/admin/consents_screen.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/oversight_repository.dart';
@@ -218,5 +220,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp(r'^Usman, Team Bilal, score ')), findsOneWidget);
     handle.dispose();
+  });
+  test('B-185: consents search by learner or family, and the withdrawn filter', () {
+    final given = DateTime.utc(2026, 12, 1);
+    final items = [
+      Consent(id: '1', kind: 'recording', learner: 'Aisha', family: 'Khan family', policyVersion: 'v1', givenAt: given),
+      Consent(id: '2', kind: 'recording', learner: 'Zaid', family: 'Rahman family', policyVersion: 'v1', givenAt: given,
+          withdrawnAt: given.add(const Duration(days: 3))),
+    ];
+    expect(filterConsents(items, 'rahman').map((c) => c.learner), ['Zaid']);
+    expect(filterConsents(items, 'AIS').map((c) => c.learner), ['Aisha']);
+    expect(filterConsents(items, '', withdrawnOnly: true).map((c) => c.learner), ['Zaid']);
   });
 }
