@@ -20,6 +20,46 @@ Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the do
 
 ---
 
+## Owner decisions (2026-12-23)
+
+The owner approved every open question and asked us to apply our recommendations. All of O1 to O11 below, and Q-01 to Q-42 in `docs/team/reviews/owner_questions.md`, are **DECIDED (2026-12-23)**: the recommended default, or the owner's newer instruction of the same day where there is one. Things only a third party can give (licences, a lawyer, accounts) are listed there under "Still needed from outside" and in the owner's checklist `docs/team/go_live_checklist.md`. No licence is marked as granted.
+
+What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (built with a test key, live once the email account exists); B-066 is closed for launch (stay on Meet); B-083 is the base of the adhan work; D3 (Late after 10 minutes) is confirmed. The UX items, the Batch 4 plan and the new owner features are in `docs/team/reviews/backlog_ux.md`:
+
+| Id | Title | Priority | Size | Status |
+|---|---|---|---|---|
+| B-246 | Translations in English, Urdu and Hindi, chosen by location | P1 | M | in progress (Quran developer) |
+| B-247 | Surah \| Page reading mode | P1 | M | in progress (Quran developer) |
+| B-248 | Mushaf pages downloaded once: IndoPak 16-line default, Madani 15-line option | P1 | M | in progress (Quran developer) |
+| B-249 | More reciters from everyayah.com | P2 | S | in progress (Quran developer) |
+| B-198 | Welcome screen in the owner's order (existing item, criteria changed) | P2 | S | in progress (Families/Welcome developer) |
+| B-250 | Enrol: "Who is learning? My child / Myself / Both" | P1 | M | in progress (Families/Welcome developer) |
+| B-251 | Sign-in only where it is needed | P1 | M | in progress (Families/Welcome developer) |
+| B-252 | Home tiles; Prayer and Dhikr as separate spaces | P1 | M | in progress (Families/Welcome developer) |
+| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | in progress (Prayer/Adhan/Qibla developer) |
+| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | in progress (Prayer/Adhan/Qibla developer) |
+| B-255 | Fajr alarm that rings until stopped | P2 | M | in progress (Fajr alarm developer) |
+| B-256 | Stop the alarm by matching a saved photo | P2 | M | in progress (Fajr alarm developer) |
+| B-257 | Typed-code safety exit | P2 | S | in progress (Fajr alarm developer) |
+| B-258 | Tasbeeh phrase picker and Tasbeeh Fatimah | P2 | S | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
+| B-259 | Tasbeeh voice counting | P2 | M | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
+| B-260 | Full Hisn al-Muslim with references and categories | P1 | M | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
+| B-261 | Random dhikr card and "by hadith book" view | P2 | S | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
+| B-262 | 99 Names with meanings | P2 | S | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
+| B-263 | Hadith data for nine books, downloaded once per book | P1 | M | in progress (Hadith/Zakat developer) |
+| B-264 | Hadith browser | P1 | M | in progress (Hadith/Zakat developer) |
+| B-265 | Hadith search and bookmarks | P2 | S | in progress (Hadith/Zakat developer) |
+| B-266 | Zakat calculator: silver nisab by default, gold option | P1 | M | in progress (Hadith/Zakat developer) |
+| B-267 | Donation funds | P1 | S | done (Donations developer) |
+| B-268 | Guest donations with Supabase anonymous sign-in | P1 | M | partly done (identity link left) |
+| B-269 | PKR gifts: payment-gateway choice and a demo gateway | P1 | M | done (Donations developer) |
+| B-270 | Pakistani gateway checkout and signed webhook | P1 | M | done; sandbox run left to the owner |
+| B-271 | Admin sees gifts by gateway and currency | P2 | S | done (Donations developer) |
+| B-272 | Classes not accepted 30 minutes before start alert the Coordinator (Q-24) | P2 | S | todo (Batch 4) |
+| B-273 | iPhones open rattil:// links (reset email, Stripe return) | P1 | S | todo (Batch 4) |
+
+---
+
 ## This round (R3)
 
 Updated by the project manager on 2026-12-22, at HEAD 04da5d4. Inputs: `business_review.md` (G1 to G22, R1 to R8), `qa_verify_r1.md`, `qa_verify_r2.md`, `qa_verify_r3.md` and `dev_log.md` (up to "QA verify round 3 fixes").
@@ -54,23 +94,23 @@ Why some candidates are not in R3:
 
 ---
 
-## Needs the owner
+## Needs the owner (all decided 2026-12-23)
 
 These are decisions or accounts only the owner can give. Each blocks the item named. The lead should raise them all at once.
 
-| # | Decision | Blocks | What we need |
-|---|---|---|---|
-| O1 | **Pickthall English translation: yes or no.** Pickthall (1930) is public domain in the UK, IE, US and CA. Tanzil's translations are non-commercial only. | B-078 (translations panel) | Yes or no. If yes, the source file to use (not from Tanzil) is recorded in `app/assets/companion/SOURCE.md`. |
-| O2 | **Reviewer's name shown publicly: yes or no.** `companion_settings()` gives signed-out guests the name in `content_reviewed_by` (QA-R2-11). | B-094 | Yes (keep), or no (show "Reviewed by a qualified teacher" and the date only). |
-| O3 | **everyayah.com terms.** Listening streams recitations from everyayah.com. Its terms could not be checked from here. | B-069 listening (keep it off in production until confirmed) | Confirmation that streaming in a paid academy's app is allowed, or another source. |
-| O4 | **Adhkar English source.** Only morning and evening adhkar ship (MIT dataset). After prayer, before sleep, waking, home and travel show "Content pending review". | B-069 Adhkar | A licensed dataset (Arabic, transliteration, English, hadith source) the owner approves. |
-| O5 | **Content reviewer sign-off.** A qualified Teacher must set `content_reviewed_by` before the Read side is on in production, and decide how the Basmala shows on ayah 1 (QV-03). | B-076, Read side in production | The reviewer's name, and the Basmala decision. |
-| O6 | **Email provider and sending domain.** In-app notices alone may not count as a durable medium in the UK (D5). | B-019 | An email provider account and a verified sending domain. |
-| O7 | **Stripe dashboard webhook events.** The endpoint must also send `customer.subscription.updated`, `refund.created`, `refund.updated` and `checkout.session.expired` (and the donation events listed in the README). | B-016, B-018, B-021, B-070, QA-R3-04 fix | Tick them on the webhook endpoint, test mode first. |
-| O8 | **Stripe test-mode runs** (from `dev_log.md`), before any real payment: (a) one checkout, to confirm the one-off first-period line with `billing_cycle_anchor` / `trial_end`; (b) the duplicate flow end to end: two Checkout pages paid, the second subscription cancelled and refunded; (c) a multi-part refund (the first payment plus the renewal on the 1st); (d) `refunds.list` by `payment_intent` returns the earlier attempt's metadata; (e) when B-024 lands, adding a learner to a live test subscription. | B-013, B-016, B-021, B-024, UK launch | The runs done, and the results sent to the lead. Also: do not upgrade the `stripe` package past 17.7.0 before B-095 (newer API versions remove `invoice.payment_intent` and `invoice.charge`). |
-| O9 | **Lawyer review of the legal wording**: the pre-contract summary, the cancel and refund screens, the notices, the express-start choice. | UK launch (B-016 to B-021) | A lawyer's (or the owner's) sign-off, or changed wording. |
-| O10 | **Gift Aid.** Gift Aid shows only with a registered charity number, and no HMRC claim is built. | B-070 Gift Aid | Is the academy (or a linked charity) registered? If yes, the number; Gift Aid claims would then be a new item. |
-| O11 | Also still open: the privacy notice, retention policy and DPIA text (B-059); licensed Hadith and 99 Names sources (B-078); whether to rent a server for in-app video (B-066). | B-059, B-078, B-066 | The texts, the sources, a yes or no. |
+| # | Decision | Blocks | What we need | Decided (2026-12-23) |
+|---|---|---|---|---|
+| O1 | **Pickthall English translation: yes or no.** Pickthall (1930) is public domain in the UK, IE, US and CA. Tanzil's translations are non-commercial only. | B-078 (translations panel) | Yes or no. If yes, the source file to use (not from Tanzil) is recorded in `app/assets/companion/SOURCE.md`. | Q-01, replaced by the owner's newer instruction: English (Pickthall), Urdu and Hindi, default by location (PK Urdu, IN Hindi, else English), changeable (B-246). Outside: licensed Urdu and Hindi files. |
+| O2 | **Reviewer's name shown publicly: yes or no.** `companion_settings()` gives signed-out guests the name in `content_reviewed_by` (QA-R2-11). | B-094 | Yes (keep), or no (show "Reviewed by a qualified teacher" and the date only). | Q-02: no name; "Reviewed by a qualified teacher" and the date (B-094). |
+| O3 | **everyayah.com terms.** Listening streams recitations from everyayah.com. Its terms could not be checked from here. | B-069 listening (keep it off in production until confirmed) | Confirmation that streaming in a paid academy's app is allowed, or another source. | Q-03: use everyayah.com with more reciters (B-249); on in a live build once its written OK is on file; no offline saving yet. Outside: everyayah.com's OK. |
+| O4 | **Adhkar English source.** Only morning and evening adhkar ship (MIT dataset). After prayer, before sleep, waking, home and travel show "Content pending review". | B-069 Adhkar | A licensed dataset (Arabic, transliteration, English, hadith source) the owner approves. | Q-04, owner's instruction: the full Hisn al-Muslim with references (B-260, B-261). Outside: the English text licence. |
+| O5 | **Content reviewer sign-off.** A qualified Teacher must set `content_reviewed_by` before the Read side is on in production, and decide how the Basmala shows on ayah 1 (QV-03). | B-076, Read side in production | The reviewer's name, and the Basmala decision. | Q-05: the senior Teacher reviews; Basmala header yes; 33/33/34; Read switches locked until a real review (B-076, B-183). Outside: the review itself (academy). |
+| O6 | **Email provider and sending domain.** In-app notices alone may not count as a durable medium in the UK (D5). | B-019 | An email provider account and a verified sending domain. | Q-06: Resend, EU region, a `mail.` subdomain with SPF, DKIM, DMARC; also Supabase Auth SMTP. B-019 reopened. Outside: the account and DNS. |
+| O7 | **Stripe dashboard webhook events.** The endpoint must also send `customer.subscription.updated`, `refund.created`, `refund.updated` and `checkout.session.expired` (and the donation events listed in the README). | B-016, B-018, B-021, B-070, QA-R3-04 fix | Tick them on the webhook endpoint, test mode first. | Q-07: yes, test mode now, live at launch. Outside: the owner ticks them. |
+| O8 | **Stripe test-mode runs** (from `dev_log.md`), before any real payment: (a) one checkout, to confirm the one-off first-period line with `billing_cycle_anchor` / `trial_end`; (b) the duplicate flow end to end: two Checkout pages paid, the second subscription cancelled and refunded; (c) a multi-part refund (the first payment plus the renewal on the 1st); (d) `refunds.list` by `payment_intent` returns the earlier attempt's metadata; (e) when B-024 lands, adding a learner to a live test subscription. | B-013, B-016, B-021, B-024, UK launch | The runs done, and the results sent to the lead. Also: do not upgrade the `stripe` package past 17.7.0 before B-095 (newer API versions remove `invoice.payment_intent` and `invoice.charge`). | Q-08: yes, before any real payment; stay on stripe 17.7.0. Outside: the owner runs them. |
+| O9 | **Lawyer review of the legal wording**: the pre-contract summary, the cancel and refund screens, the notices, the express-start choice. | UK launch (B-016 to B-021) | A lawyer's (or the owner's) sign-off, or changed wording. | Q-09: lawyer review before the UK launch; today's wording until then. Outside: the lawyer. |
+| O10 | **Gift Aid.** Gift Aid shows only with a registered charity number, and no HMRC claim is built. | B-070 Gift Aid | Is the academy (or a linked charity) registered? If yes, the number; Gift Aid claims would then be a new item. | Q-10: Gift Aid off, "not tax deductible", until a charity number is given. Outside: the number, if registered. |
+| O11 | Also still open: the privacy notice, retention policy and DPIA text (B-059); licensed Hadith and 99 Names sources (B-078); whether to rent a server for in-app video (B-066). | B-059, B-078, B-066 | The texts, the sources, a yes or no. | Q-11: we link the texts the owner supplies (outside: lawyer or adviser). Q-12: nine Hadith books from sunnah.com first (B-263 to B-265; outside: permission); 99 Names meanings by our Teacher (B-262). Q-13: stay on Meet; B-066 closed for launch. |
 
 ---
 
@@ -300,7 +340,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Parent Account shows the notices and can save each as a PDF (demo and database).
 
 ### B-019 (R1-19) Send the legal notices by email
-- Source: G5 (part 3). Priority P1. Size M. Status: **rejected (for now)**: needs an email provider account and a verified sending domain, which we do not have (Resend is only "planned"). Reopen when the owner provides them; until then B-018 stores the notices. The lead should raise this with the owner before UK launch (Decision D5).
+- Source: G5 (part 3). Priority P1. Size M. Status: **todo (reopened 2026-12-23: Q-06 decided: Resend, EU region, `mail.` subdomain)**. Batch 4. Build and test against the provider's API with a test key; live sending waits on the account and DNS (go-live checklist). Until then B-018 stores the notices. Was rejected for want of a provider (Decision D5).
 
 ### B-020 (R1-20) Cooling-off: express start choice for GB and IE
 - Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done** (QA-R3 fixes). Round: R2 candidate. Awaiting QA re-verify (R3).
@@ -533,7 +573,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] QC **Mark course complete** records the date, updates `students.course` and `level` to the suggested next course, notifies the family, and the learner app shows the milestone; certificate PDF can be shared.
 
 ### B-051 (R1-51) Late means 10 minutes
-- Source: docs/03 table, Decision D3. Priority P2. Size S. Status: **todo**.
+- Source: docs/03 table, Decision D3 (confirmed by the owner 2026-12-23: Late after 10 minutes). Priority P1 (raised by the UX reviews). Size S. Status: **todo**; in progress with the screen auditor as the UX B-051 item.
 - Acceptance:
   - [ ] New migration sets `late_after_minutes` to 10; `seed.sql` matches; a check-in at +11 minutes counts as late (SQL).
 
@@ -619,7 +659,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 
 ---
 
-### B-066 (R1-66) · P2 · M · todo (owner to say whether to rent a server, O11) — Self-hosted LiveKit as the default video
+### B-066 (R1-66) · P2 · M · rejected for launch (Q-13 decided 2026-12-23: stay on Google Meet; reopen if the owner rents a server) — Self-hosted LiveKit as the default video
 Source: owner discussion on free video calls (round 1).
 Why: Google Meet on QCs' personal accounts gives no join/leave evidence, no recordings and weak safeguarding. LiveKit (already built) can run on one small server at no per-minute cost.
 Files: README.md, docs/RELEASE.md, a new docs/video_self_host.md, admin settings screen.
@@ -671,7 +711,7 @@ Acceptance:
 - [ ] Flutter tests: Admin turns "Messages" off for Learners → learner has no Messages tab; turns it on for one learner (person override) → that learner has it, another doesn't; Teacher "Pay" off for one Teacher only; a parent with "Requests" off sees no change-time buttons; locked module shows no switch.
 - [ ] Fits 360x780; README section "Modules & permissions"; dist SQL rebuilt; db_checks.sh and CI run the new check.
 
-### B-069 (R2-1) · P1 · L · DONE, partly (QA r1 PARTIAL: the 3 acceptance boxes pass; QV-01 became B-072, verified; translation, other Adhkar and listening wait on the owner, O1, O3, O4; QV-03 is B-076) — Free "Read" side: Quran and Adhkar for anyone who signs up, with Enroll  ← OWNER REQUEST
+### B-069 (R2-1) · P1 · L · DONE, partly (QA r1 PARTIAL: the 3 acceptance boxes pass; QV-01 became B-072, verified; translation, other Adhkar and listening wait on the owner, O1, O3, O4; QV-03 is B-076; the owner decided O1, O3, O4 on 2026-12-23: the remaining parts are B-246, B-249, B-260) — Free "Read" side: Quran and Adhkar for anyone who signs up, with Enroll  ← OWNER REQUEST
 Source: owner request, round 1 ("a login side for Quran, Adhkar, so anyone can read Quran if they log in and wants to learn Quran; they can enroll also").
 - New role `reader` (free account, email + password, also Google sign-in if already supported). Sign-up from the login screen: "Read Quran free". No payment, no team.
 - Reader home tabs: **Quran**, **Adhkar**, **Learn with a teacher** (Enroll), **Account**. Existing roles (parent, learner, staff) also get Quran and Adhkar as tabs/screens, each a module in B-068 (`read_quran`, `read_adhkar`, `donations`).
@@ -729,8 +769,9 @@ PM check at 04da5d4: it runs in `docs/team/db_checks.sh` (line 27) and `.github/
   - [ ] Deno test with sample events: a refund of the second month's charge of a £10 monthly gift marks that month's row refunded.
   - [ ] Demo: Admin → Donations → a gift → Mark refunded (fake Stripe) drops it from the totals; the donor's receipt for it says "Refunded".
 
-### B-076 · P2 · S · todo, blocked on the owner (O5) — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
+### B-076 · P2 · S · todo (unblocked: Q-05 decided) — Basmala display vs recitation decision for the content reviewer (QV-03); flag in Admin review card.
 Acceptance:
+- [ ] Decision (2026-12-23, Q-05): the Basmala shows as a header line above ayah 1 of every surah except 1 and 9, display only; the senior Teacher records it with the review (B-183), and the B-210 switch turns on then.
 - [ ] The Admin Read side card shows "Basmala display: decision needed" until the reviewer records a choice; the choice is stored with the reviewer and date.
 - [ ] The reader follows the choice (for example, the Basmala as a header line above ayah 1 of every surah but 1 and 9), with the text kept verbatim; `quran_asset_test.dart` still passes.
 
@@ -741,7 +782,7 @@ Acceptance:
   - [x] The Admin donations CSV prefixes any cell starting with `=`, `+`, `-` or `@` with `'` (test with a donor named `=HYPERLINK("http://x","click")`).
   - [ ] SQL: `export_my_data()` includes the person's donations, `reader_bookmarks`, `reader_progress` and `companion_notes` (it already has notices and refunds). Demo Copy my data matches.
 
-### B-078 · P1 · L · DONE, partly, awaiting QA re-verify (prayer notifications are now B-083; QA r2 PARTIAL fixed: hub, Search and Pages follow the person's modules; sections are B-068 modules; a guest's notes, bookmarks and place move into the account at sign-in) (translations, 99 Names, Hadith pending licensed sources; prayer notifications next) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
+### B-078 · P1 · L · DONE, partly, awaiting QA re-verify (prayer notifications are now B-083; QA r2 PARTIAL fixed: hub, Search and Pages follow the person's modules; sections are B-068 modules; a guest's notes, bookmarks and place move into the account at sign-in) (translations, 99 Names, Hadith pending licensed sources; prayer notifications next; decided 2026-12-23: the remaining parts are B-246 to B-266) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
 Source: owner asked for "an exact copy of Islam 360". We do NOT copy any other app's name, branding, layout, artwork, or its own translations/tafsir/audio. We build the same kind of features in Rattil's design with content we are licensed to use.
 Access: open without login (guest) from the first screen ("Explore Islam free"); signing in (free reader account, B-069) adds sync of bookmarks, notes and progress. Each section is a module (B-068) the Admin can switch off.
 Sections:
@@ -777,7 +818,7 @@ README merge break and scholar visibility text; cancel notices in each person's 
 ## Round 3 items (added 2026-12-22 from QA verify r1 to r3, dev_log and the consultant's gaps)
 
 ### B-083 (R3-1) Prayer-time notifications
-- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **todo**. Round: R3 (10).
+- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **in progress (Prayer/Adhan/Qibla developer)**, as the base of the adhan items B-253 and B-254 (owner instruction 2026-12-23). Round: R3 (10).
 - Files: `pubspec.yaml` (`flutter_local_notifications`, `timezone`), Android desugaring and the exact-alarm permission (with an inexact fallback when it is refused), a notification scheduler behind an interface (a fake in tests and demo), Prayer times screen (a switch per prayer), `companion_prayer` module.
 - Acceptance:
   - [ ] Prayer times → **Notifications**: one switch per prayer (Fajr, Dhuhr, Asr, Maghrib, Isha), off by default; turning one on asks for permission once.
@@ -786,7 +827,7 @@ README merge break and scholar visibility text; cancel notices in each person's 
   - [ ] With `companion_prayer` off for the person, or the section off for everyone, nothing is scheduled and existing notifications are cancelled (test).
   - [ ] Notification text is plain ("Asr in London: 14:02"); location stays on the phone (nothing is sent to the server).
   - [ ] Demo: the switches work and a "Scheduled" list shows the next notifications. `flutter build apk --debug` still builds. Fits 360 x 780.
-  - Not in this item: adhan audio, times in another city's zone (dev_log B-078 "Left").
+  - Not in this item: adhan audio (now B-253, B-254), times in another city's zone (dev_log B-078 "Left").
 
 ### B-084 (R3-2) The Billing card shows Stripe's next bill
 - Source: G7, R5 (split from B-024). Priority P2. Size S. Depends on B-024. Status: **todo**.
@@ -852,7 +893,8 @@ README merge break and scholar visibility text; cancel notices in each person's 
   - [ ] The Dublin March test comment says its Fajr and Isha are the one-seventh safe bounds, not the 18 and 17 degree angles.
 
 ### B-094 (R3-12) The reviewer's name shown to guests follows the owner's choice
-- Source: QA-R2-11. Priority P3. Size S. Status: **todo, blocked on the owner (O2)**.
+- Source: QA-R2-11. Priority P3. Size S. Status: **todo (unblocked: Q-02 decided)**. Batch 4.
+- Decision (2026-12-23, Q-02): no. The first criterion below applies; the second does not.
 - Acceptance:
   - [ ] If the owner says no: `companion_settings()` returns only whether the text was reviewed and the date; the About screen says "Reviewed by a qualified teacher on {date}"; signed-in readers see the same. SQL check as anon.
   - [ ] If the owner says yes: close this item with the decision recorded in the README.
@@ -892,7 +934,8 @@ README merge break and scholar visibility text; cancel notices in each person's 
 
 | Id / source | Reason |
 |---|---|
-| B-019 (G5 email part) | Needs an email provider account and verified domain we do not have (O6). Reopen when provided. B-018 covers the notices in the app. |
+| B-019 (G5 email part) | **Reopened 2026-12-23** (Q-06 decided). Kept here for the record: it was rejected while there was no provider. |
+| B-066 self-hosted LiveKit as default | Q-13 decided 2026-12-23: stay on Google Meet for launch. Reopen if the owner rents a server. |
 | B-040, Stripe Tax option (G13) | Needs Stripe Tax turned on in the Stripe account, outside our control. Manual rate built instead. |
 | B-059, writing DPIA and privacy text (R8) | Legal content for the owner, not code (O11). We build the links. |
 | B-060, Workspace enforcement (R2) | Needs a Google Workspace admin account we do not have; set outside the app. |

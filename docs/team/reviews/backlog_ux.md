@@ -10,7 +10,8 @@ Owner questions are in `owner_questions.md` (Q-01 to Q-42). This file does not c
 - **Source.** R1 = review 1 Families, R2 = review 2 Teaching, R3 = review 3 Office, R4 = review 4 Public, then the section (R1 uses section numbers, R2 the finding ids such as X1 or DR1, R3 the page name, R4 the section letters).
 - **Priority.** The highest that any report gave. P0 broken, P1 business-critical, P2 important, P3 nice.
 - **Size.** S is half a day or less, M about a day. The only L is blocked and will be split once the owner decides.
-- **Status.** `todo`; `in progress (screen auditor)` or `in progress (companion dev)` for work already started; `blocked: Q-x` when an owner decision comes first.
+- **Status.** `todo`; `in progress (…)` for work already started; `done`. On 2026-12-23 the owner decided every open question (`owner_questions.md`), so every former `blocked: Q-x` is now `todo (unblocked: Q-x decided)` and its decision is the first acceptance line, marked "Decision (2026-12-23, …)".
+- **New on 2026-12-23.** The owner's new features are B-246 to B-271 ("Theme 12"), B-272 comes from Q-24 and B-273 from the go-live review. The Batch 4 plan is below Batch 3. What is needed from outside before launch is in `docs/team/go_live_checklist.md`.
 - **Proof.** Unless an item says otherwise, every item is tested in demo mode (no Supabase config, the demo people in `lib/core/demo_people.dart`) at 390 x 844 and 360 x 740 with no overflow, `flutter analyze && flutter test` stays green, and items that touch the database also pass `docs/team/db_checks.sh` (ends with `DB CHECKS OK`).
 - **Paths** are under `app/lib/` unless they start with `supabase/`.
 
@@ -23,6 +24,8 @@ Owner questions are in `owner_questions.md` (Q-01 to Q-42). This file does not c
 | P2 | 93 | 1 | 3 | 14 | 75 |
 | P3 | 12 | 0 | 0 | 5 | 7 |
 | **Total** | **147** (B-099 to B-245) | **11** | **8** | **20** | **108** |
+
+Totals as of 22 Dec. On 23 Dec all 20 blocked items were unblocked (B-186 split into seven), and B-246 to B-273 were added (28 items).
 
 Existing items changed by these reviews: B-038 and B-051 raised from P2 to P1, B-086 raised from P2 to P1 (B-051 is in progress with the screen auditor, so the screen auditor has 12 items in all). Sizes of the new items: 90 S, 56 M, 1 L (blocked, split once decided).
 
@@ -78,7 +81,7 @@ Overlap to watch: `features/admin/admin_screens.dart` is touched by the screen a
 
 ### Batch 2: unblocked P1 items, then P2 items with the most value (about 36 dev-days, about 18 each)
 
-Blocked items join this batch as soon as their question is answered: B-148 (Q-25) and B-165 (Q-17) go to Dev A; B-115 (Q-28), B-195 (Q-33), B-203 (Q-30) go to Dev B.
+Blocked items join this batch as soon as their question is answered: B-148 (Q-25) and B-165 (Q-17) go to Dev A; B-115 (Q-28), B-195 (Q-33), B-203 (Q-30) go to Dev B. (All answered on 2026-12-23; these items now sit in Batch 4.)
 
 **Dev A: design system and staff screens.** Main files: `core/theme.dart`, `shared/role_shell.dart`, `shared/async_view.dart`, new `core/formats.dart`, `features/qc/qc_home_screen.dart`, `features/admin/admin_home_screen.dart` (tabs only), `shared/timetable_list.dart`, `shared/report_pdf.dart`, `shared/notice_pdf.dart`, `features/teacher/*`, `features/qc/*`.
 
@@ -92,9 +95,53 @@ Overlap to watch: B-105 (Dev A, profile menu in `shared/role_shell.dart`) links 
 
 ### Batch 3: P2 polish and P3 (about 21 dev-days, about 10 to 11 each)
 
-**Dev A: staff, family and sign-in polish.** B-112, B-116, B-117, B-127, B-140, B-141, B-142, B-147, B-150, B-194, B-197, B-198, B-200, B-201, B-202, B-244. About 8.5 days, plus blocked items once answered: B-106, B-151, B-164, B-167, B-169, B-245.
+**Dev A: staff, family and sign-in polish.** B-112, B-116, B-117, B-127, B-140, B-141, B-142, B-147, B-150, B-194, B-197, B-198 (now in progress with the Families/Welcome developer), B-200, B-201, B-202, B-244. About 8.5 days. The formerly blocked B-106, B-151, B-164, B-167, B-169, B-245 moved to Batch 4.
 
-**Dev B: office and public polish.** B-121, B-178, B-182, B-184, B-185, B-211, B-212, B-214, B-215, B-216, B-218, B-219, B-222, B-225, B-226, B-227, B-228, B-230, B-232, B-237. About 12 days, plus blocked items once answered: B-183, B-186 (split first), B-187, B-213, B-220, B-224, B-229, B-239, B-240.
+**Dev B: office and public polish.** B-121, B-178, B-182, B-184, B-185, B-211, B-212, B-214, B-215, B-216, B-218, B-219, B-222, B-225, B-226, B-227, B-228, B-230, B-232, B-237. About 12 days. The formerly blocked B-183, B-186 (split first), B-187, B-213, B-220, B-224, B-229, B-239, B-240 moved to Batch 4.
+
+
+### Batch 4: items unblocked by the owner's decisions of 2026-12-23 (about 19.5 dev-days, S = half a day, M = one day)
+
+Every question in `owner_questions.md` was decided on 2026-12-23. These are the items that were waiting on a decision. Developers are not assigned here; the lead assigns them. Do the P1 items first (B-148, B-273), then money and pay (B-165, B-167, B-164), then the rest in the order listed. The new owner features (B-246 to B-271) are already in progress with their area developers and are not part of this batch.
+
+**Teaching**
+- B-148 (P1, M) Who scores the placement assessment: Q-25 says the Teacher, as docs/03; it shapes every new learner's first class.
+- B-272 (P2, S, new from Q-24) Unaccepted classes alert the Coordinator 30 minutes before: closes the gap where nobody notices a class no Teacher accepted.
+- B-151 (P2, M) Course-aware remarks picker: Q-29 yes; makes progress and weekly reports reliable.
+- B-169 (P3, S) What "Excused" means for pay: Q-27 paid, no deduction, makeup within 7 days.
+- B-245 (P3, S) Weekly report day in the copy: Q-26 Monday to Sunday, sent by Monday evening.
+
+**Pay and scores**
+- B-165 (P2, S) Pay in US dollars: Q-17; every Teacher and QC sees it monthly.
+- B-167 (P2, S) "Approve anyway" asks why: Q-20; an audit trail for paying without sheets.
+- B-164 (P2, S) "How the score works": Q-21 weights 40/30/30 minus 10 per overdue complaint.
+
+**Office**
+- B-203 (P2, S) Complaint routing: Q-30; billing and complaints about staff stop landing with the Teacher's partner.
+- B-187 (P3, S) Free slots by market: Q-23 two groups in one shift.
+- B-186a to B-186g (P2, 4 M and 3 S) Style A Office on wide screens: Q-14; the office works on a computer all day. Do B-186a and B-186b first.
+
+**Accounts and families**
+- B-273 (P1, S, new) iOS opens rattil:// links: without it the reset email and the Stripe return do nothing on iPhones.
+- B-115 (P2, S) Staff forgot password: Q-28 email reset plus the Admin button; built now, live sending at volume with the email account.
+- B-019 (P1, M, reopened) Legal notices by email: Q-06 Resend (EU); built against a test key, live once the account exists.
+- B-195 (P2, S) Download my data as a JSON file: Q-33; stops personal data going to the clipboard.
+- B-220 (P2, S) Learn "How it works" and FAQ: Q-32, Q-42; no free-class promise, our drafted course lines.
+- B-240 (P3, S) Age for free accounts: Q-34 16+, under-18s through a parent.
+
+**Public side and content**
+- B-229 (P2, S) Review step before a live donation: Q-39; pairs with the donations work (B-269).
+- B-224 (P2, S) Default prayer method per country: Q-35 asks the mosque timetable, Karachi/Hanafi for PK and IN, MWL elsewhere.
+- B-213 (P2, S) Copy and Share an ayah: Q-40 Arabic with reference and source.
+- B-183 (P2, S) Read-side review record: Q-05; the lock that keeps unreviewed text out of live builds.
+- B-076 (P2, S, `backlog.md`) Basmala decision recorded with the review: Q-05 header approved.
+- B-094 (P3, S, `backlog.md`) Reviewer's name hidden from guests: Q-02.
+- B-106 (P3, S) Hide Donate for staff: Q-31.
+
+**Scholars**
+- B-239 (P2, M) Scholar time off and no-shows; moves and cancels via the Admin: Q-38.
+
+Not in Batch 4: B-066 (LiveKit) is closed for launch by Q-13 (stay on Meet).
 
 ---
 
@@ -194,9 +241,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Sign out asks "Sign out of Rattil?" with Cancel and Sign out, for every role.
   - [ ] Staff title reads "Ustadha Amina · Team Amina" (demo).
 
-### B-106 · P3 · S · blocked: Q-31 — Hide Donate for staff roles
+### B-106 · P3 · S · todo (unblocked: Q-31 decided) — Hide Donate for staff roles
 - Source: R2 X9; R4 O, W. Roles: Teacher, QC, Scholar, Coordinator, Admin. Decision: Q-31.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-31): Donate is not shown in the Teacher, QC, Scholar, Coordinator and Admin work screens or in their Quran & Dhikr spaces. Parent, Learner and Reader Home keep the Donate tile, and the Welcome screen's Donate (no sign-in) stays for everyone (widget test per role).
   - [ ] If the owner says no: Donate is not shown anywhere for staff roles in demo; families and readers still see it.
 
 ### B-107 · P2 · S · done (Dev A, Batch 2) — Friendly error messages everywhere
@@ -217,6 +265,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Source: R1 §9, §12, §14; R2 X7, N3; R3 Across (formats, pickers), Payroll (no-join flag), Notifications; R4 A, H, W. Roles: all. Decision: Q-16 sets only the staff default (the formatter has one switch), so not blocked.
 - Files: new `core/formats.dart`, notifications, chat, payroll flag, Tasbeeh history, scholar profile, app locale en_GB.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-16): 12-hour times for staff too; the staff switch defaults to 12-hour.
   - [ ] Times are 12-hour ("9:00 PM") and dates "Tue 22 Dec" everywhere, including notifications, chat, the payroll no-join flag and the scholar profile; lists use "Today", "Yesterday", then "Mon 21 Dec".
   - [ ] The app locale is en_GB, so any remaining date picker starts on Monday.
   - [ ] A notification about a class shows the same time as the class card (demo: Yusuf's reminder matches Today).
@@ -261,9 +310,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [x] The link opens a "Set a new password" screen (8+ characters, shown twice) that signs the person in.
   - [x] Demo mode shows the same message without sending.
 
-### B-115 · P2 · S · blocked: Q-28 — Staff forgot password
+### B-115 · P2 · S · todo (unblocked: Q-28 decided) — Staff forgot password
 - Source: R2 L1. Roles: Teacher, QC, Coordinator, Admin, Scholar. Decision: Q-28.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-28): both. Staff sign-in has "Forgot password?" with the same email flow and wording as B-114, and the staff person page (B-120) has "Send password reset" for the Admin (demo: shows "Reset link sent to …"). Live sending at volume needs the email account (go-live checklist).
   - [ ] Staff sign in has "Forgot password?": either the reset email (as B-114) or "Ask your Admin to reset it", per Q-28.
   - [ ] If Admin reset: the person page (B-120) has "Send password reset".
 
@@ -280,6 +330,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Source: R1 §2; R4 B. Roles: Parent, Reader. Decision: the age statement waits on Q-34 (not part of this item).
 - Files: `features/auth/signup_screen.dart`, `features/reader/reader_signup_screen.dart`.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-34): reader sign-up states "Free accounts are for people aged 16 and over" (B-240 adds the under-18 rule).
   - [ ] Parent sign up: "Next: tell us about your learners. You pay nothing until your Teacher and QC are ready."
   - [ ] Reader sign up: "By creating an account you agree to our Terms and Privacy notice" with both links (same targets as B-192).
 
@@ -310,6 +361,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-121 · P2 · S · todo — Staff list rows and the Invite dialog
 - Source: R3 Staff (rows, avatars, Invite button, invite amount). Roles: Admin. Decision: whether Coordinators have pay follows Q-18 (not blocking: pay stays optional for Coordinators until answered).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-18): Coordinators have a monthly salary line set by the Admin; Invite asks for the amount for Coordinators too.
   - [ ] Rows have two lines: "Teacher · Team Amina" and "$250 / month"; the missed-class rule moves to the pay sheet.
   - [ ] Initials skip honorifics (Ustadha Amina shows "A").
   - [ ] "Invite" sits next to the Staff heading and covers nothing.
@@ -344,6 +396,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Source: R3 Across (time zones, P1), Allotment, Requests. Roles: Coordinator, Admin. Uses B-124's helper. Decision: Q-15 sets which time is shown first; until then the device's time first, both always shown. Not blocked.
 - Files: `features/office/oversight_screens.dart`, `features/coordinator/allotment_screen.dart`, `features/coordinator/requests_screen.dart`.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-15): both times always, the device's own time first (as built).
   - [ ] Class monitor, allotment time chips and makeup booking show "9:00 PM UK · 2:00 AM PKT".
   - [ ] A setting "Show office times in" (Pakistan / UK / this device) swaps the order.
 
@@ -506,9 +559,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Title "Maryam", subtitle "Placement assessment", nothing cut.
   - [ ] One legend: "1 Not yet · 2 Beginning · 3 Developing · 4 Good · 5 Excellent".
 
-### B-148 · P1 · M · blocked: Q-25 — Who scores the placement assessment
+### B-148 · P1 · M · todo (unblocked: Q-25 decided) — Who scores the placement assessment
 - Source: R2 AS1 (P1). Roles: Teacher, QC, Parent. Decision: Q-25 (docs/03 says the Teacher sets the level; the app has the QC score).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-25): the Teacher scores and places the learner in the first class; the QC sees the result in Reports and explains it to the family. SQL: the class's Teacher can save the assessment; the QC, the parent and another Teacher are refused (42501).
   - [ ] The role the owner names scores and places; the other sees the result (Teacher: in Students, B-145; QC: in Reports).
   - [ ] The Teacher card for an assessment class says what the Teacher does in it.
   - [ ] SQL: only the named role can save the assessment.
@@ -528,9 +582,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] "Reading" is used everywhere instead of "Recitation", including the PDF.
   - [ ] The list score shows "★ 4" with a label or the three scores.
 
-### B-151 · P2 · M · blocked: Q-29 — Course-aware remarks picker
+### B-151 · P2 · M · todo (unblocked: Q-29 decided) — Course-aware remarks picker
 - Source: R2 R5. Roles: Teacher. Decision: Q-29.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-29): yes. Qaida: lesson number; Nazra and Hifz: surah and ayah range from the bundled surah list; free text stays as a fallback.
   - [ ] Qaida: lesson number; Nazra and Hifz: surah plus ayah range; free text kept as fallback.
 
 ### B-152 · P2 · M · done (Dev A, Batch 2) — Team attendance sheet adds up
@@ -619,27 +674,31 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] A late start shown on the monitor counts in "Started late".
   - [ ] Under 5 classes the score shows "–"; the card shows the change from last week.
 
-### B-164 · P2 · S · blocked: Q-21 — "How the score works"
+### B-164 · P2 · S · todo (unblocked: Q-21 decided) — "How the score works"
 - Source: R3 QCs scorecard. Roles: Coordinator, Admin. Decision: Q-21.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-21): started on time 40%, reports sent within 2 hours 30%, attendance marked 30%, minus 10 points per overdue complaint, never below 0. Unit test: 100/100/100 with 2 overdue complaints gives 80; 0/0/0 with 1 overdue gives 0.
   - [ ] A link opens a sheet with the weights the owner sets; the score uses them (unit test).
 
-### B-165 · P2 · S · blocked: Q-17 — Pay shown in the currency staff are paid in
+### B-165 · P2 · S · todo (unblocked: Q-17 decided) — Pay shown in the currency staff are paid in
 - Source: R2 P1; R3 Staff (Pay dialog). Roles: Teacher, QC, Admin. Decision: Q-17.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-17): US dollars, shown as "US$250" on Pay, My pay, payroll and the Pay dialog. No rupee estimate, so the "If both" line below does not apply.
   - [ ] Pay, My pay, payroll and the Pay dialog show the currency name, not only "$" (B-110 formatter).
   - [ ] If both: the second currency is labelled as an estimate with its date.
 
 ### B-166 · P2 · M · todo — Payroll screen clarity
 - Source: R3 Payroll (status, buttons, pay line, bonus). Roles: Admin. Decision: the 220 divisor is docs/03 (Q-19 only confirms).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-19): the copy keeps "salary ÷ 220 per missed class".
   - [ ] Status reads as text ("Draft, built 9:01 PM"); Approve is the black button, Rebuild outlined.
   - [ ] The pay line shows "Salary $250 · 2 missed × $1.14 = −$2.27".
   - [ ] Bonus or deduction uses one sheet with amount and reason.
 
-### B-167 · P2 · S · blocked: Q-20 — "Approve anyway" asks why
+### B-167 · P2 · S · todo (unblocked: Q-20 decided) — "Approve anyway" asks why
 - Source: R3 Payroll. Roles: Admin. Decision: Q-20.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-20): yes. Approve anyway asks for a short reason (required, max 200 characters), stored with the month and shown on the month's page.
   - [ ] Approving with missing sheets needs a reason, stored with the month (SQL).
 
 ### B-168 · P2 · M · todo — Payslip detail
@@ -647,9 +706,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Tapping a month opens: rate × classes, deductions with dates, bonus, approved date (and paid date when recorded), and a PDF.
 
-### B-169 · P3 · S · blocked: Q-27 — What "Excused" means for pay
+### B-169 · P3 · S · todo (unblocked: Q-27 decided) — What "Excused" means for pay
 - Source: R2 A4. Roles: QC, Teacher. Decision: Q-27.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-27): Excused is paid with no deduction. Help line under Excused: "Agreed absence. Paid, and the learner gets a makeup within 7 days." SQL: an excused Teacher class adds no deduction and gives the family a makeup credit due within 7 days.
   - [ ] One line of help under Excused; payroll treats it as the owner says (SQL test).
 
 ## Theme 7: Office tools
@@ -692,6 +752,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-175 · P2 · S · todo — Hold confirm and one capacity unit
 - Source: R3 Allotment. Roles: Coordinator. Decision: none.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-22): Hold is disabled for a family with an overdue payment, with "Payment overdue: hold once it clears"; SQL: the hold RPC refuses for that family.
   - [ ] Hold asks "Hold Team Bilal at 6:00 PM UK for 48 hours?".
   - [ ] Allotment and Free slots use the same unit ("3 of 4 slots free at 6 PM").
 
@@ -743,15 +804,17 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Modules show "Same as everyone / On / Off" and "Everyone: on" as text in role view.
   - [ ] The Zakat cause reads "Hidden until Zakat is on" while Zakat is off.
 
-### B-183 · P2 · S · blocked: Q-05 — Read-side review record
+### B-183 · P2 · S · todo (unblocked: Q-05 decided) — Read-side review record
 - Source: R3 Settings (Read side). Roles: Admin. Related O5, B-076. Decision: Q-05 (who reviews, and whether switches stay off until a real review is saved).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-05): the reviewer is the academy's senior Teacher. In a live build the Read switches cannot be turned on while the review says "Demo" (SQL: `admin_set_module` refuses; the card says why).
   - [ ] The review stores name, date and text version; the card shows them.
   - [ ] If the owner says so: in a live build the Read switches cannot be turned on while the review says "Demo".
 
 ### B-184 · P2 · S · todo — Zakat metal prices are dated
 - Source: R3 Settings; R4 T. Roles: Admin, Reader. Decision: who updates is Q-37 (not blocking).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-37): the Admin updates prices monthly; the reminder after 30 days stays.
   - [ ] Zakat shows "Prices on 22 Dec 2026"; Admin shows "Last updated" and a reminder after 30 days.
 
 ### B-185 · P3 · S · todo — Office small fixes
@@ -761,14 +824,55 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Both roles call the tab "QCs".
   - [ ] Scholars admin tabs scroll; Consents has search and a "withdrawn" filter.
 
-### B-186 · P2 · L · blocked: Q-14 — Office desktop layout ("Style A Office")
+### B-186 · P2 · L · todo (unblocked: Q-14 decided; split into B-186a to B-186g) — Office desktop layout ("Style A Office")
 - Source: R3 Admin style and desktop layout. Roles: Coordinator, Admin. Decision: Q-14. Split into M items once decided: (a) solid office surfaces, (b) side rail and sidebar layouts at 600 and 1024 px, (c) tables with a detail panel, (d) dialogs as right drawers, (e) Settings groups on the left, (f) dashboard queue and timeline, (g) payroll table with sticky Approve.
 - Acceptance (whole):
+  - [ ] Decision (2026-12-23, Q-14): yes. Style A on phones for every role; "Style A Office" for Coordinator and Admin from 600 px. Built as B-186a to B-186g below; this item is done when all seven are.
   - [ ] Under 600 px nothing changes; 600 to 1024 px uses a side rail and two columns; 1024 px and up a sidebar with counts and a top bar with UK and PKT time.
 
-### B-187 · P3 · S · blocked: Q-23 — Free slots by market
+#### B-186 split (Q-14 decided). Every part: at 360 and 390 px wide nothing changes (golden or widget test at 390); Teacher, QC, Parent, Learner, Reader and Scholar never get the office style; tests at 800 x 1000 and 1280 x 800.
+
+### B-186a · P2 · M · todo (unblocked: Q-14 decided) — Office surfaces from 600 px
+- Source: R3 Admin style. Roles: Coordinator, Admin. Do first: the others build on it.
+- Acceptance:
+  - [ ] From 600 px, Coordinator and Admin screens use solid white surfaces on a flat warm grey, dividers instead of cards, and smaller table text (13 px), with the same ink, Inter font and black buttons.
+  - [ ] Under 600 px the glass Style A is unchanged (widget test reads the surface colour at both widths).
+
+### B-186b · P2 · M · todo (unblocked: Q-14 decided) — Side rail and sidebar layouts
+- Source: R3 desktop layout. After B-186a.
+- Acceptance:
+  - [ ] 600 to 1024 px: a side rail with the office tabs and two columns where a list has a detail.
+  - [ ] 1024 px and up: a sidebar with counts (for example "Allotment 3") and a top bar with UK and PKT time.
+
+### B-186c · P2 · M · todo (unblocked: Q-14 decided) — Tables with a detail panel
+- Source: R3 Staff, Families, Classes monitor. After B-186b.
+- Acceptance:
+  - [ ] From 1024 px, Staff, Families and the Classes monitor show a table; tapping a row opens its detail in a right panel without leaving the table.
+
+### B-186d · P2 · S · todo (unblocked: Q-14 decided) — Dialogs as right drawers
+- Source: R3 desktop layout. After B-186a.
+- Acceptance:
+  - [ ] From 1024 px, office dialogs and sheets (Invite, Pay, Team edit, Hold) open as a right-hand drawer; under 600 px they stay bottom sheets.
+
+### B-186e · P2 · S · todo (unblocked: Q-14 decided) — Settings groups on the left
+- Source: R3 Settings. After B-186b.
+- Acceptance:
+  - [ ] From 1024 px, Settings shows the groups (B-170) in a left list and the chosen group's settings on the right.
+
+### B-186f · P2 · M · todo (unblocked: Q-14 decided) — Dashboard queue and timeline
+- Source: R3 Admin dashboard. After B-186b and B-181.
+- Acceptance:
+  - [ ] From 1024 px, the Overview shows a work queue (allotment, overdue families, complaints, sheets) next to tonight's class timeline in UK and PKT time; counts match the phone view (test).
+
+### B-186g · P2 · S · todo (unblocked: Q-14 decided) — Payroll table with a sticky Approve bar
+- Source: R3 Payroll. After B-186c.
+- Acceptance:
+  - [ ] From 1024 px, payroll is a table (person, classes, deductions, bonus, total) with an Approve bar that stays visible while scrolling; Approve anyway still asks why (B-167).
+
+### B-187 · P3 · S · todo (unblocked: Q-23 decided) — Free slots by market
 - Source: R3 Requests (Free slots). Roles: Coordinator. Decision: Q-23.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-23): one night shift with two groups, "UK and Ireland" and "North America".
   - [ ] Free slots shows the groups the owner names (for example UK and Ireland, North America) within the shift.
 
 ## Theme 8: Family self-service
@@ -815,9 +919,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Each learner card shows "Teacher: Ustadha Amina · QC: Sana".
   - [ ] The "Who is learning now?" sheet shows "Noorani Qaida · next class 4:00 PM".
 
-### B-195 · P2 · S · blocked: Q-33 — Download my data instead of copying it
+### B-195 · P2 · S · todo (unblocked: Q-33 decided) — Download my data instead of copying it
 - Source: R1 §10. Roles: Parent, Reader. Related B-077. Decision: Q-33 (format).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-33): a JSON file ("rattil-my-data-2026-12-23.json") through the share sheet; nothing goes to the clipboard (widget test with a fake share). A PDF is not part of this item.
   - [ ] "Download my data" saves or shares a file through the share sheet; nothing goes to the clipboard.
 
 ### B-196 · P2 · M · todo — Parent Today: "For you today"
@@ -832,9 +937,11 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] One sentence in the learner form and review: "A coordinator finds your Teacher and QC and holds the time for you. Then you pay to start."
   - [ ] The submit button stays enabled; without the tick it scrolls to it and says "Please agree to the terms to continue."
 
-### B-198 · P2 · S · todo — Welcome screen
+### B-198 · P2 · S · in progress (Families/Welcome developer) — Welcome screen
 - Source: R1 §1; R4 B. Roles: new families, readers, staff. Decision: a "first class free" line waits on Q-32 and is not part of this item.
 - Acceptance:
+  - [ ] Decision (2026-12-23, new owner instruction): the screen shows, in this order: (1) a large card "Enrol your child or yourself" that opens "Who is learning? My child / Myself / Both" (B-250); (2) "I am a Parent" and "I am a Learner" sign-in buttons; (3) a free Islamic entry ("Quran, prayer and dhikr, free", no sign-in, with a small "Sign in" link for readers); (4) Donate (no sign-in, B-268); (5) a staff icon at the top right that opens the staff sign-in sheet. This replaces the "Staff sign in" link line below.
+  - [ ] Decision (2026-12-23, Q-32): the trust rows stay; no "first class free" line; no guarantee line until B-022 is verified.
   - [ ] The faint RATTIL word does not sit behind the Arabic logo at 390 or 360 px.
   - [ ] Staff and Admin become one small "Staff sign in" link that opens a sheet.
   - [ ] Free paths grouped under "Free for everyone" with one subtitle each.
@@ -869,9 +976,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Complaints "See all" past 5; optional "Which class?" date; timeline with dots and "Due by".
   - [ ] Cancel subscription: black "Keep my classes" first, red outlined cancel.
 
-### B-203 · P2 · S · blocked: Q-30 — Complaint routing
+### B-203 · P2 · S · todo (unblocked: Q-30 decided) — Complaint routing
 - Source: R1 §11. Roles: Parent, QC, Coordinator, Admin. Decision: Q-30.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-30): Billing and "Something else" go to a Coordinator; about the Teacher or the QC go to a Coordinator; lesson and homework stay with the QC; a complaint about the QC's own team still goes to the Admin (docs/03). The success message names who replies ("A Coordinator will reply within 1 working day" / "Your QC will reply").
   - [ ] Each category goes to the first handler the owner names (SQL test per category); the success message names who replies.
 
 ## Theme 9: Public side (Reader and Explore)
@@ -902,16 +1010,19 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-208 · P2 · S · in progress (companion dev) — Learn banner not on every screen
 - Source: R4 P. Roles: Reader, guest. Decision: Q-41 may change where it shows; default below.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-41): confirmed as below; the hub is now Home (B-252).
   - [ ] The banner shows on the Explore hub and after Zakat and Quran only; not on Prayer times, Qibla, 99 Names or Hadith.
 
 ### B-209 · P2 · S · in progress (companion dev) — Hadith "Coming soon" as one card
 - Source: R4 U, P. Roles: Reader, guest. Decision: content is Q-12.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-12): the nine books are B-263 to B-265. This card shows only for a book whose text is not yet licensed or downloaded.
   - [ ] Hadith shows one card "Coming soon: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah"; no rows that look tappable.
 
 ### B-210 · P1 · S · in progress (companion dev) — Basmala as an optional header, off by default
 - Source: R4 D (P1). Roles: Reader, Learner. Related B-076. Decision: turning it on needs Q-05; the code path ships off.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-05): approved. The switch is turned on when the senior Teacher records the review (B-183).
   - [ ] With the Admin switch off (default) the text shows as today.
   - [ ] With it on: surahs 2 to 114 except 9 show the Basmala as a centred header and ayah 1 without it, in the reader, Pages, Search results and Bookmarks; the Tanzil file and its SHA-256 check are unchanged.
 
@@ -925,13 +1036,15 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-212 · P2 · S · todo — Reader page chrome
 - Source: R4 D. Roles: Reader. Decision: translations wait on Q-01.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-01, replaced): the "Translations: coming…" line is replaced by the translation picker (English, Urdu, Hindi) from B-246; Surah | Page is B-247.
   - [ ] Bookmark icon shows only on bookmarked ayahs; a thin divider between ayahs.
   - [ ] Reading options show one line "Translations: coming once we have a licensed source." instead of disabled rows.
   - [ ] "Juz 1 · Page 3" under the title while scrolling; "Next surah" button at the end.
 
-### B-213 · P2 · S · blocked: Q-40 — Copy and Share an ayah
+### B-213 · P2 · S · todo (unblocked: Q-40 decided) — Copy and Share an ayah
 - Source: R4 D. Roles: Reader. Decision: Q-40.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-40): yes, Arabic only with "(Quran 2:255, Tanzil text)". A translation is added to shared text only once its licence allows (B-246).
   - [ ] Ayah menu Copy and Share give the text with "(Quran 2:255, Tanzil text)".
 
 ### B-214 · P2 · S · todo — Listening: retry and typed ranges
@@ -956,6 +1069,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-217 · P2 · M · todo — Adhkar page layout
 - Source: R1 §20; R4 G. Roles: Reader, Learner, Parent. After B-204 (same file). Decision: other categories wait on Q-04; reminders on Q-35.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-04, Q-35): the full Hisn al-Muslim set is B-260; a group whose English text is not yet licensed and reviewed stays hidden from families and readers. The daily Adhkar reminder is off by default.
   - [ ] Morning and Evening are two large glass cards; unreviewed categories are hidden from families and readers (one "Coming soon" line), visible to Admin and Scholar.
   - [ ] "5 of 26 done" with a thin ring and "Start again"; after a dhikr is done the list scrolls to the next.
   - [ ] Morning is highlighted from Fajr to noon and Evening from Asr, using the app's prayer times.
@@ -964,6 +1078,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-218 · P2 · S · todo — Tasbeeh
 - Source: R4 H. Roles: Reader. Decision: the after-prayer form is Q-05.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-05): the after-prayer set is 33/33/34. The phrase picker and Tasbeeh Fatimah are B-258; voice counting is B-259.
   - [ ] The whole area from title to "Start again" counts a tap, light haptic each tap, stronger at the target.
   - [ ] History is one list: "Today 7", "Yesterday 99", "Mon 21 Dec 33".
   - [ ] The edit chip reads "Change dhikr".
@@ -976,9 +1091,10 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] UK spelling "Enrol", "enrolment" everywhere in the app.
   - [ ] Onboarding step 1 says "About you" on the adult path.
 
-### B-220 · P2 · S · blocked: Q-32, Q-42 — Learn "How it works" and FAQ
+### B-220 · P2 · S · todo (unblocked: Q-32, Q-42 decided) — Learn "How it works" and FAQ
 - Source: R4 I. Roles: Reader. Decision: Q-32, Q-42.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-32, Q-42): no free class. "First-week guarantee" shows only once B-022 is verified. The course lines we draft stand (owner approval given).
   - [ ] Three steps and an FAQ in the owner's words; course cards with one-line descriptions.
 
 ### B-221 · P2 · M · todo — Reader Account sections
@@ -991,6 +1107,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-222 · P2 · M · todo — Explore home
 - Source: R4 P. Roles: guest, Reader. Decision: none.
 - Acceptance:
+  - [ ] Decision (2026-12-23, new owner instruction): the Home tiles are now My classes, Quran, Prayer, Dhikr, Scholars and Donate (B-252), which replaces the tile line below. The guest "Create a free account" card and the next-prayer hero stay in this item.
   - [ ] Tiles: Quran (with Search, Pages, Listen inside), Prayer times, Qibla, Adhkar, Tasbeeh, Hijri, Zakat, My notes; 99 Names and Hadith hidden until ready (module switch) or one "Coming soon" row.
   - [ ] Card "Keep your bookmarks and notes safe. Create a free account" with a black pill (guests only).
   - [ ] Today card is the hero: big next-prayer time and countdown.
@@ -998,13 +1115,15 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-223 · P2 · M · todo — Prayer times
 - Source: R4 Q. Roles: Reader, guest. Decision: default method is Q-35 (B-224).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-35): the default method follows B-224; adhan settings are B-253 and B-254.
   - [ ] Between the arrows: "Tue 22 Dec · 13 Rajab", with "Today" as a link back.
   - [ ] City search from an on-phone list; the place line shows "London, UK", never coordinates.
   - [ ] Next prayer in a glass pill row; past prayers greyed.
 
-### B-224 · P2 · S · blocked: Q-35 — Default prayer method per country
+### B-224 · P2 · S · todo (unblocked: Q-35 decided) — Default prayer method per country
 - Source: R4 Q. Roles: Reader. Decision: Q-35.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-35): first use asks "Which mosque timetable do you follow?" (method list plus "I'm not sure"). "I'm not sure" uses the default for the person's country: Pakistan and India Karachi with Hanafi Asr; the UK, Ireland, the US, Canada and everyone else Muslim World League, standard Asr and the current high-latitude rule. Unit test per country (PK, IN, GB, IE, US, CA).
   - [ ] First use asks the country's options the owner approves; defaults per UK, IE, US, CA as decided (unit test per country).
 
 ### B-225 · P2 · M · todo — Qibla guidance
@@ -1018,6 +1137,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-226 · P2 · S · todo — Hijri calendar
 - Source: R4 S. Roles: Reader. Decision: naming the moon-sighting authority is Q-36 (the line is added after).
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-36): keep today's note under the calendar until the owner names the authority.
   - [ ] Past main dates greyed (or list starts at the next one); "Dhu al-Hijjah" spelling.
   - [ ] Tapping a day shows both dates in a small sheet.
   - [ ] (Contrast fix is in B-103.)
@@ -1025,12 +1145,14 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-227 · P2 · S · todo — Zakat inputs
 - Source: R4 T. Roles: Reader. Decision: "Pay Zakat" link is Q-37.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-37): silver nisab by default with a gold switch (the calculator is B-266); "Pay Zakat" shows only when the Admin offers Zakat.
   - [ ] Gold and Silver always show "g" and the helper "Weight in grams".
 
 
 ### B-228 · P2 · S · done (Donations v2) — Donate polish
 - Source: R1 §15; R4 O. Roles: Parent, Reader. Decision: none.
 - Acceptance:
+  - [x] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267; Pakistan sees PKR (B-269); Give works without signing in (B-268). Done; instead of preselecting General Sadaqah the page opens on the fund cards, as the owner asked.
   - [x] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected). Done differently: the page opens on a grid of fund cards, and a fund is chosen by tapping one; "Continue" is always enabled on the amount step.
   - [x] Progress "£0 raised of £1,000" with a thicker bar.
   - [x] Give is pinned at the bottom at 360 px ("Continue", then "Donate £25").
@@ -1038,11 +1160,13 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-229 · P2 · S · done (Donations v2; Q-39 answered by the owner's request for a proper Donate page) — Review step before a live donation
 - Source: R4 O. Roles: Parent, Reader. Decision: Q-39.
 - Acceptance:
+  - [x] Decision (2026-12-23, Q-39): the summary shows fund, amount, one-off or monthly and currency, then Stripe Checkout for GBP, EUR, USD and CAD or Safepay for PKR (B-269). Demo: the fake checkout for both.
   - [x] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses. It is a summary step (cause, amount, how often, in whose name, Gift Aid, receipt email, which secure page) with one "Donate £25" button.
 
 ### B-230 · P2 · S · todo — Ask a scholar form
 - Source: R4 L. Roles: Reader. Decision: none.
 - Acceptance:
+  - [ ] Decision (2026-12-23, sign-in rule): a guest can open the form and write the question; sign-in or a free account is asked only on Send, and the draft is kept through sign-in (widget test).
   - [ ] Send stays enabled; without "18 or over" it shows "Please confirm you are 18 or over" by the box.
   - [ ] Question first with the hint "For example: Can I pray sitting on a long flight?", then topic.
   - [ ] Empty Questions tab links to "See answered questions in the Library".
@@ -1050,6 +1174,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 ### B-231 · P2 · M · in progress — Book a call
 - Source: R4 M, W (Join call too early). Roles: Reader, Scholar. Decision: none.
 - Acceptance:
+  - [ ] Decision (2026-12-23, sign-in rule): a guest can browse times and pick one; sign-in or a free account is asked only on Book, and the chosen time is kept through sign-in (widget test).
   - [ ] Time chips in a 3-column grid, one style, under Morning / Afternoon / Evening.
   - [x] Before the join window: "Join opens at 9:50 AM" as disabled text. ("Add to calendar" left: no calendar package yet.)
   - [ ] Topic hint "Topic (optional)" not cut.
@@ -1104,14 +1229,16 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Profile and Calls use the scholar's saved time zone and the B-109 format.
   - [ ] Removing a weekly time shows "Removed Mon 9:00 AM to 9:00 PM" with Undo.
 
-### B-239 · P2 · M · blocked: Q-38 — Scholar moves, cancels, time off, no-show
+### B-239 · P2 · M · todo (unblocked: Q-38 decided) — Scholar moves, cancels, time off, no-show
 - Source: R4 W. Roles: Scholar, Admin, Reader. Decision: Q-38.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-38): on the call card a scholar can "Block time off" and "Mark no-show"; Move and Cancel say "Ask the Admin" and the Admin does them; the reader gets a notice in their time zone for any change (SQL: a scholar calling the move or cancel RPC is refused).
   - [ ] The actions the owner gives to scholars exist on the call card; the rest go through the Admin; the reader is told of any change.
 
-### B-240 · P3 · S · blocked: Q-34 — Age for free accounts and scholar questions
+### B-240 · P3 · S · todo (unblocked: Q-34 decided) — Age for free accounts and scholar questions
 - Source: R4 B, L. Roles: Reader, Parent. Decision: Q-34. (B-092 18+ proof stays rejected.)
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-34): sign-up says "Free accounts are for people aged 16 and over". A reader under 18 cannot send a question or book a call and sees "Please ask through a parent's account". With today's sign-in rule this shows when the account is created at the Send or Book step (B-251).
   - [ ] Sign-up states the minimum age; under-18 asking follows the owner's rule.
 
 ## Theme 11: Demo data
@@ -1141,12 +1268,259 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Three templates in staff chat: "Class is starting, please join", "Running 5 minutes late", "Please revise page …".
 
 
-### B-245 · P3 · S · blocked: Q-26 — Weekly report day in the copy
+### B-245 · P3 · S · todo (unblocked: Q-26 decided) — Weekly report day in the copy
 - Source: R2 Q9; R1 §7. Roles: QC, Parent. Decision: Q-26.
 - Acceptance:
+  - [ ] Decision (2026-12-23, Q-26): Monday to Sunday weeks, sent by Monday evening family time. The QC card and the parent's empty state say "Weekly reports arrive by Monday evening".
   - [ ] The QC "All done" card and the parent's weekly empty state name the same day, and the weekly page uses the matching week.
 
 ---
+
+## Theme 12: Owner features (decided 2026-12-23)
+
+Added by the project manager on 2026-12-23 from the owner's new instructions (see the decisions table in `owner_questions.md`). B-246 to B-271 are already being built by the area developers, so they start as "in progress". B-272 (from Q-24) and B-273 (found while writing the go-live checklist) are todo and sit in Batch 4.
+
+Rules for every item here:
+- Works in demo mode (no Supabase config) and against Supabase; fits 360 x 780 with no overflow; `flutter analyze && flutter test` green; items that touch the database also pass `docs/team/db_checks.sh` (ends with `DB CHECKS OK`).
+- Religious text, translations, Mushaf pages and adhan audio ship only from a file whose source, version, checksum and licence are recorded in a `SOURCE.md` (never typed or generated). Where the licence is still outstanding (go-live checklist), the code, data format and download path are built and tested with small placeholder fixtures labelled "Sample", and that content stays off in a live build.
+- Nothing on the phone (location, the Fajr alarm photo, voice) is sent to our server.
+
+### Quran
+
+### B-246 · P1 · M · in progress (Quran developer) — Translations in English, Urdu and Hindi, chosen by location
+- Source: owner instruction 2026-12-23 (replaces Q-01's "Pickthall only"). Roles: guest, Reader, Parent, Learner, staff in Quran & Dhikr.
+- Acceptance:
+  - [ ] Reading options has "Translation": English, Urdu, Hindi, or Off; the choice is kept on the phone and, when signed in, synced with reading progress.
+  - [ ] First use picks the default from the person's country: the prayer place's country if set, else the phone's region. Pakistan → Urdu, India → Hindi, any other → English (unit test for PK, IN, GB, US, and a GB phone with Lahore as prayer place → Urdu).
+  - [ ] Urdu shows right to left in an Urdu Nastaliq-friendly font; Hindi in Devanagari; each under the Arabic ayah, at the reader's text size.
+  - [ ] English is Pickthall from a public-domain copy recorded in `SOURCE.md` (asset test: 6236 ayahs, spot checks 1:1, 2:255, 112:1).
+  - [ ] A language with no licensed file recorded falls back to English with one line "Urdu translation coming soon" (or Hindi); test with the Urdu file absent.
+  - [ ] "About the text" lists each translation, its translator and licence.
+
+### B-247 · P1 · M · in progress (Quran developer) — Surah | Page reading mode
+- Source: owner instruction 2026-12-23. Roles: as B-246. Uses B-248's downloaded pages.
+- Acceptance:
+  - [ ] The Quran reader has a "Surah | Page" switch; the choice is remembered.
+  - [ ] Page mode shows one Mushaf page at a time, swiping right to left, with the page number, juz and surah name; "Go to page" and the last-read page work (test: open page 50, leave, return, still page 50).
+  - [ ] Switching from Surah to Page opens the page that holds the ayah being read, and back again (test with 2:255).
+  - [ ] Before the Mushaf is downloaded, Page mode shows the download card from B-248, not an error.
+
+### B-248 · P1 · M · in progress (Quran developer) — Mushaf pages downloaded once: IndoPak 16-line default, Madani 15-line option
+- Source: owner instruction 2026-12-23. Database/storage: a public-read Supabase storage bucket with one folder per Mushaf and a `manifest.json` (file names, sizes, SHA-256, version).
+- Acceptance:
+  - [ ] Reading options → "Mushaf": IndoPak 16-line (default) or Madani 15-line.
+  - [ ] First Page mode open: "Download the IndoPak Mushaf (about N MB). Best on Wi-Fi." with Download; progress shows; an interrupted download resumes; every file is checked against the manifest's SHA-256; a bad file is fetched again (tests with a fake storage client).
+  - [ ] After download, Page mode works with the phone offline; changing Mushaf downloads the other once; "Remove downloaded Mushaf" frees the space.
+  - [ ] Works for guests (no sign-in); the bucket is read-only to the public and writable only by the service role (storage policy check in `db_checks.sh`).
+  - [ ] Demo: a 3-page placeholder set from a local fixture, labelled "Sample pages".
+
+### B-249 · P2 · S · in progress (Quran developer) — More reciters from everyayah.com
+- Source: owner instruction 2026-12-23; Q-03.
+- Acceptance:
+  - [ ] Listen has a reciter picker with at least 8 reciters from everyayah.com (name and style, for example "Mishary Alafasy · Murattal"), the choice remembered.
+  - [ ] Each reciter's ayah URL is built from one table (folder plus `SSSAAA.mp3`); a unit test checks 1:1 and 114:6 for every reciter.
+  - [ ] In a live build, listening stays off until the Admin ticks "Recitation host permission on file" (Q-03); demo and test builds have it on.
+
+### Families and Welcome
+
+(The Welcome screen order itself is B-198, now in progress with the Families/Welcome developer.)
+
+### B-250 · P1 · M · in progress (Families/Welcome developer) — Enrol: "Who is learning? My child / Myself / Both"
+- Source: owner instruction 2026-12-23. Roles: new family, Reader enrolling.
+- Acceptance:
+  - [ ] "Enrol your child or yourself" opens "Who is learning?" with My child, Myself, Both.
+  - [ ] My child: today's onboarding. Myself: the adult is the learner on their own parent account (no PIN login for themselves). Both: the adult plus one or more children in one onboarding, one price review and one payment.
+  - [ ] The female-team choice (B-011) applies to every girl 10+ and every woman, including an adult enrolling herself.
+  - [ ] SQL: `submit_onboarding` accepts a self learner plus children; the self learner is linked to the parent's own profile; a second self learner is refused.
+  - [ ] Demo: "Both" with one child creates two learner cards, both "waiting for a team" (B-241).
+
+### B-251 · P1 · M · in progress (Families/Welcome developer) — Sign-in only where it is needed
+- Source: owner instruction 2026-12-23. Roles: all.
+- Acceptance:
+  - [ ] Quran, Dhikr, Hadith, Qibla, Prayer and Donate open without signing in (widget test for each from the Welcome screen).
+  - [ ] Scholars: a guest can browse scholars and the Library, write a question and pick a call time; sign-in or a free account is asked only at Send or Book, and the draft or chosen time is kept (B-230, B-231).
+  - [ ] Parent, Learner, Staff and Admin screens always need sign-in; a guest deep link to them opens sign-in (router test).
+  - [ ] SQL: nothing new is granted to `anon`; `companion_settings()` stays the only anon function (rls_check).
+
+### B-252 · P1 · M · in progress (Families/Welcome developer) — Home tiles; Prayer and Dhikr as separate spaces
+- Source: owner instruction 2026-12-23. Roles: Parent, Learner, Reader, guest; staff through the pill. Builds on "Home front" in `dev_log.md`.
+- Acceptance:
+  - [ ] Home tiles, in order: My classes, Quran, Prayer, Dhikr, Scholars, Donate, each with a live line (for example Prayer "Asr 2:04 PM · in 38 min"). A Reader or guest sees "Join classes" on My classes, which opens Enrol.
+  - [ ] Prayer is its own space (Times, Qibla, Hijri, Fajr alarm); Dhikr is its own space (Adhkar, Tasbeeh, 99 Names, and More: Hadith, Zakat). Each has "‹ Home".
+  - [ ] A tile or tab goes when its module is off (B-068); with every companion module off the app opens on the classes (existing rule kept).
+  - [ ] Staff keep their work screen first; the "Quran & Dhikr" pill opens Quran, Prayer and Dhikr with "‹ Back to work"; no Donate for staff (Q-31).
+  - [ ] Links like `/parent?space=prayer&tab=Qibla` open the right tab (test).
+
+### Prayer, Adhan and Qibla
+
+(B-083 prayer notifications is the base; the Prayer/Adhan/Qibla developer owns it with these.)
+
+### B-253 · P1 · M · in progress (Prayer/Adhan/Qibla developer) — Adhan at prayer times, a mode per prayer
+- Source: owner instruction 2026-12-23. Builds on B-083's scheduler.
+- Acceptance:
+  - [ ] Prayer → Adhan: for each of Fajr, Dhuhr, Asr, Maghrib, Isha a mode: Full adhan, Short, Beep, Vibrate, Off. Every prayer starts Off until the person chooses; the first choice asks for notification permission once.
+  - [ ] At the prayer time the chosen sound plays through a local notification; Vibrate has no sound; Off schedules nothing (test with the fake scheduler: London fixed date, 7 days, the right sound per prayer, at most 35 pending).
+  - [ ] Android: one notification channel per sound, so changing the mode takes effect; iOS: sounds are at most 30 seconds, so "Full" plays the 30-second version on iOS (stated under the setting).
+  - [ ] Changing city, method or mode reschedules; the `companion_prayer` module off cancels everything (test).
+  - [ ] Demo: "Play now" previews each mode.
+
+### B-254 · P2 · S · in progress (Prayer/Adhan/Qibla developer) — Muezzin choice, pre-alert and the Fajr adhan
+- Source: owner instruction 2026-12-23.
+- Acceptance:
+  - [ ] "Muezzin": a list of recordings with a preview button; the choice is used for every Full and Short adhan.
+  - [ ] Fajr uses the Fajr adhan of the chosen muezzin (with "as-salatu khayrun min an-nawm") automatically.
+  - [ ] "Pre-alert" per prayer: Off, 5, 10, 15 or 30 minutes before, a gentle notification "Asr in 10 minutes" (scheduler test).
+  - [ ] Each recording's source and licence is in `SOURCE.md`; one without a recorded licence is not offered in a live build.
+
+### Fajr alarm
+
+### B-255 · P2 · M · in progress (Fajr alarm developer) — Fajr alarm that rings until stopped
+- Source: owner instruction 2026-12-23. Roles: anyone (no sign-in). Lives in the Prayer space.
+- Acceptance:
+  - [ ] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change).
+  - [ ] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
+  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms.
+  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257.
+  - [ ] Demo: "Test alarm in 10 seconds".
+
+### B-256 · P2 · M · in progress (Fajr alarm developer) — Stop the alarm by matching a saved photo
+- Source: owner instruction 2026-12-23 (owner chose photo match over OCR).
+- Acceptance:
+  - [ ] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted).
+  - [ ] When ringing, "Stop" opens the camera; the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface).
+  - [ ] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not.
+  - [ ] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
+  - [ ] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone").
+
+### B-257 · P2 · S · in progress (Fajr alarm developer) — Typed-code safety exit
+- Source: owner instruction 2026-12-23.
+- Acceptance:
+  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm.
+  - [ ] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
+  - [ ] The alarm's history shows "Stopped with photo" or "Stopped with code".
+
+### Dhikr, Tasbeeh, Adhkar and 99 Names
+
+### B-258 · P2 · S · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Tasbeeh phrase picker and Tasbeeh Fatimah
+- Source: owner instruction 2026-12-23; Q-05 (c).
+- Acceptance:
+  - [ ] "Change dhikr" opens a picker of phrases from the reviewed Adhkar dataset (Arabic, transliteration, meaning) plus "Custom count"; the target is editable.
+  - [ ] "Tasbeeh Fatimah" runs 33 SubhanAllah, 33 Alhamdulillah, 34 Allahu Akbar in sequence, moving on by itself with a stronger haptic at each change (widget test taps 100 times and ends on "Done").
+  - [ ] Counts are kept per phrase in the history (B-218 list).
+
+### B-259 · P2 · M · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Tasbeeh voice counting
+- Source: owner instruction 2026-12-23.
+- Acceptance:
+  - [ ] A microphone button starts voice counting for the chosen phrase; each time the phrase is heard the count goes up by one, with the same haptic as a tap.
+  - [ ] Uses the phone's speech recogniser in Arabic (with the English transliteration also accepted); test with a fake recogniser stream: "subhanallah subhanallah alhamdulillah" adds 2 to SubhanAllah.
+  - [ ] No audio is saved or sent to our server; the microphone permission text says so; if the phone has no recogniser, the button is hidden and tapping still works.
+  - [ ] Voice counting stops after 2 minutes of silence or when the screen is left.
+
+### B-260 · P1 · M · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Full Hisn al-Muslim with references and categories
+- Source: owner instruction 2026-12-23; Q-04.
+- Acceptance:
+  - [ ] Adhkar lists all Hisn al-Muslim categories (morning, evening, after prayer, sleep, waking, home, travel, mosque, food, illness, and the rest) with Arabic, transliteration, meaning, repeat count and the hadith reference (book and number) for every entry.
+  - [ ] Data from a dataset recorded in `SOURCE.md` with a checksum; asset test checks the category and entry counts and spot-checks three entries.
+  - [ ] A category whose English text is not licensed and reviewed is hidden from families and readers in a live build (B-217 rule); visible with "Sample" in demo.
+  - [ ] Category search ("travel") finds the category.
+
+### B-261 · P2 · S · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Random dhikr card and "by hadith book" view
+- Source: owner instruction 2026-12-23.
+- Acceptance:
+  - [ ] A "Dhikr for you" card on the Dhikr space shows a random entry (changes daily, "Another" shows a new one), with its reference; tapping opens it in its category.
+  - [ ] "By hadith book" lists the books the references come from (Bukhari, Muslim, Abu Dawud, Tirmidhi, …) with counts; tapping a book lists its adhkar (test: counts add up to the total).
+
+### B-262 · P2 · S · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — 99 Names with meanings
+- Source: owner instruction 2026-12-23; Q-12.
+- Acceptance:
+  - [ ] 99 Names shows each name in Arabic, transliteration and meaning, in a grid that opens a detail card; search by meaning or transliteration.
+  - [ ] Arabic names from a recorded source; the English meanings are the academy's own, written by its Teacher, recorded in `SOURCE.md` with the reviewer and date.
+  - [ ] Asset test: exactly 99 entries, numbered 1 to 99, none empty.
+
+### Hadith and Zakat
+
+### B-263 · P1 · M · in progress (Hadith/Zakat developer) — Hadith data for nine books, downloaded once per book
+- Source: owner instruction 2026-12-23; Q-12. Books: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta, Riyad as-Salihin, 40 Nawawi.
+- Acceptance:
+  - [ ] One data format for all nine (book, chapter, number, Arabic, English, grade where given, reference), documented in `SOURCE.md` with the source and licence of each book.
+  - [ ] Each book downloads on first open from the academy's Supabase storage (manifest with SHA-256, resume, checksum check) and then works offline; guests can download (public read, service-role write).
+  - [ ] Asset or import test per book: the hadith count matches the manifest; spot-check Bukhari 1 and 40 Nawawi 1 references.
+  - [ ] Demo: a small placeholder set per book labelled "Sample".
+
+### B-264 · P1 · M · in progress (Hadith/Zakat developer) — Hadith browser
+- Source: owner instruction 2026-12-23. After B-263.
+- Acceptance:
+  - [ ] Hadith → nine book cards (with "Download" or "Ready") → chapters → hadith list → hadith page with Arabic, English, grade and "Sahih al-Bukhari 1" style reference.
+  - [ ] Copy and Share give the text with its reference and source; Next and Previous move within the chapter.
+  - [ ] A book whose licence is not on file is shown as "Coming soon" in a live build (B-209 card).
+
+### B-265 · P2 · S · in progress (Hadith/Zakat developer) — Hadith search and bookmarks
+- Source: owner instruction 2026-12-23. After B-264.
+- Acceptance:
+  - [ ] Search in English and Arabic across downloaded books, results grouped by book; "Bukhari 52" jumps to that hadith.
+  - [ ] Bookmarks for hadith sit in Saved next to ayah bookmarks; they sync when signed in (SQL: owner-only rows, like `reader_bookmarks`).
+
+### B-266 · P1 · M · in progress (Hadith/Zakat developer) — Zakat calculator: silver nisab by default, gold option
+- Source: owner instruction 2026-12-23; Q-37.
+- Acceptance:
+  - [ ] Inputs: cash at home and in the bank, gold and silver (grams or value), business stock, money owed to you that you expect back, shares and investments, minus debts due now; each with a one-line help.
+  - [ ] Nisab: silver by default, with a switch to gold; the weights are settings (default 612.36 g silver, 87.48 g gold) and the prices come from the Admin with their date (B-184).
+  - [ ] Result: "Zakat due: £X (2.5% of £Y)" or "Below the nisab of £Z: no Zakat due", in the person's currency including PKR; a breakdown by input.
+  - [ ] Unit tests on fixed numbers: below silver nisab, above silver but below gold, debts larger than assets, PKR.
+  - [ ] "Pay Zakat" shows only when the Admin offers Zakat (Q-37); the disclaimer and "Ask a scholar" link stay.
+
+### Donations
+
+### B-267 · P1 · S · done (Donations developer; see notes) — Donation funds
+- Source: owner instruction 2026-12-23.
+- Acceptance:
+  - [x] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
+  - [x] (Partly) A new migration seeds them only where no fund exists yet, per the lead's instruction, so a project with its own causes keeps them untouched; it does not rename "Sponsor a learner". The Admin can edit, reorder, close or archive any fund. Was: A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
+  - [x] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
+
+### B-268 · P1 · M · partly done (Donations developer; identity link and the full anonymous RPC sweep left) — Guest donations with Supabase anonymous sign-in
+- Source: owner instruction 2026-12-23.
+- Acceptance:
+  - [x] A guest taps Give: the app signs in anonymously (only at payment), asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
+  - [x] (Partly) SQL probe (in `db_checks.sh`, `donations_v2_check.sql`): an anonymous user can create and read only their own donations, gets no profile and so no role, and is refused the Admin fund and payment RPCs. Left: a sweep of every other RPC granted to `authenticated`. Was: every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
+  - [ ] (Left) When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
+  - [x] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
+
+### B-269 · P1 · M · done (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
+- Source: owner instruction 2026-12-23 ("a Pakistani payment gateway next to Stripe for PKR"). First of two parts.
+- Acceptance:
+  - [x] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
+  - [x] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
+  - [x] PKR gifts are one-off (the page says "Monthly gifts in PKR are not available yet."); "Monthly" shows "Monthly giving in PKR is coming later".
+  - [x] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
+
+### B-270 · P1 · M · done against Safepay's published API, sandbox run left to the owner (Donations developer) — Pakistani gateway checkout and signed webhook
+- Source: as B-269. Second part. Direction: a hosted-checkout gateway with a sandbox and signed webhooks (shortlist: Safepay, PayFast, JazzCash); the developer builds against the sandbox of the one the owner opens an account with.
+- Acceptance:
+  - [x] A new edge function starts the gateway's hosted checkout (`create-donation`, gateway-agnostic) for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
+  - [x] A webhook function (`pk-webhook`) verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
+  - [x] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
+
+### B-271 · P2 · S · done (Donations developer) — Admin sees gifts by gateway and currency
+- Source: owner instruction 2026-12-23 ("link it to the admin side").
+- Acceptance:
+  - [x] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
+  - [x] (In Admin → Donations → Settings → Payment settings) Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
+
+### From the decisions and the go-live review
+
+### B-272 · P2 · S · todo — Classes not accepted 30 minutes before start alert the Coordinator
+- Source: Q-24 (decided 2026-12-23). Roles: Teacher, Coordinator.
+- Acceptance:
+  - [ ] Teacher Today says "Accept tonight's classes by {shift start}".
+  - [ ] SQL: a class not accepted 30 minutes before its start creates one Coordinator alert (no duplicates on re-run of the job); accepting afterwards clears it.
+  - [ ] Demo: an unaccepted class at +25 minutes shows the alert in the Coordinator's monitor.
+
+### B-273 · P1 · S · todo — iPhones open rattil:// links
+- Source: project manager, go-live review 2026-12-23. `app/ios/Runner/Info.plist` has no `CFBundleURLTypes`, while the reset-password email (`rattil://app/reset-password`, B-114) and the Stripe return (`rattil://app/parent`) use the scheme; Android already declares it.
+- Acceptance:
+  - [ ] `Info.plist` declares the `rattil` URL scheme; on an iOS simulator, `xcrun simctl openurl booted rattil://app/reset-password` opens the reset page.
+  - [ ] The reset, Stripe and Pakistani-gateway returns are listed in the README with the Supabase redirect URL to add.
 
 ## Merged duplicates (for the record)
 
@@ -1184,3 +1558,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 | R2 RP3 "Teacher rating in weekly report" as a new item | Duplicate of B-048. |
 | R4 E "offline caching of recitations" as an item now | Needs the recitation host's licence (Q-03); raised as part of that question, no item until answered. |
 | R4 W "default to the in-app room when no Meet link" | Needs a LiveKit server we do not have (Q-13). B-235 covers the warning and reminders. |
+| Fajr alarm stopped by reading a shown number with OCR (2026-12-23 option) | The owner chose the photo match (B-256), which runs on the phone at no cost; OCR is not built. |
+| Monthly gifts in PKR (2026-12-23) | Not at first: PKR gifts are one-off (B-269) until the chosen Pakistani gateway offers recurring card payments; reopen then. |
+| B-066 self-hosted LiveKit as the default video | Q-13 decided: stay on Google Meet for launch. Reopen if the owner rents a server. |
+| Copying another app's Mushaf images, translations or adhan audio | Only files whose licence is recorded in `SOURCE.md` ship (B-246, B-248, B-254, B-260, B-263); see the go-live checklist. |
