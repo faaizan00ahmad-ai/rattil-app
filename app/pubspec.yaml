@@ -58,6 +58,9 @@ dependencies:
   geomag: ^0.3.0
   sensors_plus: ^7.1.1
   geolocator: ^14.2.0
+  # Quran pages and translations download once (assets/quran/MUSHAF_SOURCE.md).
+  http: ^1.2.0
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:
@@ -75,7 +78,6 @@ dev_dependencies:
   flutter_native_splash: ^2.4.8
   url_launcher_platform_interface: ^2.3.2
   plugin_platform_interface: ^2.1.8
-  crypto: ^3.0.6
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -93,6 +95,9 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    # The checksums and page index for the downloaded mushaf pages and
+    # translations (the files themselves are downloaded, not bundled).
+    - assets/quran_mushaf/
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf
@@ -101,6 +106,10 @@ flutter:
     - family: AmiriQuran
       fonts:
         - asset: assets/fonts/AmiriQuran-Regular.ttf
+    # Already bundled for PDFs; also used for Urdu translations.
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.otf
