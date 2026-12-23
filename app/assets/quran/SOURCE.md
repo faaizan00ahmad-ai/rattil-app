@@ -82,15 +82,12 @@ meanings ("Al-Faatiha", "The Opening"), taken from the npm package
 `5acf6340e653cd2ef2cd7aaa27b0545cf5d44e9fc3f9a7443d03ff6b2eddd661`. The
 transliterations match Tanzil's in all 114 surahs.
 
-## No English translation of the ayahs
+## Translations of the ayahs (downloaded, not bundled)
 
-No translation is shipped. A public-domain translation (Pickthall, 1930) was
-looked for, but every digital copy found on the allowed hosts came from
-Tanzil or Al Quran Cloud, whose translation files carry their own terms of
-use, so its status for a commercial app is not clear. The reader has the
-data format for a translation (`translationProvider` in
-`lib/features/reader/quran_data.dart`); the toggle appears once a
-translation with a clear licence is added here and recorded in this file.
+No translation is bundled. English (Pickthall), Urdu (Jalandhry, Maududi)
+and Hindi (Suhel Farooq Khan and Saifur Rahman Nadwi) are downloaded once on
+the phone and checked against their SHA-256. Sources, checksums and the
+open question about their terms are in `MUSHAF_SOURCE.md`.
 
 ## Recitations (listening)
 
@@ -104,6 +101,14 @@ reciters on **everyayah.com**:
 | Mishary Rashid Alafasy | `https://everyayah.com/data/Alafasy_128kbps/{sss}{aaa}.mp3` |
 | Mahmoud Khalil Al-Husary | `https://everyayah.com/data/Husary_128kbps/{sss}{aaa}.mp3` |
 | Abdul Basit Abdus Samad (Murattal) | `https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/{sss}{aaa}.mp3` |
+
+The Admin can add eight more well-known reciters with one tap (Sudais,
+Shuraim, Maher Al-Muaiqly, Saad Al-Ghamdi, Abu Bakr Al-Shatri, Minshawi
+Murattal, Ali Jaber, Hani Ar-Rifai; `wellKnownReciters` in
+`lib/data/reader_repository.dart`). Their folder names on everyayah.com
+**could not be checked from the build environment**, so the Admin's phone
+asks for Al-Faatiha 1:1 (`001001.mp3`) from each before adding it, and
+refuses one that does not answer. Demo mode lists all eleven.
 
 **Terms not confirmed.** everyayah.com could not be reached from the build
 environment (only npm and GitHub are allowed), so its terms of use for
