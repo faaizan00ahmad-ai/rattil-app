@@ -5,6 +5,7 @@ import '../data/admin_repository.dart';
 import 'async_view.dart';
 import '../core/formats.dart';
 import 'info_button.dart';
+import 'payslip_screen.dart';
 
 /// Teacher or QC: this month so far, then approved and draft pay by month.
 class MyPayScreen extends ConsumerWidget {
@@ -57,6 +58,8 @@ class MyPayScreen extends ConsumerWidget {
                       Text(money(l.amountCents, payCurrency), style: Theme.of(context).textTheme.titleMedium),
                       Text(l.status == 'approved' ? 'Approved' : 'Draft'),
                     ]),
+                    // B-168: the month opens its payslip.
+                    onTap: () => PayslipScreen.open(context, l),
                   ),
                 ),
             ]),

@@ -18,6 +18,7 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/features/admin/admin_screens.dart';
 import 'package:rattil/features/office/oversight_screens.dart';
+import 'package:rattil/shared/payslip_screen.dart';
 
 import 'shell_helpers.dart';
 
@@ -231,5 +232,20 @@ void main() {
     expect(filterConsents(items, 'rahman').map((c) => c.learner), ['Zaid']);
     expect(filterConsents(items, 'AIS').map((c) => c.learner), ['Aisha']);
     expect(filterConsents(items, '', withdrawnOnly: true).map((c) => c.learner), ['Zaid']);
+  });
+  test('B-168: the payslip lists the base, each missed date, bonuses and the total; it makes a PDF', () async {
+    final l = PayLine(month: DateTime(2026, 11), status: 'approved', name: 'Ustadh Bilal', role: 'teacher', classesTaken: 86,
+        absences: 2, makeups: 0, amountCents: 26773, baseCents: 25000, deductionCents: 227, adjustmentCents: 2000,
+        approvedAt: DateTime(2026, 12, 2, 10));
+    final p = payslipRows(l, [PayAbsence(startsAt: DateTime(2026, 11, 10, 18), learner: 'Ibrahim')],
+        const [PayAdjustment(id: 'a', staffId: 's', amountCents: 2000, note: 'Covered extra classes')]);
+    expect(p.rows.first, ('Salary', r'$250.00'));
+    expect(p.rows, contains((r'2 missed, not made up × $1.14', r'−$2.27')));
+    expect(p.rows.any((r) => r.$1.contains('Missed Tue 10 Nov · Ibrahim')), isTrue);
+    expect(p.rows, contains(('Bonus: Covered extra classes', r'+$20.00')));
+    expect(p.total, r'$267.73');
+    final bytes = await payslipPdf(l, p, withFonts: false);
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    expect(payslipFileName(l), 'Rattil-payslip-2026-11.pdf');
   });
 }

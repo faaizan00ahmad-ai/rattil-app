@@ -102,6 +102,15 @@ void main() {
     await tapProfileItem(tester, 'My pay');
     expect(find.text('This month so far'), findsOneWidget);
     expect(find.text(r'$250.00'), findsOneWidget);
+    // B-168: the month opens its payslip: base, total, approved date, PDF.
+    await tester.tap(find.text(r'$250.00'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salary'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Approved .+ \d{4}$')), findsOneWidget);
+    expect(find.text('PDF'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await signOut(tester);
