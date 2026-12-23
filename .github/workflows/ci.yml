@@ -91,6 +91,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/demo_donations.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/donations_check.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/donations_v2_check.sql
       - name: Check modules and permissions
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/modules_check.sql
       - name: QA verify probes (round 1)

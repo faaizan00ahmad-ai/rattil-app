@@ -43,3 +43,7 @@ insert into public.plans (name, category, class_minutes, prices, female_premium)
    '{"GBP": 8000, "EUR": 9000, "USD": 10000, "CAD": 13500}', '{"GBP": 1000, "EUR": 1200, "USD": 1500, "CAD": 2000}'),
   ('Adult · 45 min · 5 days', 'adult', 45,
    '{"GBP": 10000, "EUR": 11500, "USD": 12500, "CAD": 17000}', '{"GBP": 1000, "EUR": 1200, "USD": 1500, "CAD": 2000}');
+
+-- The owner's default donation funds, only while there are none (donations
+-- v2; the migration does the same, so this is a no-op on a migrated project).
+do $$ begin perform private.seed_default_funds(); end $$;
