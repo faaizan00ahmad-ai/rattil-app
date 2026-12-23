@@ -1,6 +1,8 @@
 // Office UX pass (backlog_ux B-111, B-112, B-159, B-166, B-171, B-177,
 // B-181, B-243 and others). Nothing here depends on the time of day: counts
 // are compared with the demo's own lists, and times are matched by pattern.
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,5 +166,45 @@ void main() {
     expect(teamChangeText(team, const TeamImpact(learners: 3, familiesFemaleTeacher: 1), teacher: umar),
         '3 learners move to Ustadh Umar from their next class. 1 family asked for a female Teacher, so a male Teacher will be refused.');
     expect(teamChangeText(team, const TeamImpact(learners: 1), teacher: umar), '1 learner moves to Ustadh Umar from their next class.');
+  });
+  test('B-111: the app\'s setting ranges are the database\'s', () {
+    final sql = File('../supabase/migrations/20261264000100_office_ux.sql').readAsStringSync();
+    final found = {
+      for (final m in RegExp(r"when '(\w+)' then array\[(\d+), (\d+)\]").allMatches(sql))
+        m[1]!: (int.parse(m[2]!), int.parse(m[3]!)),
+    };
+    expect(found, settingRanges);
+  });
+
+  test('B-111: the demo refuses a number out of range, as the database does', () async {
+    final repo = DemoAdminRepository();
+    await expectLater(repo.saveSetting('grace_days', 31), throwsA(isA<StateError>()));
+    await repo.saveSetting('grace_days', 30);
+  });
+
+  test('B-171: the price confirm says how many families and from when', () {
+    final now = DateTime(2026, 12, 23, 10);
+    expect(planChangeText(2, now),
+        'New price for new sign-ups now. 2 families already paying get a notice and pay it from their renewal on or after Fri 22 Jan.');
+    expect(planChangeText(0, now), 'New price for new sign-ups now. No family is paying for this plan yet.');
+  });
+
+  testWidgets('B-111: a rule opens a number sheet with its unit, range and value', (tester) async {
+    await start(tester);
+    await tapProfileItem(tester, 'Settings');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-rules')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Days to pay before classes pause'));
+    await tester.pumpAndSettle();
+    expect(find.text('From 0 to 30'), findsOneWidget);
+    expect(find.text('days'), findsOneWidget);
+    final field = tester.widget<TextField>(find.descendant(of: find.byKey(const Key('setting-value')), matching: find.byType(TextField)));
+    expect(field.keyboardType, TextInputType.number);
+    expect(field.controller!.text, isNotEmpty);
+    await tester.enterText(find.byKey(const Key('setting-value')), '45');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a whole number from 0 to 30'), findsOneWidget);
   });
 }

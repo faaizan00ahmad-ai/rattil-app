@@ -14,6 +14,30 @@ import 'oversight_repository.dart' show DemoOversightRepository;
 
 /// A staff member's sign-in (B-120): Invited until they first sign in,
 /// then Active; Ended once their employment ends.
+/// B-111: what each number may be. The same ranges as private.setting_range
+/// in the database (migration 20261264000100), which refuses anything else.
+const settingRanges = <String, (int, int)>{
+  'cancel_notice_hours': (0, 72),
+  'grace_days': (0, 30),
+  'late_after_minutes': (1, 60),
+  'absent_after_minutes': (1, 120),
+  'makeup_credits_per_month': (0, 10),
+  'time_changes_per_month': (0, 10),
+  'sibling_discount_pct': (0, 100),
+  'reminder_minutes_before': (0, 240),
+  'recording_retention_days': (1, 365),
+  'max_learners_per_team_shift': (1, 50),
+  'payroll_classes_per_month': (1, 1000),
+  'max_learners_per_family': (1, 20),
+  'complaint_ack_hours': (1, 168),
+  'complaint_resolve_hours': (1, 336),
+  'complaint_reopen_days': (0, 90),
+  'report_due_hours': (1, 72),
+  'late_start_minutes': (1, 60),
+  'team_hold_hours': (1, 168),
+  'team_wait_days': (1, 60),
+};
+
 class StaffAccount {
   const StaffAccount({required this.userId, required this.state, this.email, this.invitedAt, this.lastSignInAt});
   final String userId;
@@ -807,7 +831,14 @@ class DemoAdminRepository implements AdminRepository {
   Future<List<SettingItem>> settings() async => [for (final e in _settings.entries) SettingItem(e.key, e.value)];
 
   @override
-  Future<void> saveSetting(String key, Object value) async => _settings[key] = value;
+  Future<void> saveSetting(String key, Object value) async {
+    // As the database (B-111): a rule number outside its range is refused.
+    final range = settingRanges[key];
+    if (range != null && (value is! int || value < range.$1 || value > range.$2)) {
+      throw StateError('Enter a whole number from ${range.$1} to ${range.$2}.');
+    }
+    _settings[key] = value;
+  }
 
   @override
   Future<List<OverdueFamily>> overdue() async =>

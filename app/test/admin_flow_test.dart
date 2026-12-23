@@ -92,7 +92,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '7');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.widgetWithText(ListTile, 'Days to pay before classes pause'), matching: find.text('7')),
+    expect(find.descendant(of: find.widgetWithText(ListTile, 'Days to pay before classes pause'), matching: find.text('7 days')), // B-111: with its unit
         findsOneWidget);
   });
 
