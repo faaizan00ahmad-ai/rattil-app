@@ -72,11 +72,13 @@ void main() {
     await start(tester);
     await signInReader(tester);
     Finder bar(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
-    expect(find.byKey(const ValueKey('home-tile-dhikr')), findsOneWidget, reason: 'Home opened, with the prayer side');
+    expect(find.byKey(const ValueKey('home-tile-prayer')), findsOneWidget, reason: 'Home opened, with the prayer side');
     expect(find.byKey(const ValueKey('home-tile-quran')), findsNothing, reason: 'Quran follows the reader\'s modules');
     expect(bar('Quran'), findsNothing);
+    await enterSpace(tester, 'prayer');
+    expect(bar('Times'), findsOneWidget);
+    await goHome(tester);
     await enterSpace(tester, 'dhikr');
-    expect(bar('Prayer'), findsOneWidget);
     for (final t in ['Adhkar', 'Tasbeeh', 'Read', 'Listen', 'Saved']) {
       expect(bar(t), findsNothing, reason: '$t should follow the reader\'s modules');
     }

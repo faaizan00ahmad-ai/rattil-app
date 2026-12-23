@@ -65,13 +65,14 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
-    // The reader's Home: no next prayer; Dhikr has Qibla but not Prayer.
-    expect(find.byKey(const ValueKey('home-tile-qibla')), findsOneWidget, reason: 'Home opened');
+    // The reader's Home: no next prayer; the Prayer space has Qibla but not Times.
+    expect(find.byKey(const ValueKey('home-tile-prayer')), findsOneWidget, reason: 'Home opened');
     expect(find.byKey(const ValueKey('home-next-prayer')), findsNothing);
-    await enterSpace(tester, 'dhikr');
+    await enterSpace(tester, 'prayer');
     Finder bar(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
     expect(bar('Qibla'), findsOneWidget);
-    expect(bar('Prayer'), findsNothing);
+    expect(bar('Times'), findsNothing);
+    expect(bar('Alerts'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
