@@ -175,7 +175,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('contact the academy office'), findsNothing);
     expect(find.textContaining('Monthly'), findsWidgets);
-    final stop = find.textContaining('Stop monthly gift');
+    final stop = find.textContaining('Stop this monthly gift');
     expect(stop, findsOneWidget);
     // Keep giving: nothing changes.
     await tester.tap(stop);
@@ -190,8 +190,8 @@ void main() {
     await tester.tap(find.text('Stop gift'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Monthly gift stopped'), findsOneWidget);
-    expect(find.textContaining('Monthly, stopped'), findsOneWidget);
-    expect(find.textContaining('Stop monthly gift'), findsNothing);
+    expect(find.textContaining('Monthly · Stopped'), findsOneWidget);
+    expect(find.textContaining('Stop this monthly gift'), findsNothing);
     expect(find.byTooltip('Receipt'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

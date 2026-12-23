@@ -337,7 +337,7 @@ class MyDonationsTab extends ConsumerWidget {
                     DateFormat('d MMM yyyy').format((d.paidAt ?? d.createdAt).toLocal()),
                     _status[d.status] ?? d.status,
                     if (d.isZakat) 'Zakat',
-                    if (d.recurring) d.monthlyEnded ? 'Monthly, stopped' : 'Monthly',
+                    if (d.recurring) d.monthlyEnded ? 'Monthly · Stopped' : 'Monthly',
                     if (d.anonymous) 'Anonymous',
                   ].join(' · ')),
                   trailing: d.isPaid || d.status == 'refunded'
@@ -362,7 +362,7 @@ class MyDonationsTab extends ConsumerWidget {
                   key: ValueKey('stop-monthly-${d.id}'),
                   onPressed: () => _stopMonthly(context, ref, d),
                   icon: const Icon(Icons.stop_circle_outlined),
-                  label: Text('Stop monthly gift: ${money(d.amountCents, d.currency)} · ${d.causeName}',
+                  label: Text('Stop this monthly gift: ${money(d.amountCents, d.currency)} · ${d.causeName}',
                       maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
               ),

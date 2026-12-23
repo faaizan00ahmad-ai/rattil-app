@@ -458,3 +458,39 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 **Checks**: `flutter analyze` clean; `flutter test` 230 passed, also with the 00:59 clock; `docs/team/db_checks.sh` → `SCREEN AUDIT CHECK PASSED`, `DB CHECKS OK`.
 
 **Left**: Today across midnight for the night shift, Forgot password, add a learner after sign-up, payroll and QC-score mismatches in the demo, two time zones on staff screens, Team Meet room, makeup slot picker, splitting Settings.
+
+## UX batch 1, Dev B: accounts, enrol, scholars, donations, demo story
+
+**B-114 Forgot password (parents and readers)**
+- "Forgot password?" under the password on the parent and reader sign in opens `ForgotPasswordScreen`; it always says "If this email has an account, we have sent a link to reset your password." The link (`rattil://app/reset-password`) opens `SetNewPasswordScreen` (8+ characters, typed twice) and signs the person in. Demo: same message, nothing sent.
+- Files: `features/auth/password_reset_screens.dart` (new), `features/auth/login_screen.dart`, `core/session.dart`, `core/router.dart`, `app.dart`; test `password_reset_test.dart`.
+- Demo: sign in → I am a Parent → Sign in with email → Forgot password?
+- Left / owner: add `rattil://app/reset-password` to the Supabase Auth redirect URLs; live volume needs the email provider (Q-06); iOS has no `rattil` URL scheme yet. Staff reset waits for Q-28 (B-115).
+
+**B-118 Enrol keeps the reader's tabs until onboarding is sent**
+- Learn → Continue opens onboarding with a "Back to reading" strip; the role becomes parent only when onboarding is sent. Server: `submit_onboarding` now changes a reader to a parent inside the same transaction (a refused onboarding leaves a reader), behind the `reader_enroll` module.
+- Files: `features/reader/enroll_screen.dart` (`EnrolFrame`), `core/session.dart` (`startEnrolment`, `stopEnrolment`, `completeOnboarding`), `core/router.dart`, `core/demo_people.dart`; migration `20261257000100_enrol_keeps_reader.sql`; checks `supabase/tests/ux_batch1_check.sql`, `reader_check.sql`; test `enrol_keeps_reader_test.dart`.
+- Demo: Read Quran free → sign in → Learn → Continue → Back to reading.
+
+**B-241 / B-242 (part) Demo story**
+- A demo sign-up is a new family: Today "Waiting for a team", Billing "Nothing to pay yet", no Khan learners, one "Thank you for signing up" notice. Aisha, Yusuf and Ibrahim each have a sent placement assessment and a sent weekly report (week before last; last week stays for the QC). Teachers and learners get their own notices.
+- Files: `core/demo_people.dart`, `data/sample_data.dart`, `data/account_repository.dart`, `data/billing_repository.dart`, `data/notifications_repository.dart`, `data/qc_repository.dart`, `features/parent/parent_home_screen.dart`, `features/parent/account_screen.dart`, `shared/today_classes_list.dart`; test `demo_story_test.dart`.
+- Left (B-242): lessons moving forward with page-named homework, payslip vs QC sheet counts, homework-done notice routing, Maryam's sent assessment (she starts today in the demo).
+
+**B-233 Answer editor, B-234 About me / call length, B-235 no Meet link, B-236 female-only questions, Join timing (B-231 part)**
+- Answer opens a full screen (`AnswerComposerScreen`): the question, a large answer (4000), optional References (1000), Preview (what the asker sees) and Send answer. The draft saves itself on the phone as the scholar types and when they leave. The asker sees the references under the answer.
+- Profile: About me has its own dialog and Save; call length is a 15 / 30 min segmented control. Each saves only its own part.
+- A booked Meet call with no link shows "No Meet link yet" and a black "Add link" button (then "Change Meet link"). The job `queue_scholar_missing_link_notices` (pg_cron every 5 minutes) tells the scholar 24 hours and 1 hour before, once each; moving the call sends them again. Demo runs the same rule when calls are listed.
+- Join call shows from 10 minutes before (or once an in-app call has started); before that, "Join opens at 9:50 AM". Inside the window with no link the reader reads "Your scholar is adding the link".
+- A male scholar sees "Waiting for a female scholar" on a female-only question instead of "Take this question". A female-only question with no active female scholar sends the Admins a notice.
+- Files: `features/scholars/answer_composer_screen.dart` (new), `features/scholars/scholar_home_screen.dart`, `features/scholars/scholars_screen.dart`, `data/scholars_repository.dart`, `shared/text_dialog.dart` (`initial` text); migration `20261257000200_scholar_answers_and_links.sql`; checks in `ux_batch1_check.sql`; tests `scholars_batch1_test.dart`, `scholars_flow_test.dart`.
+- Demo: Staff → Continue as Scholar → Questions → Answer; Profile → 15 min / About me; Calls (book a call as the reader first).
+- Left: "Add to calendar" (no calendar package), the B-231 chip grid.
+
+**B-086 A donor stops a monthly gift**
+- My donations: "Stop this monthly gift" under a running monthly gift, with a confirm ("Keep giving" / "Stop gift"). The new edge function `stop-monthly-gift` checks the gift is the caller's own first monthly gift, cancels the Stripe subscription and marks it stopped (`stripe_donation_subscription_ended`, as the webhook does). Earlier gifts and receipts stay. Matches the delete-account text ("any monthly gift is stopped").
+- Files: `supabase/functions/stop-monthly-gift/` (`index.ts`, `check.ts`, `check_test.ts`, run in CI), `data/donations_repository.dart` (`parentId`, `canStopMonthly`, `stopMonthly`), `features/donations/donate_screen.dart`; check in `ux_batch1_check.sql`; tests in `donations_test.dart`.
+- Demo: Parent → Donate → give monthly → My donations → Stop this monthly gift.
+- Left: deploy the function; the Stripe customer reuse in `create-donation` was not needed for this.
+
+**Checks**: `flutter analyze` clean; `flutter test` 291 passed, also with `--dart-define=RATTIL_TEST_CLOCK=2027-03-28T00:59:00Z`; `docs/team/db_checks.sh` → UX BATCH 1 CHECKS PASSED, DB CHECKS OK, ONE-FILE INSTALL PASSED (61 tables); `deno test stop-monthly-gift/` 4 passed.

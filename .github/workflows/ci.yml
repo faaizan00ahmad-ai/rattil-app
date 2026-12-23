@@ -140,3 +140,6 @@ jobs:
       - name: Type check
         working-directory: supabase/functions
         run: deno check */index.ts
+      - name: Unit tests
+        working-directory: supabase/functions
+        run: deno test stop-monthly-gift/

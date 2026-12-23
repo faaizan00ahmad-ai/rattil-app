@@ -252,14 +252,14 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 2: Auth and accounts
 
-### B-114 · P1 · M · todo — Forgot password for parents and readers
+### B-114 · P1 · M · done — Forgot password for parents and readers
 - Source: R1 §2 (P1); R4 B (P1). Roles: Parent, Reader. Decision: none to build. Live sending at volume needs an email provider (Q-06); the Supabase built-in sender works for testing.
 - Files: `features/auth/login_screen.dart`, a new reset screen, `core/router.dart`.
 - Acceptance:
-  - [ ] "Forgot password?" under the password field on parent and reader sign in; it asks for the email and calls the Supabase reset.
-  - [ ] It always says "If this email has an account, we have sent a link to reset your password." (no account check leak).
-  - [ ] The link opens a "Set a new password" screen (8+ characters, shown twice) that signs the person in.
-  - [ ] Demo mode shows the same message without sending.
+  - [x] "Forgot password?" under the password field on parent and reader sign in; it asks for the email and calls the Supabase reset.
+  - [x] It always says "If this email has an account, we have sent a link to reset your password." (no account check leak).
+  - [x] The link opens a "Set a new password" screen (8+ characters, shown twice) that signs the person in.
+  - [x] Demo mode shows the same message without sending.
 
 ### B-115 · P2 · S · blocked: Q-28 — Staff forgot password
 - Source: R2 L1. Roles: Teacher, QC, Coordinator, Admin, Scholar. Decision: Q-28.
@@ -283,13 +283,13 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Parent sign up: "Next: tell us about your learners. You pay nothing until your Teacher and QC are ready."
   - [ ] Reader sign up: "By creating an account you agree to our Terms and Privacy notice" with both links (same targets as B-192).
 
-### B-118 · P1 · M · todo — Enrol keeps the reader's tabs until onboarding is finished
+### B-118 · P1 · M · done — Enrol keeps the reader's tabs until onboarding is finished
 - Source: R4 I (P1). Roles: Reader, Parent. Decision: none (the role still changes; only when).
 - Files: `features/reader/enroll_screen.dart`, `features/parent/onboarding/onboarding_controller.dart`, `core/session.dart`, server role change RPC.
 - Acceptance:
-  - [ ] Demo reader taps Learn, then Continue: onboarding opens, and step 1 has "Back to reading"; the Quran, Adhkar and Tasbeeh tabs come back after it.
-  - [ ] The role becomes parent only when onboarding is submitted; a reader who stops keeps reading tabs, bookmarks and notes.
-  - [ ] SQL: before submit the profile role is still reader.
+  - [x] Demo reader taps Learn, then Continue: onboarding opens, and step 1 has "Back to reading"; the Quran, Adhkar and Tasbeeh tabs come back after it.
+  - [x] The role becomes parent only when onboarding is submitted; a reader who stops keeps reading tabs, bookmarks and notes.
+  - [x] SQL: before submit the profile role is still reader.
 
 ### B-119 · P2 · M · todo — "Your details": edit name, email, phone, time zone, password
 - Source: R1 §10 (P3); R4 J (P2). Roles: Parent, Reader. Decision: none.
@@ -1047,11 +1047,11 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Question first with the hint "For example: Can I pray sitting on a long flight?", then topic.
   - [ ] Empty Questions tab links to "See answered questions in the Library".
 
-### B-231 · P2 · M · todo — Book a call
+### B-231 · P2 · M · in progress — Book a call
 - Source: R4 M, W (Join call too early). Roles: Reader, Scholar. Decision: none.
 - Acceptance:
   - [ ] Time chips in a 3-column grid, one style, under Morning / Afternoon / Evening.
-  - [ ] Before the join window: "Join opens at 9:50 AM" as disabled text, plus "Add to calendar".
+  - [x] Before the join window: "Join opens at 9:50 AM" as disabled text. ("Add to calendar" left: no calendar package yet.)
   - [ ] Topic hint "Topic (optional)" not cut.
 
 ### B-232 · P3 · S · todo — Public small fixes
@@ -1064,32 +1064,32 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 10: Scholars
 
-### B-233 · P1 · M · todo — Full-screen answer composer
+### B-233 · P1 · M · done — Full-screen answer composer
 - Source: R4 V (P1). Roles: Scholar, Reader. Decision: none.
 - Files: `features/scholars/scholar_home_screen.dart`.
 - Acceptance:
-  - [ ] "Answer" opens a full screen: question on top, large answer field, optional References, Preview, Send answer.
-  - [ ] The draft autosaves; leaving and returning keeps it.
-  - [ ] The reader sees the answer and references (demo sync as in R4 X).
+  - [x] "Answer" opens a full screen: question on top, large answer field, optional References, Preview, Send answer.
+  - [x] The draft autosaves; leaving and returning keeps it.
+  - [x] The reader sees the answer and references (demo sync as in R4 X).
 
-### B-234 · P1 · S · todo — "About me" and call length are separate
+### B-234 · P1 · S · done — "About me" and call length are separate
 - Source: R4 W (P1). Roles: Scholar. Decision: none.
 - Acceptance:
-  - [ ] About me has its own Save.
-  - [ ] Call length is a 15 / 30 min segmented control on Profile; editing About me cannot change it (test).
+  - [x] About me has its own Save.
+  - [x] Call length is a 15 / 30 min segmented control on Profile; editing About me cannot change it (test).
 
-### B-235 · P1 · M · todo — A call with no Meet link is flagged
+### B-235 · P1 · M · done — A call with no Meet link is flagged
 - Source: R4 W (P1), Top 10 #10. Roles: Scholar, Reader. Decision: an in-app room fallback needs Q-13 (not part of this item).
 - Acceptance:
-  - [ ] A booked call with no link shows "No Meet link yet" with a black "Add link" pill.
-  - [ ] The scholar gets a notice 24 hours and 1 hour before a call that still has no link (SQL check of the job).
-  - [ ] The reader's Join, inside the window but with no link, says "Your scholar is adding the link" instead of "Please wait".
+  - [x] A booked call with no link shows "No Meet link yet" with a black "Add link" pill.
+  - [x] The scholar gets a notice 24 hours and 1 hour before a call that still has no link (SQL check of the job).
+  - [x] The reader's Join, inside the window but with no link, says "Your scholar is adding the link" instead of "Please wait".
 
-### B-236 · P2 · S · todo — Female-scholar requests
+### B-236 · P2 · S · done — Female-scholar requests
 - Source: R4 V. Roles: Scholar, Admin. Decision: none.
 - Acceptance:
-  - [ ] A male scholar does not see "Take this question" on a female-scholar request; it shows "Waiting for a female scholar".
-  - [ ] If no female scholar is active, the Admin gets a notice.
+  - [x] A male scholar does not see "Take this question" on a female-scholar request; it shows "Waiting for a female scholar".
+  - [x] If no female scholar is active, the Admin gets a notice.
 
 ### B-237 · P2 · S · todo — Scholar Questions list
 - Source: R4 V. Roles: Scholar. Decision: none.
@@ -1116,17 +1116,17 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 11: Demo data
 
-### B-241 · P1 · S · todo — A new family sees its own "waiting for a team" state
+### B-241 · P1 · S · done — A new family sees its own "waiting for a team" state
 - Source: R1 §3 (P1). Roles: Parent. Decision: none.
 - Acceptance:
-  - [ ] Demo: sign up as a new parent, finish onboarding: Today shows "Waiting for a team" and Billing "Nothing to pay yet"; the Khan family's learners do not appear.
+  - [x] Demo: sign up as a new parent, finish onboarding: Today shows "Waiting for a team" and Billing "Nothing to pay yet"; the Khan family's learners do not appear.
 
-### B-242 · P2 · M · todo — Demo data tells one story
+### B-242 · P2 · M · in progress — Demo data tells one story
 - Source: R1 §7, §14, §17, §18; R2 S5, P4, N3. Roles: all. Decision: none.
 - Files: `data/sample_data.dart`, `core/demo_people.dart`, `data/demo_attendance.dart`.
 - Acceptance:
   - [ ] Each learner's lessons move forward in time; homework names the page ("Read page 43 twice").
-  - [ ] One sent weekly report per child and a sent assessment for Maryam.
+  - [ ] One sent weekly report per child and a sent assessment for Maryam. (Done for Aisha, Yusuf and Ibrahim: a sent placement assessment and a sent weekly report each. Maryam starts today in the demo, so her assessment is today's class; a sent one needs her start date moved, which changes the parent story.)
   - [ ] November payslip and the QC's November sheet show the same number of classes.
   - [ ] Homework-done notice goes to the parent, not the learner.
 

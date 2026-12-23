@@ -802,12 +802,12 @@ README merge break and scholar visibility text; cancel notices in each person's 
   - [ ] Demo: change a price as the Admin; the Khan family's Billing card keeps the old price and shows "From {date}: £N".
 
 ### B-086 (R3-4) A donor can stop a monthly gift in the app
-- Source: QA verify r1 QV-04 (split from B-075). Priority P2. Size M. Status: **todo**.
+- Source: QA verify r1 QV-04 (split from B-075). Priority P1 (UX batch 1). Size M. Status: **done** (Dev B, UX batch 1).
 - Files: `create-donation` (create or reuse a Stripe customer for the donor), new action in an edge function (service role) that cancels the donor's own donation subscription, `stripe-webhook` (`customer.subscription.deleted` for donations), My donations.
 - Acceptance:
-  - [ ] My donations → a monthly gift → **Stop this monthly gift** → confirm → status "Stopped"; no later month is charged.
-  - [ ] SQL: only the webhook (service role) changes the gift's status; a donor can stop only their own gift (another donor's id is refused by the function).
-  - [ ] Deno test with sample events; demo mode with the fake Stripe. Fits 360 x 780.
+  - [x] My donations → a monthly gift → **Stop this monthly gift** → confirm → status "Stopped"; no later month is charged.
+  - [x] SQL: only the webhook (service role) changes the gift's status; a donor can stop only their own gift (another donor's id is refused by the function).
+  - [x] Deno test with sample events; demo mode with the fake Stripe. Fits 360 x 780.
 
 ### B-087 (R3-5) The charged first payment equals the agreed summary
 - Source: QA-R3-14. Priority P3. Size S. Status: **todo**.
