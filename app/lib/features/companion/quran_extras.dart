@@ -217,15 +217,18 @@ class QuranOnly extends ConsumerWidget {
 // ------------------------------------------------------------------ search
 /// Search the Arabic text, or go to an ayah by number ("2:255").
 class QuranSearchScreen extends ConsumerStatefulWidget {
-  const QuranSearchScreen({super.key});
+  const QuranSearchScreen({super.key, this.initial = ''});
+
+  /// Words to search for straight away (from the Quran tab).
+  final String initial;
 
   @override
   ConsumerState<QuranSearchScreen> createState() => _QuranSearchScreenState();
 }
 
 class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
-  final _q = TextEditingController();
-  String _query = '';
+  late final _q = TextEditingController(text: widget.initial);
+  late String _query = widget.initial;
   Timer? _wait;
 
   @override

@@ -436,6 +436,26 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('B-207: the Quran tab finds surahs first, then offers all ayahs; with the Surah | Page pill', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpApp(tester, const Scaffold(body: QuranTab()));
+    expect(find.byKey(const ValueKey('reading-mode')), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Find a surah by name or number'), 'kahf');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('surah-18')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('search-all-ayahs')));
+    await tester.pumpAndSettle();
+    expect(find.text('Search the Quran'), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-hint')), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Page: the printed mushaf, at the last page read (page 1 the first time).
+    await tester.tap(find.text('Page'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('mushaf-page-1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (size, scale) in [
     (const Size(320, 640), 1.0),
     (const Size(360, 780), 1.0),

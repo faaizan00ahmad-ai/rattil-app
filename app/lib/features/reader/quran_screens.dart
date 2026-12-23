@@ -217,6 +217,15 @@ class _QuranTabState extends ConsumerState<QuranTab> {
               trailing: Text(s.arabicName, style: arabicNameStyle),
               onTap: () => openSurah(context, s.number),
             ),
+          // B-207: surahs first, then the ayahs.
+          if (_search.text.trim().isNotEmpty)
+            ListTile(
+              key: const ValueKey('search-all-ayahs'),
+              leading: const Icon(Icons.manage_search),
+              title: Text('Search all ayahs for "${_search.text.trim()}"', maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => QuranSearchScreen(initial: _search.text.trim()))),
+            ),
         ] else
           for (final j in quran.juzs)
             ListTile(

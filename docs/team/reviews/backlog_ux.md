@@ -882,22 +882,22 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Tap a dhikr to done, scroll to the end and back: still done.
   - [ ] Counts are kept per category, dhikr and day on the phone, and reset the next day (test with an injected clock).
 
-### B-205 · P1 · S · in progress (companion dev) — Audio Play/Pause shows its icon
+### B-205 · P1 · S · done (Quran dev; test in test/quran_mushaf_test.dart) — Audio Play/Pause shows its icon
 - Source: R4 E (P1). Roles: Reader. Decision: none.
 - Acceptance:
-  - [ ] The play button shows a white play or pause icon on black at 390 and 360 px (widget test checks the icon colour).
+  - [x] The play button shows a white play or pause icon on black at 390 and 360 px (widget test checks the icon colour).
 
 ### B-206 · P1 · S · in progress (companion dev) — Explore "Sign in" is visible
 - Source: R4 P (P1). Roles: guest. Decision: none.
 - Acceptance:
   - [ ] Explore (signed out) shows a small black "Sign in" pill with white text; the white foreground override is gone.
 
-### B-207 · P2 · M · in progress (companion dev) — Quran search, Go to page and last-read place
+### B-207 · P2 · M · done (Quran dev: saved on background added; Go to page also in the Page view) — Quran search, Go to page and last-read place
 - Source: R4 C, D, F. Roles: Reader, guest. Decision: none.
 - Acceptance:
-  - [ ] One search field: surah matches first, then "Search all ayahs for …"; ayah search runs 300 ms after typing; empty state gives examples.
-  - [ ] Go to page selects the current number; outside 1 to 604 says "Pages go from 1 to 604."
-  - [ ] Scroll Al-Baqara to 2:4 and leave: Continue reading says 2:4 (saved on dispose and on background).
+  - [x] One search field: surah matches first, then "Search all ayahs for …"; ayah search runs 300 ms after typing; empty state gives examples.
+  - [x] Go to page selects the current number; outside 1 to 604 says "Pages go from 1 to 604."
+  - [x] Scroll Al-Baqara to 2:4 and leave: Continue reading says 2:4 (saved on dispose and on background).
 
 ### B-208 · P2 · S · in progress (companion dev) — Learn banner not on every screen
 - Source: R4 P. Roles: Reader, guest. Decision: Q-41 may change where it shows; default below.
