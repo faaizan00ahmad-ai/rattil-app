@@ -115,7 +115,7 @@ void main() {
 
     testWidgets('Admin Settings has a Class recordings switch', (tester) async {
       await startAs(tester, 'demo-admin');
-      await tester.tap(find.text('Settings'));
+      await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-classes'))); // B-170: settings in groups
       await tester.pumpAndSettle();
@@ -221,7 +221,7 @@ void main() {
 
     testWidgets('Admin consent records list each learner with date and version', (tester) async {
       await startAs(tester, 'demo-admin');
-      await tester.tap(find.text('Settings'));
+      await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-people'))); // B-170: settings in groups
       await tester.pumpAndSettle();

@@ -77,14 +77,14 @@ void main() {
     expect(find.text('Remind'), findsOneWidget);
   });
 
-  testWidgets('admin has Classes, Quality and the reports link', (tester) async {
+  testWidgets('admin has Classes, QCs and the reports link', (tester) async {
     await start(tester, 'Admin', 'Admin');
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
     expect(find.text('Daily'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(tab('Quality'));
+    await tester.tap(tab('QCs')); // B-185: one name for both roles
     await tester.pumpAndSettle();
     await tester.tap(find.text('Last week'));
     await tester.pumpAndSettle();

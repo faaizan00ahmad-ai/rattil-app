@@ -56,7 +56,7 @@ void main() {
 
   Future<void> openAdminDonations(WidgetTester tester) async {
     await continueAs(tester, 'Admin', 'Admin');
-    await tester.tap(tab('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-money'))); // B-170: settings in groups
     await tester.pumpAndSettle();

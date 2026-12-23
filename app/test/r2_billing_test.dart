@@ -212,7 +212,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await startAs(tester, 'demo-admin');
-    await tester.tap(find.text('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-money'))); // B-170: settings in groups
     await tester.pumpAndSettle();

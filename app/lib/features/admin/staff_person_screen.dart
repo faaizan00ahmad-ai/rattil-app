@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,12 +54,12 @@ class StaffPersonScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.schedule_send_outlined),
                     title: const Text('Has not signed in yet'),
-                    subtitle: account?.invitedAt == null ? null : Text('Invited ${DateFormat('d MMM y').format(account!.invitedAt!.toLocal())}'),
+                    subtitle: account?.invitedAt == null ? null : Text('Invited ${shortDate(account!.invitedAt!, year: true)}'),
                   ),
                 if (state == 'active' && account?.lastSignInAt != null)
                   ListTile(
                     leading: const Icon(Icons.login),
-                    title: Text('Last signed in ${DateFormat('d MMM, h:mm a').format(account!.lastSignInAt!.toLocal())}'),
+                    title: Text('Last signed in ${whenLabel(account!.lastSignInAt!)}'),
                   ),
                 ListTile(
                   leading: const Icon(Icons.groups_outlined),

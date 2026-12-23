@@ -58,7 +58,7 @@ void main() {
 
   Future<void> openModules(WidgetTester tester) async {
     await signInAs(tester, 'Admin', 'demo-admin');
-    await tester.tap(find.text('Settings'));
+    await shell.tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-people'))); // B-170: settings in groups
     await tester.pumpAndSettle();

@@ -189,7 +189,7 @@ void main() {
 
     testWidgets('every old setting is on one of the group pages', (tester) async {
       await start(tester, 'Admin');
-      await tester.tap(find.text('Settings'));
+      await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
       await tester.pumpAndSettle();
       for (final g in SettingsGroup.values) {
         expect(find.byKey(ValueKey('settings-${g.name}')), findsOneWidget);
@@ -226,7 +226,7 @@ void main() {
 
     testWidgets('Settings home fits a small phone', (tester) async {
       await start(tester, 'Admin', size: const Size(360, 780));
-      await tester.tap(find.text('Settings'));
+      await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
       await tester.pumpAndSettle();
       expect(find.text('Quran and companion'), findsOneWidget);
       expect(tester.takeException(), isNull);

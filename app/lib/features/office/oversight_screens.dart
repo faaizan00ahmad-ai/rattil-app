@@ -1,8 +1,8 @@
 import 'package:rattil/core/clock.dart';
+import '../../core/formats.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -76,11 +76,11 @@ Future<void> remindQc(BuildContext context, WidgetRef ref, {required String team
 
 String? _suggestion(MonitorClass c, MonitorStage s) => switch (s) {
       MonitorStage.lateStart => c.inApp
-          ? '${c.studentName}\'s class started at ${DateFormat.jm().format(c.startsAt.toLocal())}. Please start it in the app now.'
-          : '${c.studentName}\'s class started at ${DateFormat.jm().format(c.startsAt.toLocal())}. Please start the Meet and paste the link now.',
-      MonitorStage.notStarted => '${c.studentName}\'s class at ${DateFormat.jm().format(c.startsAt.toLocal())} was not started. Please mark attendance and tell us what happened.',
+          ? '${c.studentName}\'s class started at ${localTime(c.startsAt)}. Please start it in the app now.'
+          : '${c.studentName}\'s class started at ${localTime(c.startsAt)}. Please start the Meet and paste the link now.',
+      MonitorStage.notStarted => '${c.studentName}\'s class at ${localTime(c.startsAt)} was not started. Please mark attendance and tell us what happened.',
       MonitorStage.reportDue || MonitorStage.reportOverdue =>
-        'Please send ${c.studentName}\'s ${c.isAssessment ? 'assessment result' : 'daily report'} for ${DateFormat('EEE d MMM').format(c.startsAt.toLocal())}.',
+        'Please send ${c.studentName}\'s ${c.isAssessment ? 'assessment result' : 'daily report'} for ${dayDate(c.startsAt)}.',
       _ => null,
     };
 
@@ -127,7 +127,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
 
   String get _dayLabel {
     final diff = _day.difference(_today()).inDays;
-    return switch (diff) { 0 => 'Today', -1 => 'Yesterday', 1 => 'Tomorrow', _ => DateFormat('EEE d MMM').format(_day) };
+    return switch (diff) { 0 => 'Today', -1 => 'Yesterday', 1 => 'Tomorrow', _ => dayDate(_day) };
   }
 
   @override
@@ -159,7 +159,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
             child: Column(children: [
               Text(_dayLabel, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
               if (_updatedAt != null)
-                Text('Updated ${DateFormat.jm().format(_updatedAt!)}',
+                Text('Updated ${localTime(_updatedAt!)}',
                     textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
@@ -263,7 +263,7 @@ class _Count extends StatelessWidget {
       );
 }
 
-String _hm(DateTime? t) => t == null ? '–' : DateFormat.jm().format(t.toLocal());
+String _hm(DateTime? t) => t == null ? '–' : localTime(t);
 
 /// One class in the monitor.
 class MonitorCard extends ConsumerWidget {
@@ -435,7 +435,7 @@ class _QcScorecardScreenState extends ConsumerState<QcScorecardScreen> {
       ),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text('${DateFormat('d MMM').format(range.$1)} to ${DateFormat('d MMM').format(range.$2)} · '
+        child: Text('${shortDate(range.$1)} to ${shortDate(range.$2)} · '
             'score = started on time, attendance and reports, minus overdue complaints; '
             'shown from ${QcScore.minClassesForScore} classes',
             style: Theme.of(context).textTheme.bodySmall),
@@ -595,7 +595,7 @@ class QcDetailScreen extends ConsumerWidget {
               label: const Text('Remind'),
             ),
       body: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 96), children: [
-        Text('${s.teamName} · ${DateFormat('d MMM').format(range.$1)} to ${DateFormat('d MMM').format(range.$2)}',
+        Text('${s.teamName} · ${shortDate(range.$1)} to ${shortDate(range.$2)}',
             style: Theme.of(context).textTheme.bodySmall),
         Card(
           child: Column(children: [
@@ -611,8 +611,8 @@ class QcDetailScreen extends ConsumerWidget {
             _Row('Weekly reports sent', '${s.weeklySent} for ${plural(s.learners, 'learner')}'),
             _Row('Open complaints', '${s.complaintsOpen}${s.complaintsOverdue > 0 ? ' (${s.complaintsOverdue} overdue)' : ''}',
                 warn: s.complaintsOverdue > 0),
-            _Row('Attendance sheet, ${DateFormat('MMMM').format(month)}',
-                submitted == null ? 'Not submitted' : 'Submitted ${DateFormat('d MMM').format(submitted.toLocal())}'),
+            _Row('Attendance sheet, ${monthName(month)}',
+                submitted == null ? 'Not submitted' : 'Submitted ${shortDate(submitted)}'),
           ]),
         ),
         const SizedBox(height: 8),

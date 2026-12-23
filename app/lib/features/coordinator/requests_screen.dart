@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -49,7 +49,7 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
                   for (final c in items)
                     ListTile(
                       title: Text(c.studentName),
-                      subtitle: Text('Use by ${DateFormat('d MMM').format(c.expiresAt.toLocal())}'),
+                      subtitle: Text('Use by ${shortDate(c.expiresAt)}'),
                       trailing: FilledButton(onPressed: () => _book(context, ref, c), child: const Text('Book')),
                     ),
                 ]),
@@ -113,7 +113,7 @@ class MakeupSlotsSheet extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('The team\'s free times before ${DateFormat('d MMM').format(credit.expiresAt.toLocal())}, '
+            child: Text('The team\'s free times before ${shortDate(credit.expiresAt)}, '
                 'Monday to Friday in the family\'s time. Tap one to book.'),
           ),
           Flexible(

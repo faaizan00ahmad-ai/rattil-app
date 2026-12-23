@@ -1,6 +1,6 @@
 import 'package:rattil/core/clock.dart';
+import '../core/formats.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/domain.dart';
@@ -44,7 +44,7 @@ class Slot {
   final String region; // uk_ie | north_america | adult_day
   final DateTime nextStart;
 
-  String localLabel() => DateFormat.jm().format(nextStart.toLocal());
+  String localLabel() => localTime(nextStart);
 
   /// UK and Ireland families get the UK shift; USA and Canada the North America shift.
   bool suits(Country country) => switch (country) {

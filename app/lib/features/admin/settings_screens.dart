@@ -75,6 +75,12 @@ List<(String, SettingsGroup)> searchSettings(String query, Iterable<String> numb
   ];
 }
 
+/// B-104: Settings opens from the Admin's profile menu as its own page.
+class AdminSettingsPage {
+  static void open(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Settings')), body: const SettingsScreen())));
+}
+
 /// Settings home (B-170): five groups, each its own page, and a search box.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});

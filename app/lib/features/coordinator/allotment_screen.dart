@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -129,7 +129,7 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final waited = DateFormat.MMMd().add_jm().format(widget.item.waitingSince.toLocal());
+    final waited = dateTime(widget.item.waitingSince);
     // B-174: the family is on the Overdue list (whether a hold is allowed then is Q-22).
     final overdue = (ref.watch(overdueProvider).value ?? const <OverdueFamily>[])
         .where((f) => f.isFamilyOf(familyId: widget.item.familyId, fullName: widget.item.fullName))
@@ -218,7 +218,7 @@ class OverdueBanner extends StatelessWidget {
   static String label(OverdueFamily f, [DateTime? now]) {
     final grace = f.graceUntil;
     if (grace == null || !grace.isAfter(now ?? clock.now())) return 'Family payment overdue · classes paused';
-    return 'Family payment overdue · classes pause ${DateFormat('d MMM').format(grace.toLocal())}';
+    return 'Family payment overdue · classes pause ${shortDate(grace)}';
   }
 
   @override

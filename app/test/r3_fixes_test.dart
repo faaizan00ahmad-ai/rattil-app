@@ -121,7 +121,7 @@ void main() {
         id: 'demo-refund-retry', family: 'Fatima Rahman', status: 'pending', paidCents: 8000, chargeCents: 1200,
         amountCents: 6800, currency: 'GBP', classesTaken: 3, requestedAt: clock.now(), refundSent: true));
     await startAs(tester, 'demo-admin');
-    await tester.tap(find.text('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-money'))); // B-170: settings in groups
     await tester.pumpAndSettle();

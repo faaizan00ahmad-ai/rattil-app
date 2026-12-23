@@ -1,4 +1,5 @@
 import 'package:rattil/core/clock.dart';
+import '../../core/formats.dart';
 import '../reader/admin_read_side_card.dart';
 import '../companion/admin_companion_card.dart';
 import '../../data/companion/companion_repository.dart' show hijriAdjustKey;
@@ -17,7 +18,6 @@ import 'video_settings_card.dart';
 import '../scholars/scholars_admin_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -657,7 +657,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
             icon: const Icon(Icons.chevron_left),
           ),
-          Expanded(child: Text('Payroll · ${DateFormat('MMMM y').format(_month)}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(child: Text('Payroll · ${monthYear(_month)}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
           IconButton(
             tooltip: 'Next month',
             onPressed: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
@@ -777,7 +777,6 @@ class _EvidenceFlags extends ConsumerWidget {
     final flags = ref.watch(evidenceFlagsProvider(month)).value ?? const <EvidenceFlag>[];
     if (flags.isEmpty) return const SizedBox.shrink();
     final classes = {for (final f in flags) f.sessionId}.length;
-    final date = DateFormat('EEE d MMM, HH:mm');
     return Card(
       color: Theme.of(context).colorScheme.errorContainer,
       child: ExpansionTile(
@@ -790,7 +789,7 @@ class _EvidenceFlags extends ConsumerWidget {
           for (final f in flags)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text('${date.format(f.startsAt.toLocal())} · ${f.teamName} · ${f.learner}\n'
+              child: Text('${dateTime(f.startsAt)} · ${f.teamName} · ${f.learner}\n'
                   '${f.who} ${f.personName} marked ${f.mark}'),
             ),
         ],
@@ -833,7 +832,7 @@ class _SheetsReadiness extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       '${s.teamName} · ${plural(s.classes, 'class', 'classes')} · '
-                      '${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${s.unmarked} unmarked' : ''}'}',
+                      '${s.submitted ? 'submitted ${shortDate(s.submittedAt!)}' : 'not submitted${s.unmarked > 0 ? ', ${s.unmarked} unmarked' : ''}'}',
                       style: s.submitted ? null : const TextStyle(color: RattilColors.warn, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -948,7 +947,7 @@ String payrollCsv(List<PayLine> items) {
     'month,name,role,classes_taken,absences,makeups,base_usd,deduction_usd,adjustment_usd,amount_usd,status',
     for (final l in items)
       [
-        DateFormat('yyyy-MM').format(l.month),
+        fileDate(l.month).substring(0, 7),
         q(l.name),
         l.role,
         l.classesTaken,

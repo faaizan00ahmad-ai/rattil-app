@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Team Umar'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-rules'))); // B-170: settings in groups
     await tester.pumpAndSettle();
@@ -210,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ustadh Bilal (teacher) · Sana (QC)'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-classes'))); // B-170: settings in groups
     await tester.pumpAndSettle();
@@ -232,6 +232,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('£85.00'), findsOneWidget);
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack(); // B-104: Settings is its own page
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Overview'));

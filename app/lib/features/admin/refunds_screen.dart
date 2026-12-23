@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/billing_repository.dart';
@@ -53,7 +53,7 @@ class RefundsScreen extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text('Paid ${money(r.paidCents, r.currency)} · ${r.classesTaken} classes taken '
                         '${money(r.chargeCents, r.currency)} · refund ${money(r.amountCents, r.currency)}'),
-                    Text('Asked ${DateFormat('d MMM yyyy, h:mm a').format(r.requestedAt.toLocal())}',
+                    Text('Asked ${dateTime(r.requestedAt, year: true)}',
                         style: Theme.of(context).textTheme.bodySmall),
                     if (r.needsRetry)
                       Text(
