@@ -777,7 +777,7 @@ README merge break and scholar visibility text; cancel notices in each person's 
 ## Round 3 items (added 2026-12-22 from QA verify r1 to r3, dev_log and the consultant's gaps)
 
 ### B-083 (R3-1) Prayer-time notifications
-- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **todo**. Round: R3 (10).
+- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **done** (prayer dev, see dev_log "Prayer: location, next prayer, alerts, adhan, Qibla"; alerts start on for the five prayers as before, text is "Maghrib · 4:02 PM — time to pray" as the owner asked). Round: R3 (10).
 - Files: `pubspec.yaml` (`flutter_local_notifications`, `timezone`), Android desugaring and the exact-alarm permission (with an inexact fallback when it is refused), a notification scheduler behind an interface (a fake in tests and demo), Prayer times screen (a switch per prayer), `companion_prayer` module.
 - Acceptance:
   - [ ] Prayer times → **Notifications**: one switch per prayer (Fajr, Dhuhr, Asr, Maghrib, Isha), off by default; turning one on asks for permission once.

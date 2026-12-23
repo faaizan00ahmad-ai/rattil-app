@@ -10,9 +10,11 @@ import 'package:rattil/data/companion/hijri.dart';
 import 'package:rattil/data/companion/places.dart';
 import 'package:rattil/data/companion/prayer.dart';
 import 'package:rattil/data/companion/prayer_alerts.dart';
+import 'package:rattil/data/companion/prayer_location.dart';
 import 'package:rattil/data/companion/qibla.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/features/companion/companion_home_screen.dart';
+import 'package:rattil/features/companion/prayer_alert_host.dart';
 import 'package:rattil/features/companion/prayer_screen.dart';
 import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/adhkar_data.dart';
@@ -241,9 +243,9 @@ void main() {
       c.read(companionPrefsProvider);
       await Future<void>.delayed(Duration.zero);
       final ctrl = c.read(companionPrefsProvider.notifier);
-      expect(await ctrl.followPhone(() async => null), isFalse);
+      expect((await ctrl.followPhone(() async => const LocateResult.failed(LocateFailure.denied))).place, isNull);
       expect(c.read(companionPrefsProvider).place.name, 'London');
-      expect(await ctrl.followPhone(() async => placeFromGps(24.86, 67.0)), isTrue);
+      expect((await ctrl.followPhone(() async => LocateResult.found(placeFromGps(24.86, 67.0)))).place, isNotNull);
       expect(c.read(companionPrefsProvider).place.name, 'Near Karachi');
       expect(c.read(companionPrefsProvider).settings.asr, AsrSchool.hanafi);
     });
@@ -342,12 +344,16 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            myCompanionProvider.overrideWith((ref) async => Companion.off),
+            myCompanionProvider.overrideWith((ref) async => const Companion(sections: {CompanionSection.prayer, CompanionSection.qibla})),
             prayerAlertSchedulerProvider.overrideWithValue(scheduler),
             compassHeadingProvider.overrideWith((ref, at) => Stream.value(null)),
-            locateProvider.overrideWithValue(() async => null),
+            locateProvider.overrideWithValue(() async => const LocateResult.failed(LocateFailure.unavailable)),
           ],
-          child: MaterialApp(theme: RattilTheme.light(), home: screen),
+          child: MaterialApp(
+            theme: RattilTheme.light(),
+            builder: (context, child) => PrayerAlertHost(child: child!),
+            home: screen,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -406,11 +412,12 @@ void main() {
       final day = prayerDay(latitude: london.latitude, longitude: london.longitude, date: DateTime(2027, 1, 1), settings: london.defaultSettings);
       now = day[Prayer.maghrib].subtract(const Duration(seconds: 2));
       await pump(tester, const PrayerTimesScreen());
-      expect(find.textContaining('It is time for'), findsNothing);
+      expect(find.byKey(const ValueKey('prayer-banner')), findsNothing);
       now = day[Prayer.maghrib].add(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 3));
       await tester.pump();
-      expect(find.text('It is time for Maghrib (${hhmm(day[Prayer.maghrib])}).'), findsOneWidget);
+      // The app-wide banner (PrayerAlertHost), as the phone notification reads.
+      expect(find.text(alertTitle(Prayer.maghrib, day[Prayer.maghrib])), findsOneWidget);
       // The next prayer is now Isha.
       expect(find.text('Isha at ${hhmm(day[Prayer.isha])}'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -586,8 +593,8 @@ void main() {
         ProviderScope(
           overrides: [
             myCompanionProvider.overrideWith((ref) async => Companion.off),
-            compassHeadingProvider.overrideWith((ref, at) => Stream.value(heading)),
-            locateProvider.overrideWithValue(() async => null),
+            compassHeadingProvider.overrideWith((ref, at) => Stream.value(CompassReading(heading: heading))),
+            locateProvider.overrideWithValue(() async => const LocateResult.failed(LocateFailure.unavailable)),
           ],
           child: Consumer(
             builder: (context, ref, _) {

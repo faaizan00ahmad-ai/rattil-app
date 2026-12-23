@@ -995,7 +995,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Card "Keep your bookmarks and notes safe. Create a free account" with a black pill (guests only).
   - [ ] Today card is the hero: big next-prayer time and countdown.
 
-### B-223 · P2 · M · todo — Prayer times
+### B-223 · P2 · M · done, partly (prayer dev: city search, next prayer pill row, past prayers greyed; the Hijri date between the arrows is left) — Prayer times
 - Source: R4 Q. Roles: Reader, guest. Decision: default method is Q-35 (B-224).
 - Acceptance:
   - [ ] Between the arrows: "Tue 22 Dec · 13 Rajab", with "Today" as a link back.
@@ -1007,7 +1007,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] First use asks the country's options the owner approves; defaults per UK, IE, US, CA as decided (unit test per country).
 
-### B-225 · P2 · M · todo — Qibla guidance
+### B-225 · P2 · M · done, waiting for the phone test (prayer dev: Kaaba marker on the ring, turn left/right, one vibration and "Facing the Qibla" within 3°, the location line before the prompt, 4,794 km; the owner tests on an Android phone) — Qibla guidance
 - Source: R4 R. Roles: Reader, guest. Decision: none.
 - Acceptance:
   - [ ] Kaaba marker on the ring; "Turn left" / "Turn right"; haptic tick and "Facing the Qibla" within 3 degrees.
