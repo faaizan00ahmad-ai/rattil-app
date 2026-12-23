@@ -637,3 +637,90 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 **Left**
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
+
+## Donations v2: a proper Donate page, the Admin's funds and payments, and PKR through Safepay (owner request)
+Owner asked for a proper Donate page linked to the Admin side, a Pakistani payment option, and these funds: Sadaqah Jariyah, Build a water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran and General Sadaqah. Zakat is kept too, hidden until there is a policy.
+
+**Donate page** (`/donate`, for everyone, signed in or not)
+- A hero card, "Support Quran teaching", then the Admin's funds as a grid of glass cards. Each card has a monochrome icon, a name and one short line. There are no impact claims or prices unless the Admin writes them.
+- Tap a fund to choose an amount:
+  - One-off or monthly.
+  - Chips of 10, 25, 50 or 100, or the Admin's own amounts, plus Other.
+  - The currency comes from the family's country, else the phone's region (GBP, EUR, USD, CAD or PKR).
+  - Gift Aid for a UK charity, giving in someone's name, giving anonymously, and a message.
+- A summary comes next with one black "Donate £25" button, then a thank-you page with the receipt. Signed-in donors also have "My donations".
+- Guests give without an account. Only at payment, the app signs them in anonymously in the background and asks just for a receipt email (and Gift Aid details if they tick it). Anonymous logins get no profile and see only their own gifts (SQL tested).
+- PKR goes through Safepay and is one-off only; the page says "Monthly gifts in PKR are not available yet." Every other currency goes through Stripe, unchanged.
+
+**Admin → Donations** (one screen, tabs Funds, Gifts, Monthly, Settings; Admin tab count unchanged)
+- Funds:
+  - Make, edit, order (up and down), archive and restore funds.
+  - Per fund: icon, short line, impact line, suggested amounts per currency, which currencies and gateways it takes, target, Zakat, open or closed.
+- Gifts:
+  - Filters by fund, date, currency, gateway and status.
+  - Paid totals by fund and by month (Zakat apart).
+  - Copy CSV, safe against spreadsheet formulas (B-077).
+  - A detail sheet with the receipt, Gift Aid status and what the gateway reported, refunds included.
+- Monthly: every monthly gift, with Stop.
+- Settings: the donation settings, plus Payment settings:
+  - Each gateway on or off, Test or Live.
+  - "Key set ✓ / Key not set" and the webhook URL, read through the `payment-status` function. Keys are never stored or shown.
+  - Test connection.
+  - Routing by country.
+
+**Backend**
+- Migrations `20261268000100_pkr_currency.sql` and `20261268000200_donations_v2.sql` add:
+  - PKR;
+  - the gateways and country routes;
+  - fund options;
+  - the default funds, seeded only when there are none;
+  - guest gifts;
+  - gateway and provider refs;
+  - `donation_catalog()` for guests;
+  - the admin fund and payment RPCs;
+  - `gateway_donation_session`/`gateway_donation_result` for the service role.
+- `seed.sql` and `demo_donations.sql` call the same seed.
+- New SQL check: `supabase/tests/donations_v2_check.sql`, in `db_checks.sh` and CI.
+- Edge functions:
+  - a gateway interface (`_shared/payment_gateway.ts`);
+  - Stripe, unchanged;
+  - Safepay (`_shared/gateways/safepay.ts`);
+  - a gateway-agnostic `create-donation`;
+  - the new `pk-webhook` (signature check, then the payment is confirmed with Safepay's API, idempotent) and `payment-status`;
+  - the Admin can stop any monthly gift.
+- Deno tests for both webhook signatures, using fake payloads. They are in the CI functions job.
+- Research, the choice of gateway and the owner's go-live steps are in `docs/team/payments_pakistan.md`. Safepay's documentation sites were not reachable from the build session, so the Safepay API details are marked "to confirm in the sandbox".
+
+**Owner must do**
+- Supabase → Authentication → Sign In / Providers → turn on **Anonymous sign-ins**. Without it, guests cannot give; signed-in donors are not affected.
+- For PKR:
+  - Open a Safepay merchant account.
+  - Run `supabase secrets set PK_GATEWAY_MERCHANT_ID=… PK_GATEWAY_SECRET=… PK_GATEWAY_WEBHOOK_SECRET=…`.
+  - Register the webhook URL `https://<project-ref>.supabase.co/functions/v1/pk-webhook`.
+  - Turn Safepay on in Admin → Donations → Settings, in Test mode, and test in the sandbox first.
+
+**See it in the demo**
+- Signed out, open `/donate`: the fund grid. Give water → $25 or £25 → email → Continue → summary → Donate → thank-you with the receipt.
+- Phone region Pakistan, or a route set to Safepay in Admin: rupee chips, one-off only, "Safepay's secure page".
+- Admin → Settings → Money → Donations: the four tabs.
+
+**Files**
+- `app/lib/data/donations_repository.dart`
+- `app/lib/features/donations/donate_screen.dart`
+- `app/lib/features/donations/donations_admin_screen.dart`
+- `app/lib/shared/donation_receipt_pdf.dart` (In the name of, Paid through)
+- `app/lib/core/router.dart` (`/donate`)
+- Tests: `app/test/donations_test.dart` and `app/test/donations_v2_test.dart`
+- Supabase:
+  - migrations;
+  - functions `create-donation`, `pk-webhook`, `payment-status`, `stop-monthly-gift` and `_shared/gateways`;
+  - `supabase/tests/donations_v2_check.sql` (the existing donation checks were moved to the new fund ids);
+  - `rls_check.sql` and `qa_verify_r2_probe.sql`, which allow `donation_catalog` for anon;
+  - `scripts/build_database_file.sh`, which accepts uppercase enum values;
+  - `dist/rattil_database.sql`.
+
+**Left**
+- Monthly PKR, once Safepay confirms subscriptions for donations.
+- Refunds are issued in the gateway's dashboard.
+- The Learn banner's Donate tile (`features/companion/learn_banner.dart`, owned by the companion work) still sends guests to sign in; it can link to `/donate` instead.
+- B-097 QV-10 (a bundled receipt font) is still todo.

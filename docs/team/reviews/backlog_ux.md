@@ -1028,17 +1028,17 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Gold and Silver always show "g" and the helper "Weight in grams".
 
 
-### B-228 · P2 · S · todo — Donate polish
+### B-228 · P2 · S · done (Donations v2) — Donate polish
 - Source: R1 §15; R4 O. Roles: Parent, Reader. Decision: none.
 - Acceptance:
-  - [ ] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected).
-  - [ ] Progress "£0 raised of £1,000" with a thicker bar.
-  - [ ] Give is pinned at the bottom at 360 px.
+  - [x] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected). Done differently: the page opens on a grid of fund cards, and a fund is chosen by tapping one; "Continue" is always enabled on the amount step.
+  - [x] Progress "£0 raised of £1,000" with a thicker bar.
+  - [x] Give is pinned at the bottom at 360 px ("Continue", then "Donate £25").
 
-### B-229 · P2 · S · blocked: Q-39 — Review step before a live donation
+### B-229 · P2 · S · done (Donations v2; Q-39 answered by the owner's request for a proper Donate page) — Review step before a live donation
 - Source: R4 O. Roles: Parent, Reader. Decision: Q-39.
 - Acceptance:
-  - [ ] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses.
+  - [x] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses. It is a summary step (cause, amount, how often, in whose name, Gift Aid, receipt email, which secure page) with one "Donate £25" button.
 
 ### B-230 · P2 · S · todo — Ask a scholar form
 - Source: R4 L. Roles: Reader. Decision: none.
