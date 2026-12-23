@@ -14,6 +14,7 @@ import '../core/session.dart';
 import '../data/class_item.dart';
 import '../features/qc/assessment_screen.dart';
 import '../features/qc/class_report_screen.dart';
+import '../features/qc/qc_reports_lists.dart';
 import '../features/qc/weekly_report_screen.dart';
 import 'report_pdf.dart';
 import 'async_view.dart';
@@ -69,9 +70,12 @@ class _ReportsListState extends ConsumerState<ReportsList> {
           ),
         Expanded(
           child: switch (kind) {
-            _Kind.daily => _DailyList(forParent: widget.forParent),
+            // B-146: the QC's daily reports are grouped To send, then Sent.
+            _Kind.daily => widget.forParent ? const _DailyList(forParent: true) : const QcDailyReports(),
             _Kind.weekly => widget.forParent ? const _FamilyWeeklyList() : const WeeklyReportsQc(),
-            _Kind.assessment => _AssessmentList(forParent: widget.forParent),
+            _Kind.assessment => widget.forParent
+                ? const _AssessmentList(forParent: true)
+                : const Column(children: [QcPendingAssessments(), Expanded(child: _AssessmentList(forParent: false))]),
           },
         ),
       ]);

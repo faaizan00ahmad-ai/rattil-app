@@ -58,7 +58,14 @@ class _WeeklyReportsQcState extends ConsumerState<WeeklyReportsQc> {
           error: (e, _) => [Text('Could not load learners. ${friendlyError(e)}')],
           data: (list) => list.isEmpty
               ? [const Padding(padding: EdgeInsets.all(24), child: Text('No learners on your team yet.'))]
-              : [for (final l in list) _LearnerWeek(studentId: l.studentId, name: l.name, week: _week)],
+              : [
+                  for (final l in list) _LearnerWeek(studentId: l.studentId, name: l.name, week: _week),
+                  // B-146: learners with no class that week are left out.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                    child: Text('Learners with no class this week are not listed.', style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                ],
         ),
       ]),
     );
@@ -74,6 +81,8 @@ class _LearnerWeek extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final w = ref.watch(weeklyProvider((studentId, name, week)));
+    // B-146: nothing to report for a learner with no class that week.
+    if (w.value case final r? when r.classesHeld == 0 && !r.isSent) return const SizedBox.shrink();
     return Card(
       child: w.when(
         loading: () => ListTile(title: Text(name), subtitle: const LinearProgressIndicator()),

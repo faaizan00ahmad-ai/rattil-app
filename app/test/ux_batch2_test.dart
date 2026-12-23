@@ -18,11 +18,14 @@ import 'package:rattil/data/classes_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/notifications_repository.dart';
+import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
 import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/features/qc/class_report_screen.dart';
 import 'package:rattil/features/qc/qc_today_screen.dart';
+import 'package:rattil/features/qc/qc_reports_lists.dart';
 import 'package:rattil/features/teacher/lesson_log_screen.dart';
+import 'package:rattil/features/teacher/students_screen.dart';
 import 'package:rattil/shared/class_actions.dart';
 import 'package:rattil/shared/notifications_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -329,6 +332,94 @@ void main() {
       expect((await ReportDrafts.load('today-Aisha'))?['notes'], 'Good focus');
       await ReportDrafts.clear('today-Aisha');
       expect(await ReportDrafts.load('today-Aisha'), isNull);
+    });
+  });
+
+  group('B-145 Teacher Students', () {
+    const amna = StudentProgress(studentId: 's1', name: 'Amna', course: 'nazra');
+    const bilal = StudentProgress(studentId: 's2', name: 'Bilal', course: 'nazra');
+    const zara = StudentProgress(studentId: 's3', name: 'Zara', course: 'nazra');
+    ClassItem cls(String id, String who, DateTime at, {String status = 'scheduled', String? zone}) => ClassItem(
+        id: id, studentId: id.split('-').first, studentName: who, course: 'nazra',
+        startsAt: at, endsAt: at.add(const Duration(minutes: 30)), status: status, homeZone: zone);
+
+    test('the next class skips past and cancelled ones; learners sort by it', () {
+      final now = DateTime.utc(2026, 12, 22, 12);
+      final classes = [
+        cls('s1-a', 'Amna', DateTime.utc(2026, 12, 22, 10)), // over
+        cls('s1-b', 'Amna', DateTime.utc(2026, 12, 23, 16), status: 'cancelled'),
+        cls('s1-c', 'Amna', DateTime.utc(2026, 12, 24, 16)),
+        cls('s2-a', 'Bilal', DateTime.utc(2026, 12, 23, 16)),
+      ];
+      expect(nextClassOf(amna, classes, now)?.id, 's1-c');
+      expect(nextClassOf(bilal, classes, now)?.id, 's2-a');
+      expect(nextClassOf(zara, classes, now), isNull);
+      final next = {for (final s in [amna, bilal, zara]) s: nextClassOf(s, classes, now)};
+      expect(byNextClass([zara, amna, bilal], next).map((s) => s.name), ['Bilal', 'Amna', 'Zara']);
+    });
+
+    test('"Next: Thu 9:00 PM (4:00 PM London)" names the family\'s time when it differs', () {
+      final c = cls('s1-x', 'Amna', DateTime.utc(2026, 12, 24, 16));
+      final line = nextClassLine(c, 'Europe/London');
+      final sameZone = c.startsAt.toLocal().timeZoneOffset == Duration.zero;
+      expect(line, startsWith('Next: Thu '));
+      expect(line.contains('(4:00 PM London)'), !sameZone);
+      expect(nextClassLine(c, null), isNot(contains('(')));
+    });
+
+    test('search shows from 9 learners', () => expect(studentsSearchFrom, 9));
+  });
+
+  group('B-146 QC Reports groups', () {
+    final now = DateTime.utc(2026, 12, 22, 20);
+    ClassReport rep(String id, DateTime at, {bool sent = false, bool assessment = false}) => ClassReport(
+        sessionId: id, startsAt: at, endsAt: at.add(const Duration(minutes: 30)), studentName: 'Aisha', course: 'nazra',
+        sentAt: sent ? at.add(const Duration(hours: 1)) : null, isAssessment: assessment);
+
+    test('To send has ended classes only; Sent comes after; assessments are elsewhere', () {
+      final g = qcDailyGroups([
+        rep('running', DateTime.utc(2026, 12, 22, 19, 45)),
+        rep('ended', DateTime.utc(2026, 12, 22, 18)),
+        rep('sent', DateTime.utc(2026, 12, 21, 18), sent: true),
+        rep('placement', DateTime.utc(2026, 12, 22, 17), assessment: true),
+      ], now);
+      expect(g.toSend.map((r) => r.sessionId), ['ended']);
+      expect(g.sent.map((r) => r.sessionId), ['sent']);
+    });
+
+    test('a held assessment without scores is pending', () {
+      final reports = [
+        rep('m1', DateTime.utc(2026, 12, 22, 19), assessment: true),
+        rep('m2', DateTime.utc(2026, 12, 21, 19), assessment: true),
+        rep('m3', DateTime.utc(2026, 12, 23, 19), assessment: true), // not yet
+      ];
+      final scored = [const Assessment(sessionId: 'm2', studentName: 'Maryam', scores: {'letters': 3})];
+      expect(pendingAssessments(reports, scored, now).map((r) => r.sessionId), ['m1']);
+    });
+  });
+
+  group('B-152 team attendance sheet', () {
+    testWidgets('Excused and Not marked columns, one Unmarked chip, Submit says what is missing', (tester) async {
+      at(DateTime.utc(2026, 12, 22, 19));
+      await start(tester, qc);
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Team')));
+      await tester.pumpAndSettle();
+      expect(find.text('Excused'), findsOneWidget);
+      expect(find.text('Not marked'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Excused')).style?.fontSize, 11);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
+      final mark = find.textContaining(RegExp(r'^Mark \d+ class(es)? to submit$'));
+      expect(mark, findsOneWidget);
+      if (mark.evaluate().isNotEmpty) {
+        final n = RegExp(r'\d+').firstMatch(tester.widget<Text>(mark).data!)!.group(0);
+        await tester.tap(mark);
+        await tester.pumpAndSettle();
+        expect(find.text('Unmarked ($n)'), findsOneWidget);
+        expect(tester.widget<FilterChip>(find.byKey(const ValueKey('unmarked-chip'))).selected, isTrue);
+      } else {
+        expect(find.widgetWithText(FilledButton, 'Submit'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
     });
   });
 }
