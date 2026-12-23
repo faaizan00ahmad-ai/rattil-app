@@ -7,6 +7,7 @@ import '../core/demo_people.dart';
 import '../core/learner_focus.dart';
 import '../core/session.dart';
 import 'demo_attendance.dart';
+import 'payroll_sheets.dart';
 import 'reports_repository.dart';
 import 'sample_data.dart';
 import 'modules_repository.dart';
@@ -386,30 +387,21 @@ class DemoQcRepository implements QcRepository {
   static String get teamId => DemoWorld.isBilal ? 'tm2' : 'tm1';
   static String get teamName => DemoWorld.teamName;
 
+  /// The QC's own team's sheet; the office sees every team with classes
+  /// (B-161), from the same rows as payroll (DemoSheets, B-162).
   @override
-  Future<List<AttendanceMonth>> monthStatus(DateTime month) async {
-    final now = clock.now().toUtc();
-    final classes = (await DemoReportsRepository().month(month)).where((r) => r.startsAt.isBefore(now)).toList();
-    return [
-      AttendanceMonth(
-        teamId: teamId,
-        teamName: teamName,
-        classes: classes.length,
-        unmarked: classes.where((r) => r.studentMark == null).length,
-        submittedAt: DemoAttendanceMonths.submittedAt(DateTime.utc(month.year, month.month)),
-      ),
-    ];
-  }
+  Future<List<AttendanceMonth>> monthStatus(DateTime month) async => DemoSheets.sheets(month);
 
   @override
   Future<void> submitMonth(String teamId, DateTime month) async {
-    final status = (await monthStatus(month)).first;
+    final status = DemoSheets.sheet(teamId, month);
     if (status.unmarked > 0) throw StateError('${status.unmarked} classes still need attendance');
-    DemoAttendanceMonths.submit(DateTime.utc(month.year, month.month));
+    DemoAttendanceMonths.submit(DateTime.utc(month.year, month.month), teamId: teamId);
   }
 
   @override
-  Future<void> reopenMonth(String teamId, DateTime month) async => DemoAttendanceMonths.reopen(DateTime.utc(month.year, month.month));
+  Future<void> reopenMonth(String teamId, DateTime month) async =>
+      DemoAttendanceMonths.reopen(DateTime.utc(month.year, month.month), teamId: teamId);
 
   @override
   Future<Assessment?> assessment(String sessionId) async {

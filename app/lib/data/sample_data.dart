@@ -26,6 +26,11 @@ class SampleData {
   /// Team Bilal teaches Ibrahim; Team Amina the Khan children.
   static bool isBilalLearner(String name) => _bilal.any((l) => l.$1 == name);
 
+  /// Each team's daily class times (local hour, minute, length), for the
+  /// makeup slots the Coordinator can book (B-173).
+  static List<(int, int, int)> get teamTimesAmina => [for (final l in _amina) (l.$3, l.$4, l.$5)];
+  static List<(int, int, int)> get teamTimesBilal => [for (final l in _bilal) (l.$3, l.$4, l.$5)];
+
   /// The demo learners the signed-in person sees.
   static List<String> get learnerNames => [for (final l in _learners) l.$1];
 
@@ -78,8 +83,9 @@ class SampleData {
   static const _latestStart = {'Aisha': 23 * 60 + 50, 'Yusuf': 23 * 60 + 58, 'Maryam': 23 * 60 + 59, 'Ibrahim': 23 * 60 + 50};
 
   /// Today's classes (every day in demo mode, weekend included), built
-  /// relative to the clock, all starting on the phone's local today.
-  static List<ClassItem> todayClasses() {
+  /// relative to the clock, all starting on the phone's local today. With
+  /// [everyone], both teams' (the office's view).
+  static List<ClassItem> todayClasses({bool everyone = false}) {
     final now = clock.now();
     final ms = now.millisecondsSinceEpoch;
     final base = DateTime.fromMillisecondsSinceEpoch(ms - ms % 300000, isUtc: true);
@@ -92,7 +98,7 @@ class SampleData {
     }
 
     return [
-      for (final (name, course, _, _, minutes) in _learners)
+      for (final (name, course, _, _, minutes) in everyone ? [..._amina, ..._bilal] : _learners)
         ClassItem(
           id: 'today-$name',
           studentId: 'demo-$name',
@@ -150,12 +156,14 @@ class SampleData {
   static String pastId(String name, DateTime day) =>
       'past-$name-${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
 
-  /// Weekday classes of the last 35 days (not today), for reports and the
-  /// attendance sheet.
+  /// Weekday classes from the first of last month (at least the last 35
+  /// days; not today), for reports, the attendance sheet and payroll, so last
+  /// month's sheet and payslip are whole (B-242).
   static List<ClassItem> recentClasses({bool everyone = false}) {
     final today = _localDay(clock.now());
     final items = <ClassItem>[];
-    for (var back = 35; back >= 1; back--) {
+    final from = (today.difference(DateTime(today.year, today.month - 1)).inHours / 24).round();
+    for (var back = from < 35 ? 35 : from; back >= 1; back--) {
       final day = DateTime(today.year, today.month, today.day - back);
       if (day.weekday > DateTime.friday) continue;
       for (final (name, course, h, m, minutes) in everyone ? [..._amina, ..._bilal] : _learners) {

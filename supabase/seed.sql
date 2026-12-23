@@ -6,7 +6,7 @@ insert into public.app_settings (key, value) values
   ('time_changes_per_month', '2'),
   ('makeup_credits_per_month', '2'),
   ('cancel_notice_hours', '12'),
-  ('late_after_minutes', '15'),
+  ('late_after_minutes', '10'),
   ('absent_after_minutes', '20'),
   ('recording_retention_days', '30'),
   ('reminder_minutes_before', '15'),

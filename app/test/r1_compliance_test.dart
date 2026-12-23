@@ -115,6 +115,8 @@ void main() {
       await startAs(tester, 'demo-admin');
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-classes'))); // B-170: settings in groups
+      await tester.pumpAndSettle();
       await scrollTo(tester, find.text('Class recordings'));
       expect(find.textContaining('Off: not offered and not charged'), findsOneWidget);
       await tester.tap(find.text('Class recordings'));
@@ -218,6 +220,8 @@ void main() {
     testWidgets('Admin consent records list each learner with date and version', (tester) async {
       await startAs(tester, 'demo-admin');
       await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-people'))); // B-170: settings in groups
       await tester.pumpAndSettle();
       await scrollTo(tester, find.text('Consent records'));
       await tester.tap(find.text('Consent records'));

@@ -10,6 +10,7 @@ import '../core/session.dart';
 import 'billing_repository.dart';
 import 'catalog.dart';
 import 'classes_repository.dart' show DemoClassChanges;
+import 'coordinator_repository.dart' show DemoCoordinatorRepository;
 import 'consents_repository.dart';
 import 'notifications_repository.dart';
 import 'sample_data.dart';
@@ -109,6 +110,12 @@ class MakeupCredit {
   final String id;
   final String studentName;
   final DateTime expiresAt;
+
+  @override
+  bool operator ==(Object other) => other is MakeupCredit && other.id == id && other.expiresAt == expiresAt;
+
+  @override
+  int get hashCode => Object.hash(id, expiresAt);
 }
 
 abstract class AccountRepository {
@@ -375,7 +382,12 @@ class DemoAccountRepository implements AccountRepository {
   Future<List<MakeupCredit>> openCredits() async => List.of(_credits);
 
   @override
-  Future<void> bookMakeup(String creditId, DateTime startsAt) async => _credits.removeWhere((c) => c.id == creditId);
+  Future<void> bookMakeup(String creditId, DateTime startsAt) async {
+    final c = _credits.firstWhere((c) => c.id == creditId);
+    // As book_makeup: no past times, no clashes; the family and team are told (B-173).
+    DemoCoordinatorRepository.book(creditId, startsAt, c.expiresAt);
+    _credits.remove(c);
+  }
 }
 
 final accountRepositoryProvider = Provider<AccountRepository>((ref) {

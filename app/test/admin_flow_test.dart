@@ -27,6 +27,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Invites a male Teacher with no team yet (B-176: a Teacher teaches one team).
+  Future<void> inviteTeacher(WidgetTester tester, String name) async {
+    await tester.tap(find.text('Invite staff'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full name'), name);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'umar@example.com');
+    await tester.tap(find.text('Send invite'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('admin sees the dashboard, builds and approves payroll', (tester) async {
     await start(tester, 'Admin');
     expect(find.text('Active learners'), findsOneWidget);
@@ -40,11 +50,11 @@ void main() {
     expect(find.text('Draft'), findsOneWidget);
     expect(find.text(r'$248.86'), findsOneWidget); // 250 less 250/220 for one absence not made up
 
-    // The QC has not submitted the attendance sheet yet.
-    expect(find.text('Attendance sheets: 0 of 1 submitted'), findsOneWidget);
+    // Neither QC has submitted the attendance sheet yet: both teams are listed (B-161).
+    expect(find.text('Attendance sheets: 0 of 2 submitted'), findsOneWidget);
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Attendance not submitted yet: Team Amina'), findsOneWidget);
+    expect(find.textContaining('Attendance not submitted yet: Team Amina, Team Bilal'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve anyway'));
     await tester.pumpAndSettle();
     expect(find.text('Approved'), findsOneWidget);
@@ -56,8 +66,11 @@ void main() {
     await tester.tap(find.text('Staff').last);
     await tester.pumpAndSettle();
     expect(find.text('Team Bilal'), findsOneWidget);
+    // Both Teachers already teach a team, so a new team needs a new Teacher (B-176).
+    await inviteTeacher(tester, 'Ustadh Umar');
     await tester.tap(find.text('New team'));
     await tester.pumpAndSettle();
+    expect(find.text(' · Male'), findsWidgets); // the free Teacher, with gender
     await tester.enterText(find.widgetWithText(TextField, 'Team name'), 'Team Umar');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
@@ -65,12 +78,15 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-rules'))); // B-170: settings in groups
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Days to pay before classes pause'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '7');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('7'), findsOneWidget);
+    expect(find.descendant(of: find.widgetWithText(ListTile, 'Days to pay before classes pause'), matching: find.text('7')),
+        findsOneWidget);
   });
 
   testWidgets('teacher sees pay; coordinator sees slots and overdue', (tester) async {
@@ -104,7 +120,11 @@ void main() {
     await start(tester, 'Admin');
     await tester.tap(find.text('Staff').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Usman'));
+    // Ustadh Bilal missed one class this month (a cover taught it, B-162).
+    await tester.tap(find.text('Ustadh Bilal').last);
+    await tester.pumpAndSettle();
+    // B-120: the row opens the person's page; pay is edited from there.
+    await tester.tap(find.text('Edit pay'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('A fixed amount'));
     await tester.pumpAndSettle();
@@ -112,6 +132,8 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.textContaining(r'$5.00 off per missed class'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Payroll'));
     await tester.pumpAndSettle();
@@ -130,20 +152,26 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Covered extra classes'), findsOneWidget);
-    expect(find.text(r'$270.00'), findsWidgets); // total in the sheet and the list
+    expect(find.text(r'$265.00'), findsWidgets); // total in the sheet and the list
   });
 
   testWidgets('admin assigns a team\'s Teacher and QC, sets prices and the class video', (tester) async {
     await start(tester, 'Admin');
     await tester.tap(find.text('Staff').last);
     await tester.pumpAndSettle();
+    await inviteTeacher(tester, 'Ustadh Umar');
     await tester.tap(find.text('Team Amina'));
     await tester.pumpAndSettle();
     expect(find.text('Change Team Amina'), findsOneWidget);
     // Female-teacher learners cannot be moved to a male teacher.
     await tester.tap(find.text('Ustadha Amina').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ustadh Bilal').last);
+    // B-176: Ustadh Bilal teaches Team Bilal, so he is marked and cannot be picked.
+    expect(find.text(' · Male · In Team Bilal'), findsWidgets);
+    final bilal = tester.widget<DropdownMenuItem<String>>(find.ancestor(
+        of: find.text('Ustadh Bilal').last, matching: find.byType(DropdownMenuItem<String>)));
+    expect(bilal.enabled, isFalse);
+    await tester.tap(find.text('Ustadh Umar').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -183,10 +211,16 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-classes'))); // B-170: settings in groups
+    await tester.pumpAndSettle();
     expect(find.text('Every class runs on Google Meet.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('video-inapp-switch')));
     await tester.pumpAndSettle();
     expect(find.text('Default for new classes'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-money')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.textContaining('30 min').first);
     await tester.pumpAndSettle();
@@ -196,6 +230,8 @@ void main() {
     await tester.tap(find.text('Save prices'));
     await tester.pumpAndSettle();
     expect(find.textContaining('£85.00'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Dashboard'));
     await tester.pumpAndSettle();

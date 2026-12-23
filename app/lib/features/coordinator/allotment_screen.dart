@@ -6,7 +6,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/domain.dart';
 import '../../data/catalog.dart';
 import 'allotment_repository.dart';
-import '../../data/admin_repository.dart' show dashboardProvider, teamsProvider;
+import '../../core/office_time.dart';
+import '../../core/theme.dart';
+import '../../core/time_zones.dart';
+import '../../data/admin_repository.dart' show OverdueFamily, dashboardProvider, overdueProvider, teamsProvider;
+import 'package:rattil/core/clock.dart';
 import '../../shared/async_view.dart';
 
 /// Learners waiting for a team. Tap one to pick a time and a team.
@@ -18,6 +22,7 @@ class AllotmentQueueScreen extends ConsumerWidget {
     final queue = ref.watch(allotmentQueueProvider);
     final catalog = ref.watch(catalogProvider).value;
     final slots = {for (final s in catalog?.slots ?? const <Slot>[]) s.id: s};
+    final first = ref.watch(officeTimeFirstProvider);
     return RefreshIndicator(
       onRefresh: () => ref.refresh(allotmentQueueProvider.future),
       child: queue.when(
@@ -41,7 +46,7 @@ class AllotmentQueueScreen extends ConsumerWidget {
                       subtitle: Text([
                         '${q.category.label} · ${courseLabel(q.course)} · ${q.classMinutes} min',
                         '${q.teacherGender.label} teacher, ${q.qcGender.label} QC · ${q.country}',
-                        if (slot != null) 'Wants ${slot.localLabel()} (${slot.shiftName})',
+                        if (slot != null) 'Wants ${officeClassTime(slot.nextStart, q.zone, first: first)} (${slot.shiftName})',
                         if (!q.paid) 'Not paid yet: team first, then pay',
                       ].join('\n')),
                       isThreeLine: true,
@@ -125,8 +130,13 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final waited = DateFormat.MMMd().add_jm().format(widget.item.waitingSince.toLocal());
+    // B-174: the family is on the Overdue list (whether a hold is allowed then is Q-22).
+    final overdue = (ref.watch(overdueProvider).value ?? const <OverdueFamily>[])
+        .where((f) => f.isFamilyOf(familyId: widget.item.familyId, fullName: widget.item.fullName))
+        .firstOrNull;
     return SafeArea(
-      child: Padding(
+      // Scrolls on a small phone: the overdue line and the teams fit (B-174).
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -140,7 +150,9 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final s in _slots)
                 ChoiceChip(
-                  label: Text(s.id == widget.item.preferredSlotId ? '${s.localLabel()} ★' : s.localLabel()),
+                  // B-125: the family's time and Pakistan time.
+                  label: Text('${officeClassTime(s.nextStart, widget.item.zone, first: ref.watch(officeTimeFirstProvider))}'
+                      '${s.id == widget.item.preferredSlotId ? ' ★' : ''}'),
                   selected: s.id == _slotId,
                   onSelected: (_) => setState(() {
                     _slotId = s.id;
@@ -151,6 +163,10 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
             const SizedBox(height: 4),
             const Text('★ the family\'s preferred time'),
             const SizedBox(height: 16),
+            if (overdue != null) ...[
+              OverdueBanner(family: overdue),
+              const SizedBox(height: 12),
+            ],
             Text('Teams free at this time', style: text.titleSmall),
             FutureBuilder<List<TeamSuggestion>>(
               future: _suggestions,
@@ -192,4 +208,35 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
       ),
     );
   }
+}
+
+/// "Family payment overdue · classes pause 25 Dec" in the bad style (B-174).
+class OverdueBanner extends StatelessWidget {
+  const OverdueBanner({super.key, required this.family});
+  final OverdueFamily family;
+
+  static String label(OverdueFamily f, [DateTime? now]) {
+    final grace = f.graceUntil;
+    if (grace == null || !grace.isAfter(now ?? clock.now())) return 'Family payment overdue · classes paused';
+    return 'Family payment overdue · classes pause ${DateFormat('d MMM').format(grace.toLocal())}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: RattilColors.bad.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: RattilColors.bad.withValues(alpha: 0.35)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.error_outline, color: RattilColors.bad, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label(family),
+                style: const TextStyle(color: RattilColors.bad, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      );
 }

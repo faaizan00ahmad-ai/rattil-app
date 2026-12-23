@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/learner_focus.dart';
+import '../core/domain.dart' show lateAfterMinutes;
 import '../core/session.dart';
 import 'demo_attendance.dart';
 import 'sample_data.dart';
@@ -347,9 +348,13 @@ class DemoReportsRepository implements ReportsRepository {
       'Ibrahim': ['Surah Al-Mulk', 'Surah Al-Qalam', 'Surah Al-Haqqah'],
     };
     var i = 0;
+    // Ustadh Bilal was absent for Ibrahim's first class of each month (a
+    // cover Teacher taught it): payroll deducts it (B-162).
+    final bilalAbsent = <String>{};
     for (final c in recent) {
       i++;
       final done = c.startsAt.isBefore(cutoff);
+      final teacherAbsent = done && c.studentName == 'Ibrahim' && bilalAbsent.add('${c.startsAt.year}-${c.startsAt.month}');
       final mark = !done ? null : i % 11 == 0 ? 'absent' : i % 5 == 0 ? 'late' : 'present';
       final late = mark == 'late' ? 6 + i % 7 : i % 3;
       final list = lessons[c.studentName]!;
@@ -360,7 +365,7 @@ class DemoReportsRepository implements ReportsRepository {
         studentName: c.studentName,
         course: c.course,
         studentMark: mark,
-        teacherMark: done ? (i % 17 == 0 ? 'late' : 'present') : null,
+        teacherMark: done ? (teacherAbsent ? 'absent' : i % 17 == 0 ? 'late' : 'present') : null,
         lesson: done && mark != 'absent' ? list[(i ~/ 3) % list.length] : null,
         fromRef: done && mark != 'absent' ? 'page ${10 + i ~/ 2}' : null,
         toRef: done && mark != 'absent' ? 'page ${11 + i ~/ 2}' : null,
@@ -414,7 +419,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   /// A class's report, created from the demo timetable the first time.
   static ClassReport _ensure(String sessionId) => _reports.putIfAbsent(sessionId, () {
-        final item = [...SampleData.todayClasses(), ...SampleData.recentClasses()]
+        final item = [...SampleData.todayClasses(everyone: true), ...SampleData.recentClasses(everyone: true)]
             .where((c) => c.id == sessionId)
             .firstOrNull;
         return ClassReport(
@@ -438,17 +443,40 @@ class DemoReportsRepository implements ReportsRepository {
   /// Used by the other demo repositories (weekly reports).
   static List<ClassReport> all() => _reports.values.where(_mine).toList();
 
+  /// Every team's reports by class id (the office's class monitor, B-163).
+  static Map<String, ClassReport> everyoneById() {
+    if (_reports.isEmpty) _seed();
+    return Map.of(_reports);
+  }
+
+  /// The class's team's sheet for its month was submitted (per team, B-161).
+  static bool _locked(ClassReport r) =>
+      DemoAttendanceMonths.isLocked(r.startsAt, teamId: DemoAttendanceMonths.teamOfLearner(r.studentName));
+
+  /// Every team's classes in [month] (the office's attendance sheets and
+  /// payroll, B-161, B-162): the rows [month] gives each team.
+  static List<ClassReport> everyoneInMonth(DateTime month) {
+    if (_reports.isEmpty) _seed();
+    final from = DateTime.utc(month.year, month.month);
+    final to = DateTime.utc(month.year, month.month + 1);
+    for (final c in [...SampleData.recentClasses(everyone: true), ...SampleData.todayClasses(everyone: true)]) {
+      if (!c.startsAt.isBefore(from) && c.startsAt.isBefore(to)) _ensure(c.id);
+    }
+    return _reports.values.where((r) => !r.startsAt.isBefore(from) && r.startsAt.isBefore(to)).toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
   /// The demo in-app room records joins and leaves like the server's
   /// record_video_presence: the first join marks the learner present (late
-  /// after 15 minutes) and the Teacher present; a mark already there (the
-  /// QC's) is kept. [attendee] is student, teacher or qc.
+  /// after the "late" setting, 10 minutes) and the Teacher present; a mark
+  /// already there (the QC's) is kept. [attendee] is student, teacher or qc.
   static void recordVideoPresence(String sessionId, String attendee, {required bool joined}) {
     final r = _ensure(sessionId);
-    if (DemoAttendanceMonths.isLocked(r.startsAt)) return;
+    if (_locked(r)) return;
     final now = clock.now().toUtc();
     if (attendee == 'student') {
       if (joined) {
-        final late = now.isAfter(r.startsAt.add(const Duration(minutes: 15)));
+        final late = now.isAfter(r.startsAt.add(const Duration(minutes: lateAfterMinutes)));
         _reports[sessionId] = r.copyWith(studentMark: r.studentMark ?? (late ? 'late' : 'present'), joinedAt: r.joinedAt ?? now);
       } else if (r.joinedAt != null) {
         _reports[sessionId] = r.copyWith(leftAt: now);
@@ -477,7 +505,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> markAttendance(String sessionId, String attendee, String mark) async {
-    if (DemoAttendanceMonths.isLocked(_ensure(sessionId).startsAt)) {
+    if (_locked(_ensure(sessionId))) {
       throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
     }
     final r = _ensure(sessionId);
@@ -507,7 +535,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt}) async {
-    if (DemoAttendanceMonths.isLocked(_ensure(sessionId).startsAt)) {
+    if (_locked(_ensure(sessionId))) {
       throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
     }
     final r = _ensure(sessionId);

@@ -21,7 +21,19 @@ class QueueItem {
     required this.preferredSlotId,
     required this.waitingSince,
     this.paid = true,
+    this.familyId,
+    this.familyZone,
   });
+
+  /// The family's time zone (the parent's), or null if not known (B-125).
+  final String? familyZone;
+
+  /// The zone to show times in: the family's, else the country's when it has
+  /// one time zone (the UK and Ireland).
+  String? get zone => familyZone ?? switch (country) { 'GB' => 'Europe/London', 'IE' => 'Europe/Dublin', _ => null };
+
+  /// The learner's family (to spot one on the Overdue list, B-174).
+  final String? familyId;
 
   final String enrollmentId;
   final String fullName;
@@ -52,6 +64,8 @@ class QueueItem {
         preferredSlotId: j['preferred_slot_id'] as String?,
         waitingSince: DateTime.parse(j['created_at'] as String),
         paid: j['paid'] as bool? ?? false,
+        familyId: j['family_id'] as String?,
+        familyZone: j['family_timezone'] as String?,
       );
 }
 
@@ -127,7 +141,7 @@ class DemoAllotmentRepository implements AllotmentRepository {
       enrollmentId: 'demo-e1', fullName: 'Zaid Rahman', category: LearnerCategory.child, course: 'noorani_qaida',
       level: 'Complete beginner', teacherGender: Gender.male, qcGender: Gender.male, classMinutes: 30,
       country: 'GB', preferredSlotId: 'slot-uk-18', waitingSince: clock.now().subtract(const Duration(hours: 5)),
-      paid: false,
+      paid: false, familyId: 'demo-family-rahman',
     ),
   ];
 

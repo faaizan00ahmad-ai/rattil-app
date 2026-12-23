@@ -321,6 +321,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-quran'))); // B-170: settings in groups
+    await tester.pumpAndSettle();
     expect(find.text('Text reviewed by'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('switch-quran_audio_enabled')));
     await tester.pumpAndSettle();

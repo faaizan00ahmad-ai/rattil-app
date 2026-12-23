@@ -36,6 +36,7 @@ $P -d "$DB" -f supabase/tests/r3_fixes_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/ux_batch1_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/screen_audit_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/class_flow_check.sql | grep -E "PASSED"
+$P -d "$DB" -f supabase/tests/office_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/ux_batch2_check.sql | grep -E "PASSED"
 # B-073: dist/rattil_database.sql is up to date and loads as ONE transaction
 # into a fresh database (as the Supabase SQL editor runs it).

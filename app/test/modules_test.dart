@@ -59,6 +59,8 @@ void main() {
     await signInAs(tester, 'Admin', 'demo-admin');
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-people'))); // B-170: settings in groups
+    await tester.pumpAndSettle();
     await tester.dragUntilVisible(find.text('Modules & permissions'), find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules & permissions'));
