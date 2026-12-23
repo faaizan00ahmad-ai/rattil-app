@@ -354,12 +354,37 @@ class MyDonationsTab extends ConsumerWidget {
                       : null,
                 ),
               ),
-            if (list.any((d) => d.recurring && !d.monthlyEnded))
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('To stop a monthly gift, contact the academy office and they will stop it in Stripe.'),
+            // B-086: the donor stops a monthly gift here.
+            for (final d in list.where((d) => d.canStopMonthly))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: OutlinedButton.icon(
+                  key: ValueKey('stop-monthly-${d.id}'),
+                  onPressed: () => _stopMonthly(context, ref, d),
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: Text('Stop monthly gift: ${money(d.amountCents, d.currency)} · ${d.causeName}',
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
               ),
           ]),
         ),
       );
+
+  Future<void> _stopMonthly(BuildContext context, WidgetRef ref, Donation d) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await confirmAction(context,
+        title: 'Stop monthly gift?',
+        message: 'Your monthly gift of ${money(d.amountCents, d.currency)} to ${d.causeName} stops now. '
+            'Nothing more is taken. Your earlier gifts and receipts stay.',
+        confirm: 'Stop gift',
+        cancel: 'Keep giving');
+    if (!ok) return;
+    try {
+      await ref.read(donationsRepositoryProvider).stopMonthly(d.id);
+      ref.invalidate(myDonationsProvider);
+      showMessage(messenger, 'Monthly gift stopped. JazakAllahu khayran for your support.');
+    } catch (e) {
+      showMessage(messenger, 'Could not stop the gift: ${donationErrorText(e)}');
+    }
+  }
 }

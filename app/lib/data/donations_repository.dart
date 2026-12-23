@@ -132,6 +132,7 @@ class Donation {
     this.receiptNo,
     this.paidAt,
     this.monthlyEnded = false,
+    this.parentId,
   });
   final String id;
   final String donorName;
@@ -148,6 +149,32 @@ class Donation {
   final String? receiptNo;
   final DateTime? paidAt;
   final bool monthlyEnded;
+
+  /// A later month's payment points at the first gift of its monthly series.
+  final String? parentId;
+
+  /// The first gift of a monthly series that is still running: the donor
+  /// can stop it (B-086).
+  bool get canStopMonthly => recurring && parentId == null && !monthlyEnded && status != 'failed';
+
+  Donation stopped() => Donation(
+        id: id,
+        donorName: donorName,
+        causeName: causeName,
+        fund: fund,
+        amountCents: amountCents,
+        currency: currency,
+        status: status,
+        createdAt: createdAt,
+        recurring: recurring,
+        anonymous: anonymous,
+        giftAid: giftAid,
+        message: message,
+        receiptNo: receiptNo,
+        paidAt: paidAt,
+        monthlyEnded: true,
+        parentId: parentId,
+      );
 
   bool get isZakat => fund == 'zakat';
   bool get isPaid => status == 'paid';
@@ -168,6 +195,7 @@ class Donation {
         receiptNo: j['receipt_no'] as String?,
         paidAt: j['paid_at'] == null ? null : DateTime.parse(j['paid_at'] as String),
         monthlyEnded: j['monthly_ended_at'] != null,
+        parentId: j['parent_id'] as String?,
       );
 }
 
@@ -206,6 +234,10 @@ abstract class DonationsRepository {
   Future<List<Donation>> myDonations();
   Future<GiveResult> give(GiftRequest gift);
 
+  /// Stops one of my monthly gifts (cancels it in Stripe). Earlier gifts
+  /// and their receipts stay (B-086).
+  Future<void> stopMonthly(String donationId);
+
   // Admin
   Future<void> saveSettings(DonationSettings s);
   Future<void> saveCause(DonationCause c);
@@ -216,7 +248,7 @@ abstract class DonationsRepository {
 class SupabaseDonationsRepository implements DonationsRepository {
   SupabaseClient get _db => Supabase.instance.client;
   static const _cols = 'id, donor_name, fund, amount_cents, currency, status, created_at, recurring, anonymous, '
-      'gift_aid, message, receipt_no, paid_at, monthly_ended_at, donation_causes(name)';
+      'gift_aid, message, receipt_no, paid_at, monthly_ended_at, parent_id, donation_causes(name)';
 
   @override
   Future<DonationSettings> settings() async =>
@@ -257,6 +289,10 @@ class SupabaseDonationsRepository implements DonationsRepository {
     }
     return GiveResult.checkoutOpened;
   }
+
+  @override
+  Future<void> stopMonthly(String donationId) =>
+      _db.functions.invoke('stop-monthly-gift', method: HttpMethod.post, body: {'donation_id': donationId});
 
   @override
   Future<void> saveSettings(DonationSettings s) => _db.rpc('admin_set_donation_settings', params: {
@@ -385,6 +421,16 @@ class DemoDonationsRepository implements DonationsRepository {
       cause.id!,
     ));
     return GiveResult.paid;
+  }
+
+  @override
+  Future<void> stopMonthly(String donationId) async {
+    final i = _gifts.indexWhere((g) => g.$2.id == donationId && g.$1 == donorId);
+    if (i < 0) throw StateError('No such gift');
+    final g = _gifts[i].$2;
+    if (!g.recurring || g.parentId != null) throw StateError('This is not a monthly gift');
+    if (g.monthlyEnded) return;
+    _gifts[i] = (_gifts[i].$1, g.stopped(), _gifts[i].$3);
   }
 
   @override

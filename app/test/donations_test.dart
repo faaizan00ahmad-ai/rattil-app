@@ -163,6 +163,55 @@ void main() {
     expect(String.fromCharCodes(pdf.take(4)), '%PDF');
   });
 
+  testWidgets('B-086: the donor stops a monthly gift in the app; earlier gifts stay', (tester) async {
+    final parent = DemoDonationsRepository('demo-parent', 'Ahmed Khan', AppRole.parent);
+    final cause = (await parent.causes()).first;
+    await parent.give(GiftRequest(cause: cause, amountCents: 2500, currency: 'GBP', recurring: true));
+    await open(tester);
+    await continueAs(tester, 'I am a Parent', 'Parent');
+    await tester.tap(find.byTooltip('Donate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My donations'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('contact the academy office'), findsNothing);
+    expect(find.textContaining('Monthly'), findsWidgets);
+    final stop = find.textContaining('Stop monthly gift');
+    expect(stop, findsOneWidget);
+    // Keep giving: nothing changes.
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep giving'));
+    await tester.pumpAndSettle();
+    expect((await parent.myDonations()).single.monthlyEnded, isFalse);
+    // Stop it.
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    expect(find.text('Stop monthly gift?'), findsOneWidget);
+    await tester.tap(find.text('Stop gift'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Monthly gift stopped'), findsOneWidget);
+    expect(find.textContaining('Monthly, stopped'), findsOneWidget);
+    expect(find.textContaining('Stop monthly gift'), findsNothing);
+    expect(find.byTooltip('Receipt'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('B-086: only the donor stops their own monthly gift, and only a monthly one', () async {
+    final parent = DemoDonationsRepository('demo-parent', 'Ahmed Khan', AppRole.parent);
+    final other = DemoDonationsRepository('demo-reader', 'Hamza', AppRole.reader);
+    final cause = (await parent.causes()).first;
+    await parent.give(GiftRequest(cause: cause, amountCents: 1000, currency: 'GBP'));
+    await parent.give(GiftRequest(cause: cause, amountCents: 1000, currency: 'GBP', recurring: true));
+    final [monthly, once] = await parent.myDonations();
+    expect(monthly.canStopMonthly, isTrue);
+    expect(once.canStopMonthly, isFalse);
+    expect(() => other.stopMonthly(monthly.id), throwsStateError);
+    expect(() => parent.stopMonthly(once.id), throwsStateError);
+    await parent.stopMonthly(monthly.id);
+    await parent.stopMonthly(monthly.id); // twice is fine
+    expect((await parent.myDonations()).first.monthlyEnded, isTrue);
+  });
+
   test('CSV export quotes commas', () {
     final csv = donationsCsv([
       Donation(

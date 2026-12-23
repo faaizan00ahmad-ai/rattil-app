@@ -138,6 +138,17 @@ begin
   assert public.queue_scholar_missing_link_notices() = 0, 'a call with a link is not flagged';
 end $$;
 
+-- ================================================================ B-086 stop a monthly gift
+-- The donor stops it through the stop-monthly-gift function (service role);
+-- nobody signed in changes a gift or marks the series ended directly.
+do $$ begin
+  assert not has_table_privilege('authenticated', 'public.donations', 'update'), 'B-086: no direct updates to gifts';
+  assert not has_function_privilege('authenticated', 'public.stripe_donation_subscription_ended(text)', 'execute'),
+    'B-086: only the server ends a monthly gift';
+  assert has_function_privilege('service_role', 'public.stripe_donation_subscription_ended(text)', 'execute'),
+    'B-086: the function may end it';
+end $$;
+
 reset role;
 rollback;
 select 'UX BATCH 1 CHECKS PASSED';
