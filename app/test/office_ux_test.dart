@@ -10,7 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
 import 'package:rattil/data/admin_repository.dart';
+import 'package:rattil/core/roles.dart';
 import 'package:rattil/data/billing_repository.dart';
+import 'package:rattil/data/complaints_repository.dart';
+import 'package:rattil/shared/complaints_screen.dart';
 import 'package:rattil/data/consents_repository.dart';
 import 'package:rattil/features/admin/consents_screen.dart';
 import 'package:rattil/data/local/app_database.dart';
@@ -247,5 +250,39 @@ void main() {
     final bytes = await payslipPdf(l, p, withFonts: false);
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     expect(payslipFileName(l), 'Rattil-payslip-2026-11.pdf');
+  });
+  test('B-179: inbox tabs by role; an escalation is one row with the staff note', () {
+    expect(complaintBoxLabels(AppRole.coordinator, 3), ('For me (3)', 'With others', 'Closed'));
+    expect(complaintBoxLabels(AppRole.admin, 1), ('Escalated to me (1)', 'All open', 'Closed'));
+    final at = DateTime.utc(2026, 12, 22, 9);
+    final rows = timelineRows([
+      ComplaintEvent(action: 'raised', at: at, note: 'Late again'),
+      ComplaintEvent(action: 'escalated', at: at.add(const Duration(hours: 1)), note: 'Teacher keeps joining late', isPublic: false),
+      ComplaintEvent(action: 'escalated', at: at.add(const Duration(hours: 1)), note: 'Passed to our senior team.'),
+    ]);
+    expect(rows, hasLength(2));
+    expect(rows.last.event.note, 'Passed to our senior team.');
+    expect(rows.last.staffNote, 'Teacher keeps joining late');
+  });
+
+  test('B-180: the next step is Acknowledge, then Reply, then Resolve; the lateness week is Monday to Sunday', () {
+    final c = Complaint(id: 'x', status: 'open', category: 'timing', priority: 'normal', level: 1, createdAt: DateTime(2026, 12, 23, 10));
+    expect(complaintNextStep(c, const []), 'acknowledge');
+    final ack = c.copyWith(acknowledgedAt: DateTime(2026, 12, 23, 11));
+    expect(complaintNextStep(ack, const []), 'reply');
+    expect(complaintNextStep(ack, [ComplaintEvent(action: 'replied', at: DateTime(2026, 12, 23, 12))]), 'resolve');
+    expect(complaintWeek(DateTime(2026, 12, 23, 10)), (DateTime(2026, 12, 21), DateTime(2026, 12, 28)));
+  });
+
+  testWidgets('B-179: the Admin sees "Escalated to me", "All open" and a priority pill', (tester) async {
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('dash-complaints')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'^Escalated to me \(\d+\)$')), findsOneWidget);
+    await tester.tap(find.text('All open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Aisha ·').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'^Priority: ')), findsOneWidget);
   });
 }
