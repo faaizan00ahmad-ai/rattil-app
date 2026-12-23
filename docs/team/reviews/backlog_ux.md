@@ -984,7 +984,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 9: Public side (Reader and Explore)
 
-### B-204 · P1 · S · in progress (companion dev) — Adhkar counters keep their count
+### B-204 · P1 · S · done (Dhikr developer: counts live in a provider kept per category, dhikr and day; `test/islamic_companion_test.dart` checks restart and the next day with an injected clock) — Adhkar counters keep their count
 - Source: R4 G (P1). Roles: Reader, Learner, Parent, guest. Decision: none.
 - Acceptance:
   - [ ] Tap a dhikr to done, scroll to the end and back: still done.
@@ -1013,7 +1013,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-41): confirmed as below; the hub is now Home (B-252).
   - [ ] The banner shows on the Explore hub and after Zakat and Quran only; not on Prayer times, Qibla, 99 Names or Hadith.
 
-### B-209 · P2 · S · in progress (companion dev) — Hadith "Coming soon" as one card
+### B-209 · P2 · S · done (Dhikr developer: one card lists only the books not added yet; no rows) — Hadith "Coming soon" as one card
 - Source: R4 U, P. Roles: Reader, guest. Decision: content is Q-12.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-12): the nine books are B-263 to B-265. This card shows only for a book whose text is not yet licensed or downloaded.
@@ -1075,7 +1075,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Morning is highlighted from Fajr to noon and Evening from Asr, using the app's prayer times.
   - [ ] Arabic size follows the reader's text-size setting.
 
-### B-218 · P2 · S · todo — Tasbeeh
+### B-218 · P2 · S · done (Dhikr developer: tap anywhere from the dhikr to the ring; light haptic per tap, stronger with a sound at the target; "Today 7", "This week", then Yesterday and dated days; "Change dhikr" in Customize) — Tasbeeh
 - Source: R4 H. Roles: Reader. Decision: the after-prayer form is Q-05.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-05): the after-prayer set is 33/33/34. The phrase picker and Tasbeeh Fatimah are B-258; voice counting is B-259.
@@ -1342,7 +1342,7 @@ Rules for every item here:
   - [ ] Parent, Learner, Staff and Admin screens always need sign-in; a guest deep link to them opens sign-in (router test).
   - [ ] SQL: nothing new is granted to `anon`; `companion_settings()` stays the only anon function (rls_check).
 
-### B-252 · P1 · M · in progress (Families/Welcome developer) — Home tiles; Prayer and Dhikr as separate spaces
+### B-252 · P1 · M · in progress (Families/Welcome developer; the spaces, six tiles, staff switch and links are built by the Dhikr developer, see dev_log) — Home tiles; Prayer and Dhikr as separate spaces
 - Source: owner instruction 2026-12-23. Roles: Parent, Learner, Reader, guest; staff through the pill. Builds on "Home front" in `dev_log.md`.
 - Acceptance:
   - [ ] Home tiles, in order: My classes, Quran, Prayer, Dhikr, Scholars, Donate, each with a live line (for example Prayer "Asr 2:04 PM · in 38 min"). A Reader or guest sees "Join classes" on My classes, which opens Enrol.
@@ -1401,14 +1401,14 @@ Rules for every item here:
 
 ### Dhikr, Tasbeeh, Adhkar and 99 Names
 
-### B-258 · P2 · S · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Tasbeeh phrase picker and Tasbeeh Fatimah
+### B-258 · P2 · S · done (Dhikr developer: seven sourced phrases plus Custom in a pill row, own count and target each, Tasbeeh Fatimah 33/33/34 ending on Done; the day history is the total of all phrases) — Tasbeeh phrase picker and Tasbeeh Fatimah
 - Source: owner instruction 2026-12-23; Q-05 (c).
 - Acceptance:
   - [ ] "Change dhikr" opens a picker of phrases from the reviewed Adhkar dataset (Arabic, transliteration, meaning) plus "Custom count"; the target is editable.
   - [ ] "Tasbeeh Fatimah" runs 33 SubhanAllah, 33 Alhamdulillah, 34 Allahu Akbar in sequence, moving on by itself with a stronger haptic at each change (widget test taps 100 times and ends on "Done").
   - [ ] Counts are kept per phrase in the history (B-218 list).
 
-### B-259 · P2 · M · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Tasbeeh voice counting
+### B-259 · P2 · M · done (Dhikr developer: Arabic recogniser with transliteration accepted; stops after 2 quiet minutes or when the page is left; with no Arabic recogniser it offers "Count each phrase I say" by sound, as the owner asked, instead of hiding the button) — Tasbeeh voice counting
 - Source: owner instruction 2026-12-23.
 - Acceptance:
   - [ ] A microphone button starts voice counting for the chosen phrase; each time the phrase is heard the count goes up by one, with the same haptic as a tap.
@@ -1416,7 +1416,7 @@ Rules for every item here:
   - [ ] No audio is saved or sent to our server; the microphone permission text says so; if the phone has no recogniser, the button is hidden and tapping still works.
   - [ ] Voice counting stops after 2 minutes of silence or when the screen is left.
 
-### B-260 · P1 · M · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Full Hisn al-Muslim with references and categories
+### B-260 · P1 · M · partly done (Dhikr developer: 9 categories from a licensed dataset with a reference on every item; the complete Hisn al-Muslim needs a licensed dataset with references, see assets/adhkar/SOURCE.md "What is missing") — Full Hisn al-Muslim with references and categories
 - Source: owner instruction 2026-12-23; Q-04.
 - Acceptance:
   - [ ] Adhkar lists all Hisn al-Muslim categories (morning, evening, after prayer, sleep, waking, home, travel, mosque, food, illness, and the rest) with Arabic, transliteration, meaning, repeat count and the hadith reference (book and number) for every entry.
@@ -1424,13 +1424,13 @@ Rules for every item here:
   - [ ] A category whose English text is not licensed and reviewed is hidden from families and readers in a live build (B-217 rule); visible with "Sample" in demo.
   - [ ] Category search ("travel") finds the category.
 
-### B-261 · P2 · S · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — Random dhikr card and "by hadith book" view
+### B-261 · P2 · S · done (Dhikr developer: a new random item each time the page opens, as the owner asked; a dua cited by two books counts under both, so book counts can add up to more than the total) — Random dhikr card and "by hadith book" view
 - Source: owner instruction 2026-12-23.
 - Acceptance:
   - [ ] A "Dhikr for you" card on the Dhikr space shows a random entry (changes daily, "Another" shows a new one), with its reference; tapping opens it in its category.
   - [ ] "By hadith book" lists the books the references come from (Bukhari, Muslim, Abu Dawud, Tirmidhi, …) with counts; tapping a book lists its adhkar (test: counts add up to the total).
 
-### B-262 · P2 · S · in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) — 99 Names with meanings
+### B-262 · P2 · S · done for the list (Dhikr developer: 99 sourced names and English meanings, searchable, detail view; the academy's own meanings by its Teacher wait on Q-12) — 99 Names with meanings
 - Source: owner instruction 2026-12-23; Q-12.
 - Acceptance:
   - [ ] 99 Names shows each name in Arabic, transliteration and meaning, in a grid that opens a detail card; search by meaning or transliteration.
