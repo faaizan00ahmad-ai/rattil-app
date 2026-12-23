@@ -11,6 +11,7 @@ import '../donations/donations_admin_screen.dart';
 import 'refunds_screen.dart';
 import 'consents_screen.dart';
 import 'modules_screen.dart';
+import 'staff_person_screen.dart';
 import 'recordings_switch.dart';
 import 'video_settings_card.dart';
 import '../scholars/scholars_admin_screen.dart';
@@ -26,6 +27,8 @@ import '../../data/admin_repository.dart';
 import '../../data/catalog.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
+
+part 'settings_screens.dart';
 
 String _errorText(Object e) => e is PostgrestException
     ? e.message
@@ -152,6 +155,7 @@ class StaffScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final staff = ref.watch(staffProvider);
     final teams = ref.watch(teamsProvider);
+    final accounts = ref.watch(staffAccountsProvider).value;
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _invite(context, ref),
@@ -188,6 +192,7 @@ class StaffScreen extends ConsumerWidget {
               leading: CircleAvatar(child: Text(s.name.isEmpty ? '?' : s.name[0])),
               title: Text(s.name),
               subtitle: Text([
+                if (accounts?[s.id]?.state == 'invited') 'Invited',
                 _roleLabel(s.role),
                 s.gender == 'female' ? 'Female' : 'Male',
                 s.teamName ?? 'No team',
@@ -196,7 +201,8 @@ class StaffScreen extends ConsumerWidget {
               trailing: s.payRateCents == null
                   ? null
                   : Text('${money(s.payRateCents!, payCurrency)}${s.payType == 'per_class' ? ' / class' : ' / month'}'),
-              onTap: s.isPaidStaff ? () => _editPay(context, ref, s) : null,
+              // B-120: every staff row opens the person's page.
+              onTap: s.role == 'scholar' ? null : () => StaffPersonScreen.open(context, s),
             ),
         ]),
       ),
@@ -219,22 +225,10 @@ class StaffScreen extends ConsumerWidget {
             payRateCents: result.payCents,
           );
       ref.invalidate(staffProvider);
+      ref.invalidate(staffAccountsProvider);
       showMessage(messenger, 'Invite sent to ${result.email}.');
     } catch (e) {
       showMessage(messenger, 'Could not invite: ${_errorText(e)}');
-    }
-  }
-
-  Future<void> _editPay(BuildContext context, WidgetRef ref, StaffMember s) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final pay = await showDialog<StaffPay>(context: context, builder: (_) => PayDialog(member: s));
-    if (pay == null) return;
-    try {
-      await ref.read(adminRepositoryProvider).setStaffPay(s.id, pay);
-      ref.invalidate(staffProvider);
-      showMessage(messenger, 'Pay for ${s.name} saved. It applies from the next payroll you build.');
-    } catch (e) {
-      showMessage(messenger, 'Could not save: ${_errorText(e)}');
     }
   }
 
@@ -247,7 +241,7 @@ class StaffScreen extends ConsumerWidget {
     if (teachers.isEmpty || qcs.isEmpty) return;
     final result = await showDialog<(String, String, String)>(
       context: context,
-      builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, initial: team),
+      builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, initial: team, teams: ref.read(teamsProvider).value ?? const []),
     );
     if (result == null || !context.mounted) return;
     // A new Teacher or QC changes every learner's classes: say so, and warn
@@ -291,7 +285,7 @@ class StaffScreen extends ConsumerWidget {
     }
     final result = await showDialog<(String, String, String)>(
       context: context,
-      builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs),
+      builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, teams: ref.read(teamsProvider).value ?? const []),
     );
     if (result == null) return;
     try {
@@ -487,6 +481,7 @@ class _InviteDialogState extends State<_InviteDialog> {
               ),
               DropdownButtonFormField<String>(
                 initialValue: _role,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Role'),
                 items: const [
                   DropdownMenuItem(value: 'teacher', child: Text('Teacher')),
@@ -498,6 +493,7 @@ class _InviteDialogState extends State<_InviteDialog> {
               ),
               DropdownButtonFormField<String>(
                 initialValue: _gender,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Gender'),
                 items: const [
                   DropdownMenuItem(value: 'male', child: Text('Male')),
@@ -512,6 +508,7 @@ class _InviteDialogState extends State<_InviteDialog> {
                 ),
               if (_role != 'scholar') DropdownButtonFormField<String>(
                 initialValue: _payType,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Pay'),
                 items: const [
                   DropdownMenuItem(value: 'monthly', child: Text('Monthly salary')),
@@ -545,11 +542,20 @@ class _InviteDialogState extends State<_InviteDialog> {
       );
 }
 
+/// The other team a Teacher teaches or a QC checks, if any (B-176).
+String? otherTeamOf(StaffMember s, List<TeamInfo> teams, {String? exceptTeamId}) => teams
+    .where((t) => t.id != exceptTeamId && (s.role == 'teacher' ? t.teacherId == s.id : t.qcId == s.id))
+    .firstOrNull
+    ?.name;
+
 class _TeamDialog extends StatefulWidget {
-  const _TeamDialog({required this.teachers, required this.qcs, this.initial});
+  const _TeamDialog({required this.teachers, required this.qcs, this.initial, this.teams = const []});
   final List<StaffMember> teachers;
   final List<StaffMember> qcs;
   final TeamInfo? initial;
+
+  /// Every team, to mark staff already in another one (B-176).
+  final List<TeamInfo> teams;
 
   @override
   State<_TeamDialog> createState() => _TeamDialogState();
@@ -557,9 +563,27 @@ class _TeamDialog extends StatefulWidget {
 
 class _TeamDialogState extends State<_TeamDialog> {
   late final _name = TextEditingController(text: widget.initial?.name ?? '');
-  late String _teacher =
-      widget.teachers.any((t) => t.id == widget.initial?.teacherId) ? widget.initial!.teacherId : widget.teachers.first.id;
+  // A Teacher teaches one team: one already in another team cannot be
+  // picked (the server refuses it too). A QC may check more than one team, so
+  // their team is shown but they stay pickable.
+  String? _busyIn(StaffMember s) => otherTeamOf(s, widget.teams, exceptTeamId: widget.initial?.id);
+  late final List<StaffMember> _freeTeachers = [for (final t in widget.teachers) if (_busyIn(t) == null) t];
+  late String? _teacher = widget.teachers.any((t) => t.id == widget.initial?.teacherId)
+      ? widget.initial!.teacherId
+      : _freeTeachers.firstOrNull?.id;
   late String _qc = widget.qcs.any((q) => q.id == widget.initial?.qcId) ? widget.initial!.qcId : widget.qcs.first.id;
+
+  Widget _person(StaffMember s, {required bool enabled}) {
+    final team = _busyIn(s);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(s.name, style: enabled ? null : TextStyle(color: muted)),
+      Flexible(
+        child: Text(' · ${s.gender == 'female' ? 'Female' : 'Male'}${team == null ? '' : ' · In $team'}',
+            overflow: TextOverflow.ellipsis, style: TextStyle(color: muted)),
+      ),
+    ]);
+  }
 
   @override
   void dispose() {
@@ -575,23 +599,30 @@ class _TeamDialogState extends State<_TeamDialog> {
           TextField(controller: _name, decoration: const InputDecoration(labelText: 'Team name')),
           DropdownButtonFormField<String>(
             initialValue: _teacher,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Teacher'),
-            items: [for (final t in widget.teachers) DropdownMenuItem(value: t.id, child: Text(t.name))],
-            onChanged: (v) => setState(() => _teacher = v!),
+            items: [
+              for (final t in widget.teachers)
+                DropdownMenuItem(value: t.id, enabled: _busyIn(t) == null, child: _person(t, enabled: _busyIn(t) == null)),
+            ],
+            onChanged: (v) => setState(() => _teacher = v),
           ),
           DropdownButtonFormField<String>(
             initialValue: _qc,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'QC'),
-            items: [for (final q in widget.qcs) DropdownMenuItem(value: q.id, child: Text(q.name))],
+            items: [for (final q in widget.qcs) DropdownMenuItem(value: q.id, child: _person(q, enabled: true))],
             onChanged: (v) => setState(() => _qc = v!),
           ),
+          if (_teacher == null)
+            const Text('Every Teacher is in a team. Invite a Teacher or move one off their team first.'),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(
             onPressed: () {
-              if (_name.text.trim().isEmpty) return;
-              Navigator.pop(context, (_name.text.trim(), _teacher, _qc));
+              if (_name.text.trim().isEmpty || _teacher == null) return;
+              Navigator.pop(context, (_name.text.trim(), _teacher!, _qc));
             },
             child: Text(widget.initial == null ? 'Create' : 'Save'),
           ),
@@ -658,7 +689,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               for (final l in items)
                 ListTile(
                   title: Text(l.name),
-                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${plural(l.classesTaken, 'class', 'classes')} · ${plural(l.absences, 'absence')} · ${plural(l.makeups, 'makeup')}'
+                  // B-162: the class count is the team's attendance sheet's.
+                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${plural(l.sheetClasses, 'class', 'classes')} on the sheet · '
+                      '${plural(l.absences, 'absence')} · ${plural(l.makeups, 'makeup')}'
                       '${l.adjustmentCents == 0 ? '' : ' · adjusted ${l.adjustmentCents > 0 ? '+' : '−'}${money(l.adjustmentCents.abs(), payCurrency)}'}'),
                   trailing: Text(money(l.amountCents, payCurrency)),
                   onTap: () => _details(l, status),
@@ -772,10 +805,10 @@ class _SheetsReadiness extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sheets = ref.watch(attendanceMonthProvider(month));
     return sheets.maybeWhen(
-      data: (items) {
+      data: (all) {
+        final items = [for (final s in all) if (s.classes > 0 || s.submitted) s];
         if (items.isEmpty) return const SizedBox.shrink();
         final done = items.where((s) => s.submitted).length;
-        final scheme = Theme.of(context).colorScheme;
         return Card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ListTile(
@@ -786,15 +819,19 @@ class _SheetsReadiness extends ConsumerWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => TeamAttendanceScreen.openForAdmin(context),
             ),
+            // B-161: every team with classes this month; not submitted in the warn style.
             for (final s in items)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Row(children: [
-                  Icon(s.submitted ? Icons.check : Icons.close, size: 18, color: s.submitted ? RattilColors.good : scheme.error),
+                  Icon(s.submitted ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                      size: 18, color: s.submitted ? RattilColors.good : RattilColors.warn),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${s.teamName} · ${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${plural(s.unmarked, 'class', 'classes')} unmarked' : ''}'}',
+                      '${s.teamName} · ${plural(s.classes, 'class', 'classes')} · '
+                      '${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${s.unmarked} unmarked' : ''}'}',
+                      style: s.submitted ? null : const TextStyle(color: RattilColors.warn, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ]),
@@ -923,268 +960,3 @@ String payrollCsv(List<PayLine> items) {
   ].join('\n');
 }
 
-// ------------------------------------------------------------------ Settings
-const settingLabels = {
-  'cancel_notice_hours': 'Hours notice to cancel without losing the class',
-  'grace_days': 'Days to pay before classes pause',
-  'late_after_minutes': 'Learner or Teacher counts as late after (min)',
-  'absent_after_minutes': 'Learner or Teacher counts as absent after (minutes, no join)',
-  'makeup_credits_per_month': 'Makeup classes per learner per month',
-  'time_changes_per_month': 'Class time changes per month',
-  'sibling_discount_pct': 'Sibling discount (%)',
-  'reminder_minutes_before': 'Reminder, minutes before class',
-  'recording_retention_days': 'Days to keep recordings',
-  'max_learners_per_team_shift': 'Learners per team per shift',
-  'payroll_classes_per_month': 'Classes per month for pay deductions',
-  'max_learners_per_family': 'Learners per family account',
-  'complaint_ack_hours': 'Hours to acknowledge a complaint',
-  'complaint_resolve_hours': 'Hours to resolve a complaint before it moves up a level',
-  'complaint_reopen_days': 'Days a family can reopen a resolved complaint',
-  'report_due_hours': 'Hours after class for the QC to send the daily report',
-  'late_start_minutes': 'QC started the class late after (min)',
-  'team_hold_hours': 'Hours a team is held for a family to pay',
-  'team_wait_days': 'Days we promise to find a team in',
-};
-
-/// One line of help under a setting (B-172: the two "late" settings).
-const settingHelp = {
-  'late_after_minutes': 'Joins this many minutes after the start are marked Late.',
-  'late_start_minutes': 'Not started this many minutes in: Late start, and the Coordinator is told.',
-};
-
-class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
-    final plans = ref.watch(plansProvider);
-    return AsyncView(
-      value: ref.watch(settingsProvider),
-      onRetry: () => ref.invalidate(settingsProvider),
-      builder: (items) {
-        // Scholar hours are set under Scholars; the Hijri correction under Islamic companion.
-        final numbers = items.where((s) => s.value is num && !s.key.startsWith('scholar_') && s.key != hijriAdjustKey).toList();
-        // B-172: the two "late" settings side by side.
-        final lateStart = numbers.where((s) => s.key == 'late_start_minutes').firstOrNull;
-        final lateAfter = numbers.indexWhere((s) => s.key == 'late_after_minutes');
-        if (lateStart != null && lateAfter >= 0) {
-          numbers.remove(lateStart);
-          numbers.insert(numbers.indexWhere((s) => s.key == 'late_after_minutes') + 1, lateStart);
-        }
-        return ListView(padding: const EdgeInsets.all(12), children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('Everything here applies to everyone at once. Pay is set per person in Staff.'),
-          ),
-          const VideoSettingsCard(),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(Icons.volunteer_activism_outlined),
-            title: const Text('Donations'),
-            subtitle: const Text('Turn on, causes, Zakat, receipts and totals'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => DonationsAdminScreen.open(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.mosque_outlined),
-            title: const Text('Scholars'),
-            subtitle: const Text('Ask a scholar, calls, library, scholars and concerns'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => ScholarsAdminScreen.open(context),
-          ),
-          const RecordingsSwitch(),
-          ListTile(
-            leading: const Icon(Icons.verified_user_outlined),
-            title: const Text('Consent records'),
-            subtitle: const Text('Each learner\'s consents, with date and policy version'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => ConsentsAdminScreen.open(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.currency_exchange),
-            title: const Text('Refunds'),
-            subtitle: const Text('Cancellations within 14 days: refund less classes taken'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => RefundsScreen.open(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.toggle_on_outlined),
-            title: const Text('Modules & permissions'),
-            subtitle: const Text('Switch each part of the app for everyone, a role or one person'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => ModulesScreen.open(context),
-          ),
-          const SizedBox(height: 16),
-          Text('  Plans and prices', style: text.titleMedium),
-          ...plans.when(
-            loading: () => [const LinearProgressIndicator()],
-            error: (e, _) => [ListTile(title: Text('Could not load plans. ${friendlyError(e)}'))],
-            data: (list) => [
-              for (final p in list)
-                ListTile(
-                  title: Text(p.name),
-                  subtitle: Text([
-                    for (final c in p.prices.keys)
-                      '${money(p.prices[c]!, c)}${(p.femalePremium[c] ?? 0) > 0 ? ' (+${money(p.femalePremium[c]!, c)} female)' : ''}',
-                  ].join(' · ')),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () => _editPlan(context, ref, p),
-                ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('New prices apply to new sign-ups and new checkouts. Families already paying get a notice '
-                    'and the date the new price applies from (their first renewal 30 or more days later).'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const ReadSideSettingsCard(),
-          const SizedBox(height: 16),
-          const CompanionSettingsCard(),
-          const SizedBox(height: 16),
-          Text('  Class and payment rules', style: text.titleMedium),
-          for (final s in numbers)
-            ListTile(
-              title: Text(settingLabels[s.key] ?? s.key),
-              subtitle: settingHelp[s.key] == null ? null : Text(settingHelp[s.key]!, maxLines: 2),
-              trailing: Text('${s.value}', style: text.titleMedium),
-              onTap: () => _edit(context, ref, s),
-            ),
-        ]);
-      },
-    );
-  }
-
-  Future<void> _save(BuildContext context, WidgetRef ref, String key, Object value) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(adminRepositoryProvider).saveSetting(key, value);
-      ref.invalidate(settingsProvider);
-      showMessage(messenger, 'Saved.');
-    } catch (e) {
-      showMessage(messenger, 'Could not save: ${_errorText(e)}');
-    }
-  }
-
-  Future<void> _edit(BuildContext context, WidgetRef ref, SettingItem s) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await showTextDialog<bool>(
-      context,
-      title: settingLabels[s.key] ?? s.key,
-      label: 'Now ${s.value}',
-      hint: 'New value',
-      actions: const [('Save', true)],
-    );
-    if (result == null || !context.mounted) return;
-    final value = int.tryParse(result.$2.trim());
-    if (value == null || value < 0) {
-      showMessage(messenger, 'Enter a whole number.');
-      return;
-    }
-    await _save(context, ref, s.key, value);
-  }
-
-  Future<void> _editPlan(BuildContext context, WidgetRef ref, Plan plan) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await showDialog<(Map<String, int>, Map<String, int>)>(context: context, builder: (_) => _PlanDialog(plan: plan));
-    if (result == null || !context.mounted) return;
-    final ok = await confirmAction(
-      context,
-      title: 'Change the prices of ${plan.name}?',
-      message: 'New sign-ups pay the new price now. Families already paying get a notice and pay it from their '
-          'first renewal 30 or more days later.',
-      confirm: 'Save prices',
-    );
-    if (!ok) return;
-    try {
-      await ref.read(adminRepositoryProvider).savePlanPrices(plan.id, result.$1, result.$2);
-      ref.invalidate(plansProvider);
-      showMessage(messenger, 'Prices for ${plan.name} saved.');
-    } catch (e) {
-      showMessage(messenger, 'Could not save: ${_errorText(e)}');
-    }
-  }
-}
-
-/// Monthly price and female-teacher premium for each currency.
-class _PlanDialog extends StatefulWidget {
-  const _PlanDialog({required this.plan});
-  final Plan plan;
-
-  @override
-  State<_PlanDialog> createState() => _PlanDialogState();
-}
-
-class _PlanDialogState extends State<_PlanDialog> {
-  static const _currencies = ['GBP', 'EUR', 'USD', 'CAD'];
-  final _form = GlobalKey<FormState>();
-  late final _price = {
-    for (final c in _currencies) c: TextEditingController(text: ((widget.plan.prices[c] ?? 0) / 100).toStringAsFixed(2)),
-  };
-  late final _female = {
-    for (final c in _currencies) c: TextEditingController(text: ((widget.plan.femalePremium[c] ?? 0) / 100).toStringAsFixed(2)),
-  };
-
-  @override
-  void dispose() {
-    for (final c in [..._price.values, ..._female.values]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  static int? _cents(String v) {
-    final d = double.tryParse(v.trim());
-    return d == null || d < 0 ? null : (d * 100).round();
-  }
-
-  String? _check(String? v) => _cents(v ?? '') == null ? 'Amount' : null;
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.plan.name),
-        content: Form(
-          key: _form,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-              const Text('A month, per learner. "Extra" is added when the family asks for a female teacher.'),
-              for (final c in _currencies)
-                Row(children: [
-                  SizedBox(width: 48, child: Text(c)),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _price[c],
-                      decoration: const InputDecoration(labelText: 'Price'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: _check,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _female[c],
-                      decoration: const InputDecoration(labelText: 'Extra'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: _check,
-                    ),
-                  ),
-                ]),
-            ]),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              if (!_form.currentState!.validate()) return;
-              Navigator.pop(context, (
-                {for (final c in _currencies) c: _cents(_price[c]!.text)!},
-                {for (final c in _currencies) c: _cents(_female[c]!.text)!},
-              ));
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      );
-}

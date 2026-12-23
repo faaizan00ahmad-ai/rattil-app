@@ -86,7 +86,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Last week'));
     await tester.pumpAndSettle();
-    expect(find.text('Team Amina · 3 learners · 10 classes'), findsOneWidget);
+    expect(find.text('Team Amina · 3 learners'), findsOneWidget);
+    // The class count has its own line (B-163); last week is over, so no "so far".
+    expect(find.textContaining(RegExp(r'^10 classes( · |$)')), findsOneWidget);
   });
 
   testWidgets('oversight screens fit a phone', (tester) async {

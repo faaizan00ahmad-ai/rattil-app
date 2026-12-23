@@ -212,6 +212,8 @@ void main() {
     await startAs(tester, 'demo-admin');
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-money'))); // B-170: settings in groups
+    await tester.pumpAndSettle();
     await scrollTo(tester, find.text('Refunds'));
     await tester.tap(find.text('Refunds'));
     await tester.pumpAndSettle();

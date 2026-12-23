@@ -382,6 +382,29 @@ enum ScorePeriod { thisWeek, lastWeek, thisMonth }
   };
 }
 
+/// The period just before [p] to compare with (B-163): the week before, or
+/// last month.
+(DateTime, DateTime) previousRange(ScorePeriod p, [DateTime? today]) {
+  final (from, _) = periodRange(p, today);
+  return switch (p) {
+    ScorePeriod.thisMonth => (DateTime(from.year, from.month - 1), DateTime(from.year, from.month, 0)),
+    _ => (from.subtract(const Duration(days: 7)), from.subtract(const Duration(days: 1))),
+  };
+}
+
+/// "▲ 4 on last week", "▼ 12 on last month", "Same as last week"; null when
+/// either period has no score yet.
+String? scoreTrend(int? now, int? before, ScorePeriod p) {
+  if (now == null || before == null) return null;
+  final what = switch (p) {
+    ScorePeriod.thisWeek => 'last week',
+    ScorePeriod.lastWeek => 'the week before',
+    ScorePeriod.thisMonth => 'last month',
+  };
+  final d = now - before;
+  return d == 0 ? 'Same as $what' : '${d > 0 ? '▲' : '▼'} ${d.abs()} on $what';
+}
+
 /// How each QC is doing: classes started on time, attendance marked,
 /// reports sent on time, assessments, weekly reports and complaints.
 class QcScorecardScreen extends ConsumerStatefulWidget {
@@ -398,6 +421,7 @@ class _QcScorecardScreenState extends ConsumerState<QcScorecardScreen> {
   Widget build(BuildContext context) {
     final range = periodRange(_period);
     final value = ref.watch(scorecardProvider(range));
+    final before = {for (final s in ref.watch(scorecardProvider(previousRange(_period))).value ?? const <QcScore>[]) s.teamId: s.score};
     return ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 24), children: [
       SegmentedButton<ScorePeriod>(
         showSelectedIcon: false,
@@ -412,7 +436,8 @@ class _QcScorecardScreenState extends ConsumerState<QcScorecardScreen> {
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text('${DateFormat('d MMM').format(range.$1)} to ${DateFormat('d MMM').format(range.$2)} · '
-            'score = started on time, attendance and reports, minus overdue complaints',
+            'score = started on time, attendance and reports, minus overdue complaints; '
+            'shown from ${QcScore.minClassesForScore} classes',
             style: Theme.of(context).textTheme.bodySmall),
       ),
       AsyncView(
@@ -421,7 +446,9 @@ class _QcScorecardScreenState extends ConsumerState<QcScorecardScreen> {
         builder: (items) {
           if (items.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Text('No teams yet.'));
           final sorted = [...items]..sort((a, b) => (a.score ?? 101).compareTo(b.score ?? 101));
-          return Column(children: [for (final s in sorted) QcScoreCard(score: s, range: range)]);
+          return Column(children: [
+            for (final s in sorted) QcScoreCard(score: s, range: range, trend: scoreTrend(s.score, before[s.teamId], _period)),
+          ]);
         },
       ),
     ]);
@@ -436,10 +463,20 @@ Color _scoreColor(BuildContext context, int? score) => score == null
             ? RattilColors.warn
             : Theme.of(context).colorScheme.error;
 
+/// "3 classes so far" while the period runs; "10 classes" once it is over.
+String classesInPeriod(int n, (DateTime, DateTime) range, [DateTime? today]) {
+  final t = today ?? clock.now();
+  final running = !DateTime(t.year, t.month, t.day).isAfter(range.$2);
+  return '${plural(n, 'class', 'classes')}${running ? ' so far' : ''}';
+}
+
 class QcScoreCard extends ConsumerWidget {
-  const QcScoreCard({super.key, required this.score, required this.range});
+  const QcScoreCard({super.key, required this.score, required this.range, this.trend});
   final QcScore score;
   final (DateTime, DateTime) range;
+
+  /// The change from the period before (B-163), or null.
+  final String? trend;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -463,7 +500,10 @@ class QcScoreCard extends ConsumerWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(s.qcName ?? 'No QC assigned', style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text('${s.teamName} · ${plural(s.learners, 'learner')} · ${plural(s.classes, 'class', 'classes')}', style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('${s.teamName} · ${plural(s.learners, 'learner')}', style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  // On its own line so "so far" is never cut at 360 px (B-163).
+                  Text([classesInPeriod(s.classes, range), ?trend].join(' · '),
+                      style: text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ]),
               ),
               const Icon(Icons.chevron_right),
@@ -540,6 +580,7 @@ class QcDetailScreen extends ConsumerWidget {
     final s = score;
     final classes = ref.watch(teamClassesProvider((s.teamId, range.$1, range.$2)));
     final now = clock.now().toUtc();
+    final lateAfter = ref.watch(lateStartMinutesProvider);
     final month = DateTime(range.$2.year, range.$2.month);
     final sheets = ref.watch(attendanceMonthProvider(month));
     final sheet = sheets.value?.where((m) => m.teamId == s.teamId).firstOrNull;
@@ -558,7 +599,8 @@ class QcDetailScreen extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall),
         Card(
           child: Column(children: [
-            _Row('Classes', '${s.classes}'),
+            _Row('Classes', classesInPeriod(s.classes, range)),
+            _Row('Score', s.score == null ? '– (from ${QcScore.minClassesForScore} classes)' : '${s.score}'),
             _Row('Started on time', '${s.startedOnTime}'),
             _Row('Started late', '${s.startedLate}', warn: s.startedLate > 0),
             _Row('Not started', '${s.notStarted}', warn: s.notStarted > 0),
@@ -581,7 +623,11 @@ class QcDetailScreen extends ConsumerWidget {
           builder: (items) => Column(children: [
             if (items.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No classes in this period.')),
             for (final c in items.take(60))
-              MonitorCard(item: c, stage: c.stage(now)),
+              MonitorCard(
+                item: c,
+                stage: c.stage(now, lateMinutes: lateAfter),
+                lateMinutes: now.difference(c.startsAt).inMinutes,
+              ),
           ]),
         ),
       ]),

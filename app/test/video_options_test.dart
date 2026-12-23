@@ -77,6 +77,11 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
+    // Back from a settings group page (B-170) to the tabs.
+    while (find.byTooltip('Sign out').hitTestable().evaluate().isEmpty && find.byType(BackButton).evaluate().isNotEmpty) {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
     // A message left from the last step would cover the next screen's buttons.
     ScaffoldMessenger.of(tester.element(find.byTooltip('Sign out'))).removeCurrentSnackBar();
     await tester.pumpAndSettle();
@@ -87,6 +92,8 @@ void main() {
   Future<void> adminSettings(WidgetTester tester) async {
     await signIn(tester, 'Admin', 'Admin');
     await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-classes'))); // B-170: settings in groups
     await tester.pumpAndSettle();
   }
 

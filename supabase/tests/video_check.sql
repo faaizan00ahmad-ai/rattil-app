@@ -291,15 +291,24 @@ do $$ begin
          'Meet class: left to the QC';
 end $$;
 
--- QC scorecard: Ibrahim's in-app class counts as started, not "not started".
+-- QC scorecard: Ibrahim's in-app class counts as started. Without the
+-- in-app start, the class (25 minutes in, still running) is a late start, as
+-- the class monitor shows it (B-163); "not started" is for classes that ended.
+reset role;
+update public.class_sessions set in_app_started_at = starts_at + interval '1 minute' where id = (select ibrahim from vc);
+set local role authenticated;
 create temp table sc_before as
-select not_started from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal';
+select started_on_time, started_late, not_started from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal';
 reset role;
 update public.class_sessions set in_app_started_at = null where id = (select ibrahim from vc);
 set local role authenticated;
 do $$ begin
+  assert (select started_on_time from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal')
+         = (select started_on_time from sc_before) - 1, 'scorecard counts the in-app start';
+  assert (select started_late from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal')
+         = (select started_late from sc_before) + 1, 'a running class not started is a late start';
   assert (select not_started from public.qc_scorecard(current_date - 1, current_date + 1) where team_name = 'Team Bilal')
-         = (select not_started from sc_before) + 1, 'scorecard counts the in-app start';
+         = (select not_started from sc_before), 'a running class is not "not started"';
 end $$;
 
 reset role;

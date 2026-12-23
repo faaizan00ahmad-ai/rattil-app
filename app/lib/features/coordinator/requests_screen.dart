@@ -1,10 +1,12 @@
-import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/live_data.dart';
+import '../../core/office_time.dart';
+import '../../data/coordinator_repository.dart';
+import '../../shared/text_dialog.dart' show showMessage;
 import '../../data/account_repository.dart';
 import '../../shared/request_inbox.dart';
 import 'slots_overdue_screens.dart';
@@ -54,27 +56,88 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
               ),
       ),
       // Complaints have their own tab, with levels and deadlines.
-      const Expanded(child: RequestInbox(excludeType: 'complaint')),
+      Expanded(
+        child: RequestInbox(
+          excludeType: 'complaint',
+          emptyText: (credits.value ?? const []).isEmpty ? null : 'No other requests.',
+        ),
+      ),
     ]);
   }
 
   static void _push(BuildContext context, String title, Widget body) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
 
+  /// B-173: the team's free slots before the use-by date, in the family's
+  /// time and Pakistan time (B-125); one tap books.
   Future<void> _book(BuildContext context, WidgetRef ref, MakeupCredit c) async {
     final messenger = ScaffoldMessenger.of(context);
-    final now = clock.now();
-    final day = await showDatePicker(context: context, firstDate: now, lastDate: c.expiresAt.toLocal(), initialDate: now);
-    if (day == null || !context.mounted) return;
-    final time = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 17, minute: 0));
-    if (time == null) return;
-    final start = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    final slot = await showModalBottomSheet<MakeupSlot>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => MakeupSlotsSheet(credit: c),
+    );
+    if (slot == null) return;
     try {
-      await ref.read(accountRepositoryProvider).bookMakeup(c.id, start);
+      await ref.read(accountRepositoryProvider).bookMakeup(c.id, slot.startsAt);
       ref.invalidate(makeupCreditsProvider);
-      messenger.showSnackBar(SnackBar(content: Text('Makeup booked for ${c.studentName}.')));
+      showMessage(messenger, 'Makeup booked for ${c.studentName}: ${familyDay(slot.startsAt, slot.timezone)}. '
+          'The family and the team are told.');
     } on PostgrestException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message.contains('overlap') ? 'The team is busy then. Pick another time.' : e.message)));
+      showMessage(messenger, e.message.contains('overlap') ? 'The team is busy then. Pick another time.' : e.message);
+    } on StateError catch (e) {
+      showMessage(messenger, e.message);
+    } catch (e) {
+      showMessage(messenger, 'Could not book. ${friendlyError(e)}');
     }
+  }
+}
+
+/// The free slots for one makeup credit (B-173).
+class MakeupSlotsSheet extends ConsumerWidget {
+  const MakeupSlotsSheet({super.key, required this.credit});
+  final MakeupCredit credit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final slots = ref.watch(makeupSlotsProvider(credit));
+    final first = ref.watch(officeTimeFirstProvider);
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+            child: Text('Book ${credit.studentName}\'s makeup', style: text.titleLarge),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('The team\'s free times before ${DateFormat('d MMM').format(credit.expiresAt.toLocal())}, '
+                'Monday to Friday in the family\'s time. Tap one to book.'),
+          ),
+          Flexible(
+            child: AsyncView(
+              value: slots,
+              onRetry: () => ref.invalidate(makeupSlotsProvider(credit)),
+              builder: (items) => items.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('The team has no free time before the use-by date. Ask the Admin about extending it.'),
+                    )
+                  : ListView(shrinkWrap: true, children: [
+                      for (final s in items)
+                        ListTile(
+                          leading: const Icon(Icons.event_available_outlined),
+                          title: Text(makeupSlotLabel(s.startsAt, s.timezone, first: first)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.pop(context, s),
+                        ),
+                    ]),
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 }

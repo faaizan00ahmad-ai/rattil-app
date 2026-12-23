@@ -299,7 +299,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Email change sends a confirmation through Supabase; Change password asks for the new one twice.
   - [ ] Demo: the edits show at once and survive a restart of the demo session.
 
-### B-120 · P1 · M · todo — Staff person page
+### B-120 · P1 · M · partly done (office dev, Batch 1: page, status, Resend invite, Change role; End employment waits for B-030, which is not built) — Staff person page
 - Source: R3 Staff (P1, staff lifecycle). Roles: Admin. Depends on B-030 (deactivate). Decision: none.
 - Files: `features/admin/admin_screens.dart`, `data/admin_repository.dart`.
 - Acceptance:
@@ -340,7 +340,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Chat header subtitle: "Family · Aisha · Sana (QC) · 9:14 PM in London".
   - [ ] A test with a Toronto and a London learner shows both correctly, including in a clock-change week.
 
-### B-125 · P1 · M · partly done (Dev A: class monitor; allotment chips and makeup booking left for the owner of those screens) — Office times show the family time and Pakistan time
+### B-125 · P1 · M · done (Dev A: class monitor; office dev: allotment chips and makeup booking) — Office times show the family time and Pakistan time
 - Source: R3 Across (time zones, P1), Allotment, Requests. Roles: Coordinator, Admin. Uses B-124's helper. Decision: Q-15 sets which time is shown first; until then the device's time first, both always shown. Not blocked.
 - Files: `features/office/oversight_screens.dart`, `features/coordinator/allotment_screen.dart`, `features/coordinator/requests_screen.dart`.
 - Acceptance:
@@ -598,20 +598,20 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 6: Payroll and scores
 
-### B-161 · P1 · S · todo — Attendance-sheets card lists every team
+### B-161 · P1 · S · done (office dev, Batch 1) — Attendance-sheets card lists every team
 - Source: R3 Payroll (P1). Roles: Admin, QC. Decision: none.
 - Acceptance:
   - [ ] The card lists every team with classes in the month (demo: Team Amina and Team Bilal) with submitted or not.
   - [ ] Not submitted uses the warn style and icon.
 
-### B-162 · P1 · M · todo — Pay lines count the same classes as the attendance sheet
+### B-162 · P1 · M · done (office dev, Batch 1) — Pay lines count the same classes as the attendance sheet
 - Source: R3 Payroll (P1, 66 vs 31). Roles: Admin, Teacher, QC. Related B-015, B-054. Decision: none.
 - Acceptance:
   - [ ] Payroll is built from the same attendance rows as the sheet; the pay line shows the sheet's number.
   - [ ] Demo: Ustadha Amina's pay line and Team Amina's sheet show the same count.
   - [ ] SQL test: one month with a cancelled class, a learner no-show and an absent Teacher gives the same counts in both.
 
-### B-163 · P1 · M · todo — QC scores agree with their class lists
+### B-163 · P1 · M · done (office dev, Batch 1) — QC scores agree with their class lists
 - Source: R3 QCs scorecard (P1, P2). Roles: Coordinator, Admin. Decision: weights are Q-21 (not needed here).
 - Acceptance:
   - [ ] The card, the detail rows and the class list come from one query for the same period.
@@ -654,7 +654,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 7: Office tools
 
-### B-170 · P1 · M · todo — Settings split into groups
+### B-170 · P1 · M · done (office dev, Batch 1) — Settings split into groups
 - Source: R3 Settings (P1). Roles: Admin. Decision: none.
 - Files: `features/admin/admin_screens.dart` (split into files per group).
 - Acceptance:
@@ -675,7 +675,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Labels "Learner or Teacher counts as late after (min)" and "QC started the class late after (min)", side by side, each with one line of help.
   - [ ] Setting keys do not change (no data migration).
 
-### B-173 · P1 · M · todo — Coordinator books makeups from the team's free slots
+### B-173 · P1 · M · done (office dev, Batch 1) — Coordinator books makeups from the team's free slots
 - Source: R3 Requests (P1). Roles: Coordinator, Parent, Teacher, QC. Related B-039. Decision: none.
 - Files: `features/coordinator/requests_screen.dart`, `features/coordinator/slots_overdue_screens.dart`, booking RPC.
 - Acceptance:
@@ -684,7 +684,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] The family and the team get a notice.
   - [ ] The empty line under a waiting makeup reads "No other requests."
 
-### B-174 · P1 · S · todo — Allot sheet shows payment trouble
+### B-174 · P1 · S · done (office dev, Batch 1) — Allot sheet shows payment trouble
 - Source: R3 Allotment (P1). Roles: Coordinator. Decision: showing is not blocked; whether Hold is allowed for an overdue family is Q-22.
 - Acceptance:
   - [ ] For a family on the Overdue list, the sheet shows "Family payment overdue · classes pause 25 Dec" in the bad style above the teams (demo: Zaid, Rahman family).
@@ -695,7 +695,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Hold asks "Hold Team Bilal at 6:00 PM UK for 48 hours?".
   - [ ] Allotment and Free slots use the same unit ("3 of 4 slots free at 6 PM").
 
-### B-176 · P1 · S · todo — Team editor offers only free staff and shows gender
+### B-176 · P1 · S · done (office dev, Batch 1; the one-team rule is for Teachers: no rule limits a QC to one team) — Team editor offers only free staff and shows gender
 - Source: R3 Teams (P1). Roles: Admin. Decision: none.
 - Acceptance:
   - [ ] The Teacher and QC pickers list only staff not in another team (or mark them "In Team Amina" and disabled), each with gender.
@@ -1127,7 +1127,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Each learner's lessons move forward in time; homework names the page ("Read page 43 twice").
   - [ ] One sent weekly report per child and a sent assessment for Maryam. (Done for Aisha, Yusuf and Ibrahim: a sent placement assessment and a sent weekly report each. Maryam starts today in the demo, so her assessment is today's class; a sent one needs her start date moved, which changes the parent story.)
-  - [ ] November payslip and the QC's November sheet show the same number of classes.
+  - [x] November payslip and the QC's November sheet show the same number of classes. (Office dev, Batch 1: pay lines, payslips and both teams' sheets come from the same demo rows; Team Bilal is listed.)
   - [ ] Homework-done notice goes to the parent, not the learner.
 
 ### B-243 · P2 · S · todo — Demo dashboard numbers come from the demo lists

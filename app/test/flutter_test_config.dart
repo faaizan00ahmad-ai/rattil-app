@@ -11,6 +11,7 @@ import 'package:rattil/data/complaints_repository.dart';
 import 'package:rattil/data/consents_repository.dart';
 import 'package:rattil/data/donations_repository.dart';
 import 'package:rattil/data/demo_attendance.dart';
+import 'package:rattil/data/coordinator_repository.dart';
 import 'package:rattil/data/homework_repository.dart';
 import 'package:rattil/data/modules_repository.dart';
 import 'package:rattil/data/notifications_repository.dart';
@@ -41,6 +42,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoQcRepository.resetForTests();
     DemoComplaintsRepository.resetForTests();
     DemoAttendanceMonths.resetForTests();
+    DemoCoordinatorRepository.resetForTests();
     DemoChatRepository.resetForTests();
     DemoClassLinkRepository.resetForTests();
     DemoClassFlowRepository.resetForTests();

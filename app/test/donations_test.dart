@@ -30,6 +30,11 @@ void main() {
   }
 
   Future<void> signOut(WidgetTester tester) async {
+    // Back from a settings group page (B-170) to the tabs.
+    while (find.byTooltip('Sign out').hitTestable().evaluate().isEmpty && find.byType(BackButton).evaluate().isNotEmpty) {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();
   }
@@ -48,6 +53,8 @@ void main() {
   Future<void> openAdminDonations(WidgetTester tester) async {
     await continueAs(tester, 'Admin', 'Admin');
     await tester.tap(tab('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-money'))); // B-170: settings in groups
     await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Donations'));
     expect(find.byType(DonationsAdminScreen), findsOneWidget);

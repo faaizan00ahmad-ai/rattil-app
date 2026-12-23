@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/session.dart';
+import 'class_flow_repository.dart' show lateStartMinutesProvider;
 import 'class_item.dart';
 import 'class_link_repository.dart';
 import 'demo_attendance.dart';
@@ -175,20 +176,87 @@ class QcScore {
   int? get attendancePct => _pct(attendanceMarked, classes);
   int? get reportsPct => _pct(reportsSent, classes);
 
-  /// 0 to 100 from start times, attendance and reports; null with no classes.
+  /// Fewer classes than this so far: no score yet ("–"), so day 2 of a week
+  /// is not a disaster (B-163).
+  static const minClassesForScore = 5;
+
+  /// 0 to 100 from start times, attendance and reports; null under
+  /// [minClassesForScore] classes.
   int? get score {
-    if (classes == 0) return null;
+    if (classes < minClassesForScore) return null;
     final parts = [onTimePct ?? 100, attendancePct ?? 100, reportsPct ?? 100];
     final base = parts.reduce((a, b) => a + b) / parts.length;
     return (base - complaintsOverdue * 5).clamp(0, 100).round();
   }
 
   int get issues => startedLate + notStarted + reportsOverdue + assessmentsPending + complaintsOverdue;
+
+  /// The same team's figures with the class counts worked out from [list]:
+  /// the card, the detail rows and the class list come from one query.
+  QcScore withClasses(List<MonitorClass> list, DateTime now, {int lateMinutes = 5, int reportHours = 12}) {
+    final c = countClasses(list, now, lateMinutes: lateMinutes, reportHours: reportHours);
+    return QcScore(
+      teamId: teamId, teamName: teamName, qcId: qcId, qcName: qcName,
+      classes: c.counted.length,
+      startedOnTime: c.onTime,
+      startedLate: c.late,
+      notStarted: c.notStarted,
+      attendanceMarked: c.counted.where((x) => x.attendanceMarked).length,
+      reportsSent: c.counted.where((x) => !x.isAssessment && x.reportSentAt != null).length,
+      reportsOnTime: c.reportsOnTime,
+      reportsOverdue: c.reportsOverdue,
+      assessmentsPending: c.assessmentsPending,
+      learners: learners, weeklySent: weeklySent, complaintsOpen: complaintsOpen, complaintsOverdue: complaintsOverdue,
+      sheetSubmittedAt: sheetSubmittedAt,
+    );
+  }
+}
+
+/// B-163: a QC's class figures, the same rules as `qc_scorecard`. Only
+/// classes whose start has passed count. Late start: started more than
+/// [lateMinutes] after the start, or still not started past them while the
+/// class runs (the monitor's "Late start"). Not started: ended and never
+/// started. A class in its first minutes, not started yet, is in neither.
+({List<MonitorClass> counted, int onTime, int late, int notStarted, int reportsOnTime, int reportsOverdue, int assessmentsPending})
+    countClasses(List<MonitorClass> list, DateTime now, {int lateMinutes = 5, int reportHours = 12}) {
+  final t = now.toUtc();
+  final counted = [for (final c in list) if (c.status != 'cancelled' && c.startsAt.isBefore(t)) c];
+  var onTime = 0, late = 0, notStarted = 0, reportsOnTime = 0, overdue = 0, pending = 0;
+  final due = Duration(hours: reportHours);
+  for (final c in counted) {
+    final delay = c.startDelayMinutes;
+    if (c.started) {
+      if ((delay ?? 0) > lateMinutes) {
+        late++;
+      } else {
+        onTime++;
+      }
+    } else if (!c.endsAt.isAfter(t)) {
+      notStarted++;
+    } else if (t.difference(c.startsAt).inMinutes >= lateMinutes) {
+      late++;
+    }
+    if (!c.isAssessment && c.reportSentAt != null && !c.reportSentAt!.isAfter(c.endsAt.add(due))) reportsOnTime++;
+    if (!c.isAssessment && c.reportSentAt == null && c.endsAt.add(due).isBefore(t)) overdue++;
+    if (c.isAssessment && c.assessmentSentAt == null && c.endsAt.isBefore(t)) pending++;
+  }
+  return (
+    counted: counted,
+    onTime: onTime,
+    late: late,
+    notStarted: notStarted,
+    reportsOnTime: reportsOnTime,
+    reportsOverdue: overdue,
+    assessmentsPending: pending,
+  );
 }
 
 abstract class OversightRepository {
   Future<List<MonitorClass>> classes(DateTime from, DateTime to);
-  Future<List<QcScore>> scorecard(DateTime from, DateTime to);
+
+  /// Each team's figures from [from] to [to] (local dates, inclusive). The
+  /// class counts come from [classes] for the same days (B-163).
+  Future<List<QcScore>> scorecard(DateTime from, DateTime to, {int lateMinutes = 5, int reportHours = 12});
   Future<void> nudge(String teamId, String message);
 }
 
@@ -239,8 +307,10 @@ class SupabaseOversightRepository implements OversightRepository {
   }
 
   @override
-  Future<List<QcScore>> scorecard(DateTime from, DateTime to) async {
+  Future<List<QcScore>> scorecard(DateTime from, DateTime to, {int lateMinutes = 5, int reportHours = 12}) async {
     final rows = await _db.rpc('qc_scorecard', params: {'p_from': _date(from), 'p_to': _date(to)}) as List;
+    final list = await classes(DateTime(from.year, from.month, from.day), DateTime(to.year, to.month, to.day + 1));
+    final now = clock.now().toUtc();
     int n(Object? v) => (v as num? ?? 0).toInt();
     return [
       for (final r in rows.cast<Map<String, dynamic>>())
@@ -263,7 +333,8 @@ class SupabaseOversightRepository implements OversightRepository {
           complaintsOpen: n(r['complaints_open']),
           complaintsOverdue: n(r['complaints_overdue']),
           sheetSubmittedAt: _ts(r['sheet_submitted_at']),
-        ),
+        ).withClasses([for (final c in list) if (c.teamId == r['team_id']) c], now,
+            lateMinutes: lateMinutes, reportHours: reportHours),
     ];
   }
 
@@ -272,47 +343,33 @@ class SupabaseOversightRepository implements OversightRepository {
       _db.rpc('nudge_qc', params: {'p_team_id': teamId, 'p_message': message});
 }
 
-/// Demo mode: Team Amina (Ustadha Amina, QC Sana) is the team the demo QC
-/// works in, so what you do as the QC shows here. Team Bilal (Ustadh Bilal,
-/// QC Usman) teaches Ibrahim of the Rahman family.
+/// Demo mode: both teams' classes from the demo timetable and the QCs'
+/// work (B-163). Team Amina (Ustadha Amina, QC Sana) teaches the Khan
+/// children; Team Bilal (Ustadh Bilal, QC Usman) teaches Ibrahim Rahman.
+/// Today's classes are the ones the families, Teachers and QCs see.
 class DemoOversightRepository implements OversightRepository {
   static final nudges = <(String, String)>[];
   static void resetForTests() => nudges.clear();
 
-  /// Ibrahim's class today, 12 minutes in without a Meet link (a late
-  /// start), so the monitor has something to show.
-  static List<MonitorClass> _otherClasses(DateTime now) {
-    final start = DateTime.utc(now.year, now.month, now.day, now.hour, now.minute).subtract(const Duration(minutes: 12));
-    return [
-      MonitorClass(
-        sessionId: 'tm2-Ibrahim',
-        startsAt: start,
-        endsAt: start.add(const Duration(minutes: 30)),
-        status: 'scheduled',
-        studentId: 'demo-Ibrahim',
-        studentName: 'Ibrahim',
-        course: 'Nazra',
-        teamId: 'tm2',
-        teamName: 'Team Bilal',
-        teacherName: 'Ustadh Bilal',
-        qcId: 'demo-qc-Usman',
-        qcName: 'Usman',
-        teacherAcceptedAt: start.subtract(const Duration(hours: 2)),
-      ),
-    ];
-  }
+  static const _teams = {
+    'tm1': (name: 'Team Amina', teacher: 'Ustadha Amina', qcId: 'demo-qc', qc: 'Sana', learners: 3),
+    'tm2': (name: 'Team Bilal', teacher: 'Ustadh Bilal', qcId: 'demo-qc-Usman', qc: 'Usman', learners: 1),
+  };
 
-  /// Team Amina's classes from the demo timetable and the demo QC's work.
-  static List<MonitorClass> _aminaClasses() {
-    final reports = {for (final r in DemoReportsRepository.all()) r.sessionId: r};
+  /// Every team's classes from the demo timetable and the QCs' work.
+  static List<MonitorClass> _allClasses() {
+    final reports = DemoReportsRepository.everyoneById();
     MonitorClass from(ClassItem c) {
       final r = reports[c.id];
+      final team = _teams[DemoAttendanceMonths.teamOfLearner(c.studentName)]!;
       final link = DemoClassLinkRepository.linkFor(c.id);
       final past = c.id.startsWith('past-');
       // How the QC started it, as the server's class_monitor tells it.
       final provider = DemoVideoStore.options.effective(DemoClassLinkRepository.providerFor(c.id));
       final inAppAt = DemoClassLinkRepository.inAppStartedAt(c.id);
-      final meetStarted = link != null || (past && r?.studentMark != null);
+      // Every past class ran (on Meet); the last two days' marks and reports
+      // are the QCs' unfinished work, not classes that never started.
+      final meetStarted = link != null || past;
       return MonitorClass(
         sessionId: c.id,
         startsAt: c.startsAt,
@@ -322,20 +379,20 @@ class DemoOversightRepository implements OversightRepository {
         studentId: c.studentId,
         studentName: c.studentName,
         course: c.course,
-        teamId: 'tm1',
-        teamName: 'Team Amina',
-        teacherName: 'Ustadha Amina',
-        qcId: 'demo-qc',
-        qcName: 'Sana',
-        meetUrl: link ?? (past && r?.studentMark != null ? 'https://meet.google.com/abc-defg-hij' : null),
-        meetUrlSetAt: link != null ? c.startsAt : (past && r?.studentMark != null ? c.startsAt.add(const Duration(minutes: 1)) : null),
+        teamId: DemoAttendanceMonths.teamOfLearner(c.studentName),
+        teamName: team.name,
+        teacherName: team.teacher,
+        qcId: team.qcId,
+        qcName: team.qc,
+        meetUrl: link ?? (past ? 'https://meet.google.com/abc-defg-hij' : null),
+        meetUrlSetAt: link != null ? c.startsAt : (past ? c.startsAt.add(const Duration(minutes: 1)) : null),
         studentMark: r?.studentMark,
         teacherMark: r?.teacherMark,
         reportSentAt: c.status == 'assessment' ? null : r?.sentAt,
         assessmentSentAt: c.status == 'assessment' ? r?.sentAt : null,
         teacherAcceptedAt: DemoClassCheckInRepository.acceptedFor(c.id) ?? (past ? c.startsAt.subtract(const Duration(hours: 3)) : null),
         teacherCheckinAt: DemoClassCheckInRepository.joinedFor(c.id, 'teacher') ??
-            (r?.teacherMark == null || !past ? null : c.startsAt.add(const Duration(minutes: 1))),
+            (r?.teacherMark == null || r?.teacherMark == 'absent' || !past ? null : c.startsAt.add(const Duration(minutes: 1))),
         studentCheckinAt: DemoClassCheckInRepository.joinedFor(c.id, 'learner') ??
             DemoClassCheckInRepository.joinedFor(c.id, 'parent') ??
             (past ? r?.joinedAt : null),
@@ -343,83 +400,39 @@ class DemoOversightRepository implements OversightRepository {
         started: provider == inAppVideo ? inAppAt != null : meetStarted,
         startedAt: provider == inAppVideo && inAppAt != null
             ? inAppAt
-            : (link != null ? c.startsAt : (past && r?.studentMark != null ? c.startsAt.add(const Duration(minutes: 1)) : null)),
+            : (link != null ? c.startsAt : (past ? c.startsAt.add(const Duration(minutes: 1)) : null)),
       );
     }
 
-    return [for (final c in [...SampleData.recentClasses(), ...SampleData.todayClasses()]) from(c)];
+    return [
+      for (final c in [...SampleData.recentClasses(everyone: true), ...SampleData.todayClasses(everyone: true)]) from(c),
+    ];
   }
 
   @override
   Future<List<MonitorClass>> classes(DateTime from, DateTime to) async {
-    final all = [..._aminaClasses(), ..._otherClasses(clock.now().toUtc())];
-    return all.where((c) => !c.startsAt.isBefore(from.toUtc()) && c.startsAt.isBefore(to.toUtc())).toList()
+    return _allClasses().where((c) => !c.startsAt.isBefore(from.toUtc()) && c.startsAt.isBefore(to.toUtc())).toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 
   @override
-  Future<List<QcScore>> scorecard(DateTime from, DateTime to) async {
-    final start = DateTime.utc(from.year, from.month, from.day);
-    final end = DateTime.utc(to.year, to.month, to.day + 1);
+  Future<List<QcScore>> scorecard(DateTime from, DateTime to, {int lateMinutes = 5, int reportHours = 12}) async {
+    final list = await classes(DateTime(from.year, from.month, from.day), DateTime(to.year, to.month, to.day + 1));
     final now = clock.now().toUtc();
-    final amina = _aminaClasses()
-        .where((c) => !c.startsAt.isBefore(start) && c.startsAt.isBefore(end) && c.startsAt.isBefore(now))
-        .toList();
-    var onTime = 0, late = 0, notStarted = 0, overdue = 0, onTimeReports = 0;
-    for (final c in amina) {
-      final delay = c.startDelayMinutes;
-      if (delay == null) {
-        if (!c.endsAt.isAfter(now)) notStarted++;
-      } else if (delay <= 5) {
-        onTime++;
-      } else {
-        late++;
-      }
-      final sent = c.resultSentAt;
-      if (sent != null && sent.difference(c.endsAt).inHours < 12) onTimeReports++;
-      if (sent == null && now.difference(c.endsAt).inHours >= 12) overdue++;
-    }
-    // A school week has 5 days: the other teams scale with the period.
-    final days = end.difference(start).inDays.clamp(1, 31);
-    final weekdays = (days * 5 / 7).ceil();
     final month = DateTime.utc(from.year, from.month);
     return [
-      QcScore(
-        teamId: 'tm1',
-        teamName: 'Team Amina',
-        qcId: 'demo-qc',
-        qcName: 'Sana',
-        classes: amina.length,
-        startedOnTime: onTime,
-        startedLate: late,
-        notStarted: notStarted,
-        attendanceMarked: amina.where((c) => c.attendanceMarked).length,
-        reportsSent: amina.where((c) => c.resultSentAt != null).length,
-        reportsOnTime: onTimeReports,
-        reportsOverdue: overdue,
-        assessmentsPending: amina.where((c) => c.isAssessment && c.assessmentSentAt == null && !c.endsAt.isAfter(now)).length,
-        learners: 3,
-        weeklySent: 0,
-        complaintsOpen: 1,
-        sheetSubmittedAt: DemoAttendanceMonths.submittedAt(month),
-      ),
-      QcScore(
-        teamId: 'tm2',
-        teamName: 'Team Bilal',
-        qcId: 'demo-qc-Usman',
-        qcName: 'Usman',
-        classes: weekdays,
-        startedOnTime: weekdays - 1,
-        startedLate: 1,
-        attendanceMarked: weekdays,
-        reportsSent: weekdays - 1,
-        reportsOnTime: weekdays - 1,
-        reportsOverdue: 1,
-        learners: 1,
-        weeklySent: 1,
-        complaintsOpen: 1,
-        complaintsOverdue: 1,
-      ),
+      for (final e in _teams.entries)
+        QcScore(
+          teamId: e.key,
+          teamName: e.value.name,
+          qcId: e.value.qcId,
+          qcName: e.value.qc,
+          learners: e.value.learners,
+          weeklySent: e.key == 'tm2' ? 1 : 0,
+          complaintsOpen: 1,
+          complaintsOverdue: e.key == 'tm2' ? 1 : 0,
+          sheetSubmittedAt: DemoAttendanceMonths.submittedAt(month, teamId: e.key),
+        ).withClasses([for (final c in list) if (c.teamId == e.key) c], now, lateMinutes: lateMinutes, reportHours: reportHours),
     ];
   }
 
@@ -442,11 +455,15 @@ final monitorProvider = FutureProvider.family<List<MonitorClass>, DateTime>((ref
 });
 
 /// QC scorecards for a period, inclusive dates.
-final scorecardProvider = FutureProvider.family<List<QcScore>, (DateTime, DateTime)>(
-    (ref, p) => ref.watch(oversightRepositoryProvider).scorecard(p.$1, p.$2));
+final scorecardProvider = FutureProvider.family<List<QcScore>, (DateTime, DateTime)>((ref, p) =>
+    ref.watch(oversightRepositoryProvider).scorecard(p.$1, p.$2, lateMinutes: ref.watch(lateStartMinutesProvider)));
 
-/// One team's classes over a period, for the scorecard drill-down.
+/// One team's classes over a period, for the scorecard drill-down: the
+/// classes the card counts (started by now), newest first (B-163).
 final teamClassesProvider = FutureProvider.family<List<MonitorClass>, (String, DateTime, DateTime)>((ref, p) async {
-  final all = await ref.watch(oversightRepositoryProvider).classes(p.$2, p.$3.add(const Duration(days: 1)));
-  return all.where((c) => c.teamId == p.$1).toList()..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+  final from = DateTime(p.$2.year, p.$2.month, p.$2.day);
+  final all = await ref.watch(oversightRepositoryProvider).classes(from, DateTime(p.$3.year, p.$3.month, p.$3.day + 1));
+  final now = clock.now().toUtc();
+  return all.where((c) => c.teamId == p.$1 && c.status != 'cancelled' && c.startsAt.isBefore(now)).toList()
+    ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
 });

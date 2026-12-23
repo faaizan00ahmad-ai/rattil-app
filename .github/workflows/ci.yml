@@ -117,6 +117,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/screen_audit_check.sql
       - name: Check the class flow (night shift, reminders, late alerts, report after class, team room)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/class_flow_check.sql
+      - name: Check the office (late after 10 minutes, pay matches the sheets, one team per Teacher, makeup slots, staff roles)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/office_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

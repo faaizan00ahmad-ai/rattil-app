@@ -16,9 +16,12 @@ const _statusLabels = {
 
 /// Complaints and other requests for QC and office staff to handle.
 class RequestInbox extends ConsumerWidget {
-  const RequestInbox({super.key, this.type, this.excludeType});
+  const RequestInbox({super.key, this.type, this.excludeType, this.emptyText});
   final String? type;
   final String? excludeType;
+
+  /// The line when there are no requests (default: none from families).
+  final String? emptyText;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +33,9 @@ class RequestInbox extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text('Could not load. ${friendlyError(e)}'))]),
         data: (items) => items.isEmpty
-            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No requests from families right now.'))])
+            ? ListView(children: [
+                Padding(padding: const EdgeInsets.all(24), child: Text(emptyText ?? 'No requests from families right now.')),
+              ])
             : ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: items.length,
