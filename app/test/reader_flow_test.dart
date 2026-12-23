@@ -62,7 +62,7 @@ void main() {
   }
 
   Future<void> signInReader(WidgetTester tester) async {
-    await tester.tap(find.text('Read Quran free'));
+    await openReaderSignIn(tester);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Email'), 'reader@rattil.demo');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
@@ -74,7 +74,7 @@ void main() {
 
   testWidgets('sign up free, open Al-Faatiha, bookmark it, and continue after reopening', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Read Quran free'));
+    await openReaderSignIn(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('New here? Create a free reading account'));
     await tester.pumpAndSettle();
@@ -155,9 +155,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'DELETE');
     await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
     await tester.pumpAndSettle();
-    expect(find.text('Read Quran free'), findsOneWidget); // back at the start
+    expect(find.byKey(const ValueKey('free-side')), findsOneWidget); // back at the start
     expect(find.text('Your account has been deleted.'), findsOneWidget);
-    ScaffoldMessenger.of(tester.element(find.text('Read Quran free'))).removeCurrentSnackBar();
+    ScaffoldMessenger.of(tester.element(find.byKey(const ValueKey('free-side')))).removeCurrentSnackBar();
     await tester.pumpAndSettle();
 
     // Signing in again (the demo account still exists) shows nothing kept.
@@ -334,7 +334,7 @@ void main() {
 
   testWidgets('Admin turns listening off; review cleared turns reading off', (tester) async {
     await open(tester, size: const Size(1200, 3000));
-    await tester.tap(find.text('Admin'));
+    await tapWelcome(tester, 'Admin');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Admin'));
     await tester.pumpAndSettle();

@@ -67,8 +67,9 @@ class DonateTile extends ConsumerWidget {
     return ListTile(
       leading: const Icon(Icons.volunteer_activism_outlined),
       title: const Text('Donate'),
-      subtitle: Text(user == null ? 'Sign in to give to a cause' : 'Give to a cause'),
-      onTap: () => user == null ? context.push('/login/${LoginEntry.parent.name}') : DonateScreen.open(context),
+      // Guests give without an account (an anonymous login on Supabase).
+      subtitle: const Text('Give to a cause'),
+      onTap: () => DonateScreen.open(context),
     );
   }
 }

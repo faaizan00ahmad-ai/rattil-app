@@ -14,6 +14,11 @@ import '../../data/companion/hijri.dart';
 import '../../data/companion/prayer.dart';
 import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
+import '../../shared/home_front.dart';
+import '../../data/scholars_repository.dart';
+import '../donations/donate_screen.dart';
+import '../scholars/scholars_screen.dart';
+import 'companion_spaces.dart';
 import '../reader/adhkar_screens.dart';
 import '../reader/quran_data.dart';
 import '../reader/quran_screens.dart';
@@ -28,23 +33,78 @@ import 'qibla_screen.dart';
 import 'quran_extras.dart';
 import 'zakat_screen.dart';
 
-/// "Explore Islam free": the companion without an account.
+/// The free Islamic side without an account (the welcome screen's
+/// "Quran · Dhikr · Hadith · Qibla · Scholars" entry): the Home front of the
+/// signed-in apps in guest mode. Quran and Dhikr open their spaces; Hadith,
+/// Scholars, Donate and the whole companion ("More") open on top. Reading,
+/// bookmarks, notes and counts stay on this phone; nothing asks for a
+/// sign-in except sending a question or booking a scholar's call.
 class ExploreScreen extends ConsumerWidget {
   const ExploreScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Explore Islam'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(companionProvider).value ?? Companion.off;
+    final scholars = ref.watch(guestScholarsOpenProvider);
+    final donate = c.donations;
+    return HomeFront(
+      name: '',
+      hasClasses: false,
+      showNotifications: false,
+      showProfile: false,
+      classes: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Quran and Dhikr')),
+        body: const NothingSwitchedOnHere(),
+      ),
+      leading: IconButton(
+        key: const ValueKey('guest-back'),
+        tooltip: 'Back to the welcome screen',
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () => context.canPop() ? context.pop() : context.go('/'),
+      ),
       actions: [
+        // A free reading account keeps its own sign-in here.
         TextButton(
+          key: const ValueKey('guest-sign-in'),
           onPressed: () => context.push('/login/${LoginEntry.reader.name}'),
           child: const Text('Sign in'),
         ),
       ],
-    ),
-    body: const CompanionHub(),
-  );
+      extraTiles: [
+        if (c.on(CompanionSection.hadith))
+          HomeTileSpec(
+            id: 'hadith',
+            icon: Icons.library_books_outlined,
+            title: 'Hadith',
+            line: 'Sayings of the Prophet',
+            onTap: (ctx) => _push(ctx, const HadithScreen()),
+          ),
+        if (scholars)
+          HomeTileSpec(
+            id: 'scholars',
+            icon: Icons.mosque_outlined,
+            title: 'Scholars',
+            line: 'Ask or book a call',
+            onTap: (ctx) => ScholarsScreen.open(ctx),
+          ),
+        if (donate)
+          HomeTileSpec(
+            id: 'donate',
+            icon: Icons.volunteer_activism_outlined,
+            title: 'Donate',
+            line: 'Give to a cause',
+            onTap: (ctx) => DonateScreen.open(ctx),
+          ),
+        HomeTileSpec(
+          id: 'more',
+          icon: Icons.apps_outlined,
+          title: 'More',
+          line: 'Hijri, 99 Names, Zakat',
+          onTap: (ctx) => CompanionScreen.open(ctx),
+        ),
+      ],
+    );
+  }
 }
 
 /// The companion as a pushed screen for signed-in people.

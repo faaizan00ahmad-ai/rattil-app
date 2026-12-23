@@ -43,7 +43,7 @@ void main() {
   }
 
   Future<void> signInReader(WidgetTester tester) async {
-    await tester.tap(find.text('Read Quran free'));
+    await openReaderSignIn(tester);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Email'), 'reader@rattil.demo');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
@@ -55,11 +55,15 @@ void main() {
     DemoModuleStore.settings.add(const ModuleSetting(key: 'companion_prayer', scope: 'person', personId: 'demo-reader', enabled: false));
     await start(tester);
     // A guest still has Prayer times.
-    await tester.tap(find.text('Explore Islam free'));
-    await tester.pumpAndSettle();
+    await openGuestCompanion(tester);
     expect(find.byKey(const ValueKey('companion-Prayer times')), findsOneWidget);
     expect(find.byKey(const ValueKey('today-next-prayer')), findsOneWidget);
-    await tester.tap(find.text('Sign in'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Back at the top of the free side, where its "Sign in" is.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('guest-sign-in')), -200,
+        scrollable: find.descendant(of: find.byKey(const ValueKey('space-home')), matching: find.byType(Scrollable)).first);
+    await tester.tap(find.byKey(const ValueKey('guest-sign-in')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Email'), 'reader@rattil.demo');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);

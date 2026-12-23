@@ -56,6 +56,18 @@ String? adhkarLine(Adhkar adhkar, AdhkarProgress progress, DateTime now) {
   return '${c.first.title.split(' ').first} · ${left <= 0 ? 'all done' : '$left left'}';
 }
 
+/// An extra tile on Home (the guest page's Hadith, Scholars, Donate, More).
+class HomeTileSpec {
+  const HomeTileSpec({required this.id, required this.icon, required this.title, required this.line, required this.onTap});
+
+  /// The tile's key is `home-tile-<id>`.
+  final String id;
+  final IconData icon;
+  final String title;
+  final String line;
+  final void Function(BuildContext context) onTap;
+}
+
 /// A Parent's, Learner's or Reader's app: a calm Home (greeting, the next
 /// prayer, and a tile for each space) and the spaces it opens: Classes
 /// (the role's own tabs), Quran and Dhikr. Each space keeps its place while
@@ -78,6 +90,10 @@ class HomeFront extends ConsumerStatefulWidget {
     this.showNotifications = true,
     this.initialSpace,
     this.initialTab,
+    this.leading,
+    this.showProfile = true,
+    this.extraTiles = const [],
+    this.greeting = 'Assalamu alaikum',
   });
 
   /// The person's name; Home greets them by their first name.
@@ -106,6 +122,18 @@ class HomeFront extends ConsumerStatefulWidget {
   /// A deep link's space ("classes", "quran", "dhikr") and tab.
   final String? initialSpace;
   final String? initialTab;
+
+  /// Before the greeting (the guest page's way back to the welcome screen).
+  final Widget? leading;
+
+  /// The profile button at the top right (guests have no profile).
+  final bool showProfile;
+
+  /// More tiles after the spaces' tiles.
+  final List<HomeTileSpec> extraTiles;
+
+  /// The small line above the name.
+  final String greeting;
 
   @override
   ConsumerState<HomeFront> createState() => _HomeFrontState();
@@ -341,6 +369,8 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           line: '${qiblaBearing(prefs.place.latitude, prefs.place.longitude).round()}° from North',
           onTap: () => widget.open(HomeSpace.dhikr, tab: 'Qibla'),
         ),
+      for (final t in w.extraTiles)
+        _Tile(key: ValueKey('home-tile-${t.id}'), icon: t.icon, title: t.title, line: t.line, onTap: () => t.onTap(context)),
     ];
 
     final unread = ref.watch(unreadNotificationsProvider);
@@ -348,9 +378,10 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
       padding: const EdgeInsets.fromLTRB(pageGutter, 8, pageGutter, 24),
       children: [
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          if (w.leading != null) ...[w.leading!, const SizedBox(width: 8)],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Assalamu alaikum', style: text.bodySmall),
+              Text(w.greeting, style: text.bodySmall),
               Text(first.isEmpty ? 'Welcome' : first,
                   key: const ValueKey('home-name'), style: text.headlineMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
@@ -359,7 +390,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           if (w.showNotifications) NotificationsBell(unread: unread),
           if (w.onExit != null)
             TextButton.icon(onPressed: w.onExit, icon: const Icon(Icons.swap_horiz), label: Text(w.exitLabel ?? 'Back'))
-          else
+          else if (w.showProfile)
             ProfileButton(name: user?.name ?? w.name, team: null, entries: w.menu, radius: 20),
         ]),
         if (user?.demo ?? false) ...[

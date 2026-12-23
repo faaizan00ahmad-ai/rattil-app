@@ -15,6 +15,8 @@ import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/quran_audio.dart';
 import 'package:rattil/features/reader/tasbeeh_screen.dart';
 
+import 'shell_helpers.dart';
+
 /// Plays nothing; records the addresses and lets the test finish an ayah.
 class _FakePlayer implements AyahAudioPlayer {
   final urls = <String>[];
@@ -60,8 +62,7 @@ void main() {
   }
 
   Future<void> explore(WidgetTester tester) async {
-    await tester.tap(find.text('Explore Islam free'));
-    await tester.pumpAndSettle();
+    await openGuestCompanion(tester);
     expect(find.text('Explore Islam'), findsOneWidget);
   }
 
@@ -289,10 +290,11 @@ void main() {
     expect(prices.containsKey('USD'), isFalse);
   });
 
-  testWidgets('with Explore turned off, the start screen has no Explore button', (tester) async {
+  testWidgets('with Explore turned off, the free entry opens the reading account sign-in', (tester) async {
     await DemoCompanionRepository().setSwitch(guestKey, false);
     await open(tester);
-    expect(find.text('Explore Islam free'), findsNothing);
-    expect(find.text('Read Quran free'), findsOneWidget);
+    await openFreeSide(tester);
+    expect(find.byKey(const ValueKey('home-tile-quran')), findsNothing);
+    expect(find.text('New here? Create a free reading account'), findsOneWidget);
   });
 }

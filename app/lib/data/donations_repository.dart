@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/config.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
+import 'companion/companion_repository.dart';
 import 'modules_repository.dart';
 
 /// Donations (B-070). The Admin switches them on, writes the Zakat policy and
@@ -105,6 +107,7 @@ class GiftRequest {
     this.anonymous = false,
     this.message,
     this.giftAid = false,
+    this.donorName,
   });
   final DonationCause cause;
   final int amountCents;
@@ -113,6 +116,10 @@ class GiftRequest {
   final bool anonymous;
   final String? message;
   final bool giftAid;
+
+  /// A guest's name, typed in the form (Gift Aid needs it). Signed-in
+  /// donors use their account's name.
+  final String? donorName;
 }
 
 class Donation {
@@ -246,16 +253,32 @@ abstract class DonationsRepository {
 }
 
 class SupabaseDonationsRepository implements DonationsRepository {
-  SupabaseClient get _db => Supabase.instance.client;
+  SupabaseDonationsRepository({this.guest = false});
+
+  /// No one is signed in: the guest is signed in anonymously in the
+  /// background before the first call (no screen is shown). Such a login is
+  /// a reader that sees only its own gifts (20261262000100_guest_side.sql).
+  final bool guest;
+
+  SupabaseClient get _client => Supabase.instance.client;
+
+  SupabaseClient get _db => _client;
+
+  Future<void> _ready() async {
+    if (guest && _client.auth.currentUser == null) await _client.auth.signInAnonymously();
+  }
   static const _cols = 'id, donor_name, fund, amount_cents, currency, status, created_at, recurring, anonymous, '
       'gift_aid, message, receipt_no, paid_at, monthly_ended_at, parent_id, donation_causes(name)';
 
   @override
-  Future<DonationSettings> settings() async =>
-      DonationSettings.fromJson((await _db.rpc('donation_settings') as Map).cast<String, dynamic>());
+  Future<DonationSettings> settings() async {
+    await _ready();
+    return DonationSettings.fromJson((await _db.rpc('donation_settings') as Map).cast<String, dynamic>());
+  }
 
   @override
   Future<List<DonationCause>> causes() async {
+    await _ready();
     final rows = await _db.from('donation_causes').select().order('sort').order('name');
     final progress = await _db.rpc('donation_cause_progress') as List;
     final raised = {
@@ -266,6 +289,7 @@ class SupabaseDonationsRepository implements DonationsRepository {
 
   @override
   Future<List<Donation>> myDonations() async {
+    await _ready();
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return [];
     final rows = await _db.from('donations').select(_cols).eq('donor_id', uid).order('created_at', ascending: false);
@@ -274,6 +298,13 @@ class SupabaseDonationsRepository implements DonationsRepository {
 
   @override
   Future<GiveResult> give(GiftRequest gift) async {
+    await _ready();
+    final name = gift.donorName?.trim() ?? '';
+    final uid = _db.auth.currentUser?.id;
+    if (name.isNotEmpty && uid != null) {
+      // A guest's name for the receipt and Gift Aid (their own profile).
+      await _db.from('profiles').update({'full_name': name}).eq('id', uid);
+    }
     final res = await _db.functions.invoke('create-donation', method: HttpMethod.post, body: {
       'cause_id': gift.cause.id,
       'amount_cents': gift.amountCents,
@@ -404,7 +435,7 @@ class DemoDonationsRepository implements DonationsRepository {
       donorId,
       Donation(
         id: 'demo-gift-$n',
-        donorName: donorName,
+        donorName: (gift.donorName?.trim().isNotEmpty ?? false) ? gift.donorName!.trim() : donorName,
         causeName: cause.name,
         fund: cause.isZakat ? 'zakat' : 'general',
         amountCents: gift.amountCents,
@@ -494,10 +525,22 @@ class DemoDonationsRepository implements DonationsRepository {
 
 final donationsRepositoryProvider = Provider<DonationsRepository>((ref) {
   final user = ref.watch(sessionProvider);
-  if (user?.demo ?? true) {
-    return DemoDonationsRepository(user?.id ?? 'demo', user?.name ?? '', user?.role ?? AppRole.parent);
+  // A guest (Donate on the welcome screen or the free side) gives without
+  // an account: on the phone in demo mode, an anonymous login on Supabase.
+  if (user == null) {
+    return AppConfig.hasBackend ? SupabaseDonationsRepository(guest: true) : DemoDonationsRepository(guestDonorId, '', AppRole.reader);
   }
+  if (user.demo) return DemoDonationsRepository(user.id, user.name, user.role);
   return SupabaseDonationsRepository();
+});
+
+/// The demo guest's gifts (no account).
+const guestDonorId = 'demo-guest';
+
+/// Whether a guest may give: the Admin's donations switch for everyone.
+final guestDonationsOpenProvider = Provider<bool>((ref) {
+  if (ref.watch(sessionProvider) != null) return false;
+  return ref.watch(companionProvider).value?.donations ?? false;
 });
 
 final donationSettingsProvider =

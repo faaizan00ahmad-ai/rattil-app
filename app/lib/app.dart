@@ -48,10 +48,12 @@ class _RattilAppState extends ConsumerState<RattilApp> {
 
   /// B-078: a guest who signs in or signs up keeps the bookmarks, notes and
   /// reading place they made on this phone.
-  Future<void> _carryGuestReading() async {
+  Future<void> _carryGuestReading(AppUser user) async {
     try {
       final carried = await carryGuestReading(
-        reader: ref.read(readerRepositoryProvider),
+        // Built for the new user here: the guest Home may still hold the
+        // guest's repository while the session changes.
+        reader: user.demo ? DemoReaderRepository(user.id) : SupabaseReaderRepository(user.id),
         notes: ref.read(notesRepositoryProvider),
       );
       if (!mounted || !carried.any) return;
@@ -66,7 +68,7 @@ class _RattilAppState extends ConsumerState<RattilApp> {
   @override
   Widget build(BuildContext context) {
     ref.listen(sessionProvider, (before, now) {
-      if (before == null && now != null) _carryGuestReading();
+      if (before == null && now != null) _carryGuestReading(now);
     });
     final router = ref.watch(routerProvider);
     return MaterialApp.router(

@@ -40,7 +40,7 @@ void main() {
       overrides: [appDatabaseProvider.overrideWithValue(db)],
       child: const RattilApp(),
     ));
-    await tester.tap(find.text(role == 'Admin' ? 'Admin' : 'Staff'));
+    await tapWelcome(tester, role == 'Admin' ? 'Admin' : 'Staff');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();

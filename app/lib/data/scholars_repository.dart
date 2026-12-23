@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/clock.dart';
@@ -476,8 +479,12 @@ class SupabaseScholarsRepository implements ScholarsRepository {
       ));
 
   @override
-  Future<List<Scholar>> scholars() async =>
-      [for (final r in (await _db.rpc('list_scholars') as List).cast<Map<String, dynamic>>()) Scholar.fromJson(r)];
+  Future<List<Scholar>> scholars() async => [
+        // A guest (no login) browses the active scholars who take calls.
+        for (final r in (await _db.rpc(_db.auth.currentUser == null ? 'guest_scholars' : 'list_scholars') as List)
+            .cast<Map<String, dynamic>>())
+          Scholar.fromJson(r)
+      ];
 
   @override
   Future<List<ScholarQuestion>> questions() async =>
@@ -536,7 +543,7 @@ class SupabaseScholarsRepository implements ScholarsRepository {
 
   @override
   Future<List<CallSlot>> openSlots(String scholarId, DateTime from, DateTime to) async => [
-        for (final r in (await _db.rpc('scholar_open_slots', params: {
+        for (final r in (await _db.rpc(_db.auth.currentUser == null ? 'guest_scholar_slots' : 'scholar_open_slots', params: {
           'p_scholar_id': scholarId,
           'p_from': from.toUtc().toIso8601String(),
           'p_to': to.toUtc().toIso8601String(),
@@ -1393,6 +1400,135 @@ final scholarsOpenProvider = Provider<bool>((ref) {
   if (user == null || (user.role != AppRole.parent && user.role != AppRole.reader)) return false;
   return ref.watch(myScholarSettingsProvider).value?.any ?? false;
 });
+
+/// A guest (no account) may open Scholars from the free side while asking
+/// or booking is on for everyone; sign-in comes only at "Send question" or
+/// "Book call" (see [ScholarDraft]).
+final guestScholarsOpenProvider = Provider<bool>((ref) {
+  if (ref.watch(sessionProvider) != null) return false;
+  final s = ref.watch(scholarSettingsProvider).value;
+  return s != null && (s.askEnabled || s.bookEnabled);
+});
+
+/// The Admin's switches as this person may use them: a guest gets the
+/// switches for everyone (without the library, which needs an account).
+final askerScholarSettingsProvider = Provider<AsyncValue<ScholarSettings>>((ref) {
+  if (ref.watch(sessionProvider) != null) return ref.watch(myScholarSettingsProvider);
+  return ref.watch(scholarSettingsProvider).whenData((s) => s.copyWith(library: false));
+});
+
+/// A guest's question or call, written before signing in. It is kept on
+/// the phone (through a failed sign-in and a restart) and sent as soon as
+/// the person is signed in, with nothing typed again.
+class ScholarDraft {
+  const ScholarDraft.question({
+    required String this.category,
+    required String this.body,
+    this.keepPrivate = false,
+    this.preferFemale = false,
+    this.allowPublish = false,
+    this.adult = false,
+  })  : scholarId = null,
+        scholarName = null,
+        startsAt = null,
+        slotMinutes = 30,
+        topic = '';
+
+  const ScholarDraft.call({
+    required String this.scholarId,
+    required String this.scholarName,
+    required DateTime this.startsAt,
+    this.slotMinutes = 30,
+    this.topic = '',
+    this.adult = false,
+  })  : category = null,
+        body = null,
+        keepPrivate = false,
+        preferFemale = false,
+        allowPublish = false;
+
+  // A question.
+  final String? category;
+  final String? body;
+  final bool keepPrivate;
+  final bool preferFemale;
+  final bool allowPublish;
+
+  // A call.
+  final String? scholarId;
+  final String? scholarName;
+  final DateTime? startsAt;
+  final int slotMinutes;
+  final String topic;
+
+  final bool adult;
+
+  bool get isCall => scholarId != null;
+
+  CallRequest get callRequest => CallRequest(scholarId: scholarId!, startsAt: startsAt!, topic: topic, adult: adult);
+
+  ScholarDraft withTime(DateTime t) => ScholarDraft.call(
+      scholarId: scholarId!, scholarName: scholarName!, startsAt: t, slotMinutes: slotMinutes, topic: topic, adult: adult);
+
+  Map<String, Object?> toJson() => isCall
+      ? {
+          'kind': 'call',
+          'scholar_id': scholarId,
+          'scholar_name': scholarName,
+          'starts_at': startsAt!.toUtc().toIso8601String(),
+          'slot_minutes': slotMinutes,
+          'topic': topic,
+          'adult': adult,
+        }
+      : {
+          'kind': 'question',
+          'category': category,
+          'body': body,
+          'keep_private': keepPrivate,
+          'prefer_female': preferFemale,
+          'allow_publish': allowPublish,
+          'adult': adult,
+        };
+
+  static ScholarDraft? fromJson(Map<String, dynamic> m) {
+    if (m['kind'] == 'call') {
+      return ScholarDraft.call(
+        scholarId: m['scholar_id'] as String,
+        scholarName: m['scholar_name'] as String? ?? 'the scholar',
+        startsAt: DateTime.parse(m['starts_at'] as String).toUtc(),
+        slotMinutes: (m['slot_minutes'] as num?)?.toInt() ?? 30,
+        topic: m['topic'] as String? ?? '',
+        adult: m['adult'] == true,
+      );
+    }
+    if (m['kind'] == 'question') {
+      return ScholarDraft.question(
+        category: m['category'] as String? ?? 'other',
+        body: m['body'] as String? ?? '',
+        keepPrivate: m['keep_private'] == true,
+        preferFemale: m['prefer_female'] == true,
+        allowPublish: m['allow_publish'] == true,
+        adult: m['adult'] == true,
+      );
+    }
+    return null;
+  }
+
+  static const _key = 'scholars.guest_draft.v1';
+
+  static Future<ScholarDraft?> load() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      return raw == null ? null : fromJson((jsonDecode(raw) as Map).cast<String, dynamic>());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> save() async => (await SharedPreferences.getInstance()).setString(_key, jsonEncode(toJson()));
+
+  static Future<void> clear() async => (await SharedPreferences.getInstance()).remove(_key);
+}
 
 final scholarsListProvider = FutureProvider<List<Scholar>>((ref) => ref.watch(scholarsRepositoryProvider).scholars());
 final scholarQuestionsProvider = FutureProvider<List<ScholarQuestion>>((ref) => ref.watch(scholarsRepositoryProvider).questions());

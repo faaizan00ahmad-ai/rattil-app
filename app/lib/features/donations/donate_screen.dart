@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../data/donations_repository.dart';
 import '../../shared/async_view.dart';
@@ -91,9 +92,11 @@ class _GiveTabState extends ConsumerState<GiveTab> {
   bool _anonymous = false;
   bool _giftAid = false;
   bool _busy = false;
+  final _name = TextEditingController();
 
   @override
   void dispose() {
+    _name.dispose();
     _other.dispose();
     _message.dispose();
     super.dispose();
@@ -135,7 +138,10 @@ class _GiveTabState extends ConsumerState<GiveTab> {
     }
     final cause = open.where((c) => c.id == _causeId).firstOrNull;
     final amount = _amount;
-    final demo = ref.watch(sessionProvider)?.demo ?? true;
+    final user = ref.watch(sessionProvider);
+    final demo = user?.demo ?? !AppConfig.hasBackend;
+    final guest = user == null;
+    final needsName = guest && _giftAid;
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text('Choose a cause', style: text.titleMedium),
       const SizedBox(height: 4),
@@ -206,6 +212,15 @@ class _GiveTabState extends ConsumerState<GiveTab> {
           value: _giftAid,
           onChanged: (v) => setState(() => _giftAid = v ?? false),
         ),
+      // A guest has no account name: Gift Aid needs it (HMRC).
+      if (needsName && s.isCharity && _currency == 'GBP')
+        TextField(
+          key: const ValueKey('gift-aid-name'),
+          controller: _name,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Your full name (for Gift Aid)'),
+          onChanged: (_) => setState(() {}),
+        ),
       TextField(
         controller: _message,
         maxLength: 500,
@@ -214,7 +229,9 @@ class _GiveTabState extends ConsumerState<GiveTab> {
       ),
       const SizedBox(height: 8),
       FilledButton(
-        onPressed: _busy || cause == null || amount == null ? null : () => _give(cause, amount),
+        onPressed: _busy || cause == null || amount == null || (needsName && _currency == 'GBP' && s.isCharity && _name.text.trim().isEmpty)
+            ? null
+            : () => _give(cause, amount),
         child: Text(cause == null
             ? 'Choose a cause'
             : amount == null
@@ -225,7 +242,9 @@ class _GiveTabState extends ConsumerState<GiveTab> {
       Text(
         demo
             ? 'Demo: no money is taken. The gift is marked paid at once.'
-            : 'You pay on Stripe\'s secure page. Your receipt appears in My donations once the payment goes through.',
+            : guest
+                ? 'You pay on Stripe\'s secure page and get your receipt by email. No account needed.'
+                : 'You pay on Stripe\'s secure page. Your receipt appears in My donations once the payment goes through.',
         style: text.bodySmall,
       ),
       if (!s.isCharity) Text('Gifts are not tax deductible.', style: text.bodySmall),
@@ -248,6 +267,7 @@ class _GiveTabState extends ConsumerState<GiveTab> {
             anonymous: _anonymous,
             message: _message.text.trim().isEmpty ? null : _message.text.trim(),
             giftAid: _giftAid,
+            donorName: _name.text.trim().isEmpty ? null : _name.text.trim(),
           ));
       ref.invalidate(myDonationsProvider);
       ref.invalidate(donationCausesProvider);

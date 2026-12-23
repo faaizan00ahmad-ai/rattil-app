@@ -27,7 +27,7 @@ void main() {
   }
 
   Future<void> signIn(WidgetTester tester, String entry, String role) async {
-    await tester.tap(find.text(entry));
+    await shell.tapWelcome(tester, entry);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();

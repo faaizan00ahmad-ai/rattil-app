@@ -30,7 +30,7 @@ void main() {
   }
 
   Future<void> signInReader(WidgetTester tester) async {
-    await tester.tap(find.text('Read Quran free'));
+    await openReaderSignIn(tester);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Email'), 'reader@rattil.demo');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
