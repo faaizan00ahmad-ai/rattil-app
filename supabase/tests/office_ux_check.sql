@@ -10,7 +10,7 @@ declare f text;
 begin
   foreach f in array array['pay_absences(date,uuid)', 'nudge_qc(uuid,text,uuid)', 'class_nudges(timestamptz,timestamptz)',
                            'admin_money_summary()', 'team_change_impact(uuid)', 'plan_families(uuid)',
-                           'admin_set_staff_active(uuid,boolean)'] loop
+                           'admin_set_staff_active(uuid,boolean)', 'message_overdue_family(uuid,text)'] loop
     assert not has_function_privilege('anon', 'public.' || f, 'execute'), 'FAIL: anon can run ' || f;
     assert has_function_privilege('authenticated', 'public.' || f, 'execute'), 'FAIL: signed-in people can run ' || f;
   end loop;
@@ -229,6 +229,46 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000021', true);
 do $$ begin
   assert private.my_role() = 'teacher', 'FAIL: reactivated, Bilal is a Teacher again';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- B-178 overdue amount and message
+update public.subscriptions set status = 'past_due', grace_until = now() + interval '3 days'
+ where id = 'd0000000-0000-4000-8000-0000000005fb';
+insert into public.payments (subscription_id, stripe_invoice_id, amount_cents, currency, status, created_at)
+values ('d0000000-0000-4000-8000-0000000005fb', 'in_check_old', 14400, 'GBP', 'failed', now() - interval '9 days'),
+       ('d0000000-0000-4000-8000-0000000005fb', 'in_check_new', 14400, 'GBP', 'failed', now() - interval '2 days');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000c1', true); -- Coordinator
+do $$
+declare r record;
+begin
+  select * into strict r from public.overdue_families where family_id = 'd0000000-0000-4000-8000-0000000000fb';
+  assert r.amount_cents = 14400 and r.currency = 'GBP', 'FAIL: overdue shows the failed amount';
+  assert r.failed_at > now() - interval '3 days', 'FAIL: overdue shows the latest failure';
+  perform public.message_overdue_family('d0000000-0000-4000-8000-0000000000fb', 'Please update your card in Account.');
+  assert exists (select 1 from public.notices where family_id = 'd0000000-0000-4000-8000-0000000000fb'
+                   and kind = 'office_message' and body = 'Please update your card in Account.'), 'FAIL: the message is a notice';
+  begin
+    perform public.message_overdue_family('d0000000-0000-4000-8000-0000000000fa', 'Hello');
+    raise exception 'FAIL: a family that is not overdue was messaged';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.message_overdue_family('d0000000-0000-4000-8000-0000000000fb', ' ');
+    raise exception 'FAIL: an empty message was sent';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true); -- a parent
+do $$ begin
+  begin
+    perform public.message_overdue_family('d0000000-0000-4000-8000-0000000000fb', 'Hello there');
+    raise exception 'FAIL: a parent sent an office message';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
 

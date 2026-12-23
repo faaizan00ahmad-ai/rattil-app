@@ -273,11 +273,27 @@ class SettingItem {
 }
 
 class OverdueFamily {
-  const OverdueFamily({required this.parentName, required this.learners, this.graceUntil, this.familyId});
+  const OverdueFamily({
+    required this.parentName,
+    required this.learners,
+    this.graceUntil,
+    this.familyId,
+    this.amountCents,
+    this.currency,
+    this.failedAt,
+  });
   final String parentName;
   final String learners;
   final DateTime? graceUntil;
   final String? familyId;
+
+  /// B-178: the latest failed payment.
+  final int? amountCents;
+  final String? currency;
+  final DateTime? failedAt;
+
+  /// Whole days since the payment failed (0 on the day).
+  int? daysOverdue(DateTime now) => failedAt == null ? null : now.difference(failedAt!).inDays;
 
   /// This family is [familyId], or (an older server, no id) one of its
   /// learners is called [fullName] (B-174).
@@ -353,6 +369,9 @@ abstract class AdminRepository {
   Future<List<SettingItem>> settings();
   Future<void> saveSetting(String key, Object value);
   Future<List<OverdueFamily>> overdue();
+
+  /// B-178: a notice to an overdue family's parent (Account, Notices, push).
+  Future<void> messageOverdueFamily(String familyId, String text);
 
   /// The signed-in staff member's own pay lines and this month so far.
   Future<(List<PayLine>, Map<String, int>)> myPay();
@@ -503,11 +522,18 @@ class SupabaseAdminRepository implements AdminRepository {
       _db.from('app_settings').update({'value': value, 'updated_at': clock.now().toUtc().toIso8601String()}).eq('key', key);
 
   @override
+  Future<void> messageOverdueFamily(String familyId, String text) =>
+      _db.rpc('message_overdue_family', params: {'p_family_id': familyId, 'p_text': text});
+
+  @override
   Future<List<OverdueFamily>> overdue() async => (await _db.from('overdue_families').select().order('grace_until'))
       .map((r) => OverdueFamily(
             parentName: r['parent_name'] as String,
             learners: r['learners'] as String? ?? '',
             graceUntil: r['grace_until'] == null ? null : DateTime.parse(r['grace_until'] as String),
+            amountCents: (r['amount_cents'] as num?)?.toInt(),
+            currency: r['currency'] as String?,
+            failedAt: r['failed_at'] == null ? null : DateTime.parse(r['failed_at'] as String),
             familyId: r['family_id'] as String?,
           ))
       .toList();
@@ -843,7 +869,20 @@ class DemoAdminRepository implements AdminRepository {
   @override
   Future<List<OverdueFamily>> overdue() async =>
       [OverdueFamily(parentName: 'Rahman family', learners: 'Ibrahim, Zaid', graceUntil: clock.now().add(const Duration(days: 3)),
-          familyId: 'demo-family-rahman')];
+          familyId: 'demo-family-rahman', amountCents: 14400, currency: 'GBP',
+          failedAt: clock.now().subtract(const Duration(days: 2)))];
+
+  /// B-178: messages the office sent to overdue families (demo).
+  static final overdueMessages = <(String, String)>[];
+
+  @override
+  Future<void> messageOverdueFamily(String familyId, String text) async {
+    // As the database: only an overdue family, and a real message.
+    if (!(await overdue()).any((f) => f.familyId == familyId)) throw StateError('This family is not overdue.');
+    final t = text.trim();
+    if (t.length < 2 || t.length > 500) throw StateError('Write a message of 2 to 500 characters.');
+    overdueMessages.add((familyId, t));
+  }
 
   /// The signed-in Teacher's or QC's pay (B-242): last month's payslip and
   /// this month so far count the classes on their team's sheet.

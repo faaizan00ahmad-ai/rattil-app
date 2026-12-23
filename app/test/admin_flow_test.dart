@@ -113,14 +113,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Requests'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Free slots'));
+    // B-178: two tiles with counts.
+    expect(find.bySemanticsLabel(RegExp(r'^Free slots: \d+$')), findsOneWidget);
+    expect(find.bySemanticsLabel('Overdue families: 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tile-slots')));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 4 free'), findsOneWidget);
+    expect(find.text('1 of 4 slots free'), findsOneWidget); // B-175: one unit
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Overdue families'));
+    await tester.tap(find.byKey(const ValueKey('tile-overdue')));
     await tester.pumpAndSettle();
     expect(find.text('Rahman family'), findsOneWidget);
+    // B-178: amount and days, no vendor name, and a Message button.
+    expect(find.text('£144.00 · 2 days overdue'), findsOneWidget);
+    expect(find.text('The card payment failed. We try again automatically.'), findsOneWidget);
+    expect(find.textContaining('Stripe'), findsNothing);
+    await tester.tap(find.text('Message'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Message sent to Rahman family.'), findsOneWidget);
+    expect(DemoAdminRepository.overdueMessages.last.$1, 'demo-family-rahman');
   });
 
   testWidgets('admin sets one person\'s pay rule and adds a bonus', (tester) async {

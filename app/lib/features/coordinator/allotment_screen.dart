@@ -9,7 +9,9 @@ import 'allotment_repository.dart';
 import '../../core/office_time.dart';
 import '../../core/theme.dart';
 import '../../core/time_zones.dart';
-import '../../data/admin_repository.dart' show OverdueFamily, dashboardProvider, overdueProvider, teamsProvider;
+import '../../data/admin_repository.dart' show OverdueFamily, dashboardProvider, overdueProvider, settingsProvider, teamsProvider;
+import '../../shared/text_dialog.dart' show confirmAction;
+import 'slots_overdue_screens.dart' show slotsFreeText;
 import 'package:rattil/core/clock.dart';
 import '../../shared/async_view.dart';
 
@@ -98,7 +100,24 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
     _suggestions = slot == null ? Future.value(const []) : ref.read(allotmentRepositoryProvider).suggest(widget.item.enrollmentId, slot);
   }
 
+  /// The chosen time in the family's zone and Pakistan's (B-125).
+  String _slotTime() {
+    final slot = _slots.where((s) => s.id == _slotId).firstOrNull;
+    return slot == null ? '' : officeClassTime(slot.nextStart, widget.item.zone, first: ref.read(officeTimeFirstProvider));
+  }
+
   Future<void> _confirm(TeamSuggestion team) async {
+    // B-175: a hold asks first, with the team, the time and how long.
+    if (!widget.item.paid) {
+      final hours = (ref.read(settingsProvider).value?.where((s) => s.key == 'team_hold_hours').firstOrNull?.value as num?)?.toInt() ?? 48;
+      final ok = await confirmAction(
+        context,
+        title: holdQuestion(team.teamName, _slotTime(), hours),
+        message: 'The family is asked to pay. Classes are made after payment.',
+        confirm: 'Hold',
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -187,7 +206,8 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text('${t.teamName}${t.hasSibling ? ' · teaches a sibling' : ''}'),
-                      subtitle: Text('${t.teacherName} + ${t.qcName} · ${t.learners}/${t.capacity} learners'),
+                      // B-175: the same unit as Free slots.
+                      subtitle: Text('${t.teacherName} + ${t.qcName} · ${slotsFreeText(t.capacity - t.learners, t.capacity)}'),
                       trailing: FilledButton(
                         onPressed: _busy ? null : () => _confirm(t),
                         child: Text(widget.item.paid ? 'Confirm' : 'Hold'),
@@ -199,8 +219,7 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
             if (!widget.item.paid)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('The family has not paid yet. Hold keeps the team and time for 48 hours and asks them to '
-                    'pay; classes start after payment.'),
+                child: Text('Not paid yet: Hold keeps the team and time while the family pays.'),
               ),
             if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
@@ -240,3 +259,7 @@ class OverdueBanner extends StatelessWidget {
         ]),
       );
 }
+
+/// "Hold Team Bilal at 6:00 PM UK · 11:00 PM PKT for 48 hours?" (B-175).
+String holdQuestion(String team, String time, int hours) =>
+    'Hold $team${time.isEmpty ? '' : ' at $time'} for ${plural(hours, 'hour')}?';

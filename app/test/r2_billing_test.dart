@@ -246,6 +246,8 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Hold'));
     await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Hold'))); // B-175: confirm
+    await tester.pumpAndSettle();
     expect(DemoBillingStore.zaid, 'held');
     expect(DemoBillingStore.zaidHeldUntil!.difference(clock.now()).inHours, inInclusiveRange(47, 48));
   });
