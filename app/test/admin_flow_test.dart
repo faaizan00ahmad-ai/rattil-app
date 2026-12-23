@@ -45,11 +45,16 @@ void main() {
 
     await tester.tap(find.text('Payroll'));
     await tester.pumpAndSettle();
-    expect(find.text('Not built'), findsOneWidget);
+    expect(find.text('Not built yet'), findsOneWidget);
     await tester.tap(find.text('Build payroll'));
     await tester.pumpAndSettle();
-    expect(find.text('Draft'), findsOneWidget);
+    // B-166: the status is text with the time it was built.
+    expect(find.textContaining(RegExp(r'^Draft, built Today, \d{1,2}:\d{2} [AP]M$')), findsOneWidget);
     expect(find.text(r'$248.86'), findsOneWidget); // 250 less 250/220 for one absence not made up
+    // B-166: the line says how: salary, missed classes and what each cost.
+    expect(find.textContaining(r'Salary $250.00 · 1 missed × $1.14 = −$1.14'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Approve')), isNotNull);
+    expect(find.widgetWithText(OutlinedButton, 'Rebuild'), findsOneWidget);
 
     // Neither QC has submitted the attendance sheet yet: both teams are listed (B-161).
     expect(find.text('Attendance sheets: 0 of 2 submitted'), findsOneWidget);
@@ -58,7 +63,7 @@ void main() {
     expect(find.textContaining('Attendance not submitted yet: Team Amina, Team Bilal'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve anyway'));
     await tester.pumpAndSettle();
-    expect(find.text('Approved'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Approved \w{3} \d{1,2} \w{3}$')), findsOneWidget);
     expect(find.text('Rebuild'), findsNothing);
   });
 
@@ -144,12 +149,11 @@ void main() {
 
     await tester.tap(find.text('Ustadh Bilal'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bonus'));
+    // B-166: one sheet with the kind, amount and reason.
+    await tester.tap(find.text('Bonus or deduction'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '20');
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Covered extra classes');
+    await tester.enterText(find.byKey(const Key('adjustment-amount')), '20');
+    await tester.enterText(find.byKey(const Key('adjustment-reason')), 'Covered extra classes');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Covered extra classes'), findsOneWidget);
@@ -238,7 +242,8 @@ void main() {
 
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Allotment'));
+    // B-181: the "Waiting for a team" tile opens Allotment.
+    await tester.tap(find.byKey(const ValueKey('dash-waiting')));
     await tester.pumpAndSettle();
     expect(find.textContaining('waiting for a team'), findsWidgets);
   });

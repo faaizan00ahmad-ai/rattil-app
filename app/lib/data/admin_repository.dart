@@ -152,7 +152,17 @@ class PayLine {
     this.classes = 0,
     this.builtAt,
     this.approvedAt,
+    this.payType = 'monthly',
+    this.rateCents = 0,
   });
+
+  /// The pay rule the line was built with: 'monthly' or 'per_class', and
+  /// the salary or the pay per class.
+  final String payType;
+  final int rateCents;
+
+  /// What one missed class cost (deduction ÷ missed classes not made up).
+  int get perMissedCents => missedNotMadeUp == 0 ? 0 : (deductionCents / missedNotMadeUp).round();
   final String staffId;
 
   /// When the draft was last built and when the month was approved (B-166, B-168).
@@ -193,12 +203,14 @@ class PayLine {
         classes: (j['classes'] as num?)?.toInt() ?? 0,
         builtAt: j['built_at'] == null ? null : DateTime.parse(j['built_at'] as String),
         approvedAt: j['approved_at'] == null ? null : DateTime.parse(j['approved_at'] as String),
+        payType: j['pay_type'] as String? ?? 'monthly',
+        rateCents: (j['pay_rate_cents'] as num?)?.toInt() ?? 0,
       );
 
   PayLine withStatus(String newStatus, {DateTime? approvedAt}) => PayLine(month: month, status: newStatus, name: name, role: role,
       classesTaken: classesTaken, absences: absences, makeups: makeups, amountCents: amountCents, staffId: staffId,
       baseCents: baseCents, deductionCents: deductionCents, adjustmentCents: adjustmentCents, classes: classes,
-      builtAt: builtAt, approvedAt: approvedAt ?? this.approvedAt);
+      builtAt: builtAt, approvedAt: approvedAt ?? this.approvedAt, payType: payType, rateCents: rateCents);
 
   /// Missed classes not made up (what the deduction is for).
   int get missedNotMadeUp => (absences - makeups).clamp(0, 1 << 30);
@@ -724,7 +736,7 @@ class DemoAdminRepository implements AdminRepository {
     return PayLine(month: DateTime(month.year, month.month), status: status, name: s.name, role: s.role,
         classesTaken: a.taken, absences: a.absences, makeups: a.makeups, amountCents: pay.total, staffId: s.id,
         baseCents: pay.base, deductionCents: pay.deduction, adjustmentCents: adj, classes: a.classes,
-        builtAt: builtAt, approvedAt: approvedAt);
+        builtAt: builtAt, approvedAt: approvedAt, payType: s.payType!, rateCents: s.payRateCents!);
   }
 
   @override
@@ -942,3 +954,4 @@ final plansProvider = FutureProvider<List<Plan>>((ref) => ref.watch(adminReposit
 final settingsProvider = FutureProvider<List<SettingItem>>((ref) => ref.watch(adminRepositoryProvider).settings());
 final overdueProvider = FutureProvider<List<OverdueFamily>>((ref) => ref.watch(adminRepositoryProvider).overdue());
 final myPayProvider = FutureProvider<(List<PayLine>, Map<String, int>)>((ref) => ref.watch(adminRepositoryProvider).myPay());
+final moneySummaryProvider = FutureProvider<List<MoneySummary>>((ref) => ref.watch(adminRepositoryProvider).moneySummary());

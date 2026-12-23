@@ -304,7 +304,7 @@ void main() {
       await startAs(tester, 'demo-admin');
       await tester.tap(find.text('Payroll'));
       await tester.pumpAndSettle();
-      final flag = find.text('1 class marked present with no join record');
+      final flag = find.text('1 class with no join record');
       await scrollTo(tester, flag);
       await tester.tap(flag);
       await tester.pumpAndSettle();
