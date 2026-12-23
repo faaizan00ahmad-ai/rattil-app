@@ -349,6 +349,7 @@ class _PrintedPage extends ConsumerWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => showAyahActions(context, ref, AyahRef(w.surah, w.ayah)),
                     child: Container(
+                      key: playing == (w.surah, w.ayah) ? ValueKey('mushaf-playing-${w.surah}-${w.ayah}') : null,
                       color: playing == (w.surah, w.ayah) ? fg.withValues(alpha: 0.12) : null,
                       child: Text(w.glyphs, textDirection: TextDirection.rtl, style: style),
                     ),

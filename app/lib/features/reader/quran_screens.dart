@@ -260,9 +260,18 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   Timer? _settle;
   ProviderContainer? _container;
 
+  /// B-207: the place is saved when the app goes to the background too.
+  late final _life = AppLifecycleListener(onHide: _saveTop, onPause: _saveTop);
+
+  void _saveTop() {
+    _settle?.cancel();
+    if (mounted) _onScrollEnd();
+  }
+
   @override
   void initState() {
     super.initState();
+    _life;
     WidgetsBinding.instance.addPostFrameCallback((_) => _savePlace(AyahRef(widget.surah, _start)));
   }
 
@@ -274,6 +283,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
 
   @override
   void dispose() {
+    _life.dispose();
     _settle?.cancel();
     // Leaving the surah keeps the place it was read to, even if the last
     // scroll had not settled yet.
