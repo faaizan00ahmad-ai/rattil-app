@@ -257,6 +257,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Parent'));
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
     await tester.tap(navTab('Account'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Ask a scholar, book a call, or read answers'), 200);

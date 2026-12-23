@@ -73,6 +73,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
   }
 
   group('B-101 status pills', () {

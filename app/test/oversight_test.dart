@@ -7,6 +7,7 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/features/office/oversight_screens.dart';
+import 'shell_helpers.dart';
 
 void main() {
   setUp(DemoOversightRepository.resetForTests);
@@ -25,6 +26,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));

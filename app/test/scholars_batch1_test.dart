@@ -10,6 +10,7 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/notifications_repository.dart';
 import 'package:rattil/data/scholars_repository.dart';
 import 'package:rattil/features/scholars/answer_composer_screen.dart';
+import 'shell_helpers.dart';
 
 /// UX batch 1, Scholars: the answer editor with a saved draft and
 /// references (B-233), About me apart from the call length (B-234), the

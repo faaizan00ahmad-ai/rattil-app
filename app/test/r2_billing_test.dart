@@ -11,6 +11,7 @@ import 'package:rattil/data/billing_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/shared/notice_pdf.dart';
+import 'shell_helpers.dart';
 
 /// Round 2 billing items in the app, at 360 x 780: team first then pay
 /// (B-013, B-014), the payment summary and start choice (B-017, B-020),
@@ -39,6 +40,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   /// Scrolls the page down until [target] is built, then into view.

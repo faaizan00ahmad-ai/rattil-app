@@ -21,6 +21,8 @@ import 'package:rattil/data/video_repository.dart';
 import 'package:rattil/features/companion/quran_extras.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'shell_helpers.dart';
+
 /// The fixes for QA verify round 2 (docs/team/qa_verify_r2.md) beyond the
 /// QA's own tests: companion sections as modules, guest reading carried into
 /// an account, scholar calls and per-person video, a switched-off scholar,
@@ -63,11 +65,13 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Explore Islam'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('companion-Qibla')), findsOneWidget, reason: 'the hub opened');
-    expect(find.byKey(const ValueKey('companion-Prayer times')), findsNothing);
-    expect(find.byKey(const ValueKey('today-next-prayer')), findsNothing);
+    // The reader's Home: no next prayer; Dhikr has Qibla but not Prayer.
+    expect(find.byKey(const ValueKey('home-tile-qibla')), findsOneWidget, reason: 'Home opened');
+    expect(find.byKey(const ValueKey('home-next-prayer')), findsNothing);
+    await enterSpace(tester, 'dhikr');
+    Finder bar(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
+    expect(bar('Qibla'), findsOneWidget);
+    expect(bar('Prayer'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -75,7 +79,8 @@ void main() {
     DemoModuleStore.settings.add(const ModuleSetting(key: 'read_quran', scope: 'person', personId: 'demo-reader', enabled: false));
     await start(tester);
     await signInReader(tester);
-    final nav = Navigator.of(tester.element(find.byTooltip('Explore Islam')));
+    expect(find.byKey(const ValueKey('home-tile-quran')), findsNothing, reason: 'no Quran space');
+    final nav = Navigator.of(tester.element(find.byTooltip('Profile')));
     nav.push(MaterialPageRoute<void>(builder: (_) => const QuranSearchScreen()));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('quran-search')), findsNothing);

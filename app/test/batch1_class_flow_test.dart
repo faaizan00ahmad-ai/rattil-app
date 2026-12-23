@@ -19,6 +19,7 @@ import 'package:rattil/data/reports_repository.dart';
 import 'package:rattil/features/office/oversight_screens.dart';
 import 'package:rattil/features/qc/qc_today_screen.dart';
 import 'package:rattil/features/teacher/lesson_log_screen.dart';
+import 'shell_helpers.dart';
 
 /// Batch 1 (B-122 to B-156): the night shift, family times, Accept, the
 /// waiting dialog, late starts and the report rules. Every widget test sets
@@ -163,6 +164,7 @@ void main() {
         child: const RattilApp(),
       ));
       await tester.pumpAndSettle();
+      await enterClasses(tester);
     }
 
     Finder list() => find.ancestor(of: find.textContaining('Aisha').first, matching: find.byType(Scrollable)).first;
@@ -237,6 +239,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     expect(find.byType(ClassMonitorScreen), findsOneWidget);
     // 19:30 UTC on a computer in any zone: "Updated" and the time.
     expect(find.textContaining('Updated '), findsOneWidget);

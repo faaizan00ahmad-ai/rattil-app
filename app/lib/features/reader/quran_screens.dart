@@ -100,7 +100,11 @@ Future<void> openSurah(BuildContext context, int surah, {int ayah = 1}) => Navig
 // ------------------------------------------------------------------ Quran tab
 /// Surahs and juz, search, "Continue reading" and bookmarks.
 class QuranTab extends ConsumerStatefulWidget {
-  const QuranTab({super.key});
+  const QuranTab({super.key, this.inSpace = false});
+
+  /// In the Quran space, Saved and Search have their own tabs, so only
+  /// Pages and About the text stay here.
+  final bool inSpace;
 
   @override
   ConsumerState<QuranTab> createState() => _QuranTabState();
@@ -176,15 +180,15 @@ class _QuranTabState extends ConsumerState<QuranTab> {
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           child: Wrap(spacing: 6, runSpacing: 0, children: [
             for (final (label, icon, screen) in [
-              ('Bookmarks', Icons.bookmarks_outlined, const BookmarksScreen() as Widget),
+              if (!widget.inSpace) ('Bookmarks', Icons.bookmarks_outlined, const BookmarksScreen() as Widget),
               // B-078: search the text, read by page, notes.
-              ('Search', Icons.manage_search, const QuranSearchScreen()),
+              if (!widget.inSpace) ('Search', Icons.manage_search, const QuranSearchScreen()),
               ('Pages', Icons.auto_stories_outlined, const QuranPagesScreen()),
-              ('Notes', Icons.sticky_note_2_outlined, const NotesScreen()),
+              if (!widget.inSpace) ('Notes', Icons.sticky_note_2_outlined, const NotesScreen()),
               ('About the text', Icons.info_outline, const AboutTextScreen()),
             ])
               ActionChip(
-                avatar: Icon(icon, size: 18, color: RattilColors.ink),
+                avatar: Icon(icon, size: 16, color: RattilColors.ink),
                 label: Text(label),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
               ),
@@ -709,15 +713,21 @@ class _NumberBadge extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ bookmarks
-class BookmarksScreen extends ConsumerWidget {
+class BookmarksScreen extends StatelessWidget {
   const BookmarksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Bookmarks')), body: const BookmarksList());
+}
+
+/// Every bookmarked ayah; tapping one opens it.
+class BookmarksList extends ConsumerWidget {
+  const BookmarksList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final quran = ref.watch(quranProvider).value;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Bookmarks')),
-      body: AsyncView(
+    return AsyncView(
         value: ref.watch(bookmarksProvider),
         onRetry: () => ref.invalidate(bookmarksProvider),
         builder: (marks) => marks.isEmpty
@@ -742,7 +752,6 @@ class BookmarksScreen extends ConsumerWidget {
                     onTap: () => openSurah(context, m.surah, ayah: m.ayah),
                   ),
               ]),
-      ),
     );
   }
 }

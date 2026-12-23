@@ -76,6 +76,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   const teacher = AppUser(id: 'demo-teacher', name: 'Demo Teacher', role: AppRole.teacher, demo: true);

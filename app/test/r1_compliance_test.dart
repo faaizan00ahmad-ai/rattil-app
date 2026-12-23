@@ -20,6 +20,7 @@ import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/features/parent/onboarding/learner_draft.dart';
 import 'package:rattil/features/parent/onboarding/learner_form_screen.dart';
 import 'package:rattil/features/qc/start_class_sheet.dart';
+import 'shell_helpers.dart';
 
 /// Round 1 items B-008 to B-012 in the app: recordings off and not charged,
 /// a Meet room for one family, consents, the required team choice for girls
@@ -45,6 +46,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   Future<void> scrollTo(WidgetTester tester, Finder target, {bool up = false}) async {

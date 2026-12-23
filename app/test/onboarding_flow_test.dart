@@ -1,6 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'shell_helpers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
@@ -75,7 +77,9 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
 
-    // Lands on the parent home.
+    // Lands on the parent home; the classes are one tap away.
+    expect(find.byKey(const ValueKey('home-tile-classes')), findsOneWidget);
+    await enterClasses(tester);
     expect(find.text('Today'), findsOneWidget);
     expect(find.textContaining('We tell you when your team is ready'), findsOneWidget);
 

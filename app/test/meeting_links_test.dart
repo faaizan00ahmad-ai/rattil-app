@@ -14,6 +14,7 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/features/qc/start_class_sheet.dart';
+import 'shell_helpers.dart';
 
 void main() {
   Future<void> startAsQc(WidgetTester tester, {Size size = const Size(1200, 4000)}) async {
@@ -35,6 +36,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   test('Join opens 10 minutes before the start for the family and Teacher; the QC sees it at once', () {

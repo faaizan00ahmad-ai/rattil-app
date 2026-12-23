@@ -46,6 +46,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(signIn);
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
   }
 
   Future<void> signOut(WidgetTester tester) async {

@@ -10,6 +10,7 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/shared/meet_start.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'shell_helpers.dart';
 
 void main() {
   test('a refused way of opening Meet falls through to the next', () async {
@@ -83,6 +84,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     expect(find.textContaining('Maryam · '), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();

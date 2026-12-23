@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'shell_helpers.dart';
 
 void main() {
   Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -22,6 +23,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     expect(tester.takeException(), isNull, reason: '$role first screen');
   }
 

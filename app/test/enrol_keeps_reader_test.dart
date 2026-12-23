@@ -11,6 +11,8 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/features/reader/reader_home_screen.dart';
 
+import 'shell_helpers.dart';
+
 /// B-118: Learn, then Continue opens the onboarding while the account is
 /// still a reader; "Back to reading" brings the reading tabs back; the role
 /// becomes parent only when the onboarding is sent.
@@ -36,6 +38,9 @@ void main() {
   }
 
   Future<void> startEnrolling(WidgetTester tester) async {
+    // B-118: "Join classes" on Home opens Learn with a teacher.
+    await tester.tap(find.byKey(const ValueKey('home-tile-classes')));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Learn')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Enroll myself (adult)'), 200, scrollable: find.byType(Scrollable).last);
@@ -59,7 +64,12 @@ void main() {
     await tester.tap(find.text('Back to reading'));
     await tester.pumpAndSettle();
     expect(find.byType(ReaderHomeScreen), findsOneWidget);
-    for (final t in ['Quran', 'Adhkar', 'Tasbeeh']) {
+    // Back on the reader's Home, with Quran and Dhikr (Adhkar, Tasbeeh) one tap away.
+    for (final t in ['Quran', 'Dhikr', 'Classes']) {
+      expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)), findsOneWidget, reason: t);
+    }
+    await enterSpace(tester, 'dhikr');
+    for (final t in ['Adhkar', 'Tasbeeh']) {
       expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)), findsOneWidget, reason: t);
     }
     expect(c.read(sessionProvider)!.role, AppRole.reader);

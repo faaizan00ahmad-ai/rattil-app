@@ -70,6 +70,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, learner ? 'PIN' : 'Password'), password);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
   }
 
   Future<void> signOut(WidgetTester tester) async {
@@ -95,6 +96,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Password'), 'nope');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
     expect(find.text('Wrong email or password.'), findsOneWidget);
 
     // Tapping an account fills in its email and password.
@@ -102,6 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
     expect(find.textContaining('Ibrahim'), findsWidgets);
     expect(find.textContaining('Aisha'), findsNothing);
   });
@@ -123,7 +126,7 @@ void main() {
     await signOut(tester);
 
     await signIn(tester, 'I am a Learner', 'maryam', demoPin);
-    expect(find.textContaining('Maryam'), findsWidgets);
+    await shell.expectHomeGreets(tester, 'Maryam'); // her own name on Home
     expect(find.textContaining('Yusuf'), findsNothing);
   });
 

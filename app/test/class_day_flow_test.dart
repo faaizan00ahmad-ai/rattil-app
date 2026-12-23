@@ -24,6 +24,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   testWidgets('teacher writes class remarks and sees them under Students', (tester) async {
@@ -120,6 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Parent'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Aisha ·').first);

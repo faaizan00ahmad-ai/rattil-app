@@ -25,6 +25,7 @@ void main() {
 
     await tester.tap(find.text('Continue as Parent'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
 
     expect(find.textContaining('Demo mode'), findsOneWidget);
     expect(find.text('Aisha'), findsOneWidget);

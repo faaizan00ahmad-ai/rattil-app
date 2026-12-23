@@ -34,6 +34,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, learner ? 'PIN' : 'Password'), password);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -48,8 +49,8 @@ void main() {
   testWidgets('the learner\'s Home, Homework and Progress', (tester) async {
     await open(tester);
     await signIn(tester, 'I am a Learner', 'aisha', demoPin);
-    expect(find.text('Assalamu alaikum, Aisha'), findsOneWidget);
-    for (final t in ['Home', 'Homework', 'Progress', 'Timetable', 'Messages']) {
+    await expectHomeGreets(tester, 'Aisha');
+    for (final t in ['Today', 'Homework', 'Progress', 'Timetable', 'Messages']) {
       expect(tab(t), findsOneWidget);
     }
     expect(find.text('Join class'), findsOneWidget);
@@ -128,7 +129,7 @@ void main() {
   testWidgets('learner screens fit a phone', (tester) async {
     await open(tester, size: const Size(360, 780));
     await signIn(tester, 'I am a Learner', 'maryam', demoPin);
-    for (final t in ['Home', 'Homework', 'Progress', 'Timetable', 'Messages']) {
+    for (final t in ['Today', 'Homework', 'Progress', 'Timetable', 'Messages']) {
       await tester.tap(tab(t));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: t);

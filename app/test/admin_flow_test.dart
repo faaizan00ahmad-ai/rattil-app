@@ -25,6 +25,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   /// Invites a male Teacher with no team yet (B-176: a Teacher teaches one team).

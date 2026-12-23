@@ -23,6 +23,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   testWidgets('parent changes class time, cancels a class and complains', (tester) async {
@@ -113,6 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Parent'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.textContaining('started 10 minutes late'), 200);

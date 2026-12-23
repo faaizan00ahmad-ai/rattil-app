@@ -13,6 +13,7 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/notifications_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
+import 'shell_helpers.dart';
 
 /// Demo data tells one story (B-241, B-242, B-154 demo part): a new family
 /// lands in its own empty world, each role gets only its own sample notices,
@@ -33,6 +34,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     return ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
   }
 

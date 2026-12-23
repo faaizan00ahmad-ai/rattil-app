@@ -10,6 +10,8 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/modules_repository.dart';
 import 'package:rattil/data/scholars_repository.dart';
 
+import 'shell_helpers.dart';
+
 /// QA verify, round 2 (docs/team/qa_verify_r2.md). Each test states the
 /// correct behaviour; the ones marked "QA-R2 FAILING" fail today on purpose
 /// and are listed in the report. 360 x 780; nothing depends on the time of day.
@@ -65,15 +67,18 @@ void main() {
 
   // QA-R2-03 (B-068 x B-078 merge). QA-R2 FAILING: the companion hub uses the
   // global Read side switches (companionProvider), not readSideProvider.
-  testWidgets('QA-R2-03 with Quran, Listen, Adhkar and Tasbeeh off for readers, Explore Islam shows none of them', (tester) async {
+  testWidgets('QA-R2-03 with Quran, Listen, Adhkar and Tasbeeh off for readers, Home and Dhikr show none of them', (tester) async {
     offForReaders(['read_quran', 'quran_audio', 'read_adhkar', 'tasbeeh']);
     await start(tester);
     await signInReader(tester);
-    await tester.tap(find.byTooltip('Explore Islam'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('companion-Prayer times')), findsOneWidget, reason: 'the hub opened');
-    for (final t in ['Quran', 'Search', 'Pages', 'Listen', 'Adhkar', 'Tasbeeh', 'My notes']) {
-      expect(find.byKey(ValueKey('companion-$t')), findsNothing, reason: '$t should follow the reader\'s modules');
+    Finder bar(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
+    expect(find.byKey(const ValueKey('home-tile-dhikr')), findsOneWidget, reason: 'Home opened, with the prayer side');
+    expect(find.byKey(const ValueKey('home-tile-quran')), findsNothing, reason: 'Quran follows the reader\'s modules');
+    expect(bar('Quran'), findsNothing);
+    await enterSpace(tester, 'dhikr');
+    expect(bar('Prayer'), findsOneWidget);
+    for (final t in ['Adhkar', 'Tasbeeh', 'Read', 'Listen', 'Saved']) {
+      expect(bar(t), findsNothing, reason: '$t should follow the reader\'s modules');
     }
     expect(tester.takeException(), isNull);
   });

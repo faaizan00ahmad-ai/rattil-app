@@ -35,6 +35,31 @@ const rattilFont = 'Inter';
 /// B-102: the page gutter. Headings and cards line up 16 px from the edge.
 const pageGutter = 16.0;
 
+/// The one type and control scale. Text styles come from the theme
+/// (headlineMedium page title, titleLarge section, titleMedium card title,
+/// bodyMedium body, bodySmall meta); these are the sizes behind them.
+class RattilType {
+  static const double pageTitle = 28;
+  static const double section = 17;
+  static const double cardTitle = 16;
+  static const double body = 15;
+  static const double meta = 13;
+
+  /// Every button: 44 high with 18 px icons.
+  static const double buttonHeight = 44;
+  static const double buttonIcon = 18;
+
+  /// A bottom bar label: never under 11 px, never wrapped.
+  static TextStyle navLabel(bool selected, double size) => TextStyle(
+        fontFamily: rattilFont,
+        fontSize: size,
+        height: 1.2,
+        letterSpacing: size < 12 ? -0.1 : 0,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        color: selected ? RattilColors.ink : RattilColors.ink2,
+      );
+}
+
 /// B-101: the four status styles. Good is only for finished things.
 enum PillTone { neutral, warn, bad, good }
 
@@ -152,27 +177,35 @@ class RattilTheme {
 
     final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: rattilFont);
     final t = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+    // One type scale for every page (see [RattilType]): page title 28 bold,
+    // section heading 17 semibold, card title 16 semibold, body 15 regular,
+    // meta 13 regular in ink2. Nothing else is bold.
+    const ink2 = RattilColors.ink2;
     final text = t.copyWith(
-      headlineLarge: t.headlineLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.8),
-      headlineMedium: t.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
-      headlineSmall: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
-      titleLarge: t.titleLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.3),
-      titleMedium: t.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      titleSmall: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      headlineLarge: t.headlineLarge?.copyWith(fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.8, height: 1.15),
+      headlineMedium: t.headlineMedium?.copyWith(
+          fontSize: RattilType.pageTitle, fontWeight: FontWeight.w700, letterSpacing: -0.6, height: 1.2),
+      // Stat-tile numbers and other large figures.
+      headlineSmall: t.headlineSmall?.copyWith(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 1.2),
+      titleLarge: t.titleLarge?.copyWith(fontSize: RattilType.section, fontWeight: FontWeight.w600, letterSpacing: -0.2, height: 1.3),
+      titleMedium: t.titleMedium?.copyWith(fontSize: RattilType.cardTitle, fontWeight: FontWeight.w600, letterSpacing: -0.1, height: 1.3),
+      titleSmall: t.titleSmall?.copyWith(fontSize: RattilType.body, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.3),
       // B-102: no letter spacing on body and label text, and a calm line
       // height for reading.
-      bodyLarge: t.bodyLarge?.copyWith(letterSpacing: 0, height: 1.4),
-      bodyMedium: t.bodyMedium?.copyWith(letterSpacing: 0, height: 1.4),
-      bodySmall: t.bodySmall?.copyWith(color: RattilColors.ink2, letterSpacing: 0, height: 1.35),
-      labelLarge: t.labelLarge?.copyWith(letterSpacing: 0),
-      labelMedium: t.labelMedium?.copyWith(letterSpacing: 0),
-      // B-103: the smallest text in the app is 11 px.
-      labelSmall: t.labelSmall?.copyWith(color: RattilColors.ink2, fontSize: 11, letterSpacing: 0),
+      bodyLarge: t.bodyLarge?.copyWith(fontSize: RattilType.body, fontWeight: FontWeight.w400, letterSpacing: 0, height: 1.4),
+      bodyMedium: t.bodyMedium?.copyWith(fontSize: RattilType.body, fontWeight: FontWeight.w400, letterSpacing: 0, height: 1.4),
+      bodySmall: t.bodySmall?.copyWith(fontSize: RattilType.meta, color: ink2, letterSpacing: 0, height: 1.35),
+      labelLarge: t.labelLarge?.copyWith(fontSize: RattilType.body, fontWeight: FontWeight.w600, letterSpacing: 0),
+      labelMedium: t.labelMedium?.copyWith(fontSize: RattilType.meta, fontWeight: FontWeight.w500, letterSpacing: 0),
+      // B-103: the smallest text in the app is 11 px (dense table heads).
+      labelSmall: t.labelSmall?.copyWith(color: ink2, fontSize: 11, fontWeight: FontWeight.w400, letterSpacing: 0),
     );
 
     const stadium = StadiumBorder();
-    const pad = EdgeInsets.symmetric(horizontal: 18, vertical: 13);
-    const label = TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w600, fontSize: 15);
+    // One button size everywhere: 44 high, 18 px icons, the same gap.
+    const pad = EdgeInsets.symmetric(horizontal: 18);
+    const minSize = Size(44, RattilType.buttonHeight);
+    const label = TextStyle(fontFamily: rattilFont, fontWeight: FontWeight.w600, fontSize: 15, height: 1.2);
     OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: c, width: w),
@@ -206,7 +239,14 @@ class RattilTheme {
         ),
         clipBehavior: Clip.antiAlias,
       ),
-      listTileTheme: const ListTileThemeData(iconColor: ink, textColor: ink),
+      // List rows: a regular 15 px title and a 13 px ink2 line under it.
+      listTileTheme: const ListTileThemeData(
+        iconColor: ink,
+        textColor: ink,
+        titleTextStyle: TextStyle(fontFamily: rattilFont, fontSize: RattilType.body, color: ink, height: 1.35),
+        subtitleTextStyle: TextStyle(fontFamily: rattilFont, fontSize: RattilType.meta, color: RattilColors.ink2, height: 1.35),
+        leadingAndTrailingTextStyle: TextStyle(fontFamily: rattilFont, fontSize: RattilType.meta, color: RattilColors.ink2),
+      ),
       dividerTheme: const DividerThemeData(color: Color(0x14000000), thickness: 1, space: 1),
       iconTheme: const IconThemeData(color: ink),
       switchTheme: SwitchThemeData(
@@ -221,8 +261,9 @@ class RattilTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       radioTheme: const RadioThemeData(fillColor: WidgetStatePropertyAll(ink)),
+      // Chips are small pills: glass when off, black when on.
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0x4DFFFFFF),
+        backgroundColor: const Color(0x8CFFFFFF),
         selectedColor: ink,
         disabledColor: const Color(0x26FFFFFF),
         checkmarkColor: Colors.white,
@@ -231,9 +272,12 @@ class RattilTheme {
         // a selected (black) chip, ink otherwise.
         labelStyle: TextStyle(
           fontFamily: rattilFont,
+          fontSize: RattilType.meta,
           fontWeight: FontWeight.w500,
           color: WidgetStateColor.resolveWith((s) => onWhen(s, Colors.white, ink)),
         ),
+        iconTheme: const IconThemeData(size: 16, color: ink),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         side: WidgetStateBorderSide.resolveWith((s) => BorderSide(color: onWhen(s, ink, RattilColors.glassEdge))),
         shape: stadium,
         showCheckmark: false,
@@ -245,6 +289,8 @@ class RattilTheme {
           disabledBackgroundColor: const Color(0x33000000),
           shape: stadium,
           padding: pad,
+          minimumSize: minSize,
+          iconSize: RattilType.buttonIcon,
           textStyle: label,
         ),
       ),
@@ -255,21 +301,33 @@ class RattilTheme {
           elevation: 0,
           shape: stadium,
           padding: pad,
+          minimumSize: minSize,
+          iconSize: RattilType.buttonIcon,
           textStyle: label,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
+        // Secondary actions: a light glass pill with a white edge.
         style: OutlinedButton.styleFrom(
-          backgroundColor: const Color(0x59FFFFFF),
+          backgroundColor: const Color(0x99FFFFFF),
           foregroundColor: ink,
           side: const BorderSide(color: RattilColors.glassEdge),
           shape: stadium,
           padding: pad,
+          minimumSize: minSize,
+          iconSize: RattilType.buttonIcon,
           textStyle: label,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: ink, shape: stadium, textStyle: label.copyWith(fontSize: 14)),
+        style: TextButton.styleFrom(
+          foregroundColor: ink,
+          shape: stadium,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          minimumSize: minSize,
+          iconSize: RattilType.buttonIcon,
+          textStyle: label,
+        ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: ink,
@@ -287,6 +345,8 @@ class RattilTheme {
           side: const WidgetStatePropertyAll(BorderSide(color: RattilColors.glassEdge)),
           textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: rattilFont, fontSize: 13, fontWeight: FontWeight.w600)),
           padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+          iconSize: const WidgetStatePropertyAll(16),
+          shape: const WidgetStatePropertyAll(StadiumBorder()),
           visualDensity: const VisualDensity(horizontal: -2, vertical: -1),
         ),
       ),
@@ -301,24 +361,20 @@ class RattilTheme {
         labelStyle: const TextStyle(color: RattilColors.ink2),
         floatingLabelStyle: const TextStyle(color: ink),
       ),
+      // The floating pill bar (see PillNavBar): a black capsule behind the
+      // chosen icon, the label 5 px under it.
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 68,
+        height: 62,
         indicatorColor: ink,
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: onWhen(s, Colors.white, ink), size: 22)),
+        labelPadding: const EdgeInsets.only(top: 5),
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(color: onWhen(s, Colors.white, ink), size: 21)),
         // B-103: 12 px labels; unselected in ink2 (4.5:1 on the bar).
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (s) => TextStyle(
-            fontFamily: rattilFont,
-            fontSize: 12,
-            fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: onWhen(s, ink, RattilColors.ink2),
-          ),
-        ),
+        labelTextStyle: WidgetStateProperty.resolveWith((s) => RattilType.navLabel(s.contains(WidgetState.selected), 12)),
       ),
       tabBarTheme: const TabBarThemeData(
         labelColor: ink,
@@ -460,6 +516,83 @@ class Glass extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A small frosted pill for moving between spaces ("‹ Home", "Quran &
+/// Dhikr", "‹ Back to work"): translucent white, a white edge, ink text.
+class GlassPill extends StatelessWidget {
+  const GlassPill({super.key, required this.label, required this.onTap, this.icon, this.back = false, this.tooltip});
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// Shows a "‹" before the label.
+  final bool back;
+  final String? tooltip;
+
+  static const height = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(height / 2)),
+          boxShadow: [BoxShadow(color: Color(0x14503C28), blurRadius: 12, offset: Offset(0, 3))],
+        ),
+        child: Material(
+        color: const Color(0xB3FFFFFF),
+        shape: const StadiumBorder(side: BorderSide(color: RattilColors.glassEdge)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: height,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(back ? 10 : 14, 0, 16, 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (back) const Icon(Icons.chevron_left, size: 20, color: RattilColors.ink),
+                if (icon != null) ...[Icon(icon, size: RattilType.buttonIcon, color: RattilColors.ink), const SizedBox(width: 6)],
+                Flexible(
+                  child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontFamily: rattilFont, fontSize: 14, fontWeight: FontWeight.w600, color: RattilColors.ink, height: 1.2)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      ),
+    );
+    return tooltip == null ? pill : Tooltip(message: tooltip, child: pill);
+  }
+}
+
+/// The large title at the top of a page (28 bold, ink), with at most one
+/// short helper line under it.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.title, {super.key, this.helper, this.padding = const EdgeInsets.fromLTRB(pageGutter, 4, pageGutter, 8)});
+  final String title;
+  final String? helper;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: padding,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(title, style: text.headlineMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+        if (helper != null) Text(helper!, style: text.bodySmall),
+      ]),
     );
   }
 }

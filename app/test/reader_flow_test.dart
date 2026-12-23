@@ -11,6 +11,7 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/features/reader/quran_audio.dart';
 import 'package:rattil/features/reader/tasbeeh_screen.dart';
+import 'shell_helpers.dart';
 
 /// Plays nothing; records the addresses and lets the test finish an ayah.
 class FakePlayer implements AyahAudioPlayer {
@@ -81,10 +82,17 @@ void main() {
     await tester.tap(find.text('Create free account'));
     await tester.pumpAndSettle();
 
-    for (final t in ['Quran', 'Adhkar', 'Tasbeeh', 'Learn', 'Account']) {
+    // Home: Quran, Dhikr and Join classes, one tap each.
+    for (final t in ['Home', 'Quran', 'Dhikr', 'Classes']) {
       expect(tab(t), findsOneWidget);
     }
+    expect(find.text('Join classes'), findsOneWidget);
+    expect(find.text('Start reading'), findsOneWidget);
     expect(find.byTooltip('Notifications'), findsOneWidget); // scholar answers arrive here (B-071)
+    await enterSpace(tester, 'quran');
+    for (final t in ['Read', 'Listen', 'Saved', 'Search']) {
+      expect(tab(t), findsOneWidget);
+    }
     expect(find.text('Al-Faatiha · The Opening'), findsOneWidget);
     expect(find.text('7 ayahs · Makki'), findsOneWidget);
 
@@ -100,16 +108,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Continue reading'), findsOneWidget);
     expect(find.text('Al-Faatiha 1:1'), findsOneWidget);
-    await tester.tap(find.text('Bookmarks'));
+    await tester.tap(tab('Saved'));
     await tester.pumpAndSettle();
     expect(find.text('Al-Faatiha 1:1'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(tab('Read'));
     await tester.pumpAndSettle();
 
     // Close the app and open it again: the place and bookmark are still there.
     await tester.pumpWidget(const SizedBox());
     await open(tester);
     await signInReader(tester);
+    expect(find.text('Al-Faatiha · Ayah 1'), findsOneWidget); // the Quran tile on Home
+    await enterSpace(tester, 'quran');
     expect(find.text('Continue reading'), findsOneWidget);
     await tester.tap(find.text('Continue reading'));
     await tester.pumpAndSettle();
@@ -119,6 +129,7 @@ void main() {
   testWidgets('B-072: a reader deletes the account; bookmarks and place go with it', (tester) async {
     await open(tester);
     await signInReader(tester);
+    await enterSpace(tester, 'quran');
     await tester.tap(find.text('Al-Faatiha · The Opening'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Bookmark').first);
@@ -127,8 +138,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Continue reading'), findsOneWidget);
 
-    await tester.tap(tab('Account'));
-    await tester.pumpAndSettle();
+    await goHome(tester);
+    await tapProfileItem(tester, 'Account');
     await tester.scrollUntilVisible(find.text('Delete my account'), 200);
     expect(tester.takeException(), isNull); // fits 360 x 780
     await tester.tap(find.text('Delete my account'));
@@ -137,7 +148,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Not deleted'), findsOneWidget);
-    expect(tab('Account'), findsOneWidget); // still signed in
+    expect(find.text('Delete my account'), findsOneWidget); // still signed in
 
     await tester.tap(find.text('Delete my account'));
     await tester.pumpAndSettle();
@@ -151,9 +162,11 @@ void main() {
 
     // Signing in again (the demo account still exists) shows nothing kept.
     await signInReader(tester);
+    expect(find.text('Start reading'), findsOneWidget);
+    await enterSpace(tester, 'quran');
     expect(find.text('Continue reading'), findsNothing);
-    await tester.tap(tab('Account'));
-    await tester.pumpAndSettle();
+    await goHome(tester);
+    await tapProfileItem(tester, 'Account');
     await tester.tap(find.text('Bookmarks'));
     await tester.pumpAndSettle();
     expect(find.text('Al-Faatiha 1:1'), findsNothing);
@@ -162,6 +175,7 @@ void main() {
   testWidgets('a reader finds a surah, opens a juz, and reads About the text', (tester) async {
     await open(tester);
     await signInReader(tester);
+    await enterSpace(tester, 'quran');
     await tester.enterText(find.byType(TextField), 'kahf');
     await tester.pumpAndSettle();
     expect(find.text('Al-Kahf · The Cave'), findsOneWidget);
@@ -187,6 +201,7 @@ void main() {
   testWidgets('Adhkar: the counter counts to the target; other categories wait for review', (tester) async {
     await open(tester);
     await signInReader(tester);
+    await enterSpace(tester, 'dhikr');
     await tester.tap(tab('Adhkar'));
     await tester.pumpAndSettle();
     expect(find.text('Content pending review'), findsNWidgets(5));
@@ -211,6 +226,7 @@ void main() {
   testWidgets('listen: plays from an ayah, highlights it, moves on, repeats, pauses', (tester) async {
     await open(tester);
     await signInReader(tester);
+    await enterSpace(tester, 'quran');
     await tester.enterText(find.byType(TextField), '112');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Al-Ikhlaas · Sincerity'));
@@ -260,6 +276,7 @@ void main() {
   testWidgets('tasbeeh: the after-prayer sequence and today\'s total', (tester) async {
     await open(tester);
     await signInReader(tester);
+    await enterSpace(tester, 'dhikr');
     await tester.tap(tab('Tasbeeh'));
     await tester.pumpAndSettle();
     expect(find.text('SubhanAllah'), findsOneWidget);
@@ -287,6 +304,7 @@ void main() {
     await open(tester);
     await signInReader(tester);
     await DemoReaderRepository('demo-reader').setBookmark(const AyahRef(2, 255), true);
+    await enterClasses(tester); // "Join classes"
     await tester.tap(tab('Learn'));
     await tester.pumpAndSettle();
     expect(find.text('Monthly prices'), findsOneWidget);
@@ -299,16 +317,17 @@ void main() {
     expect(await DemoReaderRepository('demo-reader').bookmarks(), [const AyahRef(2, 255)]);
   });
 
-  testWidgets('parents reach Quran, Adhkar and Tasbeeh from their app bar', (tester) async {
+  testWidgets('parents reach Quran, Adhkar and Tasbeeh from Home', (tester) async {
     await open(tester);
     await tester.tap(find.text('I am a Parent'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Parent'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Quran and Adhkar'));
-    await tester.pumpAndSettle();
+    await enterSpace(tester, 'quran');
     expect(find.text('Al-Faatiha · The Opening'), findsOneWidget);
-    await tester.tap(find.text('Tasbeeh').last);
+    await goHome(tester);
+    await enterSpace(tester, 'dhikr');
+    await tester.tap(tab('Tasbeeh'));
     await tester.pumpAndSettle();
     expect(find.text('SubhanAllah'), findsOneWidget);
   });

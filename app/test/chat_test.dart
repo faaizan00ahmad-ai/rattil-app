@@ -6,6 +6,7 @@ import 'package:rattil/app.dart';
 import 'package:rattil/data/chat_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'shell_helpers.dart';
 
 void main() {
   test('contact details are removed like the server does', () {
@@ -28,6 +29,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Parent'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
 

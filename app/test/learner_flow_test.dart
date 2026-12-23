@@ -23,11 +23,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   testWidgets('learner sees only their own classes, homework and chat, no billing', (tester) async {
     await start(tester, 'I am a Learner', 'Learner');
-    expect(find.text('Assalamu alaikum, Aisha'), findsOneWidget);
+    await expectHomeGreets(tester, 'Aisha');
     expect(find.text('Join class'), findsOneWidget); // Aisha's class only
     expect(find.text('Yusuf'), findsNothing);
     expect(find.text('Messages'), findsOneWidget);
@@ -49,11 +50,12 @@ void main() {
     expect(find.text('Who is learning now?'), findsOneWidget);
     await tester.tap(find.text('Aisha').last);
     await tester.pumpAndSettle();
-    expect(find.text('Assalamu alaikum, Aisha'), findsOneWidget);
+    await expectHomeGreets(tester, 'Aisha');
     expect(find.text('Yusuf'), findsNothing);
 
     await tester.tap(find.text('Parent'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
     expect(find.text('Yusuf'), findsWidgets);
   });
 

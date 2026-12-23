@@ -73,6 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await shell.enterClasses(tester);
   }
 
   Future<void> signOut(WidgetTester tester) async {

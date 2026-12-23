@@ -64,16 +64,26 @@ final routerProvider = Provider<GoRouter>((ref) {
             ? const EnrolFrame(child: OnboardingScreen())
             : const OnboardingScreen(),
       ),
-      GoRoute(path: AppRole.parent.homePath, builder: (_, _) => const ParentHomeScreen()),
+      // ?space=classes|quran|dhikr&tab=<label> opens a space of Home (a
+      // notice or push link).
+      GoRoute(
+          path: AppRole.parent.homePath,
+          builder: (_, state) => ParentHomeScreen(space: _q(state, 'space'), tab: _q(state, 'tab'))),
       // A parent's view of one child's learner app (the child is chosen first).
       GoRoute(path: '${AppRole.parent.homePath}/learner', builder: (_, _) => const LearnerHomeScreen(fromParent: true)),
-      GoRoute(path: AppRole.learner.homePath, builder: (_, _) => const LearnerHomeScreen()),
+      GoRoute(
+          path: AppRole.learner.homePath,
+          builder: (_, state) => LearnerHomeScreen(space: _q(state, 'space'), tab: _q(state, 'tab'))),
       GoRoute(path: AppRole.teacher.homePath, builder: (_, _) => const TeacherHomeScreen()),
       GoRoute(path: AppRole.qc.homePath, builder: (_, _) => const QcHomeScreen()),
       GoRoute(path: AppRole.coordinator.homePath, builder: (_, _) => const CoordinatorHomeScreen()),
       GoRoute(path: AppRole.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
-      GoRoute(path: AppRole.reader.homePath, builder: (_, _) => const ReaderHomeScreen()),
+      GoRoute(
+          path: AppRole.reader.homePath,
+          builder: (_, state) => ReaderHomeScreen(space: _q(state, 'space'), tab: _q(state, 'tab'))),
       GoRoute(path: AppRole.scholar.homePath, builder: (_, _) => const ScholarHomeScreen()),
     ],
   );
 });
+
+String? _q(GoRouterState state, String key) => state.uri.queryParameters[key];

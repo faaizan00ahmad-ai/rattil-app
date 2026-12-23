@@ -8,6 +8,7 @@ import 'package:rattil/core/clock.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/sample_data.dart';
+import 'shell_helpers.dart';
 
 /// The demo must work at any time of day (morning, after the UK afternoon
 /// classes, the US evening and just before midnight).
@@ -74,7 +75,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Continue as Learner'));
         await tester.pumpAndSettle();
-        expect(find.text('Assalamu alaikum, Aisha'), findsOneWidget);
+        await enterClasses(tester);
+        await expectHomeGreets(tester, 'Aisha');
         expect(find.text('Join class'), findsOneWidget);
         // The app read the faked time: the card shows Aisha's class built around it.
         final aisha = at(t, SampleData.todayClasses).firstWhere((c) => c.studentName == 'Aisha');

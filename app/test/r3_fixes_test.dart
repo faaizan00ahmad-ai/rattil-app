@@ -15,6 +15,7 @@ import 'package:rattil/data/consents_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/features/parent/consents_card.dart';
+import 'shell_helpers.dart';
 
 /// QA verify round 3 fixes in the app (docs/team/qa_verify_r3.md), at
 /// 360 x 780: one Meet room whatever the spelling (QA-R3-01), one refund per
@@ -46,6 +47,7 @@ void main() {
       child: const RattilApp(),
     ));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   Future<void> scrollTo(WidgetTester tester, Finder target) async {

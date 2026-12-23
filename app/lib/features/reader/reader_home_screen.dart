@@ -3,37 +3,62 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/roles.dart';
 import '../../core/session.dart';
 import '../../data/account_repository.dart';
+import '../../data/modules_repository.dart';
 import '../../data/reader_repository.dart';
+import '../../shared/home_front.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/text_dialog.dart';
 import '../scholars/scholars_screen.dart';
-import '../companion/companion_home_screen.dart';
-import 'adhkar_screens.dart';
 import 'enroll_screen.dart';
 import 'quran_screens.dart';
-import 'tasbeeh_screen.dart';
 
-/// The free reading account: Quran (read and listen), Adhkar, Tasbeeh,
-/// Learn with a teacher, Account. A reader sees no family, class or staff data.
-class ReaderHomeScreen extends StatelessWidget {
-  const ReaderHomeScreen({super.key});
+/// The free reading account. Home opens the Quran space (read, listen,
+/// saved, search), the Dhikr space (prayer, adhkar, tasbeeh, qibla, more)
+/// and "Join classes" (Learn with a teacher, and the Account). A reader sees
+/// no family, class or staff data.
+class ReaderHomeScreen extends ConsumerWidget {
+  const ReaderHomeScreen({super.key, this.space, this.tab});
+
+  /// A deep link's space and tab (see [HomeFront]).
+  final String? space;
+  final String? tab;
+
+  static const _tabs = [
+    ShellTab(modules: ['reader_enroll'], label: 'Learn', icon: Icons.school_outlined, body: LearnWithTeacherTab()),
+    ShellTab(label: 'Account', icon: Icons.person_outline, body: ReaderAccountTab()),
+  ];
 
   @override
-  Widget build(BuildContext context) => const RoleShell(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(moduleAccessProvider);
+    final menu = [
+      ProfileMenuEntry(
+        label: 'Account',
+        icon: Icons.person_outline,
+        onTap: (c) => Navigator.of(c).push(MaterialPageRoute<void>(
+            builder: (_) => Scaffold(appBar: AppBar(title: const Text('Account')), body: const ReaderAccountTab()))),
+      ),
+    ];
+    return HomeFront(
+      name: ref.watch(sessionProvider)?.name ?? '',
+      initialSpace: space,
+      initialTab: tab,
+      menu: menu,
+      // Readers are told when a scholar answers or a call is near.
+      actions: const [ScholarsAction()],
+      hasClasses: access.on('reader_enroll'),
+      classesTitle: 'Join classes',
+      classesLine: 'Live 1-on-1 with a teacher',
+      classes: (onHome) => RoleShell(
         title: 'Rattil',
-        // Readers are told when a scholar answers or a call is near.
-        actions: [CompanionButton(), ScholarsAction()],
-        tabs: [
-          ShellTab(label: 'Quran', icon: Icons.menu_book_outlined, body: QuranTab()),
-          ShellTab(label: 'Adhkar', icon: Icons.wb_twilight_outlined, body: AdhkarTab()),
-          ShellTab(label: 'Tasbeeh', icon: Icons.touch_app_outlined, body: TasbeehTab()),
-          ShellTab(modules: ['reader_enroll'], label: 'Learn', icon: Icons.school_outlined, body: LearnWithTeacherTab()),
-          ShellTab(label: 'Account', icon: Icons.person_outline, body: ReaderAccountTab()),
-        ],
-      );
+        onHome: onHome,
+        actions: const [ScholarsAction()],
+        tabs: _tabs,
+      ),
+    );
+  }
 }
 
 class ReaderAccountTab extends ConsumerWidget {
@@ -103,60 +128,5 @@ class ReaderAccountTab extends ConsumerWidget {
     } catch (_) {
       showMessage(messenger, 'Could not delete. Check your connection and try again.');
     }
-  }
-}
-
-/// Quran, Adhkar and Tasbeeh for parents, learners and staff, opened from
-/// the book button in their app bar. Shows only the parts that are on.
-class ReadLibraryScreen extends ConsumerStatefulWidget {
-  const ReadLibraryScreen({super.key});
-
-  static Future<void> open(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReadLibraryScreen()));
-
-  @override
-  ConsumerState<ReadLibraryScreen> createState() => _ReadLibraryScreenState();
-}
-
-class _ReadLibraryScreenState extends ConsumerState<ReadLibraryScreen> {
-  int _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final side = ref.watch(readSideProvider).value ?? ReadSide.off;
-    final tabs = [
-      if (side.quran) const ShellTab(label: 'Quran', icon: Icons.menu_book_outlined, body: QuranTab()),
-      if (side.adhkar) const ShellTab(label: 'Adhkar', icon: Icons.wb_twilight_outlined, body: AdhkarTab()),
-      if (side.tasbeeh) const ShellTab(label: 'Tasbeeh', icon: Icons.touch_app_outlined, body: TasbeehTab()),
-    ];
-    final i = tabs.isEmpty ? 0 : _index.clamp(0, tabs.length - 1);
-    return Scaffold(
-      appBar: AppBar(title: Text(tabs.isEmpty ? 'Read' : tabs[i].label), actions: const [CompanionButton()]),
-      body: tabs.isEmpty ? const ReadOffNotice('Reading') : tabs[i].body,
-      bottomNavigationBar: tabs.length < 2
-          ? null
-          : NavigationBar(
-              selectedIndex: i,
-              onDestinationSelected: (v) => setState(() => _index = v),
-              destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.label)],
-            ),
-    );
-  }
-}
-
-/// App bar button for every other role, shown while any part is on.
-class ReadShortcutButton extends ConsumerWidget {
-  const ReadShortcutButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(sessionProvider);
-    final side = ref.watch(readSideProvider).value;
-    if (user == null || user.role == AppRole.reader || side == null || !side.any) return const SizedBox.shrink();
-    return IconButton(
-      tooltip: 'Quran and Adhkar',
-      icon: const Icon(Icons.auto_stories_outlined),
-      onPressed: () => ReadLibraryScreen.open(context),
-    );
   }
 }

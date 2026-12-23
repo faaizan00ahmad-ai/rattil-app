@@ -12,9 +12,10 @@ import '../data/donations_repository.dart';
 import '../data/modules_repository.dart';
 import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
-import '../features/reader/reader_home_screen.dart';
+import '../features/companion/companion_spaces.dart';
 import 'my_pay_screen.dart';
 import 'notifications_screen.dart';
+import 'pill_nav_bar.dart';
 import 'text_dialog.dart';
 
 /// A notice asks the shell to open a tab: the first of these labels that the
@@ -74,6 +75,11 @@ class ShellTab {
 }
 
 /// Common frame for every role's app: title bar, sign-out, bottom tabs.
+///
+/// Staff (Teacher, QC, Coordinator, Admin, Scholar) keep their work as the
+/// front; while the companion is on for them a "Quran & Dhikr" pill opens
+/// the Quran and Dhikr spaces, with "‹ Back to work". For a Parent, Learner
+/// or Reader this is the Classes space inside [HomeFront] ([onHome] set).
 class RoleShell extends ConsumerStatefulWidget {
   const RoleShell({
     super.key,
@@ -84,6 +90,7 @@ class RoleShell extends ConsumerStatefulWidget {
     this.exitLabel,
     this.showNotifications = true,
     this.menu = const [],
+    this.onHome,
   });
   final String title;
   final List<ShellTab> tabs;
@@ -103,12 +110,56 @@ class RoleShell extends ConsumerStatefulWidget {
   /// shown above Donate and Sign out.
   final List<ProfileMenuEntry> menu;
 
+  /// Set when this is the Classes space of a Home front: a "‹ Home" pill
+  /// takes the place of the title.
+  final VoidCallback? onHome;
+
   @override
   ConsumerState<RoleShell> createState() => _RoleShellState();
 }
 
 class _RoleShellState extends ConsumerState<RoleShell> {
   int _index = 0;
+
+  /// Staff only: the Quran and Dhikr spaces are open.
+  bool _companion = false;
+  bool _companionBuilt = false;
+  final _companionKey = GlobalKey<StaffCompanionState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // A notice tapped before this shell was built (the Classes space opens
+    // for it) still picks its tab.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final labels = ref.read(shellTabRequestProvider);
+      if (labels != null) _openTab(labels);
+    });
+  }
+
+  List<ShellTab> _visibleTabs() {
+    final access = ref.read(moduleAccessProvider);
+    return [for (final t in widget.tabs) if (t.modules.isEmpty || access.any(t.modules)) t];
+  }
+
+  void _openTab(List<String> labels) {
+    final tabs = _visibleTabs();
+    for (final l in labels) {
+      final i = tabs.indexWhere((t) => t.label == l);
+      if (i >= 0) {
+        setState(() {
+          _index = i;
+          _companion = false;
+        });
+        break;
+      }
+    }
+    ref.read(shellTabRequestProvider.notifier).clear();
+  }
+
+  static bool _isStaff(AppRole? role) =>
+      role != null && role != AppRole.parent && role != AppRole.learner && role != AppRole.reader;
 
   @override
   Widget build(BuildContext context) {
@@ -120,38 +171,34 @@ class _RoleShellState extends ConsumerState<RoleShell> {
     final tabs = [for (final t in widget.tabs) if (t.modules.isEmpty || access.any(t.modules)) t];
     final index = tabs.isEmpty ? 0 : _index.clamp(0, tabs.length - 1);
     ref.listen(shellTabRequestProvider, (_, labels) {
-      if (labels == null) return;
-      for (final l in labels) {
-        final i = tabs.indexWhere((t) => t.label == l);
-        if (i >= 0) {
-          setState(() => _index = i);
-          break;
-        }
-      }
-      ref.read(shellTabRequestProvider.notifier).clear();
+      if (labels != null) _openTab(labels);
     });
     final staff = user != null && (user.role == AppRole.teacher || user.role == AppRole.qc);
     final team = staff ? ref.watch(staffTeamNameProvider).value : null;
     // B-105: staff see who they are: "Ustadha Amina · Team Amina".
     final title = staff ? [user.name, ?team].join(' · ') : widget.title;
-    return Scaffold(
+    // Staff with the companion on get the "Quran & Dhikr" pill.
+    final offer = _isStaff(user?.role) && widget.onHome == null
+        ? (ref.watch(companionOfferProvider).value ?? CompanionOffer.none)
+        : CompanionOffer.none;
+    final inSpace = widget.onHome != null;
+    final work = Scaffold(
       appBar: AppBar(
+        leadingWidth: inSpace ? 128 : null,
+        leading: inSpace
+            ? Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: GlassPill(key: const ValueKey('space-home'), label: 'Home', back: true, onTap: widget.onHome!),
+                ),
+              )
+            : null,
         // Long titles ("Assalamu alaikum, Aisha") shrink to fit beside the
         // buttons instead of being cut off.
-        title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title)),
+        title: inSpace ? null : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title)),
         actions: [
-          // Quran, Adhkar and Tasbeeh, when the Admin has them on.
-          const ReadShortcutButton(),
-          if (widget.showNotifications)
-            IconButton(
-              tooltip: 'Notifications',
-              icon: Badge(
-                isLabelVisible: unread > 0,
-                label: Text('$unread'),
-                child: const Icon(Icons.notifications_none),
-              ),
-              onPressed: () => NotificationsScreen.open(context),
-            ),
+          if (widget.showNotifications) NotificationsBell(unread: unread),
           ...widget.actions,
           if (widget.onExit != null)
             TextButton.icon(
@@ -161,69 +208,168 @@ class _RoleShellState extends ConsumerState<RoleShell> {
             )
           else
             // B-105: My pay, Learner view, Donate and Sign out live here.
-            _ProfileButton(name: user?.name ?? '', team: team, entries: widget.menu),
+            ProfileButton(name: user?.name ?? '', team: team, entries: widget.menu),
           const SizedBox(width: 4),
         ],
       ),
       body: Column(
         children: [
-          if (user?.demo ?? false)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              decoration: BoxDecoration(
-                color: const Color(0x80FFFFFF),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: RattilColors.glassEdge),
+          if (user?.demo ?? false) const DemoBanner(),
+          if (offer.any)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(pageGutter, 2, pageGutter, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: GlassPill(
+                  key: const ValueKey('staff-companion-pill'),
+                  label: 'Quran & Dhikr',
+                  icon: Icons.auto_stories_outlined,
+                  onTap: () => setState(() {
+                    _companion = true;
+                    _companionBuilt = true;
+                  }),
+                ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              child: Text('Demo mode: sample data, nothing is saved', style: Theme.of(context).textTheme.bodySmall),
             ),
           Expanded(child: tabs.isEmpty ? const NothingSwitchedOn() : tabs[index].body),
         ],
       ),
-      // A floating frosted pill, like the tab bars in the design.
       bottomNavigationBar: tabs.length < 2
           ? null
-          : SafeArea(
-              minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: Glass(
-                radius: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: NavigationBarTheme(
-                    // Six or more tabs: 11 px labels (never smaller, B-103).
-                    data: tabs.length < 6
-                        ? NavigationBarTheme.of(context)
-                        : NavigationBarTheme.of(context).copyWith(
-                            labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-                                  fontFamily: rattilFont,
-                                  fontSize: 11,
-                                  letterSpacing: -0.2,
-                                  fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-                                  color: s.contains(WidgetState.selected) ? RattilColors.ink : RattilColors.ink2,
-                                )),
-                          ),
-                    child: NavigationBar(
-                    selectedIndex: index,
-                    onDestinationSelected: (i) => setState(() => _index = i),
-                    destinations: [
-                      for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.label),
-                    ],
-                  ),
-                  ),
-                ),
-              ),
+          : PillNavBar(
+              items: [for (final t in tabs) PillNavItem(label: t.label, icon: t.icon)],
+              selected: index,
+              onSelect: (i) => setState(() => _index = i),
             ),
+    );
+    if (!_isStaff(user?.role) || inSpace) return work;
+    final open = _companion && offer.any && _companionBuilt;
+    return PopScope(
+      canPop: !open,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final c = _companionKey.currentState;
+        if (c != null && c.canPopInner) {
+          c.popInner();
+        } else {
+          setState(() => _companion = false);
+        }
+      },
+      // Heroes (a message's own) fly only on the side on screen.
+      child: IndexedStack(index: open ? 1 : 0, children: [
+        HeroMode(enabled: !open, child: work),
+        HeroMode(
+          enabled: open,
+          child: offer.any && _companionBuilt
+              ? StaffCompanion(key: _companionKey, offer: offer, onBack: () => setState(() => _companion = false))
+              : const SizedBox.shrink(),
+        ),
+      ]),
     );
   }
 }
 
-class _ProfileButton extends ConsumerWidget {
-  const _ProfileButton({required this.name, required this.team, required this.entries});
+/// Staff's Quran and Dhikr spaces, opened from the "Quran & Dhikr" pill:
+/// "‹ Back to work" on the left, Quran | Dhikr on the right.
+class StaffCompanion extends StatefulWidget {
+  const StaffCompanion({super.key, required this.offer, required this.onBack});
+  final CompanionOffer offer;
+  final VoidCallback onBack;
+
+  @override
+  State<StaffCompanion> createState() => StaffCompanionState();
+}
+
+class StaffCompanionState extends State<StaffCompanion> {
+  CompanionSpaceKind? _kind;
+  final _built = <CompanionSpaceKind>{};
+  final _keys = {for (final k in CompanionSpaceKind.values) k: GlobalKey<CompanionSpaceState>()};
+
+  CompanionSpaceKind get _current {
+    final kinds = _kinds;
+    return kinds.contains(_kind) ? _kind! : kinds.first;
+  }
+
+  List<CompanionSpaceKind> get _kinds => [
+        if (widget.offer.quran) CompanionSpaceKind.quran,
+        if (widget.offer.dhikr) CompanionSpaceKind.dhikr,
+      ];
+
+  bool get canPopInner => _keys[_current]?.currentState?.canPopInner ?? false;
+  void popInner() => _keys[_current]?.currentState?.popInner();
+
+  @override
+  Widget build(BuildContext context) {
+    final kinds = _kinds;
+    if (kinds.isEmpty) return const SizedBox.shrink();
+    final kind = _current;
+    _built.add(kind);
+    Widget header() => SpaceHeader(
+          back: GlassPill(key: const ValueKey('back-to-work'), label: 'Back to work', back: true, onTap: widget.onBack),
+          trailing: kinds.length < 2
+              ? null
+              : SegmentedButton<CompanionSpaceKind>(
+                  key: const ValueKey('staff-space-switch'),
+                  segments: const [
+                    ButtonSegment(value: CompanionSpaceKind.quran, label: Text('Quran')),
+                    ButtonSegment(value: CompanionSpaceKind.dhikr, label: Text('Dhikr')),
+                  ],
+                  selected: {kind},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => setState(() => _kind = v.first),
+                ),
+        );
+    return IndexedStack(index: kinds.indexOf(kind), children: [
+      for (final k in kinds)
+        HeroMode(
+          enabled: k == kind,
+          child: _built.contains(k) ? CompanionSpace(key: _keys[k], kind: k, header: header()) : const SizedBox.shrink(),
+        ),
+    ]);
+  }
+}
+
+/// The notifications bell with the unread count.
+class NotificationsBell extends StatelessWidget {
+  const NotificationsBell({super.key, required this.unread});
+  final int unread;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Notifications',
+        icon: Badge(
+          isLabelVisible: unread > 0,
+          label: Text('$unread'),
+          child: const Icon(Icons.notifications_none),
+        ),
+        onPressed: () => NotificationsScreen.open(context),
+      );
+}
+
+/// "Demo mode: sample data, nothing is saved", on every role's front.
+class DemoBanner extends StatelessWidget {
+  const DemoBanner({super.key, this.margin = const EdgeInsets.fromLTRB(12, 0, 12, 4)});
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: margin,
+        decoration: BoxDecoration(
+          color: const Color(0x80FFFFFF),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: RattilColors.glassEdge),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Text('Demo mode: sample data, nothing is saved', style: Theme.of(context).textTheme.bodySmall),
+      );
+}
+
+/// The avatar that opens the profile menu (B-105).
+class ProfileButton extends ConsumerWidget {
+  const ProfileButton({super.key, required this.name, required this.team, required this.entries, this.radius = 16});
   final String name;
+  final double radius;
   final String? team;
   final List<ProfileMenuEntry> entries;
 
@@ -278,9 +424,10 @@ class _ProfileButton extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: CircleAvatar(
-          radius: 16,
+          radius: radius,
           backgroundColor: RattilColors.ink,
-          child: Text(initials(name), style: const TextStyle(fontFamily: rattilFont, color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          child: Text(initials(name),
+              style: TextStyle(fontFamily: rattilFont, color: Colors.white, fontSize: radius > 16 ? 15 : 13, fontWeight: FontWeight.w600)),
         ),
       ),
     );

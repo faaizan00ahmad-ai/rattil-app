@@ -14,6 +14,7 @@ import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/shared/async_view.dart';
 import 'package:rattil/shared/notifications_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'shell_helpers.dart';
 
 void main() {
   Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -29,6 +30,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   test('errors shown to people are plain English, never exception names', () {

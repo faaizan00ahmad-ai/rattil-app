@@ -41,6 +41,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   testWidgets('a reader cannot open another role\'s area by address', (tester) async {
@@ -73,6 +74,7 @@ void main() {
     await open(tester, size: const Size(1200, 3000));
     await signInReader(tester);
     await DemoReaderRepository('demo-reader').setBookmark(const AyahRef(2, 255), true);
+    await enterClasses(tester); // "Join classes"
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Learn')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enroll myself (adult)'));
@@ -98,11 +100,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Save and send to a coordinator'));
     await tester.pumpAndSettle();
-    expect(find.text('Today'), findsOneWidget, reason: 'lands on the parent home');
+    expect(find.byKey(const ValueKey('home-tile-classes')), findsOneWidget, reason: 'lands on the parent home');
+    await enterClasses(tester);
+    expect(find.text('Today'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Quran and Adhkar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bookmarks'));
+    await goHome(tester);
+    await enterSpace(tester, 'quran');
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Saved')));
     await tester.pumpAndSettle();
     expect(find.textContaining('2:255'), findsOneWidget, reason: 'the reader\'s bookmark is kept after becoming a parent');
   });

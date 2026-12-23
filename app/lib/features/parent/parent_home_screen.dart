@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/learner_focus.dart';
+import '../../core/session.dart';
 import '../../data/account_repository.dart';
 import '../../data/modules_repository.dart';
 import '../../shared/chat_screens.dart';
+import '../../shared/home_front.dart';
 import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/role_shell.dart';
@@ -17,28 +19,41 @@ import 'account_screen.dart';
 /// The family's app: every learner's classes, reports, messages and billing
 /// in one place. "Learner view" opens one child's own app on this phone.
 class ParentHomeScreen extends ConsumerWidget {
-  const ParentHomeScreen({super.key});
+  const ParentHomeScreen({super.key, this.space, this.tab});
+
+  /// A deep link's space and tab (see [HomeFront]).
+  final String? space;
+  final String? tab;
+
+  static const _tabs = [
+    ShellTab(
+        modules: ['parent_today'],
+        label: 'Today',
+        icon: Icons.today,
+        body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass, empty: ParentTodayEmpty())),
+    ShellTab(modules: ['parent_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
+    ShellTab(modules: ['parent_reports'], label: 'Reports', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
+    ShellTab(modules: ['parent_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
+    ShellTab(label: 'Account', icon: Icons.person_outline, body: AccountScreen()),
+  ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => RoleShell(
-        title: 'Rattil',
-        // B-105: Learner view is in the profile menu.
-        menu: [
-          if (ref.watch(moduleAccessProvider).on('parent_learner_view'))
-            ProfileMenuEntry(label: 'Learner view', icon: Icons.child_care, onTap: (c) => _chooseLearner(c, ref)),
-        ],
-        tabs: const [
-          ShellTab(
-              modules: ['parent_today'],
-              label: 'Today',
-              icon: Icons.today,
-              body: TodayClassesList(actionLabel: 'Join class', onAction: joinClass, empty: ParentTodayEmpty())),
-          ShellTab(modules: ['parent_timetable'], label: 'Timetable', icon: Icons.calendar_month_outlined, body: TimetableList()),
-          ShellTab(modules: ['parent_reports'], label: 'Reports', icon: Icons.description_outlined, body: ReportsList(forParent: true)),
-          ShellTab(modules: ['parent_messages'], label: 'Messages', icon: Icons.chat_bubble_outline, body: ChatInboxScreen()),
-          ShellTab(label: 'Account', icon: Icons.person_outline, body: AccountScreen()),
-        ],
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(moduleAccessProvider);
+    // B-105: Learner view is in the profile menu.
+    final menu = [
+      if (access.on('parent_learner_view'))
+        ProfileMenuEntry(label: 'Learner view', icon: Icons.child_care, onTap: (c) => _chooseLearner(c, ref)),
+    ];
+    return HomeFront(
+      name: ref.watch(sessionProvider)?.name ?? '',
+      initialSpace: space,
+      initialTab: tab,
+      menu: menu,
+      hasClasses: _tabs.any((t) => t.modules.isEmpty || access.any(t.modules)),
+      classes: (onHome) => RoleShell(title: 'Rattil', menu: menu, onHome: onHome, tabs: _tabs),
+    );
+  }
 
   Future<void> _chooseLearner(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);

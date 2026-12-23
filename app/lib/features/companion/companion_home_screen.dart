@@ -181,7 +181,7 @@ class _TileCard extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelLarge,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, height: 1.25),
             ),
           ],
         ),

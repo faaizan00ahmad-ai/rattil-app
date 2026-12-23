@@ -16,6 +16,7 @@ import 'package:rattil/data/sample_data.dart';
 import 'package:rattil/features/admin/admin_screens.dart';
 import 'package:rattil/features/coordinator/allotment_screen.dart';
 import 'package:rattil/features/office/oversight_screens.dart';
+import 'shell_helpers.dart';
 
 /// Office part of UX Batch 1: B-161, B-162, B-163, B-170, B-173, B-174,
 /// B-176, B-120, the rest of B-125 and the B-242 payslip. Nothing here
@@ -43,6 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
+    await enterClasses(tester);
   }
 
   group('B-162, B-242 pay lines count the sheet\'s classes', () {

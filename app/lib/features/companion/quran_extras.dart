@@ -177,15 +177,21 @@ Future<void> editAyahNote(BuildContext context, WidgetRef ref, AyahRef at) async
   }
 }
 
-class NotesScreen extends ConsumerWidget {
+class NotesScreen extends StatelessWidget {
   const NotesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('My notes')), body: const NotesList());
+}
+
+/// The reader's notes on ayahs; tapping one opens the ayah.
+class NotesList extends ConsumerWidget {
+  const NotesList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final quran = ref.watch(quranProvider).value;
-    return Scaffold(
-      appBar: AppBar(title: const Text('My notes')),
-      body: AsyncView(
+    return AsyncView(
         value: ref.watch(ayahNotesProvider),
         onRetry: () => ref.invalidate(ayahNotesProvider),
         builder: (notes) => notes.isEmpty
@@ -206,7 +212,6 @@ class NotesScreen extends ConsumerWidget {
                     ),
                 ],
               ),
-      ),
     );
   }
 }
