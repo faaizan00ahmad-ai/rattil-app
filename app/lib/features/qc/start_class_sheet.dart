@@ -574,8 +574,10 @@ class _AdmitChecklist extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.tertiaryContainer,
+          // B-101: glass with ink, not a mint fill.
+          color: Theme.of(context).colorScheme.secondaryContainer,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: RattilColors.glassEdge),
         ),
         child: const Row(children: [
           Icon(Icons.verified_user_outlined, size: 20),

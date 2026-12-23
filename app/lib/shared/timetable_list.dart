@@ -153,7 +153,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
                         color: selected ? scheme.onPrimary : scheme.primaryContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('$n', style: TextStyle(fontSize: 10, color: selected ? scheme.primary : scheme.onPrimaryContainer)),
+                      child: Text('$n', style: TextStyle(fontSize: 11, color: selected ? scheme.primary : scheme.onPrimaryContainer)),
                     ),
             ]),
           ),
