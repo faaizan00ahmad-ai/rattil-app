@@ -58,6 +58,7 @@ dependencies:
   geomag: ^0.3.0
   sensors_plus: ^7.1.1
   geolocator: ^14.2.0
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:
@@ -93,6 +94,7 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    - assets/adhkar/library/
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf

@@ -5,7 +5,9 @@
 		<key>NSCameraUsageDescription</key>
 		<string>Rattil uses the camera for live Quran classes.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Rattil uses the microphone for live Quran classes.</string>
+		<string>Rattil uses the microphone for live Quran classes, and for counting tasbeeh by voice while you turn it on. Nothing is recorded.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>Rattil listens for the dhikr you choose so it can count it while voice counting is on. Nothing is recorded or kept.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Rattil uses your location on this phone to work out prayer times and the Qibla. It is not sent anywhere.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
