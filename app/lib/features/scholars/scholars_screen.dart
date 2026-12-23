@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/clock.dart';
 import '../../core/roles.dart';
 import '../../core/session.dart';
+import '../../core/theme.dart';
 import '../../data/account_repository.dart';
 import '../../data/class_item.dart';
 import '../../data/scholars_repository.dart';
@@ -15,6 +16,7 @@ import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import '../class_room/class_room_screen.dart';
 import '../class_room/live_room.dart';
+import 'answer_composer_screen.dart';
 
 /// Plain-English text for an error from the server or the demo.
 String scholarError(Object e) => switch (e) {
@@ -155,11 +157,7 @@ class QuestionCard extends ConsumerWidget {
           Text(q.body),
           if (q.answered) ...[
             const Divider(),
-            Text('${q.scholarName ?? 'Scholar'} answered', style: text.labelLarge),
-            const SizedBox(height: 4),
-            Text(q.answer ?? ''),
-            const SizedBox(height: 6),
-            Text(answerDisclaimer, style: text.bodySmall),
+            AnswerView(scholarName: q.scholarName ?? 'Scholar', answer: q.answer ?? '', references: q.references),
           ],
           if (followUp != null) ...[
             const Divider(),
@@ -373,6 +371,11 @@ class CallCard extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final over = c.over(now);
     final begun = !now.isBefore(c.startsAt);
+    // Join opens 10 minutes before (or once the scholar starts it in the app).
+    final joinOpens = c.startsAt.subtract(const Duration(minutes: 10));
+    final canJoinNow = !now.isBefore(joinOpens) || (c.inApp && c.started);
+    // B-235: a Meet call with no link yet is flagged to its scholar.
+    final noLink = c.iAmScholar && !c.cancelled && !over && !c.inApp && !c.started;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -389,8 +392,24 @@ class CallCard extends ConsumerWidget {
             style: text.bodySmall,
           ),
           if (c.parentPresent) Text('A parent is present for the whole call', style: text.bodySmall),
-          Wrap(spacing: 4, children: [
-            if (!c.cancelled && !over)
+          if (noLink)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                const Icon(Icons.link_off, size: 16, color: RattilColors.warn),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('No Meet link yet', style: text.labelLarge?.copyWith(color: RattilColors.warn)),
+                ),
+              ]),
+            ),
+          if (!c.cancelled && !over && !canJoinNow)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Join opens at ${_timeFmt.format(joinOpens.toLocal())}', style: text.bodySmall),
+            ),
+          Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (!c.cancelled && !over && canJoinNow)
               TextButton.icon(
                 onPressed: () => joinScholarCall(context, c),
                 icon: const Icon(Icons.video_call_outlined),
@@ -480,7 +499,7 @@ Future<void> joinScholarCall(BuildContext context, ScholarCall call) async {
         context: context,
         builder: (c) => AlertDialog(
           icon: const Icon(Icons.hourglass_top),
-          title: const Text('Please wait'),
+          title: const Text('Almost time'),
           content: Text(message),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
         ),
@@ -495,9 +514,13 @@ Future<void> joinScholarCall(BuildContext context, ScholarCall call) async {
   }
   final url = info.meetUrl;
   if (url == null) {
+    final inWindow = !clock.now().toUtc().isBefore(call.startsAt.subtract(const Duration(minutes: 10)));
     await wait(info.role == 'scholar'
         ? 'Add the Google Meet link first.'
-        : 'The scholar shares the Google Meet link before the call. Join call opens it from 10 minutes before.');
+        : inWindow
+            // B-235: inside the window but no link yet.
+            ? 'Your scholar is adding the link. Try Join call again in a moment.'
+            : 'The scholar shares the Google Meet link before the call. Join call opens it from 10 minutes before.');
     return;
   }
   if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {

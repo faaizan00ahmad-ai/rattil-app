@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
 import '../../core/session.dart';
+import '../../core/theme.dart';
 import '../../data/scholars_repository.dart';
 import '../../data/video_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/meet_start.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/text_dialog.dart';
+import 'answer_composer_screen.dart';
 import 'scholars_screen.dart';
 
 /// The scholar's home: questions to answer, booked calls, and their weekly
@@ -36,6 +38,7 @@ class ScholarQuestionsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(sessionProvider)?.id;
+    final myGender = ref.watch(scholarsListProvider).value?.where((s) => s.id == me).firstOrNull?.gender;
     return AsyncView(
       value: ref.watch(scholarQuestionsProvider),
       onRetry: () => ref.invalidate(scholarQuestionsProvider),
@@ -54,7 +57,11 @@ class ScholarQuestionsTab extends ConsumerWidget {
           for (final q in mine) _ScholarQuestionCard(question: q, now: now, action: 'Answer'),
           head('Open questions (${open.length})'),
           if (open.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No open questions.')),
-          for (final q in open) _ScholarQuestionCard(question: q, now: now, action: 'Take this question'),
+          // B-236: a female-only question is not offered to a male scholar.
+          for (final q in open)
+            q.preferFemale && myGender != 'female'
+                ? _ScholarQuestionCard(question: q, now: now, note: 'Waiting for a female scholar')
+                : _ScholarQuestionCard(question: q, now: now, action: 'Take this question'),
           if (done.isNotEmpty) ...[
             head('Answered'),
             for (final q in done.take(20)) _ScholarQuestionCard(question: q, now: now),
@@ -66,10 +73,13 @@ class ScholarQuestionsTab extends ConsumerWidget {
 }
 
 class _ScholarQuestionCard extends ConsumerWidget {
-  const _ScholarQuestionCard({required this.question, required this.now, this.action});
+  const _ScholarQuestionCard({required this.question, required this.now, this.action, this.note});
   final ScholarQuestion question;
   final DateTime now;
   final String? action;
+
+  /// Shown instead of an action (a question this scholar cannot take).
+  final String? note;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,6 +97,7 @@ class _ScholarQuestionCard extends ConsumerWidget {
           if (q.answered) ...[
             const Divider(),
             Text(q.answer ?? ''),
+            if (q.references.isNotEmpty) Text('References: ${q.references}', style: text.bodySmall),
           ] else
             Text(
               overdue ? 'Overdue: answer due ${callWhen(q.dueAt)}' : 'Answer by ${callWhen(q.dueAt)}',
@@ -96,6 +107,15 @@ class _ScholarQuestionCard extends ConsumerWidget {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(onPressed: () => _act(context, ref), child: Text(action!)),
+            )
+          else if (note != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(children: [
+                const Icon(Icons.hourglass_empty, size: 16, color: RattilColors.ink2),
+                const SizedBox(width: 6),
+                Expanded(child: Text(note!, style: text.bodySmall?.copyWith(color: RattilColors.ink2))),
+              ]),
             ),
         ]),
       ),
@@ -112,12 +132,9 @@ class _ScholarQuestionCard extends ConsumerWidget {
         showMessage(messenger, 'The question is yours to answer.');
         return;
       }
-      final r = await showTextDialog<bool>(context,
-          title: 'Your answer', message: question.body, label: 'Answer', actions: const [('Send answer', true)]);
-      if (r == null) return;
-      await repo.answer(question.id, r.$2);
-      refreshScholars(ref);
-      showMessage(messenger, 'Answer sent. The asker has been told.');
+      // B-233: the full-screen answer editor, with a draft that saves itself.
+      messenger.hideCurrentSnackBar();
+      await AnswerComposerScreen.open(context, question);
     } catch (e) {
       showMessage(messenger, scholarError(e));
     }
@@ -147,8 +164,11 @@ class ScholarCallsTab extends ConsumerWidget {
             CallCard(call: c, scholarActions: [
               // Each call's own ways: the caller's and scholar's video
               // settings narrow the switches (QA-R2-07).
-              if (c.meetOn ?? video.meetEnabled)
-                TextButton(onPressed: () => addCallMeetLink(context, ref, c), child: const Text('Add Meet link')),
+              // B-235: no link yet is the main action, as a black pill.
+              if ((c.meetOn ?? video.meetEnabled) && !c.inApp && !c.started)
+                FilledButton(onPressed: () => addCallMeetLink(context, ref, c), child: const Text('Add link'))
+              else if (c.meetOn ?? video.meetEnabled)
+                TextButton(onPressed: () => addCallMeetLink(context, ref, c), child: const Text('Change Meet link')),
               if ((c.inAppOn ?? video.inAppEnabled) && !(c.inApp && c.started))
                 TextButton(onPressed: () => _startInApp(context, ref, c), child: const Text('Start in the app')),
             ]),
@@ -261,13 +281,33 @@ class ScholarProfileTab extends ConsumerWidget {
               ? 'Scholar'
               : '${profile.slotMinutes}-minute calls · ${profile.timezone}${profile.isLead ? ' · Lead scholar' : ''}'),
         ),
-        if (profile != null)
+        if (profile != null) ...[
+          // B-234: About me and the call length are saved separately.
           ListTile(
             leading: const Icon(Icons.edit_outlined),
             title: const Text('About me'),
             subtitle: Text(profile.bio.isEmpty ? 'Add a short introduction for callers' : profile.bio, maxLines: 3, overflow: TextOverflow.ellipsis),
-            onTap: () => _editProfile(context, ref, profile),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _editAbout(context, ref, profile),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text('Call length', style: Theme.of(context).textTheme.titleMedium),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<int>(
+              key: const ValueKey('call-length'),
+              segments: const [
+                ButtonSegment(value: 15, label: Text('15 min')),
+                ButtonSegment(value: 30, label: Text('30 min')),
+              ],
+              selected: {profile.slotMinutes},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => _saveProfile(context, ref, profile, slotMinutes: v.first, done: 'Calls are now ${v.first} minutes.'),
+            ),
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text('Weekly times for calls', style: Theme.of(context).textTheme.titleMedium),
@@ -357,25 +397,36 @@ class ScholarProfileTab extends ConsumerWidget {
     await _save(context, ref, [...windows, AvailabilityWindow(day, s, e)]);
   }
 
-  Future<void> _editProfile(BuildContext context, WidgetRef ref, Scholar profile) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final r = await showTextDialog<int>(context,
+  Future<void> _editAbout(BuildContext context, WidgetRef ref, Scholar profile) async {
+    final r = await showTextDialog<bool>(context,
         title: 'About me',
-        message: 'A short introduction callers see (up to 600 characters). Pick the length of your calls.',
+        message: 'A short introduction callers see (up to 600 characters).',
         label: 'About me',
-        hint: profile.bio,
-        actions: const [('15-minute calls', 15), ('30-minute calls', 30)]);
-    if (r == null) return;
+        initial: profile.bio,
+        actions: const [('Save', true)]);
+    if (r == null || !context.mounted) return;
+    final bio = r.$2.trim();
+    if (bio.length > 600) {
+      showMessage(ScaffoldMessenger.of(context), 'Keep About me under 600 characters.');
+      return;
+    }
+    await _saveProfile(context, ref, profile, bio: bio, done: 'About me saved.');
+  }
+
+  /// Saves one part of the profile and keeps the rest as it is.
+  Future<void> _saveProfile(BuildContext context, WidgetRef ref, Scholar profile,
+      {String? bio, int? slotMinutes, required String done}) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(scholarsRepositoryProvider).saveMyProfile(
-            bio: r.$2.isEmpty ? profile.bio : r.$2,
+            bio: bio ?? profile.bio,
             languages: profile.languages,
             specialities: profile.specialities,
-            slotMinutes: r.$1,
+            slotMinutes: slotMinutes ?? profile.slotMinutes,
             timezone: profile.timezone,
           );
       refreshScholars(ref);
-      showMessage(messenger, 'Profile saved.');
+      showMessage(messenger, done);
     } catch (e) {
       showMessage(messenger, scholarError(e));
     }

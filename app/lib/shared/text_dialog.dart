@@ -9,19 +9,23 @@ Future<(T, String)?> showTextDialog<T>(
   String? message,
   String? label,
   String? hint,
+  String initial = '',
   required List<(String, T)> actions,
 }) =>
     showDialog<(T, String)>(
       context: context,
-      builder: (_) => _TextDialog<T>(title: title, message: message, label: label, hint: hint, actions: actions),
+      builder: (_) => _TextDialog<T>(title: title, message: message, label: label, hint: hint, initial: initial, actions: actions),
     );
 
 class _TextDialog<T> extends StatefulWidget {
-  const _TextDialog({required this.title, this.message, this.label, this.hint, required this.actions});
+  const _TextDialog({required this.title, this.message, this.label, this.hint, this.initial = '', required this.actions});
   final String title;
   final String? message;
   final String? label;
   final String? hint;
+
+  /// Text already in the field (editing something saved).
+  final String initial;
   final List<(String, T)> actions;
 
   @override
@@ -29,7 +33,7 @@ class _TextDialog<T> extends StatefulWidget {
 }
 
 class _TextDialogState<T> extends State<_TextDialog<T>> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {

@@ -172,6 +172,7 @@ class ScholarQuestion {
     this.answeredAt,
     this.hasFollowUp = false,
     this.askerId,
+    this.references = '',
   });
   final String id;
   final String? parentId;
@@ -197,6 +198,9 @@ class ScholarQuestion {
   /// Demo only: who asked.
   final String? askerId;
 
+  /// The answer's references (Quran, hadith, books), shown under it (B-233).
+  final String references;
+
   bool get answered => status == 'answered';
   bool get isFollowUp => parentId != null;
   bool overdue(DateTime now) => !answered && now.isAfter(dueAt);
@@ -214,6 +218,7 @@ class ScholarQuestion {
     String? publishStatus,
     bool? hasFollowUp,
     bool clearScholar = false,
+    String? references,
   }) =>
       ScholarQuestion(
         id: id,
@@ -235,6 +240,7 @@ class ScholarQuestion {
         dueAt: dueAt,
         hasFollowUp: hasFollowUp ?? this.hasFollowUp,
         askerId: askerId,
+        references: references ?? this.references,
       );
 
   factory ScholarQuestion.fromJson(Map<String, dynamic> j) => ScholarQuestion(
@@ -256,6 +262,7 @@ class ScholarQuestion {
         createdAt: _ts(j['created_at'])!,
         dueAt: _ts(j['due_at'])!,
         hasFollowUp: j['has_follow_up'] == true,
+        references: j['answer_references'] as String? ?? '',
       );
 }
 
@@ -419,7 +426,8 @@ abstract class ScholarsRepository {
   Future<String> followUp(String questionId, String body);
   Future<void> assign(String questionId, String scholarId);
   Future<void> claim(String questionId);
-  Future<void> answer(String questionId, String body);
+  /// [references]: optional Quran, hadith or book references (B-233).
+  Future<void> answer(String questionId, String body, {String references = ''});
   Future<void> setPublish(String questionId, bool allow);
   Future<void> approvePublish(String questionId, String question, String answer);
   Future<void> rejectPublish(String questionId);
@@ -499,8 +507,8 @@ class SupabaseScholarsRepository implements ScholarsRepository {
   Future<void> claim(String questionId) => _db.rpc('claim_scholar_question', params: {'p_question_id': questionId});
 
   @override
-  Future<void> answer(String questionId, String body) =>
-      _db.rpc('answer_scholar_question', params: {'p_question_id': questionId, 'p_body': body});
+  Future<void> answer(String questionId, String body, {String references = ''}) => _db.rpc('answer_scholar_question',
+      params: {'p_question_id': questionId, 'p_body': body, 'p_references': references});
 
   @override
   Future<void> setPublish(String questionId, bool allow) =>
@@ -657,6 +665,34 @@ class DemoScholarStore {
   static final concerns = <CallConcern>[];
   static int _next = 1;
 
+  /// Calls already told "No Meet link yet" 24 hours and 1 hour before (B-235).
+  static final noLink24h = <String>{};
+  static final noLink1h = <String>{};
+
+  /// The demo's stand-in for the server's queue_scholar_missing_link_notices
+  /// job: a booked Meet call with no link is flagged to its scholar 24 hours
+  /// and 1 hour before. Run whenever calls are listed.
+  static void queueMissingLinkNotices() {
+    final now = clock.now().toUtc();
+    for (final (c, bookerId) in calls) {
+      if (c.cancelled || !c.startsAt.isAfter(now) || callLinks.containsKey(c.id)) continue;
+      if (DemoScholarsRepository._callVideo(bookerId, c.scholarId).effective(callProviders[c.id]) != googleMeet) continue;
+      final hour = !c.startsAt.isAfter(now.add(const Duration(hours: 1)));
+      final day = !c.startsAt.isAfter(now.add(const Duration(hours: 24)));
+      if (!(hour && !noLink1h.contains(c.id)) && !(day && !noLink24h.contains(c.id))) continue;
+      DemoNotificationsRepository.addFor(c.scholarId, kind: 'scholar_call', title: 'No Meet link yet',
+          body: 'Your call with ${c.bookerName} on ${_when(c.startsAt)} has no Google Meet link. Open Calls and tap Add link.');
+      noLink24h.add(c.id);
+      if (hour) noLink1h.add(c.id);
+    }
+  }
+
+  static String _when(DateTime t) {
+    final l = t.toLocal();
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return '${days[l.weekday - 1]} ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  }
+
   static String nextId(String kind) => 'demo-$kind-${_next++}';
 
   /// A call marked cancelled.
@@ -781,6 +817,8 @@ class DemoScholarStore {
     callLinks.clear();
     callProviders.clear();
     concerns.clear();
+    noLink24h.clear();
+    noLink1h.clear();
     _next = 1;
   }
 }
@@ -836,6 +874,7 @@ class DemoScholarsRepository implements ScholarsRepository {
         dueAt: q.dueAt,
         hasFollowUp: DemoScholarStore.questions.any((f) => f.parentId == q.id),
         askerId: q.askerId,
+        references: q.references,
       );
 
   int _index(String questionId) {
@@ -890,6 +929,12 @@ class DemoScholarsRepository implements ScholarsRepository {
     ));
     DemoNotificationsRepository.addFor(DemoScholarStore.scholarId,
         kind: 'scholar_question', title: 'New question for the scholars', body: 'A new question is waiting in the queue.');
+    // B-236: no female scholar to take it: the Admin is told.
+    if (preferFemale &&
+        !DemoScholarStore.scholars.any((s) => s.active && s.gender == 'female' && DemoModuleStore.isOn(s.id, 'scholar_questions'))) {
+      DemoNotificationsRepository.addFor('demo-admin', kind: 'scholar_question', title: 'No female scholar for a question',
+          body: 'A question asks for a female scholar, and none is active. Add or turn on a female scholar in Scholars.');
+    }
     return id;
   }
 
@@ -958,7 +1003,7 @@ class DemoScholarsRepository implements ScholarsRepository {
   }
 
   @override
-  Future<void> answer(String questionId, String body) async {
+  Future<void> answer(String questionId, String body, {String references = ''}) async {
     final me = _me;
     if (!_isScholar || me == null || !me.active) throw StateError('Only a scholar answers questions');
     DemoModuleStore.require(userId, 'scholar_questions');
@@ -971,8 +1016,10 @@ class DemoScholarsRepository implements ScholarsRepository {
       throw StateError('This question is given to another scholar');
     }
     if (body.trim().isEmpty || body.length > 4000) throw StateError('Write the answer (up to 4000 characters)');
+    if (references.length > 1000) throw StateError('Keep the references under 1000 characters');
     DemoScholarStore.questions[i] = q.copyWith(
-        status: 'answered', scholarId: me.id, scholarName: me.name, answer: body.trim(), answeredAt: clock.now().toUtc());
+        status: 'answered', scholarId: me.id, scholarName: me.name, answer: body.trim(), answeredAt: clock.now().toUtc(),
+        references: references.trim());
     if (q.askerId != null) {
       DemoNotificationsRepository.addFor(q.askerId!,
           kind: 'scholar_answer', title: 'Your question has an answer', body: 'A scholar answered your question. Open Scholars to read it.');
@@ -1147,13 +1194,16 @@ class DemoScholarsRepository implements ScholarsRepository {
   static String _learnerName(String studentId) => studentId.startsWith('demo-') ? studentId.substring(5) : 'your child';
 
   @override
-  Future<List<ScholarCall>> calls(DateTime from, DateTime to) async => [
+  Future<List<ScholarCall>> calls(DateTime from, DateTime to) async {
+    DemoScholarStore.queueMissingLinkNotices();
+    return [
         for (final c in DemoScholarStore.calls)
           if ((c.$2 == userId || (c.$1.scholarId == userId && _activeScholar) || _isOffice) &&
               !c.$1.endsAt.isBefore(from) &&
               c.$1.startsAt.isBefore(to))
             _view(c.$1, c.$2),
       ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
 
   @override
   Future<void> cancel(String bookingId, String reason) async {
@@ -1191,6 +1241,8 @@ class DemoScholarsRepository implements ScholarsRepository {
           topic: x.topic,
           parentPresent: x.parentPresent,
         ));
+    DemoScholarStore.noLink24h.remove(bookingId);
+    DemoScholarStore.noLink1h.remove(bookingId);
     DemoNotificationsRepository.addFor(c.scholarId, kind: 'scholar_call', title: 'Call moved', body: '$userName moved their call.');
   }
 

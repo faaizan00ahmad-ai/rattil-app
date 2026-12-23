@@ -204,11 +204,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('With Hamza'), findsOneWidget);
     expect(find.text('Start in the app'), findsNothing); // in-app video is off
-    await tapText(tester, 'Add Meet link');
+    // B-235: no link yet is flagged, with Add link as the main action.
+    expect(find.text('No Meet link yet'), findsOneWidget);
+    await tapText(tester, 'Add link');
     expect(find.text('Google Meet link'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('call-meet-link')), 'Join here: meet.google.com/abc-defg-hij');
     await tapText(tester, 'Save link');
     expect(find.textContaining('Meet link saved'), findsOneWidget);
+    expect(find.text('No Meet link yet'), findsNothing);
+    expect(find.text('Change Meet link'), findsOneWidget);
     await signOut(tester);
 
     await signInReader(tester);
