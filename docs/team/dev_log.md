@@ -565,3 +565,37 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - The dashboard's "Needs you now" belongs to the desktop layout (B-186, blocked by Q-14), so it was not built.
 - The demo evidence flag uses a real Team Bilal class when the month has one. In other months it keeps the old placeholder, which `r1_compliance_test` expects for any month.
 - Pay stays in the current currency until Q-17.
+
+## UX Batch 2, Dev A: design system, Teacher and QC (B-101 to B-105, B-107 to B-109, B-113, B-136, B-137, B-143 to B-146, B-152, B-157, B-158)
+
+**What changed**
+- B-109, B-108: `core/formats.dart` is the one formatter: "9:00 PM", "Tue 22 Dec", "Today / Yesterday / Tomorrow", `plural()`, `shortDuration()`, and `noticeText()`, which turns the server's 24-hour times in notices ("21:05", "Tue 05 Jan 09:30") into 12-hour ones. `staffUse24Hour` is the Q-16 switch (off). The app locale is en_GB (`core/app_locale.dart`), so pickers start on Monday, with 12-hour times kept.
+- B-101: four pill tones only (`StatusPill`, `PillTone` in `core/theme.dart`): neutral, warn, bad, good (finished things only). `dueTone` is the one due rule (bad overdue, warn under 24 hours). Course stripes, the purple Assessment chip and the mint Meet "Admit only" notice are gone; "With QC" is neutral.
+- B-102, B-103: no letter spacing on body and label styles, no tick on segmented buttons, 16 px gutter (`GutterList`) on Teacher Today, QC Today, Account and Students. Grey text is darker (4.5:1). Tab labels are 12 px (11 px with six tabs); nothing in these screens is under 11 px. Teacher steps not yet done use ink2 at 13 px.
+- B-104: QC has Today, Timetable, Reports, Team, Inbox. Inbox has Messages (n) and Complaints (n) segments (`features/qc/qc_inbox_screen.dart`); a notice opens the right segment.
+- B-105: the app bar has a profile button: name and team, My pay (Teacher and QC; the Teacher's Pay tab is gone), Learner view (Parent), Donate, Sign out, which asks "Sign out of Rattil?". Staff titles read "Ustadha Amina · Team Amina". `RoleShell.menu` and `ProfileMenuEntry` let any role add entries.
+- B-107: `LoadError` says what did not load ("Could not load your classes. Check your internet.") with Retry; no raw exceptions on the changed screens.
+- B-143, B-144: tapping a timetable row opens a sheet by role (family: Join, Cancel this class with the 12-hour rule, See report; Teacher: Join, Remarks; QC: Start class, Attendance). The time shows once. A cancelled class stays, greyed, as "Cancelled · makeup pending" or "Cancelled · counts as taken"; a makeup has a Makeup pill.
+- B-157: Teacher and QC Today reload every 15 seconds while a class is live, and on Realtime changes, and say "Updated 2:14 AM".
+- B-158: `cancel_class` tells the family's Teacher and QC, naming the learner and the time, with the session id (migration `20261260000100_team_told_on_cancel.sql`). `change_class_time` already told the team. The demo does the same for both.
+- B-136: the remarks form keeps a local draft per class, shows "Write what was taught" under the Lesson field and scrolls to it, labels From and To "(page or ayah)", pins Save above the keyboard, and Remarks is offered from the class start.
+- B-137: the daily report keeps ratings and notes as a local draft. A sent report offers "Edit and resend"; the family sees the latest (unread again) and `daily_report_versions` keeps the earlier one (migration `20261260000200_report_history.sql`, a trigger on `daily_reports`, readable by whoever can read the report, written only by the trigger). QC cards count down "Report due · 1 h 20 m left" from the Admin's `report_due_hours` (warn under 30 minutes, bad when overdue).
+- B-145: Students cards say "Next: Thu 9:00 PM (4:00 PM London)", sorted by next class, with search from 9 learners. The detail shows the placement from the assessment, only classes that were held, marks in words, and "Remarks missing · Write now".
+- B-146: QC Reports: Daily is "To send (n)" then "Sent", without classes not yet held; Weekly leaves out learners with no class; Assessment lists pending ones with Score (`features/qc/qc_reports_lists.dart`).
+- B-152: team sheet has Excused and Not marked columns (rows add up), 11 px headers, right-aligned numbers, and scrolls sideways on a phone. "Mark 5 classes to submit" filters to them; one "Unmarked (5)" chip; closed months say how many classes.
+- B-113: PDFs use Noto Sans and Noto Naskh Arabic bundled in `assets/fonts` (OFL), loaded with rootBundle (`shared/pdf_fonts.dart`); thin grey rules, ink headings. Arabic in report notes shows in the Quran font at 1.2x (`shared/arabic_text.dart`).
+
+**Files**
+- New: `core/formats.dart`, `core/app_locale.dart`, `shared/class_actions.dart`, `shared/pdf_fonts.dart`, `shared/arabic_text.dart`, `features/qc/qc_inbox_screen.dart`, `features/qc/qc_reports_lists.dart`, two migrations, `supabase/tests/ux_batch2_check.sql` (in `db_checks.sh` and CI), `test/ux_batch2_test.dart`, `test/formats_test.dart`, `test/shell_helpers.dart`.
+- Changed: `core/theme.dart`, `core/live_data.dart`, `shared/role_shell.dart`, `shared/async_view.dart`, `shared/timetable_list.dart`, `shared/complaints_screen.dart`, `shared/notifications_screen.dart`, `shared/reports_list.dart` (two hooks), the PDF files, Teacher and QC screens, `data/class_item.dart`, `data/classes_repository.dart`, `data/account_repository.dart`, `data/reports_repository.dart`, `data/class_flow_repository.dart`, `app.dart` (locale). Tests that signed out with the old icon use the profile menu.
+
+**See it in the demo**
+- Staff → Teacher: the title with the team, the profile button, Today's "Updated" line, a Timetable row's sheet, Students' next class.
+- Staff → QC: five tabs, Inbox segments, report countdown on Today, Reports → Daily groups, Team → the sheet and "Mark N classes to submit".
+- Parent → Timetable → a class → Cancel this class: the class stays greyed, and the Teacher's and QC's bells have the notice.
+
+**Left**
+- Office, admin, coordinator, scholars, donations and companion screens still use their own date formats (listed in the hand-off).
+- B-104 Admin tabs and the Settings menu entry need `admin_home_screen.dart`. B-103 Hijri numbers are in a companion file. Reader's Scholars stays an app-bar action.
+- B-137's countdown uses `report_due_hours`, still 12 by default; B-052 (2 hours) is a separate item.
+- Staff may see "Missed" instead of "Cancelled · counts as taken" when the requests join is hidden by RLS.

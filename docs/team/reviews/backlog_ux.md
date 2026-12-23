@@ -151,7 +151,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Plan prices opens as a small table: one row per currency, columns "Price" and "Female teacher extra".
   - [ ] Cards elsewhere keep the clear glass.
 
-### B-101 · P2 · M · todo — One set of status colours
+### B-101 · P2 · M · done (Dev A, Batch 2; admin pills and payroll note left to the admin files) — One set of status colours
 - Source: R2 X4, TT2, C2, SC3; R3 Across (status pills), Complaints (due time), Payroll (mint warning); R1 §6 (purple Assessment). Roles: all staff, Parent. Decision: none.
 - Files: `core/theme.dart` (status pill styles), `features/teacher/teacher_today_screen.dart`, `shared/timetable_list.dart`, `shared/complaints_screen.dart`, `features/qc/start_class_sheet.dart`, `features/admin/admin_screens.dart`.
 - Acceptance:
@@ -160,7 +160,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Due chips use one rule everywhere (QC and office complaints, reports): neutral when more than 24 hours away, warn under 24 hours, bad when overdue.
   - [ ] "With QC" is neutral, not green.
 
-### B-102 · P2 · S · todo — Theme polish: letter spacing, segmented buttons, one page gutter
+### B-102 · P2 · S · done (Dev A, Batch 2; Staff and Teams gutters are admin files) — Theme polish: letter spacing, segmented buttons, one page gutter
 - Source: R2 X5, X6; R3 Across (card edges); R1 §3 (segmented ticks). Roles: all. Decision: none.
 - Files: `core/theme.dart`, list padding in shared list widgets.
 - Acceptance:
@@ -168,7 +168,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Segmented buttons show no tick when selected (black fill only), on Male/Female, "A child", "30 minutes" and every other segmented control.
   - [ ] Headings and cards line up on a 16 px page gutter on Teacher Today, QC Today, Staff, Teams and Account (cards have 0 horizontal margin inside padded lists).
 
-### B-103 · P2 · S · todo — Contrast and smallest text size
+### B-103 · P2 · S · done (Dev A, Batch 2; Hijri numbers left: companion file) — Contrast and smallest text size
 - Source: R1 §4 (tab labels), §3 (disabled submit); R2 T5 (step row); R4 S (Hijri numbers). Roles: all. Decision: none.
 - Files: `shared/role_shell.dart`, `features/teacher/teacher_today_screen.dart`, `features/companion/hijri_screen.dart`, `core/theme.dart`.
 - Acceptance:
@@ -177,7 +177,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Hijri calendar Gregorian numbers use ink2 at 11 px.
   - [ ] No text in the app is smaller than 11 px (checked on QC and Admin tab bars after B-104).
 
-### B-104 · P2 · M · todo — Five tabs at most on QC and Admin
+### B-104 · P2 · M · done (Dev A, Batch 2; QC part. Admin tabs need admin_home_screen.dart) — Five tabs at most on QC and Admin
 - Source: R2 X12; R3 Across (Admin tabs, P3). Roles: QC, Admin. Decision: none.
 - Files: `features/qc/qc_home_screen.dart`, `features/admin/admin_home_screen.dart`, `shared/role_shell.dart`.
 - Acceptance:
@@ -185,7 +185,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Admin has at most five tabs; Settings opens from the profile menu (B-105).
   - [ ] Tab labels are at least 11 px at 360 px wide.
 
-### B-105 · P2 · M · todo — App bar with a profile menu; sign out asks first
+### B-105 · P2 · M · done (Dev A, Batch 2; Settings entry for Admin and reader Scholars left) — App bar with a profile menu; sign out asks first
 - Source: R1 §4; R2 X8, TM4; R3 Across (app bar); R4 A, J, W. Roles: all. Decision: Donate for staff is Q-31 (separate item B-106).
 - Files: `shared/role_shell.dart`, `shared/my_pay_screen.dart` (link only).
 - Acceptance:
@@ -199,21 +199,21 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] If the owner says no: Donate is not shown anywhere for staff roles in demo; families and readers still see it.
 
-### B-107 · P2 · S · todo — Friendly error messages everywhere
+### B-107 · P2 · S · done (Dev A, Batch 2) — Friendly error messages everywhere
 - Source: R2 X11. Roles: all. Decision: none.
 - Files: `shared/async_view.dart` and the screens that print `$e`.
 - Acceptance:
   - [ ] No screen shows a raw exception; a failed load says "Could not load your classes. Check your internet." with Retry (wording per screen).
   - [ ] A test forces a repository error on Teacher Today and QC Today and finds the friendly text and Retry.
 
-### B-108 · P2 · S · todo — Correct plurals
+### B-108 · P2 · S · done (Dev A, Batch 2) — Correct plurals
 - Source: R2 P2; R3 Across. Roles: all. Decision: none.
 - Files: new helper in `core/formats.dart`; every count label.
 - Acceptance:
   - [ ] "1 absence", "1 makeup", "1 learner", "1 late start", "1 report overdue", "1 complaint overdue"; plural for 0 and 2+.
   - [ ] Unit test of the helper; grep finds no `'1 ' +` style hand plurals left in the changed screens.
 
-### B-109 · P2 · M · todo — One date and time format
+### B-109 · P2 · M · done (Dev A, Batch 2; office, admin, scholars and companion screens still to switch) — One date and time format
 - Source: R1 §9, §12, §14; R2 X7, N3; R3 Across (formats, pickers), Payroll (no-join flag), Notifications; R4 A, H, W. Roles: all. Decision: Q-16 sets only the staff default (the formatter has one switch), so not blocked.
 - Files: new `core/formats.dart`, notifications, chat, payroll flag, Tasbeeh history, scholar profile, app locale en_GB.
 - Acceptance:
@@ -242,7 +242,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] QC score cards, dashboard tiles and timetable rows that open something have a button role and a label (a widget test finds them with `find.bySemanticsLabel`).
 
-### B-113 · P2 · S · todo — PDFs work offline and match Style A
+### B-113 · P2 · S · done (Dev A, Batch 2) — PDFs work offline and match Style A
 - Source: R1 §8 (fonts downloaded each time, old green); R2 DR5 (Arabic in notes, P3). Roles: Parent, QC. Decision: none.
 - Files: `shared/report_pdf.dart`, `shared/notice_pdf.dart`, `shared/donation_receipt_pdf.dart`, `pubspec.yaml` assets.
 - Acceptance:
@@ -424,7 +424,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] "From" is prefilled with the last "To".
   - [ ] Homework chips "Revise this page", "Read twice", "Learn next ayahs" fill the homework field.
 
-### B-136 · P2 · M · todo — Remarks form polish and drafts
+### B-136 · P2 · M · done (Dev A, Batch 2) — Remarks form polish and drafts
 - Source: R2 R2, R3, R4, R6, T6. Roles: Teacher. Decision: none.
 - Acceptance:
   - [ ] "Write what was taught" shows under the "Lesson or surah" field and the page scrolls to it.
@@ -432,7 +432,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Leaving and coming back keeps a local draft per class.
   - [ ] Save is pinned above the keyboard; Remarks is offered from the class start, not before.
 
-### B-137 · P2 · M · todo — Daily report drafts, Edit and resend, and the 2-hour countdown
+### B-137 · P2 · M · done (Dev A, Batch 2) — Daily report drafts, Edit and resend, and the 2-hour countdown
 - Source: R2 DR3, DR4, Q8. Roles: QC, Parent. Related B-052. Decision: none.
 - Acceptance:
   - [ ] Ratings and notes survive leaving the screen (local draft).
@@ -471,7 +471,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] The complaints tile counts "To handle" only, or says "2 open".
   - [ ] Card actions show labelled done states: "✓ Attendance", "✓ Report sent".
 
-### B-143 · P2 · M · todo — Timetable rows open their actions
+### B-143 · P2 · M · done (Dev A, Batch 2) — Timetable rows open their actions
 - Source: R1 §6; R2 TT1. Roles: Parent, Learner, Teacher, QC. Decision: none (12-hour rule from docs/03).
 - Files: `shared/timetable_list.dart`.
 - Acceptance:
@@ -479,13 +479,13 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Teacher: Join / Remarks. QC: Start / Attendance.
   - [ ] The time is not shown twice; the space shows the family time for staff (B-124).
 
-### B-144 · P2 · S · todo — Cancelled classes and makeups show in the Timetable
+### B-144 · P2 · S · done (Dev A, Batch 2) — Cancelled classes and makeups show in the Timetable
 - Source: R1 §11, sync table. Roles: Parent, Teacher, QC. Related B-037, B-039. Decision: none.
 - Acceptance:
   - [ ] A cancelled class stays in the Timetable greyed with "Cancelled · makeup pending", or "Cancelled · counts as taken".
   - [ ] A booked makeup shows with a "Makeup" chip.
 
-### B-145 · P2 · M · todo — Teacher Students list and detail
+### B-145 · P2 · M · done (Dev A, Batch 2) — Teacher Students list and detail
 - Source: R2 S1, S2, S3, S4, S6. Roles: Teacher. Decision: none (placement shown whoever scores it; Q-25 is about who scores).
 - Acceptance:
   - [ ] Card: "Next: Thu 9:00 PM (4:00 PM London)".
@@ -493,7 +493,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Future and running classes are hidden; past classes without remarks show "Remarks missing · Write now".
   - [ ] Marks show Present / Late / Absent; sort by next class; search when more than 8 learners.
 
-### B-146 · P2 · S · todo — QC Reports tab groups
+### B-146 · P2 · S · done (Dev A, Batch 2) — QC Reports tab groups
 - Source: R2 RP1, RP2, RP4. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Daily: "To send (n)" for ended classes, then "Sent"; classes not yet held are hidden.
@@ -533,7 +533,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Qaida: lesson number; Nazra and Hifz: surah plus ayah range; free text kept as fallback.
 
-### B-152 · P2 · M · todo — Team attendance sheet adds up
+### B-152 · P2 · M · done (Dev A, Batch 2) — Team attendance sheet adds up
 - Source: R2 TM1, TM2, TM3, TM5, TM6. Roles: QC, Admin. Related B-096. Decision: none.
 - Acceptance:
   - [ ] Learners table has Excused and Not marked columns, so Present + Late + Absent + Excused + Not marked = classes.
@@ -573,12 +573,12 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] "Updated 9:01 PM" under the date bar.
   - [ ] Demo: a QC starting a class in demo shows on the monitor within 30 s without a pull.
 
-### B-157 · P2 · S · todo — Teacher and QC Today update by themselves
+### B-157 · P2 · S · done (Dev A, Batch 2) — Teacher and QC Today update by themselves
 - Source: R2 X10. Roles: Teacher, QC. Depends on B-156. Decision: none.
 - Acceptance:
   - [ ] Class links, check-ins and reports refresh on Teacher and QC Today (Realtime, or every 15 s while a class is live); "Updated 2:14 AM" in the header.
 
-### B-158 · P2 · S · todo — The team is told when a parent cancels or changes time
+### B-158 · P2 · S · done (Dev A, Batch 2) — The team is told when a parent cancels or changes time
 - Source: R1 sync table. Roles: Parent, Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] Parent cancels or changes time in demo: Teacher and QC each get a notice that opens the class (via B-153).
