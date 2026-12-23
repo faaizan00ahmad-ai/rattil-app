@@ -409,7 +409,7 @@ class _TasbeehCounterState extends ConsumerState<TasbeehCounter> {
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text('${s.currentCount}', key: const ValueKey('tasbeeh-count'), style: text.displayLarge?.copyWith(fontWeight: FontWeight.w300)),
                         Text(
-                          s.complete ? 'Complete' : (s.reached ? 'Target reached' : 'of ${s.currentTarget}'),
+                          s.complete ? 'Done' : (s.reached ? 'Target reached' : 'of ${s.currentTarget}'),
                           style: text.titleMedium,
                         ),
                       ]),

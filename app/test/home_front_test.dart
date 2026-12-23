@@ -120,7 +120,7 @@ void main() {
     expect(line('classes', 'My classes'), findsOneWidget);
     expect(line('quran', 'Start reading'), findsOneWidget);
     expect(line('dhikr', RegExp(r'^(Morning|Evening) · ')), findsOneWidget);
-    expect(line('prayer', RegExp(r'^Qibla \d+° from North$')), findsOneWidget);
+    expect(line('prayer', RegExp(r'^\S+ \d\d:\d\d · in ')), findsOneWidget);
     expect(line('scholars', 'Ask a question or book a call'), findsOneWidget);
     expect(line('donate', 'Sadaqah, water, feed the poor'), findsOneWidget);
     // The Home bar: Home, Quran, Prayer, Dhikr, Classes. No book icon in an app bar.

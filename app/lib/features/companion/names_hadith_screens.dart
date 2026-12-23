@@ -187,51 +187,58 @@ class NameDetailScreen extends StatelessWidget {
   }
 }
 
-/// Hadith collections; each opens once its licensed file is added.
+const _shortNames = {
+  'bukhari': 'Bukhari',
+  'muslim': 'Muslim',
+  'abudawud': 'Abu Dawud',
+  'tirmidhi': 'Tirmidhi',
+  'nasai': "Nasa'i",
+  'ibnmajah': 'Ibn Majah',
+};
+
+/// Hadith collections; each opens once its licensed file is added. While
+/// none is, one card says which are coming (B-209).
 class HadithScreen extends ConsumerWidget {
   const HadithScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Hadith')),
-    body: ListView(
-      children: [
-        Glass(
-          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            children: [
-              for (final c in hadithCollections)
-                Builder(
-                  builder: (context) {
-                    final ready = ref.watch(hadithBookProvider(c)).value != null;
-                    return ListTile(
-                      key: ValueKey('hadith-${c.id}'),
-                      // Not added yet: shown greyed, and does nothing on tap.
-                      enabled: ready,
-                      leading: Icon(ready ? Icons.library_books_outlined : Icons.hourglass_empty),
-                      title: Text(c.title),
-                      subtitle: Text(ready ? 'Open' : 'Coming soon'),
-                      trailing: ready ? const Icon(Icons.chevron_right) : null,
-                      onTap: ready
-                          ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _HadithBookScreen(c)))
-                          : null,
-                    );
-                  },
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ready = [for (final c in hadithCollections) if (ref.watch(hadithBookProvider(c)).value != null) c];
+    final waiting = [for (final c in hadithCollections) if (!ready.contains(c)) c];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Hadith')),
+      body: GutterList(children: [
+        if (ready.isNotEmpty)
+          Card(
+            child: Column(children: [
+              for (final c in ready)
+                ListTile(
+                  key: ValueKey('hadith-${c.id}'),
+                  leading: const Icon(Icons.library_books_outlined),
+                  title: Text(c.title),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _HadithBookScreen(c))),
                 ),
-            ],
+            ]),
           ),
-        ),
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text(
-            'Collections open here once we have Arabic text and English or Urdu translations we are '
-            'licensed to share, checked by a qualified teacher.',
+        if (waiting.isNotEmpty)
+          Glass(
+            key: const ValueKey('hadith-coming-soon'),
+            child: Row(children: [
+              const Icon(Icons.hourglass_empty),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Coming soon: ${waiting.map((c) => _shortNames[c.id] ?? c.title).join(', ')}')),
+            ]),
           ),
+        const SizedBox(height: 8),
+        Text(
+          'Collections open here once we have Arabic text and translations we are licensed to share, '
+          'checked by a qualified teacher.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-      ],
-    ),
-  );
+      ]),
+    );
+  }
 }
 
 class _HadithBookScreen extends ConsumerStatefulWidget {

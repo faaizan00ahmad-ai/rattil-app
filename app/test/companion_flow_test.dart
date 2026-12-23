@@ -137,11 +137,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await section(tester, '99 Names');
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-of-the-day')), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-meaning-1')), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await section(tester, 'Hadith');
-    expect(find.text('Coming soon'), findsNWidgets(6));
+    // B-209: one card, no rows that look tappable.
+    expect(find.text("Coming soon: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah"), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
 

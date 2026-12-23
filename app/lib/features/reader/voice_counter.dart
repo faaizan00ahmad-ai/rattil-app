@@ -118,6 +118,15 @@ class VoiceCounter extends Notifier<VoiceState> {
   final _bursts = BurstCounter();
   String? _locale;
   void Function()? _onCount;
+  DateTime _lastHeard = DateTime(0);
+
+  /// Voice counting stops by itself after this long without a count.
+  static const quietLimit = Duration(minutes: 2);
+
+  void _counted() {
+    _lastHeard = clock.now();
+    _onCount?.call();
+  }
   int _session = 0;
 
   /// The recogniser once voice counting has been used.
@@ -164,6 +173,7 @@ class VoiceCounter extends Notifier<VoiceState> {
       return;
     }
     _matcher = PhraseMatcher(keys);
+    _lastHeard = clock.now();
     state = const VoiceState(mode: VoiceMode.words);
     await _listen();
   }
@@ -180,6 +190,7 @@ class VoiceCounter extends Notifier<VoiceState> {
     }
     _bursts.reset();
     _locale = null;
+    _lastHeard = clock.now();
     state = const VoiceState(mode: VoiceMode.sounds);
     await _listen();
   }
@@ -193,16 +204,20 @@ class VoiceCounter extends Notifier<VoiceState> {
         if (session != _session || !words) return;
         final added = _matcher?.heard(text, done: done) ?? 0;
         for (var i = 0; i < added; i++) {
-          _onCount?.call();
+          _counted();
         }
       },
       onLevel: (level) {
         if (session != _session || words) return;
-        if (_bursts.add(level, clock.now())) _onCount?.call();
+        if (_bursts.add(level, clock.now())) _counted();
       },
       onStopped: () {
         // The recogniser stops after a pause: listen again while on.
         if (session != _session || !ref.mounted || !state.on) return;
+        if (clock.now().difference(_lastHeard) >= quietLimit) {
+          unawaited(stop());
+          return;
+        }
         _matcher?.restart();
         Timer(const Duration(milliseconds: 250), () {
           if (session == _session && ref.mounted && state.on) unawaited(_listen());

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/theme.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/features/reader/tasbeeh_phrases.dart';
@@ -332,6 +333,53 @@ void main() {
       await tester.pump();
       expect(count(tester), '1', reason: 'nothing counts once stopped');
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('voice: "subhanallah subhanallah alhamdulillah" adds 2 to SubhanAllah', (tester) async {
+      final (c, fake) = await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('tasbeeh-voice')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      fake.say('subhanallah subhanallah alhamdulillah', done: true);
+      await tester.pump();
+      expect(c.read(tasbeehProvider).counts['subhanallah'], 2);
+      expect(c.read(tasbeehProvider).counts['alhamdulillah'], isNull);
+      await tester.tap(find.byKey(const ValueKey('voice-stop')));
+      await tester.pump(const Duration(milliseconds: 100));
+    });
+
+    testWidgets('voice stops by itself after two minutes without a count', (tester) async {
+      final before = debugClockOverride;
+      var now = DateTime.utc(2027, 3, 3, 12);
+      debugSetClock(Clock(() => now));
+      addTearDown(() => debugSetClock(before));
+      final (_, fake) = await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('tasbeeh-voice')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      now = now.add(const Duration(minutes: 1));
+      fake.pause();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(fake.listens, 2, reason: 'a minute of quiet: it listens again');
+      now = now.add(const Duration(minutes: 2));
+      fake.pause();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(fake.listens, 2);
+      expect(fake.stopped, isTrue);
+      expect(find.byKey(const ValueKey('voice-mic')), findsNothing);
+    });
+
+    testWidgets('Tasbeeh Fatimah: 100 taps end on Done', (tester) async {
+      final (c, _) = await pump(tester);
+      c.read(tasbeehProvider.notifier).useFatimah(true);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 100; i++) {
+        await tester.tap(find.byKey(const ValueKey('tasbeeh-count')));
+      }
+      await tester.pumpAndSettle();
+      expect(label(tester), 'Allahu Akbar');
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Today 100'), findsOneWidget);
     });
 
     testWidgets('voice without Arabic recognition offers counting by sound', (tester) async {

@@ -343,8 +343,13 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
     }
 
     String prayerLine() {
+      if (offer.prayer) {
+        final place = prefs.place;
+        final next = nextPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: prefs.settings);
+        return '${prayerLabel(next.prayer, next.at.toLocal())} ${hhmm(next.at)} · in ${countdown(next.at.difference(now))}';
+      }
       if (offer.qibla) return 'Qibla ${qiblaBearing(prefs.place.latitude, prefs.place.longitude).round()}° from North';
-      return offer.prayer ? 'Times and alerts' : 'Hijri calendar';
+      return 'Hijri calendar';
     }
 
     String scholarsLine() {
