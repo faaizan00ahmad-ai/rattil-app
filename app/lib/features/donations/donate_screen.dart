@@ -244,6 +244,7 @@ class _GiveTabState extends ConsumerState<GiveTab> {
         onPressed: () => _toSummary(c, fund),
         child: const Text('Continue'),
       ),
+      error: _error,
       children: [
         Align(
           alignment: Alignment.centerLeft,
@@ -407,7 +408,6 @@ class _GiveTabState extends ConsumerState<GiveTab> {
           decoration: const InputDecoration(labelText: 'Message (optional)'),
         ),
       ],
-      error: _error,
     );
   }
 
