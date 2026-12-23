@@ -35,6 +35,8 @@ do $$ begin
   end;
   update public.app_settings set value = '"https://example.org/x"' where key = 'quran_mushaf_base_url';
   assert (select value from public.app_settings where key = 'quran_mushaf_base_url') = '""', 'a reader cannot change the address';
+  update public.app_settings set value = 'true' where key = 'quran_audio_host_permission';
+  assert (select value from public.app_settings where key = 'quran_audio_host_permission') = 'false'::jsonb, 'a reader cannot tick the permission';
 end $$;
 reset role;
 
@@ -61,6 +63,15 @@ do $$ begin
   end;
   update public.app_settings set value = '""' where key = 'quran_mushaf_base_url';
   assert (public.companion_settings() ->> 'quran_mushaf_base_url') = '', 'empty again: the default';
+  -- B-249: listening needs the recitation host's permission ticked.
+  assert (public.companion_settings() -> 'quran_audio_host_permission') = 'false'::jsonb, 'off until ticked';
+  update public.app_settings set value = 'true' where key = 'quran_audio_host_permission';
+  assert (public.companion_settings() -> 'quran_audio_host_permission') = 'true'::jsonb, 'the Admin ticks it';
+  begin
+    update public.app_settings set value = '"yes"' where key = 'quran_audio_host_permission';
+    raise exception 'FAIL: the permission took text';
+  exception when invalid_parameter_value then null;
+  end;
 end $$;
 reset role;
 

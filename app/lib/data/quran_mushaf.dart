@@ -153,6 +153,9 @@ class MushafPlaceController extends Notifier<int?> {
     state = page;
     await (await SharedPreferences.getInstance()).setInt(_key, page);
   }
+
+  /// The stored page (also when [state] has not loaded yet).
+  Future<int?> load() async => state ?? (await SharedPreferences.getInstance()).getInt(_key);
 }
 
 final mushafPlaceProvider = NotifierProvider<MushafPlaceController, int?>(MushafPlaceController.new);
@@ -228,6 +231,13 @@ class MushafDownloadController extends Notifier<MushafDownloadState> {
   }
 
   void cancel() => _cancel = true;
+
+  /// "Remove downloaded pages": frees the space (pages download again when opened).
+  Future<void> removeAll() async {
+    final files = await ref.read(quranFilesProvider.future);
+    await files.cache.remove('v2/');
+    if (ref.mounted) state = const MushafDownloadState();
+  }
 }
 
 final mushafDownloadProvider = NotifierProvider<MushafDownloadController, MushafDownloadState>(MushafDownloadController.new);

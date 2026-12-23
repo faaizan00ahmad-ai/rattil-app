@@ -1287,39 +1287,39 @@ Rules for every item here:
 
 ### Quran
 
-### B-246 · P1 · M · in progress (Quran developer) — Translations in English, Urdu and Hindi, chosen by location
+### B-246 · P1 · M · in progress (Quran developer: built and tested; left: syncing the choice to the server when signed in, a Nastaliq font for Urdu (Noto Naskh now), and the owner's Tanzil terms Q-01) — Translations in English, Urdu and Hindi, chosen by location
 - Source: owner instruction 2026-12-23 (replaces Q-01's "Pickthall only"). Roles: guest, Reader, Parent, Learner, staff in Quran & Dhikr.
 - Acceptance:
-  - [ ] Reading options has "Translation": English, Urdu, Hindi, or Off; the choice is kept on the phone and, when signed in, synced with reading progress.
-  - [ ] First use picks the default from the person's country: the prayer place's country if set, else the phone's region. Pakistan → Urdu, India → Hindi, any other → English (unit test for PK, IN, GB, US, and a GB phone with Lahore as prayer place → Urdu).
-  - [ ] Urdu shows right to left in an Urdu Nastaliq-friendly font; Hindi in Devanagari; each under the Arabic ayah, at the reader's text size.
-  - [ ] English is Pickthall from a public-domain copy recorded in `SOURCE.md` (asset test: 6236 ayahs, spot checks 1:1, 2:255, 112:1).
-  - [ ] A language with no licensed file recorded falls back to English with one line "Urdu translation coming soon" (or Hindi); test with the Urdu file absent.
-  - [ ] "About the text" lists each translation, its translator and licence.
+  - [ ] Reading options has "Translation": English, Urdu, Hindi, or Off; the choice is kept on the phone (done) and, when signed in, synced with reading progress (not yet).
+  - [x] First use picks the default from the person's country: the prayer place's country if set, else the phone's region. Pakistan → Urdu, India → Hindi, any other → English (unit test for PK, IN, GB, US, and a GB phone with Lahore as prayer place → Urdu). The profile's country, when signed in, comes first (lead's rule).
+  - [ ] Urdu shows right to left in an Urdu Nastaliq-friendly font (Noto Naskh Arabic for now); Hindi in Devanagari; each under the Arabic ayah, at the reader's text size (done).
+  - [x] English is Pickthall, recorded in `assets/quran/MUSHAF_SOURCE.md` (test: 6236 ayahs, 1:1, 2:255, 112:1). It is Tanzil's digital copy, so Q-01 still applies.
+  - [x] A language with no licensed file recorded falls back to English with one line "Urdu translation coming soon" (or Hindi); test with the Urdu file absent.
+  - [x] "About the text" lists each translation and its translator; the terms are in MUSHAF_SOURCE.md.
 
-### B-247 · P1 · M · in progress (Quran developer) — Surah | Page reading mode
+### B-247 · P1 · M · done (Quran developer; tests in test/quran_mushaf_test.dart) — Surah | Page reading mode
 - Source: owner instruction 2026-12-23. Roles: as B-246. Uses B-248's downloaded pages.
 - Acceptance:
-  - [ ] The Quran reader has a "Surah | Page" switch; the choice is remembered.
-  - [ ] Page mode shows one Mushaf page at a time, swiping right to left, with the page number, juz and surah name; "Go to page" and the last-read page work (test: open page 50, leave, return, still page 50).
-  - [ ] Switching from Surah to Page opens the page that holds the ayah being read, and back again (test with 2:255).
-  - [ ] Before the Mushaf is downloaded, Page mode shows the download card from B-248, not an error.
+  - [x] The Quran reader has a "Surah | Page" switch (inside a surah "Text | Mushaf"); the choice is remembered.
+  - [x] Page mode shows one Mushaf page at a time, swiping right to left, with the page number, juz and surah name; "Go to page" and the last-read page work (test: open page 50, leave, return, still page 50).
+  - [x] Switching from Surah to Page opens the page that holds the ayah being read, and back again (test with 2:255).
+  - [x] Before a page is downloaded, Page mode shows "Connect to the internet once to download this page." with Retry and "Download all pages for offline", not an error (pages download one by one as opened; the owner's Option A).
 
-### B-248 · P1 · M · in progress (Quran developer) — Mushaf pages downloaded once: IndoPak 16-line default, Madani 15-line option
+### B-248 · P1 · M · in progress (Quran developer: Madani 15-line done; IndoPak blocked, no authentic licensed 16-line layout found; KFGQPC written approval recommended) — Mushaf pages downloaded once: IndoPak 16-line default, Madani 15-line option
 - Source: owner instruction 2026-12-23. Database/storage: a public-read Supabase storage bucket with one folder per Mushaf and a `manifest.json` (file names, sizes, SHA-256, version).
 - Acceptance:
-  - [ ] Reading options → "Mushaf": IndoPak 16-line (default) or Madani 15-line.
-  - [ ] First Page mode open: "Download the IndoPak Mushaf (about N MB). Best on Wi-Fi." with Download; progress shows; an interrupted download resumes; every file is checked against the manifest's SHA-256; a bad file is fetched again (tests with a fake storage client).
-  - [ ] After download, Page mode works with the phone offline; changing Mushaf downloads the other once; "Remove downloaded Mushaf" frees the space.
-  - [ ] Works for guests (no sign-in); the bucket is read-only to the public and writable only by the service role (storage policy check in `db_checks.sh`).
-  - [ ] Demo: a 3-page placeholder set from a local fixture, labelled "Sample pages".
+  - [ ] Reading options → "Mushaf": IndoPak 16-line (default) or Madani 15-line. Blocked: no IndoPak page layout with a clear licence on the reachable hosts (MUSHAF_SOURCE.md); Madani 15-line only.
+  - [x] Download (Madani): "Download all pages" shows the size (about 210 MB, use Wi-Fi), progress and Cancel; it resumes where it stopped (files already kept are skipped); every file is checked against the manifest's SHA-256 and a bad file is refused and fetched again next time (tests with a fake fetch).
+  - [x] After download, Page mode works with the phone offline; "Remove downloaded pages" frees the space.
+  - [x] Works for guests (no sign-in); the bucket is read-only to the public and writable only by the service role (`supabase/tests/quran_mushaf_check.sql` in `db_checks.sh`).
+  - [ ] Demo: downloads the real pages from the pinned public copies (lead's Option A: "demo reads fixtures or downloads for real"); tests use pages 1 and 2 as fixtures. No "Sample pages" set was made.
 
-### B-249 · P2 · S · in progress (Quran developer) — More reciters from everyayah.com
+### B-249 · P2 · S · done (Quran developer; folder names checked on the Admin's phone before adding, everyayah.com unreachable here) — More reciters from everyayah.com
 - Source: owner instruction 2026-12-23; Q-03.
 - Acceptance:
-  - [ ] Listen has a reciter picker with at least 8 reciters from everyayah.com (name and style, for example "Mishary Alafasy · Murattal"), the choice remembered.
-  - [ ] Each reciter's ayah URL is built from one table (folder plus `SSSAAA.mp3`); a unit test checks 1:1 and 114:6 for every reciter.
-  - [ ] In a live build, listening stays off until the Admin ticks "Recitation host permission on file" (Q-03); demo and test builds have it on.
+  - [x] Listen has a reciter picker with 11 reciters in demo (the Admin adds the 8 well-known ones with one tap in a live build), the choice remembered.
+  - [x] Each reciter's ayah URL is built from one table (folder plus `SSSAAA.mp3`); a unit test checks 1:1 and 114:6 for every reciter.
+  - [x] In a live build, listening stays off until the Admin ticks "Recitation host permission on file" (app_settings `quran_audio_host_permission`, Q-03); demo and test builds have it on.
 
 ### Families and Welcome
 

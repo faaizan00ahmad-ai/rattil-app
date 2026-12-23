@@ -108,7 +108,10 @@ final shownTranslationProvider = FutureProvider<QuranTranslation?>((ref) async {
   if (wanted == noTranslation) return null;
   final files = await ref.watch(quranFilesProvider.future);
   final have = await ref.watch(downloadedTranslationsProvider.future);
-  final id = have.contains(wanted) ? wanted : (have.contains('en.pickthall') ? 'en.pickthall' : null);
+  // A language with no recorded file falls back to English.
+  final listed = files.manifest.translations.any((t) => t.id == wanted);
+  final want = listed ? wanted : defaultTranslationFor[ContentLanguage.english]!;
+  final id = have.contains(want) ? want : (have.contains('en.pickthall') ? 'en.pickthall' : null);
   if (id == null) return null;
   return _read(files, files.manifest.translations.firstWhere((t) => t.id == id));
 });
@@ -120,6 +123,19 @@ final translationToOfferProvider = FutureProvider<({TranslationInfo info, int by
   final have = await ref.watch(downloadedTranslationsProvider.future);
   if (have.contains(wanted)) return null;
   final files = await ref.watch(quranFilesProvider.future);
-  final t = files.manifest.translations.where((t) => t.id == wanted).firstOrNull;
+  final t = files.manifest.translations.where((t) => t.id == wanted).firstOrNull ??
+      // Not recorded: offer English instead (if it is not on the phone).
+      (have.contains('en.pickthall') ? null : files.manifest.translations.where((t) => t.id == 'en.pickthall').firstOrNull);
   return t == null ? null : (info: t, bytes: files.manifest.files[t.file]?.bytes ?? 0);
+});
+
+/// "Urdu translation coming soon" when the wanted language has no recorded
+/// file (English is shown instead); null otherwise.
+final translationComingSoonProvider = FutureProvider<String?>((ref) async {
+  final wanted = ref.watch(wantedTranslationProvider);
+  if (wanted == noTranslation) return null;
+  final files = await ref.watch(quranFilesProvider.future);
+  if (files.manifest.translations.any((t) => t.id == wanted)) return null;
+  final lang = ContentLanguage.fromCode(wanted.split('.').first) ?? ContentLanguage.english;
+  return '${lang.label} translation coming soon';
 });

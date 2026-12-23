@@ -30,6 +30,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
   static const _labels = {
     'read_quran_enabled': 'Read the Quran',
     'quran_audio_enabled': 'Listen to the Quran',
+    audioPermissionKey: 'Recitation host permission on file',
     'read_adhkar_enabled': 'Adhkar',
     'tasbeeh_enabled': 'Tasbeeh counter',
   };
@@ -45,6 +46,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
         final values = {
           'read_quran_enabled': side.quranSwitch,
           'quran_audio_enabled': side.audioSwitch,
+          audioPermissionKey: side.audioPermission,
           'read_adhkar_enabled': side.adhkarSwitch,
           'tasbeeh_enabled': side.tasbeeh,
         };
@@ -65,6 +67,9 @@ class ReadSideSettingsCard extends ConsumerWidget {
             SwitchListTile(
               key: ValueKey('switch-$k'),
               title: Text(_labels[k]!),
+              subtitle: k == audioPermissionKey
+                  ? const Text('Tick once the recitation site (everyayah.com) has allowed streaming in the app. Listening stays off until then.')
+                  : null,
               value: values[k]!,
               onChanged: (v) => _run(context, ref, () => ref.read(readerRepositoryProvider).setSwitch(k, v)),
             ),

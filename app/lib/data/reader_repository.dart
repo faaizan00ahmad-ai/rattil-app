@@ -73,6 +73,7 @@ class ReadSide {
     required this.quranSwitch,
     required this.adhkarSwitch,
     this.audioSwitch = false,
+    this.audioPermission = false,
     this.tasbeeh = false,
     this.reviewedBy,
     this.reviewedAt,
@@ -83,6 +84,10 @@ class ReadSide {
   final bool quranSwitch;
   final bool adhkarSwitch;
   final bool audioSwitch;
+
+  /// B-249: the Admin has the recitation host's permission on file (Q-03).
+  /// Listening stays off in a live build until this is ticked.
+  final bool audioPermission;
   final bool tasbeeh;
   final String? reviewedBy;
   final DateTime? reviewedAt;
@@ -97,7 +102,7 @@ class ReadSide {
   bool get adhkar => adhkarSwitch && reviewed;
 
   /// Listening needs the Quran text on too (the playing ayah is shown).
-  bool get audio => audioSwitch && quran && reciters.isNotEmpty;
+  bool get audio => audioSwitch && audioPermission && quran && reciters.isNotEmpty;
   bool get any => quran || adhkar || tasbeeh;
 
   static const off = ReadSide(quranSwitch: false, adhkarSwitch: false);
@@ -107,6 +112,7 @@ class ReadSide {
         quranSwitch: quranSwitch && m.on('read_quran'),
         adhkarSwitch: adhkarSwitch && m.on('read_adhkar'),
         audioSwitch: audioSwitch && m.on('quran_audio'),
+        audioPermission: audioPermission,
         tasbeeh: tasbeeh && m.on('tasbeeh'),
         reviewedBy: reviewedBy,
         reviewedAt: reviewedAt,
@@ -116,13 +122,13 @@ class ReadSide {
 
   /// Demo default: everything on. Content review is recorded on a real server only.
   static const demoDefault = ReadSide(
-      quranSwitch: true, adhkarSwitch: true, audioSwitch: true, tasbeeh: true,
+      quranSwitch: true, adhkarSwitch: true, audioSwitch: true, audioPermission: true, tasbeeh: true,
       reviewedBy: 'Demo (not a real review)', reciters: demoReciters);
 
   /// The app_settings keys this reads.
   static const keys = [
     'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled', 'tasbeeh_enabled',
-    'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources', mushafBaseUrlKey,
+    'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources', mushafBaseUrlKey, audioPermissionKey,
   ];
 
   factory ReadSide.fromSettings(Map<String, Object?> s) {
@@ -131,6 +137,7 @@ class ReadSide {
       quranSwitch: s['read_quran_enabled'] == true,
       adhkarSwitch: s['read_adhkar_enabled'] == true,
       audioSwitch: s['quran_audio_enabled'] == true,
+      audioPermission: s[audioPermissionKey] == true,
       tasbeeh: s['tasbeeh_enabled'] == true,
       reviewedBy: text(s['content_reviewed_by']),
       reviewedAt: DateTime.tryParse(text(s['content_reviewed_at']) ?? ''),
@@ -142,6 +149,9 @@ class ReadSide {
 
 /// app_settings key for [ReadSide.mushafBaseUrl].
 const mushafBaseUrlKey = 'quran_mushaf_base_url';
+
+/// app_settings key for [ReadSide.audioPermission].
+const audioPermissionKey = 'quran_audio_host_permission';
 
 /// A place in the Quran: surah 1-114, ayah from 1.
 class AyahRef {
@@ -165,7 +175,7 @@ class AyahRef {
 }
 
 /// The Admin's switches, in the order shown.
-const switchKeys = ['read_quran_enabled', 'quran_audio_enabled', 'read_adhkar_enabled', 'tasbeeh_enabled'];
+const switchKeys = ['read_quran_enabled', 'quran_audio_enabled', audioPermissionKey, 'read_adhkar_enabled', 'tasbeeh_enabled'];
 
 /// Switches that show religious text or recitation (need the review).
 const reviewedSwitches = {'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled'};
@@ -315,6 +325,7 @@ class DemoReaderRepository implements ReaderRepository {
         'read_quran_enabled': true,
         'read_adhkar_enabled': true,
         'quran_audio_enabled': true,
+        audioPermissionKey: true,
         'tasbeeh_enabled': true,
         'content_reviewed_by': ReadSide.demoDefault.reviewedBy,
         'quran_audio_sources': [for (final r in demoReciters) r.toJson()],

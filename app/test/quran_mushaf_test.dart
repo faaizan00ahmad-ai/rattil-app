@@ -199,6 +199,9 @@ void main() {
       expect(contentCountry(profile: 'India', place: 'PK', phone: 'GB'), 'IN');
       expect(contentCountry(profile: null, place: 'PK', phone: 'IN'), 'PK');
       expect(contentCountry(profile: '', place: null, phone: 'IN'), 'IN');
+      // B-246: a GB phone with Lahore as the prayer place gets Urdu.
+      expect(contentLanguageFor(contentCountry(place: 'PK', phone: 'GB')), ContentLanguage.urdu);
+      expect(contentLanguageFor(contentCountry(phone: 'US')), ContentLanguage.english);
     });
 
     test('the phone in Pakistan gets Urdu; a profile in India gets Hindi', () async {
@@ -223,6 +226,28 @@ void main() {
     });
   });
 
+  test('listening stays off until the recitation host permission is ticked (B-249)', () {
+    final base = {
+      'read_quran_enabled': true,
+      'quran_audio_enabled': true,
+      'content_reviewed_by': 'Ustadh Bilal',
+      'quran_audio_sources': [for (final r in defaultReciters) r.toJson()],
+    };
+    expect(ReadSide.fromSettings(base).audio, isFalse);
+    expect(ReadSide.fromSettings({...base, audioPermissionKey: true}).audio, isTrue);
+    expect(ReadSide.demoDefault.audio, isTrue);
+  });
+
+  test('English is Pickthall: 6236 ayahs, 1:1, 2:255 and 112:1 as recorded', () {
+    final t = _json('translations/eng-mohammedmarmadu.json')['quran'] as List;
+    expect(t, hasLength(6236));
+    String of(int s, int a) => (t.firstWhere((x) => x['chapter'] == s && x['verse'] == a) as Map)['text'] as String;
+    expect(of(1, 1), 'In the name of Allah, the Beneficent, the Merciful');
+    expect(of(2, 255), startsWith('Allah! There is no deity save Him, the Alive, the Eternal.'));
+    expect(of(112, 1), 'Say: He is Allah, the One');
+    expect(manifest.translations.firstWhere((x) => x.id == 'en.pickthall').file, 'translations/eng-mohammedmarmadu.json');
+  });
+
   test('the reading mode is remembered', () async {
     SharedPreferences.setMockInitialValues({});
     final a = ProviderContainer();
@@ -239,8 +264,9 @@ void main() {
   test('more reciters: eight well-known ones, every address on everyayah with the ayah number', () {
     expect(wellKnownReciters, hasLength(8));
     expect({for (final r in [...defaultReciters, ...wellKnownReciters]) r.id}, hasLength(defaultReciters.length + 8));
-    for (final r in wellKnownReciters) {
-      expect(r.urlFor(1, 1, 1), startsWith('https://everyayah.com/data/'), reason: r.name);
+    for (final r in [...defaultReciters, ...wellKnownReciters]) {
+      expect(r.urlFor(1, 1, 1), allOf(startsWith('https://everyayah.com/data/'), endsWith('/001001.mp3')), reason: r.name);
+      expect(r.urlFor(114, 6, 1), endsWith('/114006.mp3'), reason: r.name);
       expect(r.urlFor(2, 255, 1), endsWith('002255.mp3'), reason: r.name);
     }
     expect(wellKnownReciters.map((r) => r.name), containsAll(['Abdul Rahman Al-Sudais', 'Saud Al-Shuraim', 'Maher Al-Muaiqly']));
@@ -414,7 +440,95 @@ void main() {
     // B-205: the play/pause button shows a white icon on black.
     final icon = tester.widget<Icon>(find.descendant(of: find.byType(AudioBar), matching: find.byIcon(Icons.pause)));
     expect(icon.color, Colors.white);
+    // B-249: the reciter picker offers the well-known reciters (demo lists all).
+    await tester.tap(find.byTooltip('Reciter'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckedPopupMenuItem<String>), findsAtLeastNWidgets(8));
+    expect(find.text('Maher Al-Muaiqly'), findsOneWidget);
+    await tester.tap(find.text('Maher Al-Muaiqly'));
+    await tester.pumpAndSettle();
+    expect(c.read(quranAudioProvider).reciterId, 'muaiqly');
     await c.read(quranAudioProvider.notifier).stop();
+  });
+
+  testWidgets('B-247: open page 50, leave, come back: still page 50', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpApp(tester, const Scaffold(body: MushafReader(initialPage: 50)));
+    expect(find.textContaining('Page 50 ·'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, const Scaffold(body: MushafReader()));
+    expect(find.textContaining('Page 50 ·'), findsOneWidget);
+  });
+
+  testWidgets('B-247: Surah to Page opens the page of 2:255, and Page back to Surah opens the page read', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpApp(tester, const SurahReaderScreen(surah: 2, startAyah: 255));
+    expect(find.byKey(const ValueKey('ayah-2-255')), findsOneWidget);
+    await tester.tap(find.text('Mushaf'));
+    await settle(tester);
+    expect(find.textContaining('Page ${manifest.pageOf(2, 255)} ·'), findsOneWidget);
+    // Go to page 2, then back to the text: it opens at 2:1.
+    await tester.tap(find.byTooltip('Go to page'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('goto-page')), '2');
+    await tester.tap(find.text('Go'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('mushaf-page-2')), findsOneWidget);
+    await tester.tap(find.text('Text'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('ayah-2-1')), findsOneWidget);
+  });
+
+  testWidgets('B-246: no recorded Urdu file: English with "Urdu translation coming soon"', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final noUrdu = QuranManifest(
+      files: manifest.files,
+      upstream: manifest.upstream,
+      pageStarts: manifest.pageStarts,
+      translations: [for (final t in manifest.translations) if (t.language != 'ur') t],
+    );
+    final cache = MemoryQuranFileCache();
+    const en = 'translations/eng-mohammedmarmadu.json';
+    await tester.runAsync(() => cache.write(en, _fixtures[en]!));
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        quranManifestProvider.overrideWith((ref) async => noUrdu),
+        quranFetchProvider.overrideWithValue(fixtureFetch),
+        quranFileCacheProvider.overrideWithValue(cache),
+        quranFilesBaseUrlProvider.overrideWithValue(''),
+        phoneCountryProvider.overrideWithValue('PK'),
+        profileCountryProvider.overrideWith((ref) async => null),
+      ],
+      child: const MaterialApp(home: SurahReaderScreen(surah: 1)),
+    ));
+    await settle(tester);
+    expect(find.text('Urdu translation coming soon'), findsOneWidget);
+    expect(find.byKey(const ValueKey('translation-offer')), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('translation-1-1'))).data,
+        'In the name of Allah, the Beneficent, the Merciful');
+  });
+
+  testWidgets('B-248: "Remove downloaded pages" frees the space', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final cache = MemoryQuranFileCache();
+    for (final p in _fixtureFiles) {
+      await tester.runAsync(() => cache.write(p, _fixtures[p]!));
+    }
+    await pumpApp(tester, Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showMushafDownloadSheet(c), child: const Text('open')))),
+        cache: cache);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mushaf-remove')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+    for (final p in _fixtureFiles) {
+      expect(await cache.has(p), isFalse, reason: p);
+    }
+    expect(find.byKey(const ValueKey('mushaf-remove')), findsNothing);
   });
 
   testWidgets('B-207: going to the background keeps the place read to', (tester) async {

@@ -115,9 +115,10 @@ class Companion {
     'read_quran_enabled': true,
     'read_adhkar_enabled': true,
     'quran_audio_enabled': true,
+    'quran_audio_host_permission': true,
     'tasbeeh_enabled': true,
     'content_reviewed_by': ReadSide.demoDefault.reviewedBy,
-    'quran_audio_sources': [for (final r in defaultReciters) r.toJson()],
+    'quran_audio_sources': [for (final r in demoReciters) r.toJson()],
   };
 }
 

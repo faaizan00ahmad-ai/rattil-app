@@ -260,6 +260,9 @@ class SurahReaderScreen extends ConsumerStatefulWidget {
 
 class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   late int _start = widget.startAyah;
+
+  /// The page shown in Mushaf mode (back to Text opens its first ayah).
+  int? _mushafPage;
   final _built = <int, BuildContext>{};
   final _scroll = ScrollController();
   AyahRef? _saved;
@@ -356,7 +359,20 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     final side = ref.watch(readSideProvider).value ?? ReadSide.off;
     final translation = ref.watch(shownTranslationProvider).value;
     final offer = ref.watch(translationToOfferProvider).value;
+    final soon = ref.watch(translationComingSoonProvider).value;
     final mode = ref.watch(readingModeProvider);
+    ref.listen(readingModeProvider, (before, now) {
+      final page = _mushafPage, m = ref.read(quranManifestProvider).value;
+      if (now != ReadingMode.text || page == null || m == null) return;
+      final (s, a) = m.pageStarts[page - 1];
+      final ayah = s == widget.surah ? a : (s < widget.surah ? 1 : null);
+      if (ayah != null) {
+        setState(() {
+          _start = ayah;
+          _top = AyahRef(widget.surah, ayah);
+        });
+      }
+    });
     final manifest = ref.watch(quranManifestProvider);
     final audio = ref.watch(quranAudioProvider);
     final marks = {...?ref.watch(bookmarksProvider).value};
@@ -386,10 +402,14 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                   child: AsyncView(
                     value: manifest,
                     onRetry: () => ref.invalidate(quranManifestProvider),
-                    builder: (m) => MushafReader(initialPage: m.pageOf(widget.surah, _start)),
+                    // The page that holds the ayah being read.
+                    builder: (m) => MushafReader(
+                      initialPage: m.pageOf(widget.surah, _top?.surah == widget.surah ? _top!.ayah : _start),
+                      onPage: (p) => _mushafPage = p,
+                    ),
                   ),
                 )
-              : _textView(quran, side, marks, notes, fontSize, basmalaHeader, translation, offer, audio),
+              : _textView(quran, side, marks, notes, fontSize, basmalaHeader, translation, offer, soon, audio),
         ),
       ]),
       bottomNavigationBar: audio.active && audio.surah == widget.surah ? AudioBar(surah: surah) : null,
@@ -405,6 +425,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     bool basmalaHeader,
     QuranTranslation? translation,
     ({TranslationInfo info, int bytes})? offer,
+    String? soon,
     QuranAudioState audio,
   ) =>
       ReadingThemeBox(child: AsyncView(
@@ -427,6 +448,12 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                 if (i == 0) {
                   return Column(children: [
                     _header(s, quran.ayah(s.number, 1).juz, split?.basmala),
+                    if (soon != null)
+                      Padding(
+                        key: const ValueKey('translation-soon'),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(soon, style: Theme.of(context).textTheme.bodySmall),
+                      ),
                     if (offer != null) TranslationOffer(info: offer.info, bytes: offer.bytes),
                   ]);
                 }
@@ -570,9 +597,14 @@ Future<String?> showAyahActions(BuildContext context, WidgetRef ref, AyahRef key
 }
 
 /// Translation text: Urdu in Naskh, right to left; others in the body font.
-TextStyle translationStyle(String language) => language == 'ur'
-    ? const TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: 16, height: 1.8)
-    : const TextStyle(fontSize: RattilType.body, height: 1.45);
+/// With [readerSize] (the Arabic size) it grows and shrinks with the reader's
+/// text size; the default Arabic size (28) gives 15 (16 for Urdu).
+TextStyle translationStyle(String language, {double? readerSize}) {
+  final k = readerSize == null ? 1.0 : (readerSize / 28).clamp(0.75, 1.6);
+  return language == 'ur'
+      ? TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: 16 * k, height: 1.8)
+      : TextStyle(fontSize: RattilType.body * k, height: 1.45);
+}
 
 /// "Download Urdu translation (2.0 MB)", with Not now.
 class TranslationOffer extends ConsumerStatefulWidget {
@@ -718,7 +750,7 @@ class _AyahTileState extends State<_AyahTile> {
                 widget.translation!,
                 key: ValueKey('translation-${a.surah}-${a.number}'),
                 textDirection: widget.translationRtl ? TextDirection.rtl : TextDirection.ltr,
-                style: translationStyle(widget.translationRtl ? 'ur' : 'en'),
+                style: translationStyle(widget.translationRtl ? 'ur' : 'en', readerSize: widget.fontSize),
               ),
             ],
             if (widget.note != null) ...[

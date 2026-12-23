@@ -131,6 +131,8 @@ final quranFilesBaseUrlProvider = Provider<String>((ref) {
 // ------------------------------------------------------------------ cache
 /// Where downloaded files are kept on the phone.
 abstract class QuranFileCache {
+  /// Removes every kept file under [prefix] (e.g. 'v2/').
+  Future<void> remove(String prefix);
   Future<Uint8List?> read(String path);
   Future<void> write(String path, Uint8List bytes);
   Future<bool> has(String path);
@@ -144,6 +146,8 @@ class MemoryQuranFileCache implements QuranFileCache {
   Future<void> write(String path, Uint8List bytes) async => _files[path] = bytes;
   @override
   Future<bool> has(String path) async => _files.containsKey(path);
+  @override
+  Future<void> remove(String prefix) async => _files.removeWhere((k, _) => k.startsWith(prefix));
 }
 
 /// Files under the app's support folder (kept until the app is removed).
@@ -183,6 +187,15 @@ class DiskQuranFileCache implements QuranFileCache {
   Future<bool> has(String path) async {
     final f = await _file(path);
     return f == null ? _memory.has(path) : f.exists();
+  }
+
+  @override
+  Future<void> remove(String prefix) async {
+    await _memory.remove(prefix);
+    final root = await _root;
+    if (root == null) return;
+    final d = io.Directory('${root.path}/$prefix');
+    if (await d.exists()) await d.delete(recursive: true);
   }
 }
 

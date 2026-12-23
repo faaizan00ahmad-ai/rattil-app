@@ -48,10 +48,13 @@ int mushafStartPage(WidgetRef ref) => ref.read(mushafPlaceProvider) ?? 1;
 
 /// Pages with a thin bar above them (page, juz, go to page, download all).
 class MushafReader extends ConsumerStatefulWidget {
-  const MushafReader({super.key, this.initialPage});
+  const MushafReader({super.key, this.initialPage, this.onPage});
 
   /// null: the last page read.
   final int? initialPage;
+
+  /// Told the page shown (at the start and after each turn).
+  final ValueChanged<int>? onPage;
 
   @override
   ConsumerState<MushafReader> createState() => MushafReaderState();
@@ -67,7 +70,22 @@ class MushafReaderState extends ConsumerState<MushafReader> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _remember(_page));
+    if (widget.initialPage != null || ref.read(mushafPlaceProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _remember(_page));
+      return;
+    }
+    // The last page read may still be loading: open it once known.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(mushafPlaceProvider.notifier).load().then((p) {
+        if (!mounted) return;
+        if (p != null && p != _page && _page == 1) {
+          goTo(p);
+        } else {
+          unawaited(_remember(_page));
+        }
+      }));
+    });
   }
 
   @override
@@ -82,6 +100,7 @@ class MushafReaderState extends ConsumerState<MushafReader> {
 
   Future<void> _remember(int page) async {
     if (!mounted) return;
+    widget.onPage?.call(page);
     unawaited(ref.read(mushafPlaceProvider.notifier).set(page));
     final manifest = ref.read(quranManifestProvider).value;
     if (manifest == null) return;
@@ -242,6 +261,10 @@ class MushafOffline extends StatelessWidget {
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             FilledButton(onPressed: onRetry, child: const Text('Retry')),
+            TextButton(
+              onPressed: () => showMushafDownloadSheet(context),
+              child: const Text('Download all pages for offline'),
+            ),
           ]),
         ),
       );
@@ -386,7 +409,24 @@ class _DownloadAllSheet extends ConsumerStatefulWidget {
 }
 
 class _DownloadAllSheetState extends ConsumerState<_DownloadAllSheet> {
-  late final Future<({List<String> paths, int bytes})> _missing = ref.read(mushafDownloadProvider.notifier).missing();
+  late Future<({List<String> paths, int bytes})> _missing = ref.read(mushafDownloadProvider.notifier).missing();
+
+  Future<void> _remove() async {
+    final ok = await confirmAction(context,
+        title: 'Remove downloaded pages?',
+        message: 'This frees the space on this phone. Pages download again when you open them.',
+        confirm: 'Remove');
+    if (!ok || !mounted) return;
+    await ref.read(mushafDownloadProvider.notifier).removeAll();
+    for (var p = 1; p <= quranPages; p++) {
+      ref.invalidate(mushafPageProvider(p));
+    }
+    if (!mounted) return;
+    final missing = ref.read(mushafDownloadProvider.notifier).missing();
+    setState(() {
+      _missing = missing;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -433,6 +473,12 @@ class _DownloadAllSheetState extends ConsumerState<_DownloadAllSheet> {
                     },
                     icon: const Icon(Icons.download),
                     label: Text('Download ${megabytes(m.bytes)}'),
+                  ),
+                if (m != null && m.paths.length < ref.read(quranManifestProvider).value!.allPageFiles.length)
+                  TextButton(
+                    key: const ValueKey('mushaf-remove'),
+                    onPressed: _remove,
+                    child: const Text('Remove downloaded pages'),
                   ),
               ],
             ]);

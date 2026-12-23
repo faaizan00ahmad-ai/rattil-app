@@ -8,7 +8,10 @@
 -- 2. app_settings.quran_mushaf_base_url: where the app downloads from. Empty
 --    means this project's own bucket; the Admin can point it elsewhere
 --    without a new release. It must be empty or an https:// address.
--- 3. companion_settings() also returns that key, so guests use it too.
+-- 3. app_settings.quran_audio_host_permission (B-249, Q-03): the Admin
+--    ticks it once the recitation site has allowed streaming in the app.
+--    Listening stays off until then. A plain true/false.
+-- 4. companion_settings() also returns both keys, so guests use them too.
 
 -- ---------------------------------------------------------------- bucket
 insert into storage.buckets (id, name, public)
@@ -16,7 +19,9 @@ values ('quran-mushaf', 'quran-mushaf', true)
 on conflict (id) do update set public = true;
 
 -- ---------------------------------------------------------------- setting
-insert into public.app_settings (key, value) values ('quran_mushaf_base_url', '""')
+insert into public.app_settings (key, value) values
+  ('quran_mushaf_base_url', '""'),
+  ('quran_audio_host_permission', 'false')
 on conflict (key) do nothing;
 
 create or replace function private.guard_quran_mushaf_url()
@@ -31,6 +36,8 @@ begin
     if v <> '' and (v !~ '^https://[^[:space:]]+$' or char_length(v) > 500) then
       raise exception 'The pages address must start with https:// and have no spaces.' using errcode = '22023';
     end if;
+  elsif new.key = 'quran_audio_host_permission' and jsonb_typeof(new.value) <> 'boolean' then
+    raise exception 'The recitation permission is on or off.' using errcode = '22023';
   end if;
   return new;
 end $$;
@@ -54,7 +61,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'hijri_adjust_days', 'zakat_metal_prices', 'donations_enabled',
     'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled', 'tasbeeh_enabled',
     'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources',
-    'quran_mushaf_base_url')
+    'quran_mushaf_base_url', 'quran_audio_host_permission')
 $$;
 
 revoke execute on function public.companion_settings() from public;
