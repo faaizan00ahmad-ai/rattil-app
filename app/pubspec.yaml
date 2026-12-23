@@ -58,6 +58,8 @@ dependencies:
   geomag: ^0.3.0
   sensors_plus: ^7.1.1
   geolocator: ^14.2.0
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:
@@ -93,6 +95,8 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    # Prayer alerts: the bundled alert sound (assets/adhan/SOURCE.md).
+    - assets/adhan/prayer_chime.mp3
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf

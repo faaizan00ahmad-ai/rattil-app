@@ -13,6 +13,7 @@ import 'core/theme.dart';
 import 'data/companion/guest_carry.dart';
 import 'data/companion/notes_repository.dart';
 import 'data/reader_repository.dart';
+import 'features/companion/prayer_alert_host.dart';
 
 class RattilApp extends ConsumerStatefulWidget {
   const RattilApp({super.key});
@@ -80,8 +81,9 @@ class _RattilAppState extends ConsumerState<RattilApp> {
       locale: appLocale,
       supportedLocales: const [appLocale],
       localizationsDelegates: appLocalizationsDelegates,
-      // The blurred room behind every page (see RattilBackdrop).
-      builder: (context, child) => RattilBackdrop(child: child ?? const SizedBox.shrink()),
+      // The blurred room behind every page (see RattilBackdrop). Prayer
+      // alerts are scheduled and shown in-app from here.
+      builder: (context, child) => RattilBackdrop(child: PrayerAlertHost(child: child ?? const SizedBox.shrink())),
       routerConfig: router,
     );
   }
