@@ -384,7 +384,7 @@ class LearnerProgressTab extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(c.label,
-                        style: c == course ? text.titleSmall?.copyWith(fontWeight: FontWeight.bold) : text.bodyMedium),
+                        style: c == course ? text.titleSmall : text.bodyMedium),
                   ),
                   if (c == course) const Text('Now'),
                 ]),

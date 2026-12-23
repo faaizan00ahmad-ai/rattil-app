@@ -99,7 +99,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return ListView(padding: const EdgeInsets.all(12), children: [
       const Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Text('Everything here applies to everyone at once. Pay is set per person in Staff.'),
+        child: Text('Applies to everyone. Pay is set per person in Staff.', style: TextStyle(color: RattilColors.ink2, fontSize: 13)),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
@@ -200,8 +200,9 @@ class SettingsGroupScreen extends ConsumerWidget {
                 ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('New prices apply to new sign-ups and new checkouts. Families already paying get a notice '
-                    'and the date the new price applies from (their first renewal 30 or more days later).'),
+                child: Text('New prices apply to new sign-ups. Families already paying get a notice '
+                    'and the date it applies from (their first renewal 30 or more days later).',
+                    style: TextStyle(color: RattilColors.ink2, fontSize: 13)),
               ),
             ],
           ),

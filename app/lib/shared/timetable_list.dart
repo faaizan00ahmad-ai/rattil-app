@@ -143,7 +143,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
             ),
             child: Column(children: [
               Text(weekdayName(d, short: true).substring(0, 1), style: TextStyle(color: fg, fontSize: 12)),
-              Text('${d.day}', style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('${d.day}', style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 16)),
               const SizedBox(height: 2),
               n == 0
                   ? const SizedBox(height: 14)

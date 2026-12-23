@@ -72,7 +72,7 @@ class NotificationsScreen extends ConsumerWidget {
                       final n = items[i];
                       return ListTile(
                         leading: Icon(iconFor(n.kind)),
-                        title: Text(noticeText(n.title), style: TextStyle(fontWeight: n.read ? FontWeight.normal : FontWeight.bold)),
+                        title: Text(noticeText(n.title), style: TextStyle(fontWeight: n.read ? FontWeight.normal : FontWeight.w600)),
                         subtitle: Text(noticeText(n.body)),
                         trailing: Text(whenLabel(n.createdAt.toLocal()), style: Theme.of(context).textTheme.bodySmall),
                         // Opens the screen the notice is about (and marks it read).

@@ -43,7 +43,7 @@ class ChatInboxScreen extends ConsumerWidget {
                 for (final c in items)
                   ListTile(
                     leading: CircleAvatar(child: Text(c.studentName.characters.first)),
-                    title: Text(c.studentName, style: c.unread > 0 ? const TextStyle(fontWeight: FontWeight.bold) : null),
+                    title: Text(c.studentName, style: c.unread > 0 ? const TextStyle(fontWeight: FontWeight.w600) : null),
                     subtitle: Text(c.lastBody ?? 'No messages yet', maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: c.unread > 0 ? Badge(label: Text('${c.unread}')) : null,
                     onTap: () async {

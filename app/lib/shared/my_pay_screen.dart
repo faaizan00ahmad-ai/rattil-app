@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/admin_repository.dart';
 import 'async_view.dart';
 import '../core/formats.dart';
+import 'info_button.dart';
 
 /// Teacher or QC: this month so far, then approved and draft pay by month.
 class MyPayScreen extends ConsumerWidget {
@@ -22,16 +23,20 @@ class MyPayScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('This month so far', style: Theme.of(context).textTheme.titleMedium),
+                    Row(children: [
+                      Expanded(child: Text('This month so far', style: Theme.of(context).textTheme.titleMedium)),
+                      const InfoButton(
+                        title: 'How pay works',
+                        text: 'An absence of yours that is not made up can reduce monthly pay, by the rule the admin set for you. '
+                            'A learner who does not show up never reduces your pay.',
+                      ),
+                    ]),
                     const SizedBox(height: 8),
                     Wrap(spacing: 24, runSpacing: 8, children: [
                       _Stat('Classes taken', '${now['classes_taken']}'),
                       _Stat('Absences', '${now['absences']}'),
                       _Stat('Makeups', '${now['makeups']}'),
                     ]),
-                    const SizedBox(height: 8),
-                    const Text('An absence of yours that is not made up can reduce monthly pay, by the rule the admin set for you. '
-                        'A learner who does not show up never reduces your pay.'),
                   ]),
                 ),
               ),
@@ -68,6 +73,6 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: Theme.of(context).textTheme.headlineSmall),
-        Text(label),
+        Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12)),
       ]);
 }

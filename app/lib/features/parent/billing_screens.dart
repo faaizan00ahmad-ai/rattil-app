@@ -105,7 +105,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
             Text('Monthly price', style: text.titleMedium),
             for (final l in plan.lines) row(l.description, m(l.monthlyCents)),
             const Divider(),
-            row('Total each month', m(plan.monthlyCents), style: const TextStyle(fontWeight: FontWeight.bold)),
+            row('Total each month', m(plan.monthlyCents), style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             if (plan.coolingOff) ...[
               Text('When should classes start?', style: text.titleMedium),
@@ -131,7 +131,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
             ],
             Text('First payment', style: text.titleMedium),
             row('Today, for ${_short.format(f.from)} to ${_short.format(f.to)} (${f.days} of ${plural(f.daysInMonth, 'day')})',
-                m(plan.firstCents), style: const TextStyle(fontWeight: FontWeight.bold)),
+                m(plan.firstCents), style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('Then ${m(plan.monthlyCents)} on the 1st of each month, from ${_day.format(f.renewsOn)}. '
                 'We remind you 7 days before each payment.'),

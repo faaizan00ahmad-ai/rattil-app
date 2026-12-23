@@ -145,3 +145,34 @@ const shortDayFormat = Fmt(_asGivenShortDay);
 
 /// "Tue 22 Dec 2026" (PDFs and bills, which are kept).
 const dayYearFormat = Fmt(_asGivenDayYear);
+
+/// A short name for the phone's time zone, for a small tag: "PKT", "GMT",
+/// "UTC". Phones that give a long name ("Pakistan Standard Time") get its
+/// usual abbreviation, or its initials.
+String zoneTag([DateTime? at]) {
+  final name = (at ?? clock.now()).timeZoneName.trim();
+  if (!name.contains(' ')) return name;
+  const known = {
+    'Coordinated Universal Time': 'UTC',
+    'Greenwich Mean Time': 'GMT',
+    'British Summer Time': 'BST',
+    'Irish Standard Time': 'IST',
+    'Pakistan Standard Time': 'PKT',
+    'Eastern Standard Time': 'EST',
+    'Eastern Daylight Time': 'EDT',
+    'Central Standard Time': 'CST',
+    'Central Daylight Time': 'CDT',
+    'Mountain Standard Time': 'MST',
+    'Mountain Daylight Time': 'MDT',
+    'Pacific Standard Time': 'PST',
+    'Pacific Daylight Time': 'PDT',
+    'Atlantic Standard Time': 'AST',
+    'Atlantic Daylight Time': 'ADT',
+    'Newfoundland Standard Time': 'NST',
+    'Central European Standard Time': 'CET',
+    'Central European Summer Time': 'CEST',
+    'Gulf Standard Time': 'GST',
+    'Arabian Standard Time': 'AST',
+  };
+  return known[name] ?? name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0].toUpperCase()).join();
+}

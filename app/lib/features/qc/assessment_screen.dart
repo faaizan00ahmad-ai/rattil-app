@@ -336,7 +336,7 @@ class _AssessmentResultScreenState extends ConsumerState<AssessmentResultScreen>
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(a.studentName, style: text.headlineSmall),
+        Text(a.studentName, style: text.titleLarge),
         if (a.when != null) Text(dayYearFormat.format(a.when!.toLocal())),
         const SizedBox(height: 16),
         Card(

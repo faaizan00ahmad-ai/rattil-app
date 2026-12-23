@@ -130,7 +130,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
         children: [
           Text(
             '${h.day}',
-            style: TextStyle(fontWeight: FontWeight.bold, color: isToday ? scheme.onPrimary : null, fontSize: 13),
+            style: TextStyle(fontWeight: FontWeight.w600, color: isToday ? scheme.onPrimary : null, fontSize: 13),
           ),
           Text('${g.day}', style: TextStyle(fontSize: 9, color: isToday ? scheme.onPrimary : scheme.outline)),
         ],

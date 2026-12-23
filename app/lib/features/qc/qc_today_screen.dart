@@ -32,6 +32,7 @@ import 'meeting_links_screen.dart';
 import 'start_class_sheet.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
+import '../../shared/info_button.dart';
 
 /// Where a class stands on the QC's day.
 enum ClassStage {
@@ -193,8 +194,11 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
             label: const Text('Meet links'),
           ),
       ]),
-      Text('Updated ${localTime(_updatedAt)} · Times are yours (${now.timeZoneName}), with the family\'s under them',
-          key: const ValueKey('updated-at'), style: text.bodySmall),
+      // One short line: when it was updated, and whose times these are.
+      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('Updated ${localTime(_updatedAt)}', key: const ValueKey('updated-at'), style: text.bodySmall),
+        const ZoneTag(family: true),
+      ]),
       const SizedBox(height: 10),
       Row(children: [
         _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event),
@@ -273,8 +277,10 @@ class _Stat extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           child: Column(children: [
             Icon(icon, size: 18, color: scheme.primary),
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: Theme.of(context).textTheme.labelSmall, maxLines: 1)),
+            Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 12), maxLines: 1)),
           ]),
         ),
       ),
@@ -349,21 +355,21 @@ class _UpNext extends ConsumerWidget {
             Expanded(
               child: Text(
                   live
-                      ? 'IN CLASS NOW'
+                      ? 'In class now'
                       : late != null
-                          ? 'LATE START · $late MIN'
-                          : 'UP NEXT · ${untilText(item.startsAt, now).toUpperCase()}',
+                          ? 'Late start · $late min'
+                          : 'Up next · ${untilText(item.startsAt, now)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium?.copyWith(color: late != null ? RattilColors.bad : scheme.onPrimaryContainer, letterSpacing: 1)),
+                  style: text.bodySmall?.copyWith(color: late != null ? RattilColors.bad : RattilColors.ink2, fontWeight: FontWeight.w500)),
             ),
             if (assessment) const Chip(label: Text('Assessment'), visualDensity: VisualDensity.compact),
           ]),
           const SizedBox(height: 4),
           Text(item.studentName,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: text.headlineSmall?.copyWith(color: scheme.onPrimaryContainer)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleLarge),
           Text('${courseLabel(item.course)} · ${time.format(item.startsAt.toLocal())} – ${time.format(item.endsAt.toLocal())}',
-              style: TextStyle(color: scheme.onPrimaryContainer)),
+              style: text.bodySmall),
           if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
           const SizedBox(height: 4),
           ClassPeopleLine(item: item),
@@ -371,7 +377,6 @@ class _UpNext extends ConsumerWidget {
           Row(children: [
             Expanded(
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => StartClassSheet.open(context, item),
                 icon: Icon(live ? (inApp ? Icons.videocam : Icons.link) : Icons.video_call),
                 label: Text(live ? (inApp ? 'Class room' : 'Class link') : 'Start class'),
@@ -482,7 +487,7 @@ class _ClassCard extends ConsumerWidget {
                 if (familyLine(item.startsAt, item.homeZone) case final fam?) Text(fam, style: text.bodySmall),
                 const SizedBox(height: 4),
                 Row(children: [
-                  Flexible(child: Text(item.studentName, style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                  Flexible(child: Text(item.studentName, style: text.titleMedium)),
                   if (assessment) ...[
                     const SizedBox(width: 6),
                     const Icon(Icons.assignment_ind_outlined, size: 16),
@@ -504,7 +509,6 @@ class _ClassCard extends ConsumerWidget {
                   Flexible(
                     flex: 4,
                     child: FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
                       onPressed: action,
                       icon: Icon(icon, size: 18),
                       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),

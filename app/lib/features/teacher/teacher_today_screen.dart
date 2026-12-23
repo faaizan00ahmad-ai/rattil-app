@@ -24,6 +24,7 @@ import '../../shared/text_dialog.dart';
 import 'lesson_log_screen.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
+import '../../shared/info_button.dart';
 
 String _hm(DateTime t) => localTime(t);
 
@@ -127,12 +128,19 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
               if (!c.endsAt.isAfter(now) && teacherRemarksMissing(ref.watch(reportProvider(c.id)).value)) c,
           ];
           return GutterList(children: [
-            Text(shift.title, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text('Updated ${localTime(_updatedAt)}', key: const ValueKey('updated-at'), style: text.bodySmall),
-            const SizedBox(height: 4),
-            Text('Accept your classes, join when the QC starts them, teach, then write your remarks. '
-                'Times are in your time zone (${clock.now().timeZoneName}), then the family\'s.',
-                style: text.bodySmall),
+            Row(children: [
+              Expanded(child: Text(shift.title, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const InfoButton(
+                title: 'Your classes',
+                text: 'Accept your classes, join when the QC starts them, teach, then write your remarks. '
+                    'Times are in your time zone; the family\'s time is under each class.',
+              ),
+            ]),
+            // One short line: when it was updated, and whose times these are.
+            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Updated ${localTime(_updatedAt)}', key: const ValueKey('updated-at'), style: text.bodySmall),
+              const ZoneTag(family: true),
+            ]),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: _Stat(Icons.event, '${open.length}', 'Classes')),
@@ -150,7 +158,7 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${plural(toAccept.length, 'class')} to accept', style: text.titleSmall),
+                        Text('${plural(toAccept.length, 'class')} to accept', style: text.titleMedium),
                         Text('Your QC sees what you accept.', style: text.bodySmall),
                       ]),
                     ),
@@ -187,8 +195,10 @@ class _Stat extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Column(children: [
             Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.bodySmall)),
+            Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12))),
           ]),
         ),
       );

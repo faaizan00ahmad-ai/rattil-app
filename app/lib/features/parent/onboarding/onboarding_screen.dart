@@ -100,7 +100,7 @@ class _FamilyStep extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('Assalamu alaikum${name.isEmpty ? '' : ', $name'}', style: Theme.of(context).textTheme.headlineSmall),
+        Text('Assalamu alaikum${name.isEmpty ? '' : ', $name'}', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 8),
         const Text('Tell us where you live. Prices and class times are shown for your country and time zone.'),
         const SizedBox(height: 20),

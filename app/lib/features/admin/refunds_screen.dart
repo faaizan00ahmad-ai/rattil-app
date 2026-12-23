@@ -6,6 +6,7 @@ import '../../data/billing_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import '../parent/billing_screens.dart' show billingError;
+import '../../shared/info_button.dart';
 
 /// B-021: cooling-off refunds. A GB or IE family who cancels within 14 days
 /// of paying gets back what they paid less the classes taken. The Admin
@@ -31,11 +32,14 @@ class RefundsScreen extends ConsumerWidget {
           value: ref.watch(refundsProvider),
           onRetry: () => ref.invalidate(refundsProvider),
           builder: (items) => ListView(padding: const EdgeInsets.all(12), children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Text('Refund = paid in the 14 days less the classes held (monthly price paid ÷ classes in that month, '
-                  'per class; missed classes are not charged). The amount is fixed when the family confirms.'),
-            ),
+            Row(children: [
+              Expanded(child: Text('Cancellations in the first 14 days', style: Theme.of(context).textTheme.bodySmall)),
+              const InfoButton(
+                title: 'How refunds are worked out',
+                text: 'Refund = paid in the 14 days less the classes held (monthly price paid ÷ classes in that month, '
+                    'per class; missed classes are not charged). The amount is fixed when the family confirms.',
+              ),
+            ]),
             if (items.isEmpty) const ListTile(title: Text('No refunds yet')),
             for (final r in items)
               Card(

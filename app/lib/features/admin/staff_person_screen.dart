@@ -39,7 +39,7 @@ class StaffPersonScreen extends ConsumerWidget {
           final state = account?.state;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
-              Expanded(child: Text(s.name, style: text.headlineSmall)),
+              Expanded(child: Text(s.name, style: text.titleLarge)),
               if (account != null) _StateChip(account),
             ]),
             const SizedBox(height: 4),

@@ -494,7 +494,7 @@ class QcScoreCard extends ConsumerWidget {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: color.withValues(alpha: 0.12),
-                child: Text(s.score == null ? '–' : '${s.score}', style: text.titleMedium?.copyWith(color: color, fontWeight: FontWeight.bold)),
+                child: Text(s.score == null ? '–' : '${s.score}', style: text.titleMedium?.copyWith(color: color)),
               ),
               const SizedBox(width: 12),
               Expanded(

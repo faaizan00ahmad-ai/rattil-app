@@ -8,6 +8,7 @@ import '../../core/demo_people.dart';
 import '../../core/roles.dart';
 import '../../core/session.dart';
 import 'password_reset_screens.dart';
+import '../../core/theme.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, required this.entry});
@@ -79,8 +80,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (!AppConfig.hasBackend)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
-                child: Text('Demo: no server is set up in this build, so the app runs with sample data and nothing is saved. '
-                    'Sign in with a demo account below, or tap one to fill it in.'),
+                child: Text('Demo mode: sample data, nothing is saved. Tap an account below to fill it in.',
+                    style: TextStyle(color: RattilColors.ink2, fontSize: 13)),
               ),
             if (learner && AppConfig.hasBackend)
               const Padding(

@@ -350,8 +350,8 @@ class _BillingCard extends ConsumerWidget {
                   ),
                 const Divider(),
                 Row(children: [
-                  const Expanded(child: Text('Family total a month', style: TextStyle(fontWeight: FontWeight.bold))),
-                  Text(total, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const Expanded(child: Text('Family total a month', style: TextStyle(fontWeight: FontWeight.w600))),
+                  Text(total, style: const TextStyle(fontWeight: FontWeight.w600)),
                 ]),
               ],
               const SizedBox(height: 12),

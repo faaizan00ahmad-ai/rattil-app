@@ -80,8 +80,8 @@ class _TodayClassesListState extends ConsumerState<TodayClassesList> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(dayFormat.format(now), style: text.headlineSmall),
-                Text('Times are in your time zone (${now.timeZoneName}).', style: text.bodySmall),
+                Text(dayFormat.format(now), style: text.headlineMedium),
+                Text('Times are in your time zone (${zoneTag(now)}).', style: text.bodySmall),
               ]),
             ),
             if (items.isEmpty && widget.empty != null)
@@ -148,9 +148,9 @@ class _TodayClassCard extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(c.studentName, style: text.titleMedium),
-          Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}', style: text.bodyMedium),
+          Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}', style: text.bodySmall),
           const SizedBox(height: 2),
-          Text(status, style: text.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w600)),
+          Text(status, style: text.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w500)),
           if (!over) ...[
             const SizedBox(height: 10),
             Row(children: [

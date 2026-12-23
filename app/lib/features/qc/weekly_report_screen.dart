@@ -303,7 +303,7 @@ class _WeeklyReportViewState extends ConsumerState<WeeklyReportView> {
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(r.studentName, style: text.headlineSmall),
+        Text(r.studentName, style: text.titleLarge),
         Text('Week of ${d.format(r.weekStart)} – ${d.format(r.weekStart.add(const Duration(days: 6)))}'
             '${r.course.isEmpty ? '' : ' · ${courseLabel(r.course)}'}'),
         const SizedBox(height: 14),

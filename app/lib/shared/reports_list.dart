@@ -113,7 +113,7 @@ class _DailyList extends ConsumerWidget {
                               ? Icons.description_outlined
                               : Icons.edit_note),
                       title: Text('${r.studentName} · ${date.format(r.startsAt.toLocal())}',
-                          style: unread ? const TextStyle(fontWeight: FontWeight.bold) : null),
+                          style: unread ? const TextStyle(fontWeight: FontWeight.w600) : null),
                       subtitle: Text([
                         _markLabels[r.studentMark] ?? 'Attendance not marked',
                         r.covered ?? courseLabel(r.course),
@@ -172,7 +172,7 @@ class _FamilyWeeklyList extends ConsumerWidget {
                       child: ListTile(
                         leading: CircleAvatar(child: Text('${w.attendancePct}%', style: const TextStyle(fontSize: 11))),
                         title: Text('${w.studentName} · week of ${d.format(w.weekStart)}',
-                            style: w.readAt == null ? const TextStyle(fontWeight: FontWeight.bold) : null),
+                            style: w.readAt == null ? const TextStyle(fontWeight: FontWeight.w600) : null),
                         subtitle: Text('${w.attended} of ${plural(w.classesHeld, 'class')} · ${w.summary ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
                         onTap: () => Navigator.of(context)
                             .push(MaterialPageRoute<void>(builder: (_) => WeeklyReportView(report: w, forFamily: true))),
@@ -294,7 +294,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
         data: (r) => ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(r.studentName, style: text.headlineSmall),
+            Text(r.studentName, style: text.titleLarge),
             Text('${dateTime(r.startsAt.toLocal())} · ${courseLabel(r.course)}'),
             const SizedBox(height: 20),
             section('Attendance', [

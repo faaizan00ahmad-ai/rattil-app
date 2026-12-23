@@ -140,7 +140,10 @@ class _Tile extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: warn ? RattilColors.bad : null)),
-          SizedBox(height: 40, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          SizedBox(
+              height: 36,
+              child: Text(label,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall)),
         ]),
       ),
     );
@@ -899,8 +902,8 @@ class PayLineSheet extends ConsumerWidget {
   Widget _row(String label, String value, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Expanded(child: Text(label, style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null)),
-          Text(value, style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null),
+          Expanded(child: Text(label, style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null)),
+          Text(value, style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null),
         ]),
       );
 

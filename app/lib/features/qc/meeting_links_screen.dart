@@ -147,8 +147,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
         child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 32), children: [
           // ---------------------------------------------------------- upcoming
           Text('Upcoming classes', style: text.titleMedium),
-          Text('Attach a link ahead of time. The Teacher and family see Join class from 10 minutes before the start.',
-              style: text.bodySmall),
+          Text('Join class shows 10 minutes before the start.', style: text.bodySmall),
           upcoming.when(
             loading: () => const LinearProgressIndicator(),
             error: (e, _) => Text('Could not load: ${_err(e)}'),

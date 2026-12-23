@@ -363,7 +363,7 @@ class _WeekView extends StatelessWidget {
       style: small.copyWith(
         fontSize: 12,
         color: color ?? RattilColors.ink,
-        fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -492,7 +492,7 @@ class _RamadanView extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      SizedBox(width: 28, child: Text('${i + 1}', style: style?.copyWith(fontWeight: FontWeight.w700))),
+                      SizedBox(width: 28, child: Text('${i + 1}', style: style?.copyWith(fontWeight: FontWeight.w600))),
                       Expanded(child: Text(weekdayDate(date), style: style)),
                       SizedBox(width: 92, child: Text(hhmm(day[Prayer.fajr]), style: style, textAlign: TextAlign.right)),
                       SizedBox(width: 64, child: Text(hhmm(day[Prayer.maghrib]), style: style, textAlign: TextAlign.right)),

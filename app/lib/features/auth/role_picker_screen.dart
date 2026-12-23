@@ -101,9 +101,10 @@ class _EntryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void go() => context.push('/login/${entry.name}');
-    const pad = EdgeInsets.symmetric(vertical: 16);
+    // The theme's one pill height, a little taller here as the page's only actions.
+    const size = Size.fromHeight(RattilType.buttonHeight + 4);
     return primary
-        ? FilledButton(style: FilledButton.styleFrom(padding: pad), onPressed: go, child: Text(label))
-        : OutlinedButton(style: OutlinedButton.styleFrom(padding: pad), onPressed: go, child: Text(label));
+        ? FilledButton(style: FilledButton.styleFrom(minimumSize: size), onPressed: go, child: Text(label))
+        : OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: size), onPressed: go, child: Text(label));
   }
 }
