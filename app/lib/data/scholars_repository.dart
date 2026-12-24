@@ -11,6 +11,7 @@ import 'class_link_repository.dart';
 import 'modules_repository.dart';
 import 'notifications_repository.dart';
 import 'video_repository.dart';
+import 'safeguarding_repository.dart';
 
 /// Scholars (B-071): "Ask a scholar" (answers, one follow-up, an anonymised
 /// Q&A library the Admin approves) and "Book a call with a scholar" (slots
@@ -387,19 +388,6 @@ class AvailabilityWindow {
   Map<String, Object> toJson() => {'weekday': weekday, 'start': hm(startMinute), 'end': hm(endMinute)};
 }
 
-class CallConcern {
-  const CallConcern({required this.id, required this.details, required this.createdAt, this.reporterName, this.scholarName, this.callAt,
-      this.handledAt, this.outcome});
-  final String id;
-  final String? reporterName;
-  final String? scholarName;
-  final DateTime? callAt;
-  final String details;
-  final DateTime createdAt;
-  final DateTime? handledAt;
-  final String? outcome;
-}
-
 DateTime? _ts(Object? v) => v == null ? null : DateTime.parse(v as String).toUtc();
 
 /// A booking request from the Book a call screen.
@@ -455,8 +443,6 @@ abstract class ScholarsRepository {
   Future<void> saveScholar(String scholarId, {bool? active, bool? isLead});
 
   Future<void> reportConcern(String bookingId, String details);
-  Future<List<CallConcern>> concerns();
-  Future<void> closeConcern(String concernId, String outcome);
 }
 
 class SupabaseScholarsRepository implements ScholarsRepository {
@@ -628,25 +614,6 @@ class SupabaseScholarsRepository implements ScholarsRepository {
   @override
   Future<void> reportConcern(String bookingId, String details) =>
       _db.rpc('report_scholar_call_concern', params: {'p_booking_id': bookingId, 'p_details': details});
-
-  @override
-  Future<List<CallConcern>> concerns() async => [
-        for (final r in (await _db.rpc('scholar_call_concerns_list') as List).cast<Map<String, dynamic>>())
-          CallConcern(
-            id: r['id'] as String,
-            reporterName: r['reporter_name'] as String?,
-            scholarName: r['scholar_name'] as String?,
-            callAt: _ts(r['call_at']),
-            details: r['details'] as String,
-            createdAt: _ts(r['created_at'])!,
-            handledAt: _ts(r['handled_at']),
-            outcome: r['outcome'] as String?,
-          ),
-      ];
-
-  @override
-  Future<void> closeConcern(String concernId, String outcome) =>
-      _db.rpc('close_scholar_call_concern', params: {'p_concern_id': concernId, 'p_outcome': outcome});
 }
 
 // =================================================================== demo
@@ -669,7 +636,6 @@ class DemoScholarStore {
   static final calls = <(ScholarCall, String bookerId)>[];
   static final callLinks = <String, String>{};
   static final callProviders = <String, String>{};
-  static final concerns = <CallConcern>[];
   static int _next = 1;
 
   /// Calls already told "No Meet link yet" 24 hours and 1 hour before (B-235).
@@ -823,7 +789,6 @@ class DemoScholarStore {
     calls.clear();
     callLinks.clear();
     callProviders.clear();
-    concerns.clear();
     noLink24h.clear();
     noLink1h.clear();
     _next = 1;
@@ -1341,37 +1306,16 @@ class DemoScholarsRepository implements ScholarsRepository {
     final (c, bookerId) = _call(bookingId);
     if (bookerId != userId && c.scholarId != userId) throw StateError('Not your call');
     if (details.trim().isEmpty || details.length > 2000) throw StateError('Tell us what happened (up to 2000 characters)');
-    DemoScholarStore.concerns.insert(0, CallConcern(
-      id: DemoScholarStore.nextId('concern'),
-      reporterName: userName,
-      scholarName: c.scholarName,
-      callAt: c.startsAt,
-      details: details.trim(),
+    // B-026: to the safeguarding lead, like every other concern.
+    DemoSafeguardingStore.add(Concern(
+      id: DemoSafeguardingStore.nextId(),
+      what: details.trim(),
+      happened: '${c.startsAt.toUtc().toIso8601String().substring(0, 16).replaceFirst('T', ' ')} UTC (scholar call)',
       createdAt: clock.now().toUtc(),
+      reporterName: userName,
+      source: 'scholar_call',
+      context: {'booking_id': bookingId, 'scholar_name': c.scholarName},
     ));
-    DemoNotificationsRepository.addFor('demo-admin', kind: 'concern', title: 'A concern about a scholar call',
-        body: 'Open Scholars, Concerns, to read it.');
-  }
-
-  @override
-  Future<List<CallConcern>> concerns() async => _isAdmin ? [...DemoScholarStore.concerns] : [];
-
-  @override
-  Future<void> closeConcern(String concernId, String outcome) async {
-    if (!_isAdmin) throw StateError('Only the Admin handles concerns');
-    if (outcome.trim().isEmpty) throw StateError('Write what was done');
-    final i = DemoScholarStore.concerns.indexWhere((c) => c.id == concernId);
-    final c = DemoScholarStore.concerns[i];
-    DemoScholarStore.concerns[i] = CallConcern(
-      id: c.id,
-      reporterName: c.reporterName,
-      scholarName: c.scholarName,
-      callAt: c.callAt,
-      details: c.details,
-      createdAt: c.createdAt,
-      handledAt: clock.now().toUtc(),
-      outcome: outcome.trim(),
-    );
   }
 }
 
@@ -1548,7 +1492,6 @@ final scholarSlotsProvider = FutureProvider.family<List<CallSlot>, String>((ref,
 });
 
 final myAvailabilityProvider = FutureProvider<List<AvailabilityWindow>>((ref) => ref.watch(scholarsRepositoryProvider).myAvailability());
-final scholarConcernsProvider = FutureProvider<List<CallConcern>>((ref) => ref.watch(scholarsRepositoryProvider).concerns());
 
 /// Refreshes everything Scholars shows after a change.
 void refreshScholars(WidgetRef ref) {
@@ -1559,7 +1502,6 @@ void refreshScholars(WidgetRef ref) {
   ref.invalidate(scholarSettingsProvider);
   ref.invalidate(myModulesProvider);
   ref.invalidate(scholarsListProvider);
-  ref.invalidate(scholarConcernsProvider);
   ref.invalidate(myAvailabilityProvider);
   ref.invalidate(notificationsProvider);
 }

@@ -14,6 +14,7 @@ import '../features/donations/donate_screen.dart';
 import '../data/notifications_repository.dart';
 import '../features/companion/companion_spaces.dart';
 import 'my_pay_screen.dart';
+import '../features/safeguarding/safeguarding_screens.dart';
 import 'notifications_screen.dart';
 import 'pill_nav_bar.dart';
 import 'text_dialog.dart';
@@ -231,6 +232,8 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                 ),
               ),
             ),
+          // B-026: the named safeguarding lead and deputy open concerns here.
+          if (widget.onExit == null) const SafeguardingLeadBar(),
           Expanded(child: tabs.isEmpty ? const NothingSwitchedOn() : tabs[index].body),
         ],
       ),

@@ -8,7 +8,7 @@ import '../../shared/text_dialog.dart';
 import 'scholars_screen.dart';
 
 /// Admin, Settings, Scholars: the switches, scholars, the question queue,
-/// library approvals, calls and concerns.
+/// library approvals and calls. Call concerns go to the safeguarding lead (B-026).
 class ScholarsAdminScreen extends StatelessWidget {
   const ScholarsAdminScreen({super.key});
 
@@ -17,7 +17,7 @@ class ScholarsAdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 5,
+        length: 4,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Scholars'),
@@ -26,7 +26,6 @@ class ScholarsAdminScreen extends StatelessWidget {
               Tab(text: 'Questions'),
               Tab(text: 'Library'),
               Tab(text: 'Calls'),
-              Tab(text: 'Concerns'),
             ]),
           ),
           body: const TabBarView(children: [
@@ -34,7 +33,6 @@ class ScholarsAdminScreen extends StatelessWidget {
             _QueueTab(),
             _ApprovalsTab(),
             _CallsTab(),
-            _ConcernsTab(),
           ]),
         ),
       );
@@ -266,40 +264,4 @@ class _CallsTab extends ConsumerWidget {
             ? const Center(child: Text('No calls booked.'))
             : ListView(padding: const EdgeInsets.all(12), children: [for (final c in all) CallCard(call: c)]),
       );
-}
-
-class _ConcernsTab extends ConsumerWidget {
-  const _ConcernsTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
-        value: ref.watch(scholarConcernsProvider),
-        onRetry: () => ref.invalidate(scholarConcernsProvider),
-        builder: (all) => all.isEmpty
-            ? const Center(child: Text('No concerns reported.'))
-            : ListView(padding: const EdgeInsets.all(12), children: [
-                for (final c in all)
-                  Card(
-                    child: ListTile(
-                      title: Text(c.details),
-                      subtitle: Text([
-                        if (c.reporterName != null) 'From ${c.reporterName}',
-                        if (c.scholarName != null) 'Scholar ${c.scholarName}',
-                        if (c.callAt != null) 'Call ${callWhen(c.callAt!)}',
-                        c.handledAt == null ? 'Open' : 'Closed: ${c.outcome ?? ''}',
-                      ].join(' · ')),
-                      trailing: c.handledAt != null
-                          ? null
-                          : TextButton(onPressed: () => _close(context, ref, c), child: const Text('Close')),
-                    ),
-                  ),
-              ]),
-      );
-
-  Future<void> _close(BuildContext context, WidgetRef ref, CallConcern c) async {
-    final r = await showTextDialog<bool>(context,
-        title: 'Close this concern', label: 'What was done', actions: const [('Close concern', true)]);
-    if (r == null || !context.mounted) return;
-    await _run(context, ref, () => ref.read(scholarsRepositoryProvider).closeConcern(c.id, r.$2), 'Closed.');
-  }
 }

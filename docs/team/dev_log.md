@@ -983,3 +983,19 @@ Owner asked for a proper Donate page linked to the Admin side, a Pakistani payme
 - B-121: no Team field in the Invite dialog (teams are set in the team editor).
 - B-182 Zakat cause note, B-184 Zakat price date, B-185 Scholars tab scroll: donations and scholars files, not office.
 - B-167 (Approve anyway reason) is newly unblocked and not done in this pass.
+
+## B-026 Report a safeguarding concern, to a named lead
+
+**What changed**
+- New `safeguarding_concerns` table and `report_concern` RPC (migration `20261269000100_safeguarding.sql`). Every signed-in role can report; only the named lead and deputy read; nobody writes directly; deleting a family or learner keeps the concern and the learner's name as written.
+- The lead and deputy are `app_settings` keys, set in Admin → Settings → People and access → Safeguarding lead. With none named, concerns are still stored, every Admin is told, and the Admin Overview shows "Name a safeguarding lead".
+- The lead is notified at once with "New safeguarding concern" (no learner name, for the lock screen).
+- Buttons: QC Today class cards, the Teacher class card, the chat menu, the learner's "Tell someone you trust", and Report a concern after a scholar call. Old scholar call concerns are copied in and the old Admin list is gone.
+- Demo: the demo Admin is the named lead.
+
+**Checks**
+- `supabase/tests/r3_safeguarding_check.sql` (db_checks.sh and CI): SAFEGUARDING CHECKS PASSED. `test/r3_safeguarding_test.dart`: 6 tests at 360 x 780, at all four test clocks.
+- `modules_check.sql`: the two later Yusuf classes are now always different scheduled classes (on 24 December the two picks met at the same class and the second cancel failed).
+
+**Left**
+- B-027 (case handling: statuses, log, 24-hour alert) is next.

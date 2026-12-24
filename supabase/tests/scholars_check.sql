@@ -41,7 +41,7 @@ begin
          'a scholar has no staff (payroll) profile';
   assert (select gender from public.scholar_profiles where user_id = 'd0000000-0000-4000-8000-0000000000d2') = 'female', 'gender kept';
   foreach t in array array['scholar_profiles', 'scholar_availability', 'scholar_questions', 'scholar_answers',
-                           'scholar_qa_library', 'scholar_bookings', 'scholar_call_concerns'] loop
+                           'scholar_qa_library', 'scholar_bookings'] loop
     assert (select relrowsecurity from pg_class where oid = ('public.' || t)::regclass), t || ' has row level security';
     assert not has_table_privilege('authenticated', 'public.' || t, 'insert'), t || ': no direct inserts';
     assert not has_table_privilege('authenticated', 'public.' || t, 'update'), t || ': no direct updates';
@@ -582,18 +582,18 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000e1', true); -- Hamza
 do $$ begin
+  -- B-026: a call concern goes to the safeguarding lead, not back to the reporter.
   perform public.report_scholar_call_concern(current_setting('test.call_hamza')::uuid, 'Something felt wrong');
-  assert (select count(*) from public.scholar_call_concerns_list()) = 1, 'the reporter sees his concern';
+  assert (select count(*) from public.safeguarding_concerns) = 0, 'the reporter cannot read it after sending';
 end $$;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000c1', true); -- Nadia
 do $$ begin
-  assert (select count(*) from public.scholar_call_concerns_list()) = 0, 'concerns go to the Admin';
+  assert (select count(*) from public.safeguarding_concerns) = 0, 'not for the Coordinator';
 end $$;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000ad', true); -- Admin
 do $$ begin
-  assert (select count(*) from public.scholar_call_concerns_list()) = 1, 'the Admin sees it';
-  assert exists (select 1 from public.notifications where kind = 'concern'), 'the Admin is told';
-  perform public.close_scholar_call_concern((select id from public.scholar_call_concerns_list() limit 1), 'Spoke to both');
+  assert (select count(*) from public.safeguarding_concerns) = 0, 'not for the Admin unless named lead';
+  assert exists (select 1 from public.notifications where kind = 'safeguarding'), 'the Admin is told to name a lead';
 end $$;
 -- The scholar may cancel any time before the end.
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000d1', true); -- Shaykh Hamza
@@ -615,7 +615,8 @@ do $$ begin
   assert not exists (select 1 from public.scholar_questions where asker_id = 'd0000000-0000-4000-8000-0000000000e1'), 'questions gone';
   assert not exists (select 1 from public.scholar_bookings where booker_id = 'd0000000-0000-4000-8000-0000000000e1'), 'calls gone';
   assert (select count(*) from public.scholar_qa_library where question_id is null) = 1, 'the approved anonymised copy stays';
-  assert (select count(*) from public.scholar_call_concerns where reporter_id is null) = 1, 'the concern is kept for safeguarding';
+  assert (select count(*) from public.safeguarding_concerns where reporter_id is null and source = 'scholar_call') = 1,
+    'the concern is kept for safeguarding';
 end $$;
 
 select 'SCHOLARS CHECKS PASSED';

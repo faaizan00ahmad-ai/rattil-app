@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../safeguarding/safeguarding_screens.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
@@ -345,6 +346,9 @@ class TeacherClassCard extends ConsumerWidget {
               child: Text('${showDay ? '${weekdayName(item.startsAt, short: true)} ' : ''}${_hm(item.startsAt)}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
             ),
+            const Spacer(),
+            // B-026: always on (the safeguarding module is locked).
+            ReportConcernButton(studentId: item.studentId, learnerName: item.studentName, source: 'teacher_class'),
             if (access.on('teacher_messages'))
               IconButton(
                 tooltip: 'Message ${item.studentName} and family',

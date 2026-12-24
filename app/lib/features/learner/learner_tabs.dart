@@ -21,6 +21,7 @@ import '../../shared/join_class.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/text_dialog.dart';
 import '../../core/formats.dart';
+import '../safeguarding/safeguarding_screens.dart';
 
 String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
@@ -111,6 +112,16 @@ class LearnerHomeTab extends ConsumerWidget {
           AsyncError() => [const Text('Could not load your lessons. Pull down to try again.')],
           _ => [const LinearProgressIndicator()],
         },
+        const SizedBox(height: 12),
+        // B-026: a learner can always tell the safeguarding lead.
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.shield_outlined),
+            title: const Text('Tell someone you trust'),
+            subtitle: const Text('If something worries you or someone hurts you'),
+            onTap: () => ReportConcernScreen.open(context, source: 'learner', forLearner: true),
+          ),
+        ),
       ]),
     );
   }

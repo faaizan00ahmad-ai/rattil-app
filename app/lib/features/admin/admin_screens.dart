@@ -14,6 +14,8 @@ import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
 import 'refunds_screen.dart';
+import '../safeguarding/safeguarding_screens.dart';
+import '../../data/safeguarding_repository.dart';
 import 'consents_screen.dart';
 import 'modules_screen.dart';
 import 'staff_person_screen.dart';
@@ -96,6 +98,7 @@ class AdminDashboardScreen extends ConsumerWidget {
             final _ = await ref.refresh(dashboardProvider.future);
           },
           child: GutterList(children: [
+            const _SafeguardingWarning(),
             for (var i = 0; i < tiles.length; i += 2) ...[
               IntrinsicHeight(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -150,6 +153,25 @@ class AdminDashboardScreen extends ConsumerWidget {
           ]),
         );
       },
+    );
+  }
+}
+
+/// B-026: until the Admin names a safeguarding lead, nobody can read concerns.
+class _SafeguardingWarning extends ConsumerWidget {
+  const _SafeguardingWarning();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(safeguardingStatusProvider).value;
+    if (status == null || status.leadNamed) return const SizedBox.shrink();
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: const ListTile(
+        leading: Icon(Icons.shield_outlined),
+        title: Text('Name a safeguarding lead'),
+        subtitle: Text('Settings, Safeguarding lead. Until then nobody can read reported concerns.'),
+      ),
     );
   }
 }

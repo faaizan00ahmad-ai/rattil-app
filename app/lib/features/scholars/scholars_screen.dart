@@ -18,6 +18,7 @@ import '../class_room/class_room_screen.dart';
 import '../class_room/live_room.dart';
 import 'answer_composer_screen.dart';
 import 'guest_scholars.dart';
+import '../../data/safeguarding_repository.dart' show concernSentMessage;
 
 /// Plain-English text for an error from the server or the demo.
 String scholarError(Object e) => switch (e) {
@@ -566,18 +567,19 @@ class CallCard extends ConsumerWidget {
   }
 }
 
-/// "Report a concern" after a call: goes to the Admin.
+/// "Report a concern" after a call: goes to the safeguarding lead (B-026).
 Future<void> reportCallConcern(BuildContext context, WidgetRef ref, ScholarCall call) async {
   final messenger = ScaffoldMessenger.of(context);
   final r = await showTextDialog<bool>(context,
       title: 'Report a concern',
-      message: 'Tell us what worried you. It goes to the Admin, who looks after safeguarding.',
+      message: 'Tell us what worried you. It goes only to the academy\'s safeguarding lead and deputy. '
+          'You will not be able to open it again after sending.',
       label: 'What happened',
-      actions: const [('Send to the Admin', true)]);
+      actions: const [('Send to the safeguarding lead', true)]);
   if (r == null) return;
   try {
     await ref.read(scholarsRepositoryProvider).reportConcern(call.id, r.$2);
-    showMessage(messenger, 'Thank you. The Admin will look into it.');
+    showMessage(messenger, concernSentMessage);
   } catch (e) {
     showMessage(messenger, scholarError(e));
   }

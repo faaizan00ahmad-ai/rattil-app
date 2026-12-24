@@ -143,6 +143,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/office_ux_check.sql
       - name: Check the free side without a sign-in (anonymous Donate, guest Scholars browse)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/guest_check.sql
+      - name: Check safeguarding concerns go only to the named lead (B-026)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r3_safeguarding_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

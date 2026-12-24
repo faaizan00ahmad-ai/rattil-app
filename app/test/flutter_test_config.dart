@@ -20,6 +20,7 @@ import 'package:rattil/data/notifications_repository.dart';
 import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/data/qc_repository.dart';
 import 'package:rattil/data/reports_repository.dart';
+import 'package:rattil/data/safeguarding_repository.dart';
 import 'package:rattil/data/teacher_repository.dart';
 import 'package:rattil/data/scholars_repository.dart';
 import 'package:rattil/data/video_repository.dart';
@@ -60,6 +61,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     DemoConsentStore.resetForTests();
     DemoClassChanges.resetForTests();
     DemoAdminRepository.resetForTests();
+    DemoSafeguardingStore.resetForTests();
   });
   await testMain();
 }

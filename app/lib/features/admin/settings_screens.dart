@@ -48,7 +48,7 @@ const settingHelp = {
 enum SettingsGroup {
   classes('Classes', Icons.video_call_outlined, 'Google Meet or in-app video, class recordings'),
   money('Money', Icons.payments_outlined, 'Plans and prices, refunds, donations'),
-  people('People and access', Icons.admin_panel_settings_outlined, 'Modules and permissions, consent records'),
+  people('People and access', Icons.admin_panel_settings_outlined, 'Safeguarding lead, modules and permissions, consent records'),
   quran('Quran and companion', Icons.menu_book_outlined, 'Read side, Islamic companion, scholars'),
   rules('Rules', Icons.rule_outlined, 'Lateness, cancelling, makeups, complaints and other numbers');
 
@@ -68,6 +68,7 @@ const settingsIndex = <String, SettingsGroup>{
   'Plans and prices': SettingsGroup.money,
   'Refunds': SettingsGroup.money,
   'Donations': SettingsGroup.money,
+  'Safeguarding lead': SettingsGroup.people,
   'Modules & permissions': SettingsGroup.people,
   'Consent records': SettingsGroup.people,
   'Read side (free Quran, Adhkar, Tasbeeh)': SettingsGroup.quran,
@@ -236,6 +237,8 @@ class SettingsGroupScreen extends ConsumerWidget {
         ]);
       case SettingsGroup.people:
         return ListView(padding: const EdgeInsets.all(12), children: [
+          // B-026: who reads reported concerns.
+          const SafeguardingSettingsCard(),
           ListTile(
             leading: const Icon(Icons.toggle_on_outlined),
             title: const Text('Modules & permissions'),

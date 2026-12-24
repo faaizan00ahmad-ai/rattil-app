@@ -398,16 +398,16 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] Account → learner → **Stop classes for this learner** sets the enrollment to end at the end of the paid month; no classes are generated after it; B-024 removes the item from the next invoice.
 
 ### B-026 (R1-26) Report a safeguarding concern, to a named lead
-- Source: G8 (part 1), R3 (alerts part). Priority P1 (safeguarding). Size M. Status: **todo**. Round: R3 (1).
+- Source: G8 (part 1), R3 (alerts part). Priority P1 (safeguarding). Size M. Status: **done**. Round: R3 (1).
 - Files: new migration (`safeguarding_concerns` table, `report_concern` RPC, `app_settings` keys for the DSL and deputy; RLS: only the DSL and deputy read; no direct writes; no cascade delete from families or students; the existing `scholar_call_concerns` rows copied in and the scholar call's Report a concern switched to `report_concern`), Admin Settings (name the DSL and deputy), buttons on QC Today, the Teacher class card, the chat menu, the learner app ("Tell someone you trust") and the scholar call screen. The `safeguarding` module stays locked (B-068).
 - Acceptance:
-  - [ ] SQL: a QC, Teacher, Coordinator, scholar, parent, learner and reader can each call `report_concern` (learner optional, what was seen, when). The row stores the reporter and the time.
-  - [ ] SQL: only the named DSL and deputy can read concerns. The family, the team, other staff (the Admin too, unless named) and the reporter after sending get 0 rows. Direct insert, update and delete are refused for every signed-in role.
-  - [ ] SQL: deleting the family or the learner does not delete the concern; the concern keeps the learner's name as written at the time.
-  - [ ] SQL: with no DSL named, the concern is still stored and every Admin is told "A concern was reported. Name a safeguarding lead in Settings." The Admin dashboard shows "Name a safeguarding lead" until one is set.
-  - [ ] The DSL and deputy get a notification at once. Its text names no learner ("New safeguarding concern"), because it shows on a lock screen.
-  - [ ] Demo: every listed button opens the form; after sending, the reporter sees "Sent to the safeguarding lead" and cannot open it again; signed in as the demo DSL (the demo Admin is named DSL in demo data), the concern is listed. Old scholar call concerns are in the same list, and the old Admin list of scholar concerns is gone.
-  - [ ] The form fits 360 x 780.
+  - [x] SQL: a QC, Teacher, Coordinator, scholar, parent, learner and reader can each call `report_concern` (learner optional, what was seen, when). The row stores the reporter and the time.
+  - [x] SQL: only the named DSL and deputy can read concerns. The family, the team, other staff (the Admin too, unless named) and the reporter after sending get 0 rows. Direct insert, update and delete are refused for every signed-in role.
+  - [x] SQL: deleting the family or the learner does not delete the concern; the concern keeps the learner's name as written at the time.
+  - [x] SQL: with no DSL named, the concern is still stored and every Admin is told "A concern was reported. Name a safeguarding lead in Settings." The Admin dashboard shows "Name a safeguarding lead" until one is set.
+  - [x] The DSL and deputy get a notification at once. Its text names no learner ("New safeguarding concern"), because it shows on a lock screen.
+  - [x] Demo: every listed button opens the form; after sending, the reporter sees "Sent to the safeguarding lead" and cannot open it again; signed in as the demo DSL (the demo Admin is named DSL in demo data), the concern is listed. Old scholar call concerns are in the same list, and the old Admin list of scholar concerns is gone.
+  - [x] The form fits 360 x 780.
 
 ### B-027 (R1-27) Safeguarding case handling for the DSL
 - Source: G8 (part 2). Priority P1. Size M. Depends on B-026. Status: **todo**.

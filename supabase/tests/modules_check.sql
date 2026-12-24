@@ -22,16 +22,20 @@ begin;
 -- (Rahman family, Team Bilal): next classes moved to start in 5 minutes.
 create temp table mc as
 select (select cs.id from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
-         where e.student_id = 'd0000000-0000-4000-8000-0000000005a1' and cs.starts_at > now() + interval '1 hour'
+         where e.student_id = 'd0000000-0000-4000-8000-0000000005a1' and cs.status = 'scheduled' and cs.starts_at > now() + interval '1 hour'
          order by cs.starts_at limit 1) as aisha,
        (select cs.id from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
-         where e.student_id = 'd0000000-0000-4000-8000-0000000005b1' and cs.starts_at > now() + interval '1 hour'
+         where e.student_id = 'd0000000-0000-4000-8000-0000000005b1' and cs.status = 'scheduled' and cs.starts_at > now() + interval '1 hour'
          order by cs.starts_at limit 1) as ibrahim,
        (select cs.id from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
-         where e.student_id = 'd0000000-0000-4000-8000-0000000005a2' and cs.starts_at > now() + interval '1 day'
+         where e.student_id = 'd0000000-0000-4000-8000-0000000005a2' and cs.status = 'scheduled' and cs.starts_at > now() + interval '1 day'
          order by cs.starts_at limit 1) as yusuf_later,
        (select cs.id from public.class_sessions cs join public.enrollments e on e.id = cs.enrollment_id
-         where e.student_id = 'd0000000-0000-4000-8000-0000000005a2' and cs.starts_at > now() + interval '2 days'
+         where e.student_id = 'd0000000-0000-4000-8000-0000000005a2' and cs.status = 'scheduled' and cs.starts_at > now() + interval '2 days'
+           -- Never the same class as yusuf_later (a weekend gap can make the two picks meet).
+           and cs.starts_at > (select c2.starts_at from public.class_sessions c2 join public.enrollments e2 on e2.id = c2.enrollment_id
+                                where e2.student_id = 'd0000000-0000-4000-8000-0000000005a2' and c2.status = 'scheduled'
+                                  and c2.starts_at > now() + interval '1 day' order by c2.starts_at limit 1)
          order by cs.starts_at limit 1) as yusuf_later2;
 do $$ begin
   assert (select aisha from mc) is not null and (select ibrahim from mc) is not null

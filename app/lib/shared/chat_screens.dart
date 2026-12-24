@@ -11,6 +11,7 @@ import '../data/notifications_repository.dart';
 import 'async_view.dart';
 import 'info_button.dart';
 import '../core/formats.dart';
+import '../features/safeguarding/safeguarding_screens.dart';
 
 /// One conversation per learner.
 class ChatInboxScreen extends ConsumerWidget {
@@ -153,7 +154,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     const time = Fmt(whenLabel);
     return Scaffold(
-      appBar: AppBar(title: _header(context)),
+      appBar: AppBar(title: _header(context), actions: [
+        // B-026: from the chat menu (always on).
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          onSelected: (_) => ReportConcernScreen.open(context,
+              learnerName: widget.title, source: 'chat', extra: {'thread_id': widget.threadId}),
+          itemBuilder: (_) => const [PopupMenuItem(value: 'concern', child: Text('Report a concern'))],
+        ),
+      ]),
       body: Column(children: [
         Expanded(
           child: StreamBuilder<List<ChatMessage>>(

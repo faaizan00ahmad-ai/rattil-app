@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
+import '../safeguarding/safeguarding_screens.dart';
 
 import '../../core/domain.dart';
 import '../../core/roles.dart';
@@ -593,6 +594,8 @@ class _ClassCard extends ConsumerWidget {
                       onPressed: () => _message(context, ref),
                       icon: const Icon(Icons.chat_bubble_outline),
                     ),
+                  // B-026: always on (the safeguarding module is locked).
+                  ReportConcernButton(studentId: item.studentId, learnerName: item.studentName, source: 'qc_today'),
                 ]),
               ]),
             ),
