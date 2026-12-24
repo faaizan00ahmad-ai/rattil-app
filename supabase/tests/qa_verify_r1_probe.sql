@@ -18,6 +18,13 @@ select (select cs.id from public.class_sessions cs join public.enrollments e on 
            and cs.starts_at between now() - interval '5 minutes' and now() + interval '9 minutes'
          order by cs.starts_at limit 1) as aisha_now;
 -- A class for Aisha inside the 10-minute window, with a link, so the paused-family rule can be checked.
+-- Clear the team's own classes from that half hour first (one team, one class at a time),
+-- whatever the time of day the check runs.
+delete from public.class_sessions o
+ using public.class_sessions cs
+ where cs.id = (select aisha_next from qv) and o.team_id = cs.team_id
+   and o.id not in ((select aisha_next from qv), (select yusuf_next from qv))
+   and tstzrange(o.starts_at, o.ends_at) && tstzrange(now(), now() + interval '35 minutes');
 insert into public.class_sessions (enrollment_id, team_id, starts_at, ends_at, meet_url)
 select cs.enrollment_id, cs.team_id, now() + interval '2 minutes', now() + interval '32 minutes', 'https://meet.google.com/now-paus-edd'
 from public.class_sessions cs where cs.id = (select aisha_next from qv)

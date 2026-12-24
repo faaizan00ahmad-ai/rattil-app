@@ -723,6 +723,13 @@ reset role;
 select set_config('request.jwt.claim.sub', '', true);
 update public.app_settings set value = case key when 'video_default' then '"google_meet"'::jsonb else 'false'::jsonb end
  where key in ('video_livekit_enabled', 'video_default');   -- back to Google Meet only
+-- Clear Zara's team's other classes from that half hour (one class at a time per team),
+-- whatever the time of day the check runs; the check's own fixed classes stay.
+delete from public.class_sessions o
+ using public.enrollments e join public.students s on s.id = e.student_id
+ where s.full_name = 'Zara' and o.team_id = e.team_id
+   and o.id::text not like '00000000-0000-0000-0000-%'
+   and tstzrange(o.starts_at, o.ends_at) && tstzrange(now() + interval '50 minutes', now() + interval '80 minutes');
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d7', e.id, e.team_id, now() + interval '50 minutes', now() + interval '80 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
@@ -1376,6 +1383,13 @@ select set_config('request.jwt.claim.sub', '', true);
 -- (Zara's Meet class above is over by now.)
 update public.class_sessions set starts_at = now() - interval '3 hours', ends_at = now() - interval '150 minutes'
  where id = '00000000-0000-0000-0000-0000000000d7';
+-- Clear Zara's team's other classes from that half hour (one class at a time per team),
+-- whatever the time of day the check runs; the check's own fixed classes stay.
+delete from public.class_sessions o
+ using public.enrollments e join public.students s on s.id = e.student_id
+ where s.full_name = 'Zara' and o.team_id = e.team_id
+   and o.id::text not like '00000000-0000-0000-0000-%'
+   and tstzrange(o.starts_at, o.ends_at) && tstzrange(now() + interval '12 minutes', now() + interval '42 minutes');
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d6', e.id, e.team_id, now() + interval '12 minutes', now() + interval '42 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
