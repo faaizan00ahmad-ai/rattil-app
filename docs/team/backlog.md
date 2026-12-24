@@ -36,8 +36,8 @@ What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (bui
 | B-250 | Enrol: "Who is learning? My child / Myself / Both" | P1 | M | in progress (Families/Welcome developer) |
 | B-251 | Sign-in only where it is needed | P1 | M | in progress (Families/Welcome developer) |
 | B-252 | Home tiles; Prayer and Dhikr as separate spaces | P1 | M | in progress (Families/Welcome developer) |
-| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | in progress (Prayer/Adhan/Qibla developer) |
-| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | in progress (Prayer/Adhan/Qibla developer) |
+| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | done (Prayer/Adhan/Qibla developer) |
+| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | done, waiting for licensed recordings (Prayer/Adhan/Qibla developer) |
 | B-255 | Fajr alarm that rings until stopped | P2 | M | in progress (Fajr alarm developer) |
 | B-256 | Stop the alarm by matching a saved photo | P2 | M | in progress (Fajr alarm developer) |
 | B-257 | Typed-code safety exit | P2 | S | in progress (Fajr alarm developer) |
@@ -818,7 +818,7 @@ README merge break and scholar visibility text; cancel notices in each person's 
 ## Round 3 items (added 2026-12-22 from QA verify r1 to r3, dev_log and the consultant's gaps)
 
 ### B-083 (R3-1) Prayer-time notifications
-- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **in progress (Prayer/Adhan/Qibla developer)**, as the base of the adhan items B-253 and B-254 (owner instruction 2026-12-23). Round: R3 (10).
+- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **done** (Prayer/Adhan/Qibla developer, the base of B-253 and B-254; see dev_log "Prayer: location, next prayer, alerts, adhan, Qibla"; alerts start on for the five prayers as before; the text is "Maghrib · 4:02 PM — time to pray" as the owner asked). Round: R3 (10).
 - Files: `pubspec.yaml` (`flutter_local_notifications`, `timezone`), Android desugaring and the exact-alarm permission (with an inexact fallback when it is refused), a notification scheduler behind an interface (a fake in tests and demo), Prayer times screen (a switch per prayer), `companion_prayer` module.
 - Acceptance:
   - [ ] Prayer times → **Notifications**: one switch per prayer (Fajr, Dhuhr, Asr, Maghrib, Isha), off by default; turning one on asks for permission once.

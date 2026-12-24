@@ -1113,7 +1113,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Card "Keep your bookmarks and notes safe. Create a free account" with a black pill (guests only).
   - [ ] Today card is the hero: big next-prayer time and countdown.
 
-### B-223 · P2 · M · todo — Prayer times
+### B-223 · P2 · M · done, partly (prayer dev: city search, next prayer pill row, past prayers greyed; the Hijri date between the arrows is left) — Prayer times
 - Source: R4 Q. Roles: Reader, guest. Decision: default method is Q-35 (B-224).
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-35): the default method follows B-224; adhan settings are B-253 and B-254.
@@ -1127,7 +1127,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-35): first use asks "Which mosque timetable do you follow?" (method list plus "I'm not sure"). "I'm not sure" uses the default for the person's country: Pakistan and India Karachi with Hanafi Asr; the UK, Ireland, the US, Canada and everyone else Muslim World League, standard Asr and the current high-latitude rule. Unit test per country (PK, IN, GB, IE, US, CA).
   - [ ] First use asks the country's options the owner approves; defaults per UK, IE, US, CA as decided (unit test per country).
 
-### B-225 · P2 · M · todo — Qibla guidance
+### B-225 · P2 · M · done, waiting for the phone test (prayer dev: Kaaba marker on the ring, turn left/right, one vibration and "Facing the Qibla" within 3°, the location line before the prompt, 4,794 km; the owner tests on an Android phone) — Qibla guidance
 - Source: R4 R. Roles: Reader, guest. Decision: none.
 - Acceptance:
   - [ ] Kaaba marker on the ring; "Turn left" / "Turn right"; haptic tick and "Facing the Qibla" within 3 degrees.
@@ -1357,7 +1357,7 @@ Rules for every item here:
 
 (B-083 prayer notifications is the base; the Prayer/Adhan/Qibla developer owns it with these.)
 
-### B-253 · P1 · M · in progress (Prayer/Adhan/Qibla developer) — Adhan at prayer times, a mode per prayer
+### B-253 · P1 · M · done (Prayer/Adhan/Qibla developer; the adhan is the bundled neutral chime until licensed recordings are uploaded, see assets/adhan/SOURCE.md; iPhone uses the default sound) — Adhan at prayer times, a mode per prayer
 - Source: owner instruction 2026-12-23. Builds on B-083's scheduler.
 - Acceptance:
   - [ ] Prayer → Adhan: for each of Fajr, Dhuhr, Asr, Maghrib, Isha a mode: Full adhan, Short, Beep, Vibrate, Off. Every prayer starts Off until the person chooses; the first choice asks for notification permission once.
@@ -1366,7 +1366,7 @@ Rules for every item here:
   - [ ] Changing city, method or mode reschedules; the `companion_prayer` module off cancels everything (test).
   - [ ] Demo: "Play now" previews each mode.
 
-### B-254 · P2 · S · in progress (Prayer/Adhan/Qibla developer) — Muezzin choice, pre-alert and the Fajr adhan
+### B-254 · P2 · S · done, waiting for recordings (Prayer/Adhan/Qibla developer: voice list with preview and one-time download, Fajr file used for Fajr, reminder per prayer; no recording has a recorded licence yet, so a live build offers only the bundled sound) — Muezzin choice, pre-alert and the Fajr adhan
 - Source: owner instruction 2026-12-23.
 - Acceptance:
   - [ ] "Muezzin": a list of recordings with a preview button; the choice is used for every Full and Short adhan.

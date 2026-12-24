@@ -11,8 +11,16 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Prayer times and Qibla (B-078): approximate location, used on the phone only. -->
+    <!-- Prayer times and Qibla (B-078): location, used on the phone only.
+         Android 12+ lets the person choose precise or approximate. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Prayer alerts (flutter_local_notifications): set again after a
+         restart, at the exact minute where the person allows it (Android 12+
+         asks in settings; without it alerts are inexact). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- ==== Fajr alarm (begin) ====
          A true alarm from the `alarm` plugin: an exact alarm-clock entry (Doze
@@ -20,14 +28,12 @@
          foreground service playing on the alarm stream, and rings set again
          after a restart. The plugin's own manifest adds its receivers and
          service; these lines only make the needs plain. CAMERA (above) is for
-         the wake-up photo check. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+         the wake-up photo check; exact alarms, boot and vibrate are
+         declared once, with the prayer alerts above. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The alarm sound is bundled, so the plugin's storage permission is not needed. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <!-- ==== Fajr alarm (end) ==== -->
@@ -64,6 +70,17 @@
                 <data android:scheme="rattil" android:host="app" />
             </intent-filter>
         </activity>
+        <!-- Prayer alerts: show scheduled notifications, and reschedule
+             them after a reboot or an app update. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

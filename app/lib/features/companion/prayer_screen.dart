@@ -9,8 +9,9 @@ import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/companion_repository.dart';
 import '../../data/companion/hijri.dart';
 import '../../data/companion/prayer.dart';
+import '../../data/companion/prayer_adhan.dart';
 import '../../data/companion/prayer_alerts.dart';
-import '../../shared/text_dialog.dart';
+import 'adhan_settings_screen.dart';
 import 'dial_ring.dart';
 import 'fajr_alarm/fajr_alarm_screen.dart';
 import 'hijri_screen.dart';
@@ -38,7 +39,6 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
   Timer? _tick;
   int _dayOffset = 0;
   PrayerView _view = PrayerView.today;
-  ({Prayer prayer, DateTime at})? _waitingFor;
   bool _followed = false;
 
   @override
@@ -47,9 +47,8 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
-    // Keep the alert list in step with the place, settings and choices.
+    // The alerts themselves are scheduled app-wide (PrayerAlertHost).
     ref.listenManual(companionPrefsProvider, (_, prefs) {
-      unawaited(ref.read(prayerAlertSchedulerProvider).schedule(alertsFor(prefs, clock.now())));
       if (prefs.loaded && !_followed) {
         _followed = true;
         unawaited(followPhoneIfAuto(ref));
@@ -63,19 +62,6 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
     super.dispose();
   }
 
-  /// While the screen is open, a prayer with its alert on is announced as
-  /// it begins.
-  void _announce(CompanionPrefs prefs, ({Prayer prayer, DateTime at}) next, DateTime now) {
-    final was = _waitingFor;
-    _waitingFor = next;
-    if (was == null || was.at == next.at || now.isBefore(was.at)) return;
-    if (!prefs.alerts.contains(was.prayer)) return;
-    final messenger = ScaffoldMessenger.of(context);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => showMessage(messenger, 'It is time for ${prayerLabel(was.prayer, was.at.toLocal())} (${hhmm(was.at)}).'),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(companionPrefsProvider);
@@ -86,7 +72,6 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
     final local = now.toLocal();
     final today = DateTime(local.year, local.month, local.day);
     final next = nextPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: settings);
-    _announce(prefs, next, now);
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
@@ -143,12 +128,25 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
             subtitle: Text('${settings.method.label} · Asr: ${settings.asr.label} · ${settings.highLatitude.label}'),
             onTap: () => _openSettings(context),
           ),
+          const AlertsCheck(),
+          ListTile(
+            key: const ValueKey('open-adhan'),
+            leading: const Icon(Icons.volume_up_outlined),
+            title: const Text('Adhan and reminders'),
+            subtitle: Text(
+              prefs.alerts.isEmpty ? 'Off for every prayer · choose an adhan or a sound' : '${prefs.alerts.length} on · ${muezzinById(prefs.muezzin).name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdhanSettingsScreen())),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               'Times are calculated, so they can differ by a few minutes from your local mosque. '
               'Follow your mosque\'s timetable where you have one. Shown in this phone\'s time zone.'
-              '${ref.watch(prayerAlertSchedulerProvider).worksWhenClosed ? '' : ' Alerts show here while this screen is open.'}',
+              '${ref.watch(prayerAlertSchedulerProvider).worksWhenClosed ? '' : ' Alerts show inside the app while it is open.'}',
               style: text.bodySmall,
             ),
           ),
@@ -184,7 +182,10 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
                 Switch(
                   key: const ValueKey('next-alert'),
                   value: prefs.alerts.contains(next.prayer),
-                  onChanged: (on) => ctrl.setAlert(next.prayer, on),
+                  onChanged: (on) async {
+                    await ctrl.setAlert(next.prayer, on);
+                    if (on) await askForAlertsOnce(ref);
+                  },
                 ),
               ],
             ),
@@ -209,7 +210,18 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
             ),
             ),
             const SizedBox(height: 10),
-            Text('$nextName at ${hhmm(next.at)}', key: const ValueKey('next-prayer'), style: text.titleMedium),
+            Text(
+              '$nextName at ${hhmm(next.at)}${_isTomorrow(next.at, now) ? ' tomorrow' : ''}',
+              key: const ValueKey('next-prayer'),
+              style: text.titleMedium,
+            ),
+            if (!prefs.placeChosen)
+              TextButton.icon(
+                key: const ValueKey('next-set-location'),
+                onPressed: () => pickPlace(context, ref),
+                icon: const Icon(Icons.place_outlined, size: 18),
+                label: Text('Set your location · showing ${prefs.place.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
           ],
         ),
       ),
@@ -231,8 +243,12 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
           time: hhmm(day[p]),
           note: p == Prayer.sunrise ? 'Fajr ends' : null,
           isNext: _dayOffset == 0 && p == next.prayer && day[p] == next.at,
+          past: _dayOffset < 0 || (_dayOffset == 0 && !day[p].isAfter(now)),
           alert: p == Prayer.sunrise ? null : prefs.alerts.contains(p),
-          onAlert: (on) => ctrl.setAlert(p, on),
+          onAlert: (on) async {
+            await ctrl.setAlert(p, on);
+            if (on) await askForAlertsOnce(ref);
+          },
         ),
       if (isJumuah(date))
         Padding(
@@ -247,10 +263,27 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
   }
 }
 
+bool _isTomorrow(DateTime at, DateTime now) {
+  final a = at.toLocal(), n = now.toLocal();
+  return DateTime(a.year, a.month, a.day) == DateTime(n.year, n.month, n.day + 1);
+}
+
 /// One prayer: name, time, and its alert switch. The next prayer is black.
 class _PrayerRow extends StatelessWidget {
-  const _PrayerRow({super.key, required this.label, required this.time, required this.isNext, this.note, this.alert, required this.onAlert});
+  const _PrayerRow({
+    super.key,
+    required this.label,
+    required this.time,
+    required this.isNext,
+    this.past = false,
+    this.note,
+    this.alert,
+    required this.onAlert,
+  });
   final String label;
+
+  /// Already begun today: greyed.
+  final bool past;
   final String time;
   final String? note;
   final bool isNext;
@@ -262,7 +295,7 @@ class _PrayerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final fg = isNext ? Colors.white : RattilColors.ink;
+    final fg = isNext ? Colors.white : (past ? RattilColors.ink2 : RattilColors.ink);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       padding: const EdgeInsets.only(left: 18, right: 8),
