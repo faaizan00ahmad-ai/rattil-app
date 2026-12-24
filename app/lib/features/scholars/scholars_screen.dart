@@ -686,6 +686,15 @@ class _ScholarCallRoomScreenState extends ConsumerState<ScholarCallRoomScreen> {
 
 // =================================================================== booking
 
+/// The parts of the day the free times are grouped under (local hours).
+const slotParts = [('Morning', 0, 12), ('Afternoon', 12, 17), ('Evening', 17, 24)];
+
+/// "Morning", "Afternoon" or "Evening" for a time, in the phone's zone.
+String slotPartOf(DateTime t) {
+  final h = t.toLocal().hour;
+  return slotParts.firstWhere((p) => h >= p.$2 && h < p.$3).$1;
+}
+
 /// Free times of one scholar, by day, in the phone's own time zone.
 class SlotPicker extends ConsumerStatefulWidget {
   const SlotPicker({super.key, required this.scholarId, required this.onPick});
@@ -732,15 +741,33 @@ class _SlotPickerState extends ConsumerState<SlotPicker> {
                   ),
               ]),
             ),
-            const SizedBox(height: 12),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final s in times)
-                ActionChip(
-                  key: ValueKey('slot-${s.startsAt.toIso8601String()}'),
-                  label: Text(_timeFmt.format(s.startsAt.toLocal())),
-                  onPressed: () => widget.onPick(s),
+            // B-231: the times in a 3-column grid, under Morning, Afternoon
+            // and Evening (the phone's own time).
+            for (final (part, _, _) in slotParts)
+              if (times.where((s) => slotPartOf(s.startsAt) == part).toList() case final inPart when inPart.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(part, key: ValueKey('slot-part-$part'), style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.6,
+                  children: [
+                    for (final s in inPart)
+                      ActionChip(
+                        key: ValueKey('slot-${s.startsAt.toIso8601String()}'),
+                        label: SizedBox(
+                          width: double.infinity,
+                          child: Text(_timeFmt.format(s.startsAt.toLocal()), textAlign: TextAlign.center, maxLines: 1),
+                        ),
+                        onPressed: () => widget.onPick(s),
+                      ),
+                  ],
                 ),
-            ]),
+              ],
           ]);
         },
       );
@@ -871,7 +898,8 @@ class _ConfirmCallSheetState extends ConsumerState<ConfirmCallSheet> {
             TextField(
               controller: _topic,
               maxLength: 500,
-              decoration: const InputDecoration(labelText: 'What would you like to talk about? (optional)'),
+              // B-231: a short label that is never cut.
+              decoration: const InputDecoration(labelText: 'Topic (optional)', hintText: 'What would you like to talk about?'),
             ),
             if (parent && learners.isNotEmpty)
               DropdownButtonFormField<String?>(

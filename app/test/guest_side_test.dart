@@ -192,6 +192,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
+      // B-231: the times sit under a part of the day, three to a row.
+      expect(find.byWidgetPredicate((w) => w is Text && w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('slot-part-')),
+          findsWidgets);
+      expect(find.byType(GridView), findsWidgets);
       final slot = find.byWidgetPredicate((w) => w is ActionChip && (w.key as ValueKey<String>?)?.value.startsWith('slot-') == true).first;
       final key = (tester.widget<ActionChip>(slot).key! as ValueKey<String>).value;
       final chosen = DateTime.parse(key.substring(5)).toUtc();
@@ -355,6 +359,14 @@ void main() {
       expect(launcher.opened.isNotEmpty || find.byType(AlertDialog).evaluate().isNotEmpty || find.byType(Dialog).evaluate().isNotEmpty,
           isTrue);
     });
+  });
+
+  test('B-231: call times fall under Morning, Afternoon and Evening', () {
+    expect(slotPartOf(DateTime(2027, 1, 4, 9, 30)), 'Morning');
+    expect(slotPartOf(DateTime(2027, 1, 4, 12)), 'Afternoon');
+    expect(slotPartOf(DateTime(2027, 1, 4, 16, 59)), 'Afternoon');
+    expect(slotPartOf(DateTime(2027, 1, 4, 17)), 'Evening');
+    expect(slotPartOf(DateTime(2027, 1, 4, 23, 30)), 'Evening');
   });
 
   testWidgets('the sign-in sheet fits a 360 x 780 phone', (tester) async {
