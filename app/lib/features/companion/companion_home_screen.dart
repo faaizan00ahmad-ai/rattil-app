@@ -35,7 +35,7 @@ import 'quran_extras.dart';
 import 'zakat_screen.dart';
 
 /// The free Islamic side without an account (the welcome screen's
-/// "Quran · Dhikr · Hadith · Qibla · Scholars" entry): the Home front of the
+/// "Quran · Prayer · Dhikr · Hadith · Scholars" entry): the Home front of the
 /// signed-in apps in guest mode. Quran and Dhikr open their spaces; Hadith,
 /// Scholars, Donate and the whole companion ("More") open on top. Reading,
 /// bookmarks, notes and counts stay on this phone; nothing asks for a
@@ -100,7 +100,7 @@ class ExploreScreen extends ConsumerWidget {
           id: 'more',
           icon: Icons.apps_outlined,
           title: 'More',
-          line: 'Hijri, 99 Names, Zakat',
+          line: 'Every section in one list',
           onTap: (ctx) => CompanionScreen.open(ctx),
         ),
       ],
@@ -120,15 +120,6 @@ class CompanionScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Explore Islam')),
     body: const CompanionHub(),
   );
-}
-
-/// App bar button that opens the companion.
-class CompanionButton extends StatelessWidget {
-  const CompanionButton({super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      IconButton(tooltip: 'Explore Islam', icon: const Icon(Icons.explore_outlined), onPressed: () => CompanionScreen.open(context));
 }
 
 void _push(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));

@@ -168,35 +168,42 @@ class StaffSignInSheet extends StatelessWidget {
   }
 }
 
-/// One entry to the free Islamic side: Quran, Dhikr, Hadith, Qibla and
+/// One entry to the free Islamic side: Quran, Prayer, Dhikr, Hadith and
 /// Scholars without an account. With the Admin's guest switch off, it opens
 /// the free reading account's sign-in instead.
 class FreeSideCard extends ConsumerWidget {
   const FreeSideCard({super.key});
 
-  static const title = 'Quran · Dhikr · Hadith · Qibla · Scholars';
+  static const title = 'Quran · Prayer · Dhikr · Hadith · Scholars';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final guest = ref.watch(companionProvider).value?.guest ?? false;
+    // QA-R4-08: the line follows the Admin's guest switch; while it loads,
+    // the usual case (open) is shown and a tap waits for the real value.
+    final companion = ref.watch(companionProvider);
+    final guest = companion.value?.guest ?? companion.isLoading;
+    final line = guest ? 'Free · no account needed' : 'Free reading account';
     const icons = [
       Icons.menu_book_outlined,
+      Icons.access_time,
       Icons.wb_twilight_outlined,
       Icons.library_books_outlined,
-      Icons.explore_outlined,
       Icons.mosque_outlined,
     ];
     return Semantics(
       button: true,
-      label: '$title. Free, no account needed',
+      label: '$title. $line',
       excludeSemantics: true,
       child: Glass(
         padding: EdgeInsets.zero,
         radius: 24,
         child: InkWell(
           key: const ValueKey('free-side'),
-          onTap: () => context.push(guest ? '/explore' : '/login/${LoginEntry.reader.name}'),
+          onTap: () async {
+            final open = companion.hasValue ? guest : ((await ref.read(companionProvider.future).catchError((_) => Companion.off)).guest);
+            if (context.mounted) context.push(open ? '/explore' : '/login/${LoginEntry.reader.name}');
+          },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
             child: Row(children: [
@@ -207,7 +214,7 @@ class FreeSideCard extends ConsumerWidget {
                   ]),
                   const SizedBox(height: 6),
                   Text(title, style: text.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  Text('Free · no account needed', style: text.bodySmall),
+                  Text(line, style: text.bodySmall),
                 ]),
               ),
               const Icon(Icons.chevron_right, color: RattilColors.ink2),

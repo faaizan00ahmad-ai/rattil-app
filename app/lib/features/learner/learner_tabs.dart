@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
 import '../../core/learner_focus.dart';
+import '../../core/roles.dart';
 import '../../core/session.dart';
 import '../../data/class_item.dart';
 import '../../data/class_link_repository.dart';
@@ -113,15 +114,23 @@ class LearnerHomeTab extends ConsumerWidget {
           _ => [const LinearProgressIndicator()],
         },
         const SizedBox(height: 12),
-        // B-026: a learner can always tell the safeguarding lead.
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.shield_outlined),
-            title: const Text('Tell someone you trust'),
-            subtitle: const Text('If something worries you or someone hurts you'),
-            onTap: () => ReportConcernScreen.open(context, source: 'learner', forLearner: true),
+        // B-026: a learner can always tell the safeguarding lead. Only the
+        // learner's own sign-in (a Parent viewing as the learner reports from
+        // their own app, so it never reads as if the child wrote it).
+        if (ref.watch(sessionProvider) case final me? when me.role == AppRole.learner)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.shield_outlined),
+              title: const Text('Tell someone you trust'),
+              subtitle: const Text('If something worries you or someone hurts you'),
+              onTap: () => ReportConcernScreen.open(context,
+                  source: 'learner',
+                  forLearner: true,
+                  learnerName: me.name,
+                  // QA-R4-06: linked to the learner's own record, so the lead knows the family.
+                  studentId: [...?today.value, ...?upcoming.value].firstOrNull?.studentId),
+            ),
           ),
-        ),
       ]),
     );
   }

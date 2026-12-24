@@ -159,7 +159,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         PopupMenuButton<String>(
           tooltip: 'More',
           onSelected: (_) => ReportConcernScreen.open(context,
-              learnerName: widget.title, source: 'chat', extra: {'thread_id': widget.threadId}),
+              studentId: widget.studentId, learnerName: widget.title, source: 'chat', extra: {'thread_id': widget.threadId}),
           itemBuilder: (_) => const [PopupMenuItem(value: 'concern', child: Text('Report a concern'))],
         ),
       ]),

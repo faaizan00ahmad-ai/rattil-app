@@ -80,6 +80,8 @@ None found.
 - **Fix:** let the sheet accept parent accounts too (try `LoginEntry.parent` when the role is parent), and send the draft from the parent shell as well (`ScholarDraftSender` in Parent Home). Or say plainly "Sign in with your free reading account, or as a Parent".
 
 ### QA-R4-06 Concern linked to the wrong or no learner (chat menu, learner app)
+
+**Fixed:** the chat passes the learner's id; the learner's card passes the learner's own name and id and shows only to the learner's own sign-in (not in a Parent's view as the learner).
 - **Where:**
   - `app/lib/shared/chat_screens.dart:161-162` passes `learnerName: widget.title` but not `studentId`, although `widget.studentId` is set for staff.
   - `app/lib/features/learner/learner_tabs.dart:122` passes neither `studentId` nor a name. The form hides the learner field when `forLearner`.
@@ -90,6 +92,8 @@ None found.
 - **Fix:** pass `studentId: widget.studentId` from the chat. From the learner app, pass the learner's own student id. Hide the card, or change the source, when `fromParent` is true.
 
 ### QA-R4-07 Guest "More" opens the old companion hub (with the old Qibla tile); the welcome card names Qibla but not Prayer
+
+**Partly fixed:** the welcome card reads "Quran · Prayer · Dhikr · Hadith · Scholars", the More tile reads "Every section in one list" and the unused `CompanionButton` is gone. The old hub stays for now (about a dozen tests walk through it); replacing it with the Dhikr More page is left.
 - **Where:**
   - `app/lib/features/companion/companion_home_screen.dart:99-105`: the guest "More" tile, labelled "Hijri, 99 Names, Zakat", opens `CompanionScreen`, titled "Explore Islam".
   - `:154-170`: that screen's `CompanionHub` still lists Quran, Search, Pages, Listen, Prayer times, Qibla, Hijri, Adhkar, Tasbeeh, 99 Names, Hadith, Zakat. These are all duplicates of the new Quran, Prayer and Dhikr spaces.
@@ -105,6 +109,8 @@ None found.
   - Retitle the welcome card "Quran · Prayer · Dhikr · Hadith · Scholars".
 
 ### QA-R4-08 Welcome "Free · no account needed" leads to a sign-in when the guest switch is off (or still loading)
+
+**Fixed:** with the guest switch off the card reads "Free reading account"; while the switch loads, a tap waits for its value.
 - **Where:** `app/lib/features/auth/role_picker_screen.dart:182,199,210`.
 - **What happens:**
   - With `companion_guest_enabled` off, the card still says "Free · no account needed" but opens the reading sign-in.
