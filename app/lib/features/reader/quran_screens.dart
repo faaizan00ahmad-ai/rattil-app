@@ -552,6 +552,7 @@ Future<String?> showAyahActions(BuildContext context, WidgetRef ref, AyahRef key
   final meaning = translation?.of(key.surah, key.ayah);
   final choice = await showModalBottomSheet<String>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     builder: (c) => SafeArea(
       child: SingleChildScrollView(

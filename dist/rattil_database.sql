@@ -12562,7 +12562,8 @@ create trigger keep_report_version before update on public.daily_reports
 -- 3. app_settings.quran_audio_host_permission (B-249, Q-03): the Admin
 --    ticks it once the recitation site has allowed streaming in the app.
 --    Listening stays off until then. A plain true/false.
--- 4. companion_settings() also returns both keys, so guests use them too.
+-- 4. companion_settings() also returns both keys, so guests use them too
+--    (and the Hadith keys hadith_licence_on_file and hadith_base_url).
 
 -- ---------------------------------------------------------------- bucket
 insert into storage.buckets (id, name, public)
@@ -12612,7 +12613,10 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'hijri_adjust_days', 'zakat_metal_prices', 'donations_enabled',
     'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled', 'tasbeeh_enabled',
     'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources',
-    'quran_mushaf_base_url', 'quran_audio_host_permission')
+    'quran_mushaf_base_url', 'quran_audio_host_permission',
+    -- Added by the Hadith work (migration 20261267000100, which runs later and
+    -- inserts the rows); listed here so this one definition serves both.
+    'hadith_licence_on_file', 'hadith_base_url')
 $$;
 
 revoke execute on function public.companion_settings() from public;

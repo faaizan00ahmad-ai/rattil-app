@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -157,7 +158,10 @@ class MushafReaderState extends ConsumerState<MushafReader> {
         ]),
       ),
       Expanded(
-        child: PageView.builder(
+        // Pages turn with a mouse or trackpad drag too (web, desktop).
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+          child: PageView.builder(
           key: const ValueKey('mushaf-pages'),
           controller: _pages,
           reverse: true, // page 1 on the right, as a mushaf turns
@@ -173,6 +177,7 @@ class MushafReaderState extends ConsumerState<MushafReader> {
               if (z != _zoomed) setState(() => _zoomed = z);
             },
           ),
+        ),
         ),
       ),
     ]);
@@ -193,6 +198,15 @@ class _ZoomablePageState extends State<_ZoomablePage> {
   final _t = TransformationController();
   Offset _tap = Offset.zero;
 
+  /// Panning only once zoomed in, so a drag at normal size turns the page.
+  bool _zoomedIn = false;
+
+  void _zoomChanged() {
+    final z = _isZoomed;
+    if (z != _zoomedIn) setState(() => _zoomedIn = z);
+    widget.onZoom(z);
+  }
+
   @override
   void dispose() {
     _t.dispose();
@@ -210,7 +224,7 @@ class _ZoomablePageState extends State<_ZoomablePage> {
         ..translateByDouble(-_tap.dx * (s - 1), -_tap.dy * (s - 1), 0, 1)
         ..scaleByDouble(s, s, 1, 1);
     }
-    widget.onZoom(_isZoomed);
+    _zoomChanged();
   }
 
   @override
@@ -221,7 +235,8 @@ class _ZoomablePageState extends State<_ZoomablePage> {
           transformationController: _t,
           minScale: 1,
           maxScale: 4,
-          onInteractionEnd: (_) => widget.onZoom(_isZoomed),
+          panEnabled: _zoomedIn,
+          onInteractionEnd: (_) => _zoomChanged(),
           child: MushafPageView(page: widget.page),
         ),
       );
@@ -399,7 +414,7 @@ class MushafScreen extends StatelessWidget {
 
 // ------------------------------------------------------------------ download all
 Future<void> showMushafDownloadSheet(BuildContext context) =>
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _DownloadAllSheet());
+    showModalBottomSheet<void>(context: context, useRootNavigator: true, isScrollControlled: true, builder: (_) => const _DownloadAllSheet());
 
 class _DownloadAllSheet extends ConsumerStatefulWidget {
   const _DownloadAllSheet();

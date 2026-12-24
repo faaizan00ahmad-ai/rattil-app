@@ -82,6 +82,8 @@ class ReadingThemeBox extends ConsumerWidget {
 // ------------------------------------------------------------------ reading options
 /// Text size, theme and translations, from the reader's app bar.
 Future<void> showReadingOptions(BuildContext context) => showModalBottomSheet<void>(
+  // Above the space's bottom bar, so no row is hidden behind it.
+  useRootNavigator: true,
   context: context,
   isScrollControlled: true,
   builder: (c) => Consumer(
@@ -684,10 +686,12 @@ class _TranslationPickerState extends ConsumerState<TranslationPicker> {
         contentPadding: EdgeInsets.zero,
         leading: Icon(on ? Icons.radio_button_checked : Icons.radio_button_unchecked),
         title: Text(title),
-        subtitle: Text([
-          ?subtitle,
-          if (!has) 'Download ${megabytes(size)}',
-        ].join(' · ')),
+        subtitle: subtitle == null && has
+            ? null
+            : Text([
+                ?subtitle,
+                if (!has) 'Download ${megabytes(size)}',
+              ].join(' · ')),
         trailing: _busy == id ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
         onTap: () => _pick(id, has),
       );
@@ -697,10 +701,12 @@ class _TranslationPickerState extends ConsumerState<TranslationPicker> {
       if (!chosen)
         Text('Chosen for your country until you pick one.', style: Theme.of(context).textTheme.bodySmall),
       row('translation-none', 'None', null, noTranslation),
-      for (final e in byLanguage.entries)
+      for (final e in byLanguage.entries) ...[
         row('translation-${e.key.code}', e.key.label, infos[e.value]?.by, e.value),
-      // The second Urdu translation.
-      if (infos['ur.maududi'] != null) row('translation-ur-maududi', 'Urdu', infos['ur.maududi']!.by, 'ur.maududi'),
+        // The second Urdu translation, under the first.
+        if (e.key == ContentLanguage.urdu && infos['ur.maududi'] != null)
+          row('translation-ur-maududi', 'Urdu', infos['ur.maududi']!.by, 'ur.maududi'),
+      ],
     ]);
   }
 }

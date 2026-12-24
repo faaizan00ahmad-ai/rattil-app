@@ -22,10 +22,11 @@ do $$
 declare s jsonb := public.companion_settings();
 begin
   assert s ? 'companion_prayer_enabled' and s ? 'hijri_adjust_days' and s ? 'read_quran_enabled', 'the guest gets the switches';
-  assert (select count(*) from jsonb_object_keys(s)) <= 19, 'only the listed keys';
+  assert (select count(*) from jsonb_object_keys(s)) <= 21, 'only the listed keys';
   assert not exists (select 1 from jsonb_object_keys(s) k where k not like 'companion\_%' and k not in (
     'hijri_adjust_days', 'zakat_metal_prices', 'donations_enabled', 'read_quran_enabled', 'read_adhkar_enabled',
-    'quran_audio_enabled', 'tasbeeh_enabled', 'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources', 'quran_mushaf_base_url', 'quran_audio_host_permission')),
+    'quran_audio_enabled', 'tasbeeh_enabled', 'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources', 'quran_mushaf_base_url', 'quran_audio_host_permission',
+    'hadith_licence_on_file', 'hadith_base_url')),
     'nothing outside the list';
   assert (select count(*) from public.app_settings) = 0, 'a guest reads no settings rows directly';
   begin

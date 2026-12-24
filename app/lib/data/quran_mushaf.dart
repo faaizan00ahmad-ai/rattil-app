@@ -109,7 +109,9 @@ final mushafPageProvider = FutureProvider.family<MushafPage, int>((ref, page) as
   await _loadFont(p.fontFamily, font);
   if (p.hasBasmala) await _loadFont(mushafBasmalaFontFamily, await files.get(QuranManifest.basmalaFontPath));
   return p;
-});
+},
+    // No silent retries: offline, the page says so at once and offers Retry.
+    retry: (_, _) => null);
 
 // ------------------------------------------------------------------ reading mode
 /// How the Quran is read: ayah by ayah, or the printed page.
