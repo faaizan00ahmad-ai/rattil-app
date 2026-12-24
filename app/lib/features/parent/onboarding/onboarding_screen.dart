@@ -9,6 +9,7 @@ import '../../../core/config.dart';
 import '../../../core/domain.dart';
 import '../../../core/session.dart';
 import '../../../data/catalog.dart';
+import 'enrol_who.dart';
 import 'learner_draft.dart';
 import 'learner_form_screen.dart';
 import 'onboarding_controller.dart';
@@ -142,12 +143,13 @@ class _LearnersStep extends ConsumerWidget {
   final OnboardingState state;
   final Catalog catalog;
 
-  Future<void> _edit(BuildContext context, WidgetRef ref, [int? index]) async {
+  Future<void> _edit(BuildContext context, WidgetRef ref, [int? index, LearnerDraft? prefill]) async {
     final result = await Navigator.of(context).push<LearnerDraft>(MaterialPageRoute(
       builder: (_) => LearnerFormScreen(
         catalog: catalog,
         country: state.country,
         initial: index == null ? null : state.learners[index],
+        prefill: prefill,
       ),
     ));
     if (result == null) return;
@@ -159,10 +161,18 @@ class _LearnersStep extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final quote = PriceQuote.of(catalog, state.country.currency, state.learners);
     final slots = {for (final s in catalog.slots) s.id: s};
+    // "Who is learning?" from Enrol: the person's own learner comes first.
+    final who = ref.watch(enrolWhoProvider);
+    final myName = ref.watch(sessionProvider)?.name ?? '';
+    final addMe = (who?.includesMe ?? false) && state.learners.isEmpty;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Add each child who will learn. You can add yourself too.'),
+        Text(switch (who) {
+          EnrolWho.myself => 'Add yourself as the learner.',
+          EnrolWho.both => 'Add yourself first, then each child.',
+          _ => 'Add each child who will learn. You can add yourself too.',
+        }),
         const SizedBox(height: 16),
         for (var i = 0; i < state.learners.length; i++)
           Card(
@@ -183,11 +193,23 @@ class _LearnersStep extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.person_add_alt),
-          label: Text(state.learners.isEmpty ? 'Add a learner' : 'Add another learner'),
-          onPressed: state.learners.length >= maxLearnersPerFamily ? null : () => _edit(context, ref),
-        ),
+        if (addMe) ...[
+          FilledButton.icon(
+            key: const ValueKey('add-myself'),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Add myself'),
+            onPressed: () => _edit(context, ref, null, selfLearnerDraft(myName)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (who != EnrolWho.myself || state.learners.isNotEmpty || !addMe)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.person_add_alt),
+            label: Text(state.learners.isEmpty
+                ? (addMe ? 'Add a child' : 'Add a learner')
+                : (who == EnrolWho.both ? 'Add a child' : 'Add another learner')),
+            onPressed: state.learners.length >= maxLearnersPerFamily ? null : () => _edit(context, ref),
+          ),
         if (state.learners.length >= maxLearnersPerFamily)
           const Padding(
             padding: EdgeInsets.only(top: 8),

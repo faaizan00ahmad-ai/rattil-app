@@ -20,6 +20,7 @@ import '../features/companion/prayer_screen.dart' show hhmm;
 import '../features/reader/adhkar_data.dart';
 import '../features/reader/adhkar_screens.dart';
 import '../features/reader/quran_data.dart';
+import 'next_class_card.dart';
 import 'pill_nav_bar.dart';
 import 'role_shell.dart';
 
@@ -402,6 +403,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           _NextPrayerCard(now: now, prefs: prefs, onTap: () => widget.open(HomeSpace.dhikr, tab: 'Prayer')),
           const SizedBox(height: 12),
         ],
+        if (w.hasClasses && w.classesLine == null) NextClassCard(own: w.ownClasses, onClasses: () => widget.open(HomeSpace.classes)),
         for (var i = 0; i < tiles.length; i += 2) ...[
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

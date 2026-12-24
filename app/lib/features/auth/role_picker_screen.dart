@@ -8,9 +8,10 @@ import '../../data/companion/companion_repository.dart';
 import '../../data/donations_repository.dart';
 import '../donations/donate_screen.dart';
 
-/// The welcome screen. Sign-in is only for learning: "I am a Parent", "I am
-/// a Learner", and Staff or Admin behind the small icon at the top right.
-/// Under them, one entry to the free Islamic side (no account) and Donate.
+/// The welcome screen. "Enrol your child or yourself" for new families;
+/// sign-in only for learning ("I am a Parent", "I am a Learner"), and Staff
+/// or Admin behind the small icon at the top right. Under them, one entry
+/// to the free Islamic side (no account) and Donate.
 class RolePickerScreen extends StatelessWidget {
   const RolePickerScreen({super.key});
 
@@ -59,7 +60,21 @@ class RolePickerScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent, primary: true),
+                                // New families: who is learning, sign-up,
+                                // learners, price and payment.
+                                FilledButton(
+                                  key: const ValueKey('welcome-enrol'),
+                                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(RattilType.buttonHeight + 4)),
+                                  onPressed: () => context.push('/enrol'),
+                                  child: const Text('Enrol your child or yourself'),
+                                ),
+                                const SizedBox(height: 4),
+                                Text('New to Rattil? Book live 1-on-1 Quran classes',
+                                    textAlign: TextAlign.center, style: text.bodySmall),
+                                const SizedBox(height: 12),
+                                Text('Already enrolled? Sign in', textAlign: TextAlign.center, style: text.bodySmall),
+                                const SizedBox(height: 6),
+                                _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent),
                                 const SizedBox(height: 10),
                                 _EntryButton(label: 'I am a Learner', entry: LoginEntry.learner),
                               ],
@@ -225,19 +240,16 @@ class _DonatePill extends ConsumerWidget {
   }
 }
 
+/// "I am a Parent" or "I am a Learner": a glass pill that opens the sign-in.
 class _EntryButton extends StatelessWidget {
-  const _EntryButton({required this.label, required this.entry, this.primary = false});
+  const _EntryButton({required this.label, required this.entry});
   final String label;
   final LoginEntry entry;
-  final bool primary;
 
   @override
-  Widget build(BuildContext context) {
-    void go() => context.push('/login/${entry.name}');
-    // The theme's one pill height, a little taller here as the page's only actions.
-    const size = Size.fromHeight(RattilType.buttonHeight + 4);
-    return primary
-        ? FilledButton(style: FilledButton.styleFrom(minimumSize: size), onPressed: go, child: Text(label))
-        : OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: size), onPressed: go, child: Text(label));
-  }
+  Widget build(BuildContext context) => OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(RattilType.buttonHeight)),
+        onPressed: () => context.push('/login/${entry.name}'),
+        child: Text(label),
+      );
 }

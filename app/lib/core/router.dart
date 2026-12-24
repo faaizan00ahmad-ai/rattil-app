@@ -7,6 +7,7 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/password_reset_screens.dart';
 import '../features/auth/role_picker_screen.dart';
 import '../features/auth/signup_screen.dart';
+import '../features/parent/onboarding/enrol_who.dart';
 import '../features/parent/onboarding/onboarding_screen.dart';
 import '../features/companion/companion_home_screen.dart';
 import '../features/coordinator/coordinator_home_screen.dart';
@@ -36,7 +37,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       // B-114: the reset link's page works signed in or not.
       if (loc == resetPasswordPath) return null;
-      final atAuth = loc == '/' || loc.startsWith('/login') || loc.startsWith('/signup') || loc == '/explore';
+      final atAuth = loc == '/' || loc.startsWith('/login') || loc.startsWith('/signup') || loc == '/explore' || loc == '/enrol';
       if (user == null) return atAuth ? null : '/';
       if (user.needsOnboarding) return loc == onboardingPath ? null : onboardingPath;
       // Signed in: keep each role inside its own area.
@@ -54,6 +55,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // The Islamic companion without an account (B-078).
       GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
+      // "Enrol your child or yourself": who is learning, then the sign-up.
+      GoRoute(path: '/enrol', builder: (_, _) => const EnrolWhoScreen()),
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: resetPasswordPath, builder: (_, _) => const SetNewPasswordScreen()),
       GoRoute(path: '/signup/reader', builder: (_, _) => const ReaderSignUpScreen()),
