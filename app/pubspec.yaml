@@ -58,6 +58,9 @@ dependencies:
   geomag: ^0.3.0
   sensors_plus: ^7.1.1
   geolocator: ^14.2.0
+  # Hadith books and Zakat metal prices are downloaded from public datasets.
+  http: ^1.6.0
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:
@@ -75,7 +78,6 @@ dev_dependencies:
   flutter_native_splash: ^2.4.8
   url_launcher_platform_interface: ^2.3.2
   plugin_platform_interface: ^2.1.8
-  crypto: ^3.0.6
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -93,6 +95,8 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    # Hadith: the book index and the 40 Hadith of an-Nawawi (assets/hadith/SOURCE.md).
+    - assets/hadith/
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf

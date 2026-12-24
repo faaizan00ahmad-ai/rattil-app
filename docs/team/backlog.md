@@ -46,10 +46,10 @@ What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (bui
 | B-260 | Full Hisn al-Muslim with references and categories | P1 | M | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
 | B-261 | Random dhikr card and "by hadith book" view | P2 | S | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
 | B-262 | 99 Names with meanings | P2 | S | in progress (Dhikr/Tasbeeh/Adhkar/99 Names developer) |
-| B-263 | Hadith data for nine books, downloaded once per book | P1 | M | in progress (Hadith/Zakat developer) |
-| B-264 | Hadith browser | P1 | M | in progress (Hadith/Zakat developer) |
-| B-265 | Hadith search and bookmarks | P2 | S | in progress (Hadith/Zakat developer) |
-| B-266 | Zakat calculator: silver nisab by default, gold option | P1 | M | in progress (Hadith/Zakat developer) |
+| B-263 | Hadith data for nine books, downloaded once per book | P1 | M | doing: eight of nine done (Riyad as-Salihin has no licensed source; download resume left) |
+| B-264 | Hadith browser | P1 | M | done |
+| B-265 | Hadith search and bookmarks | P2 | S | doing: search in a book and bookmarks on the phone done; search across books and bookmark sync left |
+| B-266 | Zakat calculator: silver nisab by default, gold option | P1 | M | done |
 | B-267 | Donation funds | P1 | S | done (Donations developer) |
 | B-268 | Guest donations with Supabase anonymous sign-in | P1 | M | partly done (identity link left) |
 | B-269 | PKR gifts: payment-gateway choice and a demo gateway | P1 | M | done (Donations developer) |

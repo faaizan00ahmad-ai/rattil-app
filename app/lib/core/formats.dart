@@ -176,3 +176,11 @@ String zoneTag([DateTime? at]) {
   };
   return known[name] ?? name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0].toUpperCase()).join();
 }
+
+/// "£1,250", "£12.50", "CA$135", "Rs 30,000": an amount in [currency] with
+/// its symbol, a thousands separator, and pence only when there are some.
+String moneyAmount(double v, String currency) {
+  const symbols = {'GBP': '£', 'EUR': '€', 'USD': r'$', 'CAD': r'CA$', 'PKR': 'Rs ', 'SAR': 'SAR '};
+  final whole = (v * 100).round() % 100 == 0;
+  return NumberFormat.currency(locale: 'en_GB', symbol: symbols[currency] ?? '$currency ', decimalDigits: whole ? 0 : 2).format(v);
+}

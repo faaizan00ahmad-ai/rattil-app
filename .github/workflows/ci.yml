@@ -87,6 +87,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/video_check.sql
       - name: Check the Islamic companion (guest switches, notes)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/companion_check.sql
+      - name: Check the hadith books address
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/hadith_check.sql
       - name: Check donations
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/demo_donations.sql
