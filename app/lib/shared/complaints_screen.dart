@@ -12,6 +12,7 @@ import '../data/complaints_repository.dart';
 import 'text_dialog.dart';
 import 'async_view.dart';
 import '../data/admin_repository.dart' show dashboardProvider;
+import '../data/oversight_repository.dart' show MonitorClass, oversightRepositoryProvider;
 import '../core/formats.dart';
 
 /// Complaints, handled in three levels:
@@ -53,6 +54,59 @@ class _Pill extends StatelessWidget {
 
 enum _Box { mine, escalated, closed }
 
+/// B-179: the inbox tabs by role. Coordinator "For me (3) · With others ·
+/// Closed"; Admin "Escalated to me (1) · All open · Closed"; the QC keeps
+/// "To handle · Escalated · Closed".
+(String, String, String) complaintBoxLabels(AppRole role, int mine) => switch (role) {
+      AppRole.coordinator => ('For me ($mine)', 'With others', 'Closed'),
+      AppRole.admin => ('Escalated to me ($mine)', 'All open', 'Closed'),
+      _ => ('To handle', 'Escalated', 'Closed'),
+    };
+
+/// One timeline row: an event, and for an escalation the staff note that
+/// went with it (B-179: one row, the note under it).
+typedef TimelineRow = ({ComplaintEvent event, String? staffNote});
+
+List<TimelineRow> timelineRows(List<ComplaintEvent> events) {
+  final rows = <TimelineRow>[];
+  for (final e in events) {
+    final last = rows.isEmpty ? null : rows.last;
+    final isEscalation = e.action == 'escalated' || e.action == 'auto_escalated';
+    if (isEscalation && last != null && last.event.action == e.action && last.staffNote == null &&
+        e.at.difference(last.event.at).abs() < const Duration(minutes: 2) && last.event.isPublic != e.isPublic) {
+      // Keep the public row; put the staff note under it.
+      final public = e.isPublic ? e : last.event;
+      final staff = e.isPublic ? last.event : e;
+      rows[rows.length - 1] = (event: public, staffNote: staff.note);
+    } else {
+      rows.add((event: e, staffNote: null));
+    }
+  }
+  return rows;
+}
+
+/// B-180: the one next step: Acknowledge, then Reply, then Resolve.
+String complaintNextStep(Complaint c, List<ComplaintEvent> events) {
+  if (c.acknowledgedAt == null) return 'acknowledge';
+  if (!events.any((e) => e.action == 'replied')) return 'reply';
+  return 'resolve';
+}
+
+/// B-180: a lateness complaint's week, Monday to Sunday of when it was raised.
+(DateTime, DateTime) complaintWeek(DateTime raised) {
+  final d = raised.toLocal();
+  final monday = DateTime(d.year, d.month, d.day - (d.weekday - 1));
+  return (monday, monday.add(const Duration(days: 7)));
+}
+
+/// The learner's classes that week, for a complaint about time or lateness.
+final complaintWeekClassesProvider = FutureProvider.family<List<MonitorClass>, (String, DateTime)>((ref, key) async {
+  final (studentId, raised) = key;
+  final (from, to) = complaintWeek(raised);
+  final list = await ref.watch(oversightRepositoryProvider).classes(from, to);
+  return [for (final c in list) if (c.studentId == studentId) c];
+});
+
 /// The staff inbox (QC, Coordinator, Admin).
 class ComplaintsScreen extends ConsumerStatefulWidget {
   const ComplaintsScreen({super.key});
@@ -70,15 +124,18 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
     final all = ref.watch(complaintsProvider);
     // B-156: new complaints show without a pull.
     ref.listen(liveTickProvider('requests'), (_, _) => ref.invalidate(complaintsProvider));
+    final items = all.value ?? const <Complaint>[];
+    final mine = items.where((c) => c.canAct(role)).length;
+    final labels = complaintBoxLabels(role, mine);
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
         child: SegmentedButton<_Box>(
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: _Box.mine, label: Text('To handle')),
-            ButtonSegment(value: _Box.escalated, label: Text('Escalated')),
-            ButtonSegment(value: _Box.closed, label: Text('Closed')),
+          segments: [
+            ButtonSegment(value: _Box.mine, label: Text(labels.$1, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ButtonSegment(value: _Box.escalated, label: Text(labels.$2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ButtonSegment(value: _Box.closed, label: Text(labels.$3)),
           ],
           selected: {_box},
           onSelectionChanged: (s) => setState(() => _box = s.first),
@@ -93,7 +150,8 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
             data: (items) {
               final shown = items.where((c) => switch (_box) {
                     _Box.mine => c.canAct(role),
-                    _Box.escalated => !c.isClosed && !c.canAct(role),
+                    // B-179: the Admin's middle tab is every open complaint.
+                    _Box.escalated => !c.isClosed && (role == AppRole.admin || !c.canAct(role)),
                     _Box.closed => c.isClosed,
                   }).toList()
                 ..sort((a, b) {
@@ -107,7 +165,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
                     padding: const EdgeInsets.all(24),
                     child: Text(switch (_box) {
                       _Box.mine => 'Nothing to handle. All clear.',
-                      _Box.escalated => 'Nothing with the senior team.',
+                      _Box.escalated => role == AppRole.admin ? 'No open complaints.' : 'Nothing with others.',
                       _Box.closed => 'No closed complaints yet.',
                     }),
                   ),
@@ -227,20 +285,26 @@ class ComplaintDetailScreen extends ConsumerWidget {
     final canAct = !forFamily && c.canAct(role);
     final canWrite = !forFamily && c.canWrite(role);
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Complaint · ${c.studentName ?? 'Family'}'),
-        actions: [
-          if (canAct)
-            PopupMenuButton<String>(
-              tooltip: 'Priority',
-              icon: const Icon(Icons.flag_outlined),
-              onSelected: (p) => _act(context, ref, 'priority', needsText: false, priority: p),
-              itemBuilder: (_) => [for (final p in complaintPriorities.entries) PopupMenuItem(value: p.key, child: Text(p.value))],
-            ),
-        ],
-      ),
+      appBar: AppBar(title: Text('Complaint · ${c.studentName ?? 'Family'}')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 140), children: [
         ComplaintCard(complaint: c, forFamily: forFamily),
+        // B-179: priority is a pill in the header; tap to change it.
+        if (canAct)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PopupMenuButton<String>(
+              key: const Key('complaint-priority'),
+              tooltip: 'Change priority',
+              onSelected: (p) => _act(context, ref, 'priority', needsText: false, priority: p),
+              itemBuilder: (_) => [for (final p in complaintPriorities.entries) PopupMenuItem(value: p.key, child: Text(p.value))],
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: StatusPill('Priority: ${complaintPriorities[c.priority]}', tone: priorityTone(c.priority), icon: Icons.expand_more),
+              ),
+            ),
+          ),
+        if (!forFamily && c.category == 'timing' && c.studentId != null && (role == AppRole.coordinator || role == AppRole.admin))
+          _WeekClasses(studentId: c.studentId!, raised: c.createdAt),
         if (!forFamily && !c.isClosed && !c.canAct(role))
           Card(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -259,10 +323,10 @@ class ComplaintDetailScreen extends ConsumerWidget {
           loading: () => [const LinearProgressIndicator()],
           error: (e, _) => [Text('Could not load. ${friendlyError(e)}')],
           data: (list) => [
-            for (final e in list)
+            for (final (:event, :staffNote) in timelineRows(list))
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(switch (e.action) {
+                leading: Icon(switch (event.action) {
                   'raised' => Icons.report_outlined,
                   'acknowledged' => Icons.visibility_outlined,
                   'replied' => Icons.reply,
@@ -273,8 +337,12 @@ class ComplaintDetailScreen extends ConsumerWidget {
                   'priority' => Icons.flag_outlined,
                   _ => Icons.circle_outlined,
                 }),
-                title: Text([complaintActionLabels[e.action] ?? e.action, if (!e.isPublic) '(staff only)'].join(' ')),
-                subtitle: Text([if (e.note != null) e.note!, [if (e.by != null) e.by!, when.format(e.at.toLocal())].join(' · ')].join('\n')),
+                title: Text([complaintActionLabels[event.action] ?? event.action, if (!event.isPublic) '(staff only)'].join(' ')),
+                subtitle: Text([
+                  if (event.note != null) event.note!,
+                  if (staffNote != null && !forFamily) 'Staff note: $staffNote',
+                  [if (event.by != null) event.by!, when.format(event.at.toLocal())].join(' · '),
+                ].join('\n')),
               ),
           ],
         ),
@@ -288,25 +356,29 @@ class ComplaintDetailScreen extends ConsumerWidget {
                   : const SizedBox.shrink())
               : !canWrite
                   ? const SizedBox.shrink()
-                  : Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
-                      if (canAct && c.acknowledgedAt == null)
-                        FilledButton.tonal(onPressed: () => _act(context, ref, 'acknowledge', needsText: false), child: const Text('Acknowledge')),
-                      OutlinedButton(
-                          onPressed: () => _act(context, ref, 'reply', title: 'Reply to the family', label: 'The family sees this'),
-                          child: const Text('Reply')),
-                      OutlinedButton(
-                          onPressed: () => _act(context, ref, 'note', title: 'Staff note', label: 'Only staff see this'),
-                          child: const Text('Note')),
-                      if (canAct && c.level < 3)
-                        OutlinedButton(
-                            onPressed: () => _act(context, ref, 'escalate',
-                                title: 'Escalate to the ${complaintLevels[c.level + 1]}', label: 'Why does it need escalating?'),
-                            child: const Text('Escalate')),
-                      if (canAct)
-                        FilledButton(
-                            onPressed: () => _act(context, ref, 'resolve', title: 'Resolve', label: 'What was done (the family sees this)'),
-                            child: const Text('Resolve')),
-                    ]),
+                  : Builder(builder: (context) {
+                      final next = canAct ? complaintNextStep(c, events.value ?? const []) : 'reply';
+                      Widget button(String action, String label, VoidCallback onPressed) => action == next
+                          ? FilledButton(onPressed: onPressed, child: Text(label))
+                          : OutlinedButton(onPressed: onPressed, child: Text(label));
+                      return Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
+                        if (canAct && c.acknowledgedAt == null)
+                          button('acknowledge', 'Acknowledge', () => _act(context, ref, 'acknowledge', needsText: false)),
+                        button('reply', 'Reply',
+                            () => _act(context, ref, 'reply', title: 'Reply to the family', label: 'The family sees this')),
+                        TextButton(
+                            onPressed: () => _act(context, ref, 'note', title: 'Staff note', label: 'Only staff see this'),
+                            child: const Text('Note')),
+                        if (canAct && c.level < 3)
+                          TextButton(
+                              onPressed: () => _act(context, ref, 'escalate',
+                                  title: 'Escalate to the ${complaintLevels[c.level + 1]}', label: 'Why does it need escalating?'),
+                              child: const Text('Escalate')),
+                        if (canAct)
+                          button('resolve', 'Resolve',
+                              () => _act(context, ref, 'resolve', title: 'Resolve', label: 'What was done (the family sees this)')),
+                      ]);
+                    }),
         ),
       ),
     );
@@ -360,5 +432,40 @@ class MyComplaintsCard extends ConsumerWidget {
       ),
       for (final c in list.take(5)) ComplaintCard(complaint: c, forFamily: true),
     ]);
+  }
+}
+
+/// B-180: the learner's classes the week of a lateness complaint, with
+/// when each started and when the Teacher and learner joined.
+class _WeekClasses extends ConsumerWidget {
+  const _WeekClasses({required this.studentId, required this.raised});
+  final String studentId;
+  final DateTime raised;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(complaintWeekClassesProvider((studentId, raised))).value;
+    if (list == null || list.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    String t(DateTime? x) => x == null ? '–' : localTime(x);
+    return Card(
+      key: const Key('complaint-week'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Classes that week', style: text.titleSmall),
+          const SizedBox(height: 4),
+          for (final c in list)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(
+                '${dayDate(c.startsAt)} ${t(c.startsAt)} · started ${t(c.startedAt ?? c.meetUrlSetAt)} · '
+                'Teacher joined ${t(c.teacherCheckinAt)} · learner joined ${t(c.studentCheckinAt)}',
+                style: text.bodySmall,
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+import 'formats.dart';
 
 import 'clock.dart';
 
@@ -27,8 +27,9 @@ class StaffShift {
   String get title {
     final a = start.add(pktOffset);
     final b = end.add(pktOffset);
-    final first = a.month == b.month ? DateFormat('EEE d').format(a) : DateFormat('EEE d MMM').format(a);
-    return 'Tonight · $first → ${DateFormat('EEE d MMM').format(b)}';
+    // Formatted as given: a and b are already Pakistan wall-clock times.
+    final first = a.month == b.month ? dayFormat.format(a).replaceFirst(RegExp(r' \S+$'), '') : dayFormat.format(a);
+    return 'Tonight · $first → ${dayFormat.format(b)}';
   }
 
   @override

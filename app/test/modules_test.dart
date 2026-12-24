@@ -58,7 +58,7 @@ void main() {
 
   Future<void> openModules(WidgetTester tester) async {
     await signInAs(tester, 'Admin', 'demo-admin');
-    await tester.tap(find.text('Settings'));
+    await shell.tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-people'))); // B-170: settings in groups
     await tester.pumpAndSettle();
@@ -208,6 +208,10 @@ void main() {
     await tester.tap(find.text('Ask a scholar'));
     await tester.pumpAndSettle();
     expect(find.text('Scholars: on'), findsOneWidget);
+    // B-182: plain words for the three choices, and everyone's state as text.
+    expect(find.text('Same as everyone'), findsWidgets);
+    expect(find.text('Inherit'), findsNothing);
+    expect(find.byKey(const Key('roles-everyone')), findsOneWidget);
     await tester.tap(find.byKey(const Key('role-ask_scholar-reader-off')));
     await tester.pumpAndSettle();
     expect(find.text('Readers: off'), findsOneWidget);

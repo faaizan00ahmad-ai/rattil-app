@@ -338,7 +338,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Admin'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-quran'))); // B-170: settings in groups
     await tester.pumpAndSettle();

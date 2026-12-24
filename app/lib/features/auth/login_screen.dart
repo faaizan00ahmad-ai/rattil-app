@@ -51,7 +51,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
       await ref.read(sessionProvider.notifier).signIn(_email.text.trim(), _password.text, widget.entry);
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = signInErrorText(e.message));
     } on StateError catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
@@ -169,3 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 }
+
+/// B-030: an ended employment bans the login; say so in plain words.
+String signInErrorText(String message) =>
+    message.toLowerCase().contains('banned') ? 'This account is turned off. Contact the academy.' : message;

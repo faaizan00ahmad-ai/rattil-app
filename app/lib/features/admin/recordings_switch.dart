@@ -18,7 +18,7 @@ class RecordingsSwitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final on = ref.watch(recordingsSwitchProvider).value;
     return SwitchListTile(
-      secondary: const Icon(Icons.fiber_manual_record_outlined),
+      secondary: const Icon(Icons.radio_button_checked), // B-182: a record icon
       title: const Text('Class recordings'),
       subtitle: Text(on == true
           ? 'On: families can add "Record classes" and are charged for it'

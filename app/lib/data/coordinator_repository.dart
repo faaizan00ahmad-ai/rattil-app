@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../core/formats.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/clock.dart';
@@ -109,7 +109,7 @@ class DemoCoordinatorRepository implements CoordinatorRepository {
 /// "Wed 23 Dec, 5:30 PM UK": the day and time in the family's zone (B-173).
 String familyDay(DateTime utc, String? zone) {
   final local = inZone(utc, zone);
-  if (local == null || zone == null) return '${_dayFormat(utc.toLocal())}, ${DateFormat.jm().format(utc.toLocal())}';
+  if (local == null || zone == null) return '${_dayFormat(utc.toLocal())}, ${localTime(utc)}';
   return '${_dayFormat(local)}, ${familyTime(utc, zone, short: true)}';
 }
 
@@ -120,7 +120,7 @@ String makeupSlotLabel(DateTime utc, String? zone, {String first = 'device'}) {
   return '${_dayFormat(day)}, ${officeClassTime(utc, zone, first: first)}';
 }
 
-String _dayFormat(DateTime d) => DateFormat('EEE d MMM').format(d);
+String _dayFormat(DateTime d) => dayFormat.format(d);
 
 final coordinatorRepositoryProvider = Provider<CoordinatorRepository>((ref) {
   final user = ref.watch(sessionProvider);

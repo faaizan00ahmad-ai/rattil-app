@@ -41,7 +41,13 @@ void main() {
     expect(find.text('Team Amina'), findsNothing);
     // Team first, then pay (B-013): Zaid's place is not paid for in the demo,
     // so the team is held for 48 hours and the family is asked to pay.
+    // B-175: the capacity in slots, as on Free slots.
+    expect(find.textContaining(RegExp(r'· \d+ of 10 slots free$')), findsOneWidget);
     await tester.tap(find.text('Hold'));
+    await tester.pumpAndSettle();
+    // B-175: Hold asks first, with the team, the time and how long.
+    expect(find.textContaining(RegExp(r'^Hold Team Bilal at \d{1,2}:\d{2} [AP]M .+ for 48 hours\?$')), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Hold')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Team Bilal is held for Zaid Rahman for 48 hours'), findsOneWidget);

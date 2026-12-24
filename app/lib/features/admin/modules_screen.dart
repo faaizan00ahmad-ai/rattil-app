@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../shared/info_button.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/session.dart';
@@ -57,13 +58,18 @@ class _ModulesScreenState extends ConsumerState<ModulesScreen> {
           ];
           final areas = [...{for (final m in shown) m.area}];
           return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
-            Text(
-              _canEdit
-                  ? 'Switch a module for everyone, for one role, or for one person. A person\'s setting beats their role\'s, '
-                      'and a role\'s beats everyone\'s. Modules with a lock are always on.'
-                  : 'Only the Admin changes these.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            // One line; the rules are behind the "i".
+            Row(children: [
+              Expanded(
+                child: Text(_canEdit ? 'For everyone, a role or one person.' : 'Only the Admin changes these.',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+              const InfoButton(
+                title: 'Modules',
+                text: 'A person\'s setting beats their role\'s, and a role\'s beats everyone\'s. '
+                    '"Same as everyone" follows the next level up. Modules with a lock are always on.',
+              ),
+            ]),
             const SizedBox(height: 8),
             TextField(
               controller: _search,
@@ -136,6 +142,10 @@ class _ModuleCard extends ConsumerWidget {
             ].join(' ')),
             trailing: m.locked
                 ? const Tooltip(message: 'Always on', child: Icon(Icons.lock_outline))
+                // B-182: in a role's view, everyone's switch is text, not a second control.
+                : role != null
+                ? Text('Everyone: ${everyone ? 'on' : 'off'}', key: Key('everyone-text-${m.key}'),
+                    style: Theme.of(context).textTheme.bodySmall)
                 : Switch(
                     key: Key('everyone-${m.key}'),
                     value: everyone,
@@ -178,7 +188,9 @@ class _RolesSheet extends ConsumerWidget {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(m.name, style: Theme.of(context).textTheme.titleLarge),
-            Text('Inherit follows the switch for everyone.', style: Theme.of(context).textTheme.bodySmall),
+            // B-182: what "everyone" is, as text.
+            if (book != null)
+              Text('Everyone: ${book.everyoneOn(m) ? 'on' : 'off'}', key: const Key('roles-everyone'), style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 8),
             if (book != null)
               for (final r in [for (final r in roleOrder) if (m.appliesTo(r)) r, ...m.roles.where((r) => !roleOrder.contains(r))])
@@ -198,7 +210,7 @@ class _RolesSheet extends ConsumerWidget {
   }
 }
 
-/// Inherit / On / Off.
+/// Same as everyone / On / Off (B-182).
 class _ChoiceRow extends StatelessWidget {
   const _ChoiceRow({required this.label, required this.value, required this.keyPrefix, required this.onChanged});
   final String label;
@@ -218,7 +230,7 @@ class _ChoiceRow extends StatelessWidget {
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
             segments: [
-              ButtonSegment(value: 0, label: Text('Inherit', key: Key('$keyPrefix-inherit'))),
+              ButtonSegment(value: 0, label: Text('Same as everyone', key: Key('$keyPrefix-inherit'))),
               ButtonSegment(value: 1, label: Text('On', key: Key('$keyPrefix-on'))),
               ButtonSegment(value: 2, label: Text('Off', key: Key('$keyPrefix-off'))),
             ],
@@ -329,7 +341,7 @@ class PersonModulesScreen extends ConsumerWidget {
           final areas = [...{for (final m in mods) m.area}];
           return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
             Text('Modules for this person', style: Theme.of(context).textTheme.titleMedium),
-            Text('Inherit follows their role (${roleTitle(person.role)}).', style: Theme.of(context).textTheme.bodySmall),
+            Text('"Same as everyone" follows their role (${roleTitle(person.role)}).', style: Theme.of(context).textTheme.bodySmall),
             for (final area in areas) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),

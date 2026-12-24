@@ -198,7 +198,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Plan prices opens as a small table: one row per currency, columns "Price" and "Female teacher extra".
   - [ ] Cards elsewhere keep the clear glass.
 
-### B-101 · P2 · M · done (Dev A, Batch 2; admin pills and payroll note left to the admin files) — One set of status colours
+### B-101 · P2 · M · done (Dev A, Batch 2; office dev: admin staff, payroll sheet, monitor and QC issue pills use StatusPill) — One set of status colours
 - Source: R2 X4, TT2, C2, SC3; R3 Across (status pills), Complaints (due time), Payroll (mint warning); R1 §6 (purple Assessment). Roles: all staff, Parent. Decision: none.
 - Files: `core/theme.dart` (status pill styles), `features/teacher/teacher_today_screen.dart`, `shared/timetable_list.dart`, `shared/complaints_screen.dart`, `features/qc/start_class_sheet.dart`, `features/admin/admin_screens.dart`.
 - Acceptance:
@@ -207,7 +207,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Due chips use one rule everywhere (QC and office complaints, reports): neutral when more than 24 hours away, warn under 24 hours, bad when overdue.
   - [ ] "With QC" is neutral, not green.
 
-### B-102 · P2 · S · done (Dev A, Batch 2; Staff and Teams gutters are admin files) — Theme polish: letter spacing, segmented buttons, one page gutter
+### B-102 · P2 · S · done (Dev A, Batch 2; office dev: Staff, Teams, payroll, monitor, Overdue and Consents use GutterList) — Theme polish: letter spacing, segmented buttons, one page gutter
 - Source: R2 X5, X6; R3 Across (card edges); R1 §3 (segmented ticks). Roles: all. Decision: none.
 - Files: `core/theme.dart`, list padding in shared list widgets.
 - Acceptance:
@@ -224,7 +224,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Hijri calendar Gregorian numbers use ink2 at 11 px.
   - [ ] No text in the app is smaller than 11 px (checked on QC and Admin tab bars after B-104).
 
-### B-104 · P2 · M · done (Dev A, Batch 2; QC part. Admin tabs need admin_home_screen.dart) — Five tabs at most on QC and Admin
+### B-104 · P2 · M · done (Dev A, Batch 2 QC; office dev: Admin has five tabs, Settings in the profile menu) — Five tabs at most on QC and Admin
 - Source: R2 X12; R3 Across (Admin tabs, P3). Roles: QC, Admin. Decision: none.
 - Files: `features/qc/qc_home_screen.dart`, `features/admin/admin_home_screen.dart`, `shared/role_shell.dart`.
 - Acceptance:
@@ -261,7 +261,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] "1 absence", "1 makeup", "1 learner", "1 late start", "1 report overdue", "1 complaint overdue"; plural for 0 and 2+.
   - [ ] Unit test of the helper; grep finds no `'1 ' +` style hand plurals left in the changed screens.
 
-### B-109 · P2 · M · done (Dev A, Batch 2; office, admin, scholars and companion screens still to switch) — One date and time format
+### B-109 · P2 · M · done (Dev A, Batch 2; office dev: admin, office and coordinator files use core/formats.dart) — One date and time format
 - Source: R1 §9, §12, §14; R2 X7, N3; R3 Across (formats, pickers), Payroll (no-join flag), Notifications; R4 A, H, W. Roles: all. Decision: Q-16 sets only the staff default (the formatter has one switch), so not blocked.
 - Files: new `core/formats.dart`, notifications, chat, payroll flag, Tasbeeh history, scholar profile, app locale en_GB.
 - Acceptance:
@@ -279,14 +279,14 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Time zones show a short name ("UK time (GMT)", "Ireland time", "New York time (EST)"), never "Coordinated Universal Time" or a raw code.
   - [ ] Unit tests of both formatters.
 
-### B-111 · P2 · S · todo — Number inputs with units and limits
+### B-111 · P2 · S · done (office dev) — Number inputs with units and limits
 - Source: R3 Across (number inputs), Settings (no units; sibling discount 500 percent accepted). Roles: Admin. Decision: none.
 - Files: `features/admin/admin_screens.dart`, `shared/text_dialog.dart`.
 - Acceptance:
   - [ ] Setting edits and the bonus amount open a one-line field with a number keyboard, the current value filled in, the unit as suffix (hours, minutes, %, currency) and the allowed range under it.
   - [ ] Percentages outside 0 to 100 and negative minutes are refused with a message; SQL check constraint or RPC refuses them too.
 
-### B-112 · P2 · S · partly done (teaching dev: QC Today tiles and timetable rows; QC score cards and dashboard tiles are office/admin files) — Tappable cards are announced as buttons
+### B-112 · P2 · S · done (teaching dev: QC Today tiles and timetable rows; office dev: QC score cards, dashboard and monitor tiles, monitor rows) — Tappable cards are announced as buttons
 - Source: R3 Across (QC score cards). Roles: all (screen readers). Decision: none.
 - Acceptance:
   - [ ] QC score cards, dashboard tiles and timetable rows that open something have a button role and a label (a widget test finds them with `find.bySemanticsLabel`).
@@ -350,7 +350,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Email change sends a confirmation through Supabase; Change password asks for the new one twice.
   - [ ] Demo: the edits show at once and survive a restart of the demo session.
 
-### B-120 · P1 · M · partly done (office dev, Batch 1: page, status, Resend invite, Change role; End employment waits for B-030, which is not built) — Staff person page
+### B-120 · P1 · M · done (office dev: End employment and Reactivate added with B-030) — Staff person page
 - Source: R3 Staff (P1, staff lifecycle). Roles: Admin. Depends on B-030 (deactivate). Decision: none.
 - Files: `features/admin/admin_screens.dart`, `data/admin_repository.dart`.
 - Acceptance:
@@ -358,7 +358,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Actions: Resend invite (Invited only), Change role (confirm), End employment (confirm; calls B-030 so sign-in and data access stop; history stays).
   - [ ] Demo: ending Ustadh Bilal shows him as Ended and he no longer appears in team pickers.
 
-### B-121 · P2 · S · todo — Staff list rows and the Invite dialog
+### B-121 · P2 · S · done (office dev; the Team field in the Invite dialog is left out: a new Teacher joins a team from the team editor) — Staff list rows and the Invite dialog
 - Source: R3 Staff (rows, avatars, Invite button, invite amount). Roles: Admin. Decision: whether Coordinators have pay follows Q-18 (not blocking: pay stays optional for Coordinators until answered).
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-18): Coordinators have a monthly salary line set by the Admin; Invite asks for the amount for Coordinators too.
@@ -639,7 +639,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Parent cancels or changes time in demo: Teacher and QC each get a notice that opens the class (via B-153).
   - [ ] SQL: the RPC writes one notice for each of the two.
 
-### B-159 · P2 · S · todo — "Reminder sent" shows on the monitor
+### B-159 · P2 · S · done (office dev) — "Reminder sent" shows on the monitor
 - Source: R3 Classes monitor (reminder, dialog). Roles: Coordinator, Admin. Decision: none.
 - Acceptance:
   - [ ] After Remind QC, the card shows "Reminded 8:59 PM by Nadia" and the button is greyed for 10 minutes for everyone.
@@ -687,7 +687,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Pay, My pay, payroll and the Pay dialog show the currency name, not only "$" (B-110 formatter).
   - [ ] If both: the second currency is labelled as an estimate with its date.
 
-### B-166 · P2 · M · todo — Payroll screen clarity
+### B-166 · P2 · M · done (office dev) — Payroll screen clarity
 - Source: R3 Payroll (status, buttons, pay line, bonus). Roles: Admin. Decision: the 220 divisor is docs/03 (Q-19 only confirms).
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-19): the copy keeps "salary ÷ 220 per missed class".
@@ -701,7 +701,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-20): yes. Approve anyway asks for a short reason (required, max 200 characters), stored with the month and shown on the month's page.
   - [ ] Approving with missing sheets needs a reason, stored with the month (SQL).
 
-### B-168 · P2 · M · todo — Payslip detail
+### B-168 · P2 · M · done (office dev) — Payslip detail
 - Source: R2 P3. Roles: Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] Tapping a month opens: rate × classes, deductions with dates, bonus, approved date (and paid date when recorded), and a PDF.
@@ -722,7 +722,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] A search box finds a setting by words in its title.
   - [ ] Every old setting is reachable (a test lists them).
 
-### B-171 · P1 · M · in progress (screen auditor) — Office confirmations: change team, module or Meet off, prices
+### B-171 · P1 · M · done (office dev: team and price confirms; Meet, Read side and module confirms were already there) — Office confirmations: change team, module or Meet off, prices
 - Source: R3 Settings (P1 switches, prices), Teams (P1). Roles: Admin. Decision: none.
 - Acceptance:
   - [ ] Turning off Google Meet, the Read side or a module for everyone asks first and says the effect ("Turn off Google Meet? 4 classes today use it.").
@@ -749,7 +749,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] For a family on the Overdue list, the sheet shows "Family payment overdue · classes pause 25 Dec" in the bad style above the teams (demo: Zaid, Rahman family).
 
-### B-175 · P2 · S · todo — Hold confirm and one capacity unit
+### B-175 · P2 · S · done (office dev) — Hold confirm and one capacity unit
 - Source: R3 Allotment. Roles: Coordinator. Decision: none.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-22): Hold is disabled for a family with an overdue payment, with "Payment overdue: hold once it clears"; SQL: the hold RPC refuses for that family.
@@ -762,41 +762,41 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] The Teacher and QC pickers list only staff not in another team (or mark them "In Team Amina" and disabled), each with gender.
   - [ ] SQL: putting one Teacher in two teams is refused.
 
-### B-177 · P2 · M · todo — Classes monitor layout
+### B-177 · P2 · M · done (office dev) — Classes monitor layout
 - Source: R3 Classes monitor. Roles: Coordinator, Admin. Decision: none.
 - Acceptance:
   - [ ] Four equal tiles in one row: Classes, Live, Late or missed, Done; tapping a tile filters (the All / Needs attention control goes).
   - [ ] "Assessment" is its own pill; names are not cut.
   - [ ] The day label reads "Today · Tue 22 Dec" and opens a date sheet.
 
-### B-178 · P2 · S · todo — Requests tools and Overdue families
+### B-178 · P2 · S · done (office dev) — Requests tools and Overdue families
 - Source: R3 Requests. Roles: Coordinator. Decision: none.
 - Acceptance:
   - [ ] Two glass tiles with counts: "Overdue families · 1", "Free slots · 4".
   - [ ] Overdue rows show amount and days overdue, "The card payment failed. We try again automatically." (no vendor name) and a Message button.
 
-### B-179 · P2 · M · todo — Complaints inbox and detail layout
+### B-179 · P2 · M · done (office dev; the QC keeps To handle / Escalated / Closed) — Complaints inbox and detail layout
 - Source: R3 Complaints, Dashboard (Admin copy); R2 C2. Roles: QC, Coordinator, Admin. Decision: routing is Q-30 (separate item B-203).
 - Acceptance:
   - [ ] Coordinator tabs "For me (3) · With others · Closed"; Admin "Escalated to me · All open · Closed"; the dashboard copy matches.
   - [ ] An escalation is one timeline row with the staff note under it.
   - [ ] Priority is a tappable pill "Priority: High" in the header card.
 
-### B-180 · P2 · M · todo — Complaint actions and evidence
+### B-180 · P2 · M · done (office dev; the lateness week shows for the Coordinator and Admin, since class_monitor is office only) — Complaint actions and evidence
 - Source: R2 C1, C3. Roles: QC, Coordinator, Admin. Decision: none.
 - Acceptance:
   - [ ] One primary button for the next step (Acknowledge, then Reply, then Resolve).
   - [ ] Resolve needs a reply or a note (SQL: the RPC refuses an empty resolution).
   - [ ] A lateness complaint shows the learner's classes that week with start and join times.
 
-### B-181 · P2 · M · todo — Admin dashboard
+### B-181 · P2 · M · done (office dev) — Admin dashboard
 - Source: R3 Dashboard. Roles: Admin. Decision: none.
 - Acceptance:
   - [ ] Two equal columns on phones, in this order: Classes today, Late or missed, Open complaints, Overdue families, Waiting for a team, Active learners.
   - [ ] Each tile opens its list.
   - [ ] One card per currency: this month, last month, failed payments; Free slots one row per shift with a bar.
 
-### B-182 · P2 · S · todo — Settings copy and controls
+### B-182 · P2 · S · done (office dev: record icon, video copy, module words; the Zakat cause note is in donations files, not office) — Settings copy and controls
 - Source: R3 Settings (recordings icon, technical copy, Modules wording, Zakat cause). Roles: Admin. Decision: none.
 - Acceptance:
   - [ ] Recordings use a record icon.
@@ -817,7 +817,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-37): the Admin updates prices monthly; the reminder after 30 days stays.
   - [ ] Zakat shows "Prices on 22 Dec 2026"; Admin shows "Last updated" and a reminder after 30 days.
 
-### B-185 · P3 · S · todo — Office small fixes
+### B-185 · P3 · S · partly done (office dev: Remind in the app bar, "QCs" tab, Consents search and Withdrawn filter; Scholars admin tabs are scholars files) — Office small fixes
 - Source: R3 QC detail, Classes and Quality, Scholars, Consents. Roles: Coordinator, Admin. Decision: none.
 - Acceptance:
   - [ ] QC detail Remind is in the app bar, not over the list.
@@ -877,7 +877,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 8: Family self-service
 
-### B-188 · P1 · S · in progress (screen auditor) — Confirm before cancelling a class or changing the time
+### B-188 · P1 · S · todo (reconciled 2026-12-24: no screen auditor work landed; no confirm text in the code. Parent files, so not the office dev) — Confirm before cancelling a class or changing the time
 - Source: R1 §11 (P1), sync table. Roles: Parent. Decision: none.
 - Acceptance:
   - [ ] Cancel: "Cancel Aisha's class on Wed 23 Dec, 4:00 PM? You will get a makeup class (1 of 2 this month left)." with Cancel / Cancel the class; under 12 hours it says the class counts as taken.
@@ -891,7 +891,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Dates under 12 hours away show "Counts as taken".
   - [ ] Optional reason field saved with the cancellation.
 
-### B-190 · P1 · S · in progress (screen auditor) — Correct PIN set-up copy
+### B-190 · P1 · S · todo (reconciled 2026-12-24: the dialog copy is not in the code yet. Parent files, so not the office dev) — Correct PIN set-up copy
 - Source: R1 §13 (P1). Roles: Parent, Learner. Decision: none.
 - Acceptance:
   - [ ] The dialog reads "Aisha sees only her classes, homework, lessons and her chat with her Teacher and QC. You see that chat too. No billing."
@@ -901,7 +901,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Single line, hidden, number keyboard, at most 12 digits; the username to be created shows before Save.
 
-### B-192 · P1 · S · in progress (screen auditor) — Terms and privacy links in onboarding
+### B-192 · P1 · S · partly done (reconciled 2026-12-24: step 3 has "Read the terms" and "Read the privacy policy" buttons that open the documents, and the consent row stores the policy version; the words themselves are not links yet. Parent files) — Terms and privacy links in onboarding
 - Source: R1 §3 (P1). Roles: Parent. Related B-010, B-059 (texts are Q-11). Decision: none to link.
 - Acceptance:
   - [ ] "terms" and "privacy policy" in step 3 are links that open the documents.
@@ -1259,7 +1259,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [x] November payslip and the QC's November sheet show the same number of classes. (Office dev, Batch 1: pay lines, payslips and both teams' sheets come from the same demo rows; Team Bilal is listed.)
   - [ ] Homework-done notice goes to the parent, not the learner.
 
-### B-243 · P2 · S · todo — Demo dashboard numbers come from the demo lists
+### B-243 · P2 · S · done (office dev) — Demo dashboard numbers come from the demo lists
 - Source: R3 Across (demo numbers). Roles: Admin, Coordinator. Related B-089. Decision: none.
 - Acceptance:
   - [ ] Open complaints, classes today and the other tiles equal the counts in their lists in demo (test).

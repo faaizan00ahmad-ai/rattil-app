@@ -42,7 +42,10 @@ void main() {
 
   testWidgets('admin tabs fit a phone', (tester) async {
     await start(tester, 'Admin', 'Admin');
-    await visit(tester, ['Classes', 'Quality', 'Staff', 'Payroll', 'Settings', 'Overview']);
+    await visit(tester, ['Classes', 'QCs', 'Staff', 'Payroll', 'Overview']);
+    // B-104: Settings opens from the profile menu.
+    await tapProfileItem(tester, 'Settings');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('coordinator tabs fit a phone', (tester) async {

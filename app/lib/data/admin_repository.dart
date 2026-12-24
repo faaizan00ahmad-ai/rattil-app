@@ -5,14 +5,39 @@ import '../core/demo_people.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/domain.dart' show absentAfterMinutes, lateAfterMinutes;
+import '../core/domain.dart' show absentAfterMinutes, lateAfterMinutes, LearnerCategory;
 import '../core/session.dart';
 import 'billing_repository.dart';
 import 'catalog.dart';
 import 'complaints_repository.dart' show DemoComplaintsRepository;
+import 'oversight_repository.dart' show DemoOversightRepository;
 
 /// A staff member's sign-in (B-120): Invited until they first sign in,
 /// then Active; Ended once their employment ends.
+/// B-111: what each number may be. The same ranges as private.setting_range
+/// in the database (migration 20261264000100), which refuses anything else.
+const settingRanges = <String, (int, int)>{
+  'cancel_notice_hours': (0, 72),
+  'grace_days': (0, 30),
+  'late_after_minutes': (1, 60),
+  'absent_after_minutes': (1, 120),
+  'makeup_credits_per_month': (0, 10),
+  'time_changes_per_month': (0, 10),
+  'sibling_discount_pct': (0, 100),
+  'reminder_minutes_before': (0, 240),
+  'recording_retention_days': (1, 365),
+  'max_learners_per_team_shift': (1, 50),
+  'payroll_classes_per_month': (1, 1000),
+  'max_learners_per_family': (1, 20),
+  'complaint_ack_hours': (1, 168),
+  'complaint_resolve_hours': (1, 336),
+  'complaint_reopen_days': (0, 90),
+  'report_due_hours': (1, 72),
+  'late_start_minutes': (1, 60),
+  'team_hold_hours': (1, 168),
+  'team_wait_days': (1, 60),
+};
+
 class StaffAccount {
   const StaffAccount({required this.userId, required this.state, this.email, this.invitedAt, this.lastSignInAt});
   final String userId;
@@ -149,8 +174,24 @@ class PayLine {
     this.deductionCents = 0,
     this.adjustmentCents = 0,
     this.classes = 0,
+    this.builtAt,
+    this.approvedAt,
+    this.payType = 'monthly',
+    this.rateCents = 0,
   });
+
+  /// The pay rule the line was built with: 'monthly' or 'per_class', and
+  /// the salary or the pay per class.
+  final String payType;
+  final int rateCents;
+
+  /// What one missed class cost (deduction ÷ missed classes not made up).
+  int get perMissedCents => missedNotMadeUp == 0 ? 0 : (deductionCents / missedNotMadeUp).round();
   final String staffId;
+
+  /// When the draft was last built and when the month was approved (B-166, B-168).
+  final DateTime? builtAt;
+  final DateTime? approvedAt;
 
   /// B-162: the classes on the team's attendance sheet (taken, absent or
   /// excused); 0 from an older server, which only counted [classesTaken].
@@ -184,11 +225,45 @@ class PayLine {
         deductionCents: (j['deduction_cents'] as num?)?.toInt() ?? 0,
         adjustmentCents: (j['adjustment_cents'] as num?)?.toInt() ?? 0,
         classes: (j['classes'] as num?)?.toInt() ?? 0,
+        builtAt: j['built_at'] == null ? null : DateTime.parse(j['built_at'] as String),
+        approvedAt: j['approved_at'] == null ? null : DateTime.parse(j['approved_at'] as String),
+        payType: j['pay_type'] as String? ?? 'monthly',
+        rateCents: (j['pay_rate_cents'] as num?)?.toInt() ?? 0,
       );
 
-  PayLine withStatus(String newStatus) => PayLine(month: month, status: newStatus, name: name, role: role,
+  PayLine withStatus(String newStatus, {DateTime? approvedAt}) => PayLine(month: month, status: newStatus, name: name, role: role,
       classesTaken: classesTaken, absences: absences, makeups: makeups, amountCents: amountCents, staffId: staffId,
-      baseCents: baseCents, deductionCents: deductionCents, adjustmentCents: adjustmentCents, classes: classes);
+      baseCents: baseCents, deductionCents: deductionCents, adjustmentCents: adjustmentCents, classes: classes,
+      builtAt: builtAt, approvedAt: approvedAt ?? this.approvedAt, payType: payType, rateCents: rateCents);
+
+  /// Missed classes not made up (what the deduction is for).
+  int get missedNotMadeUp => (absences - makeups).clamp(0, 1 << 30);
+}
+
+/// A class the staff member was marked absent for (the payslip, B-168).
+class PayAbsence {
+  const PayAbsence({required this.startsAt, required this.learner});
+  final DateTime startsAt;
+  final String learner;
+}
+
+/// Money in one currency for the dashboard (B-181).
+class MoneySummary {
+  const MoneySummary({required this.currency, this.thisMonth = 0, this.lastMonth = 0, this.failed = 0});
+  final String currency;
+  final int thisMonth;
+  final int lastMonth;
+
+  /// Payments that failed this month.
+  final int failed;
+}
+
+/// What changing a team's Teacher or QC touches (B-171).
+class TeamImpact {
+  const TeamImpact({required this.learners, this.familiesFemaleTeacher = 0, this.familiesFemaleQc = 0});
+  final int learners;
+  final int familiesFemaleTeacher;
+  final int familiesFemaleQc;
 }
 
 class SettingItem {
@@ -198,11 +273,27 @@ class SettingItem {
 }
 
 class OverdueFamily {
-  const OverdueFamily({required this.parentName, required this.learners, this.graceUntil, this.familyId});
+  const OverdueFamily({
+    required this.parentName,
+    required this.learners,
+    this.graceUntil,
+    this.familyId,
+    this.amountCents,
+    this.currency,
+    this.failedAt,
+  });
   final String parentName;
   final String learners;
   final DateTime? graceUntil;
   final String? familyId;
+
+  /// B-178: the latest failed payment.
+  final int? amountCents;
+  final String? currency;
+  final DateTime? failedAt;
+
+  /// Whole days since the payment failed (0 on the day).
+  int? daysOverdue(DateTime now) => failedAt == null ? null : now.difference(failedAt!).inDays;
 
   /// This family is [familyId], or (an older server, no id) one of its
   /// learners is called [fullName] (B-174).
@@ -279,6 +370,9 @@ abstract class AdminRepository {
   Future<void> saveSetting(String key, Object value);
   Future<List<OverdueFamily>> overdue();
 
+  /// B-178: a notice to an overdue family's parent (Account, Notices, push).
+  Future<void> messageOverdueFamily(String familyId, String text);
+
   /// The signed-in staff member's own pay lines and this month so far.
   Future<(List<PayLine>, Map<String, int>)> myPay();
 
@@ -290,6 +384,22 @@ abstract class AdminRepository {
 
   /// Changes a staff member's role (not while they are on a team).
   Future<void> setStaffRole(String staffId, String role);
+
+  /// B-030: ends a staff member's employment (sign-in and access stop) or
+  /// restores it. Refused while they are on a team.
+  Future<void> setStaffActive(String staffId, bool active);
+
+  /// B-171: learners on the team, and families who asked for female staff.
+  Future<TeamImpact> teamImpact(String teamId);
+
+  /// B-171: families paying for a plan now (they get the price notice).
+  Future<int> planFamilies(String planId);
+
+  /// B-181: per currency, this month, last month and failed payments.
+  Future<List<MoneySummary>> moneySummary();
+
+  /// B-168: the classes a staff member (default: me) was marked absent for.
+  Future<List<PayAbsence>> payAbsences(DateTime month, {String? staffId});
 }
 
 String _monthIso(DateTime m) => DateTime(m.year, m.month).toIso8601String().substring(0, 10);
@@ -412,11 +522,18 @@ class SupabaseAdminRepository implements AdminRepository {
       _db.from('app_settings').update({'value': value, 'updated_at': clock.now().toUtc().toIso8601String()}).eq('key', key);
 
   @override
+  Future<void> messageOverdueFamily(String familyId, String text) =>
+      _db.rpc('message_overdue_family', params: {'p_family_id': familyId, 'p_text': text});
+
+  @override
   Future<List<OverdueFamily>> overdue() async => (await _db.from('overdue_families').select().order('grace_until'))
       .map((r) => OverdueFamily(
             parentName: r['parent_name'] as String,
             learners: r['learners'] as String? ?? '',
             graceUntil: r['grace_until'] == null ? null : DateTime.parse(r['grace_until'] as String),
+            amountCents: (r['amount_cents'] as num?)?.toInt(),
+            currency: r['currency'] as String?,
+            failedAt: r['failed_at'] == null ? null : DateTime.parse(r['failed_at'] as String),
             familyId: r['family_id'] as String?,
           ))
       .toList();
@@ -442,6 +559,44 @@ class SupabaseAdminRepository implements AdminRepository {
   @override
   Future<void> setStaffRole(String staffId, String role) =>
       _db.rpc('admin_set_staff_role', params: {'p_user_id': staffId, 'p_role': role});
+
+  @override
+  Future<void> setStaffActive(String staffId, bool active) async {
+    // The function also bans (or unbans) the login and deletes device tokens.
+    await _db.functions.invoke('deactivate-staff', method: HttpMethod.post, body: {'user_id': staffId, 'active': active});
+  }
+
+  @override
+  Future<TeamImpact> teamImpact(String teamId) async {
+    final rows = await _db.rpc('team_change_impact', params: {'p_team_id': teamId}) as List;
+    final r = rows.isEmpty ? const <String, dynamic>{} : Map<String, dynamic>.from(rows.first as Map);
+    int n(String k) => (r[k] as num?)?.toInt() ?? 0;
+    return TeamImpact(learners: n('learners'), familiesFemaleTeacher: n('families_female_teacher'), familiesFemaleQc: n('families_female_qc'));
+  }
+
+  @override
+  Future<int> planFamilies(String planId) async => ((await _db.rpc('plan_families', params: {'p_plan_id': planId})) as num?)?.toInt() ?? 0;
+
+  @override
+  Future<List<MoneySummary>> moneySummary() async {
+    final m = Map<String, dynamic>.from((await _db.rpc('admin_money_summary')) as Map? ?? const {});
+    return [
+      for (final e in m.entries)
+        MoneySummary(
+          currency: e.key,
+          thisMonth: ((e.value as Map)['this_month'] as num?)?.toInt() ?? 0,
+          lastMonth: ((e.value as Map)['last_month'] as num?)?.toInt() ?? 0,
+          failed: ((e.value as Map)['failed'] as num?)?.toInt() ?? 0,
+        ),
+    ]..sort((a, b) => a.currency.compareTo(b.currency));
+  }
+
+  @override
+  Future<List<PayAbsence>> payAbsences(DateTime month, {String? staffId}) async => [
+        for (final r in (await _db.rpc('pay_absences', params: {'p_month': _monthIso(month), 'p_staff_id': staffId}) as List)
+            .cast<Map<String, dynamic>>())
+          PayAbsence(startsAt: DateTime.parse(r['starts_at'] as String).toUtc(), learner: r['learner'] as String? ?? ''),
+      ];
 
   @override
   Future<(List<PayLine>, Map<String, int>)> myPay() async {
@@ -516,14 +671,22 @@ class DemoAdminRepository implements AdminRepository {
   /// children on Team Amina asked for both).
   static const _femaleAsked = {'tm1': (teacher: true, qc: true)};
 
+  /// B-243: the tiles count the demo's own lists, so they match the screens
+  /// they open (the monitor, Allotment, Overdue families, Complaints).
   @override
-  Future<Map<String, dynamic>> dashboard() async => {
-        'active_learners': 4,
-        'awaiting_team': 1,
+  Future<Map<String, dynamic>> dashboard() async {
+    final now = clock.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final classesToday = (await DemoOversightRepository().classes(today, today.add(const Duration(days: 1))))
+        .where((c) => c.status != 'cancelled')
+        .length;
+    return {
+        'active_learners': _teams.fold<int>(0, (t, x) => t + x.learners),
+        'awaiting_team': DemoBillingStore.zaid == 'waiting' ? 1 : 0,
         'paused_learners': 0,
-        'classes_today': 4,
+        'classes_today': classesToday,
         'attendance_pct_30d': 92.5,
-        'overdue_families': 1,
+        'overdue_families': (await overdue()).length,
         'open_complaints': DemoComplaintsRepository.openCount,
         // Net of refunds made this month (B-021).
         'revenue_this_month': {
@@ -537,9 +700,21 @@ class DemoAdminRepository implements AdminRepository {
           {'shift': 'UK/Ireland evening', 'teacher_gender': 'male', 'free_slots': 3, 'total_slots': 4},
         ],
       };
+  }
 
   @override
-  Future<List<StaffMember>> staff() async => List.of(_staff);
+  Future<List<StaffMember>> staff() async => [
+        // As the server's staff_directory: the team comes from the teams.
+        for (final s in _staff)
+          StaffMember(
+            id: s.id, name: s.name, role: s.role, gender: s.gender,
+            teamName: s.role == 'teacher' || s.role == 'qc'
+                ? _teams.where((t) => t.teacherId == s.id || t.qcId == s.id).map((t) => t.name).firstOrNull
+                : s.teamName,
+            payType: s.payType, payRateCents: s.payRateCents,
+            classesPerMonth: s.classesPerMonth, absenceDeductionCents: s.absenceDeductionCents,
+          ),
+      ];
 
   @override
   Future<List<TeamInfo>> teams() async => List.of(_teams);
@@ -614,7 +789,7 @@ class DemoAdminRepository implements AdminRepository {
   String? _teamOf(String staffId) => _teams.where((t) => t.teacherId == staffId || t.qcId == staffId).firstOrNull?.id;
 
   /// B-162: each line counts the classes on its team's attendance sheet.
-  PayLine _line(StaffMember s, DateTime month, String status) {
+  PayLine _line(StaffMember s, DateTime month, String status, {DateTime? builtAt, DateTime? approvedAt}) {
     final team = _teamOf(s.id);
     final a = team == null ? const StaffMonth() : DemoSheets.activity(team, month, teacher: s.role == 'teacher');
     final adj = _adjustments
@@ -628,7 +803,8 @@ class DemoAdminRepository implements AdminRepository {
     );
     return PayLine(month: DateTime(month.year, month.month), status: status, name: s.name, role: s.role,
         classesTaken: a.taken, absences: a.absences, makeups: a.makeups, amountCents: pay.total, staffId: s.id,
-        baseCents: pay.base, deductionCents: pay.deduction, adjustmentCents: adj, classes: a.classes);
+        baseCents: pay.base, deductionCents: pay.deduction, adjustmentCents: adj, classes: a.classes,
+        builtAt: builtAt, approvedAt: approvedAt, payType: s.payType!, rateCents: s.payRateCents!);
   }
 
   @override
@@ -638,7 +814,12 @@ class DemoAdminRepository implements AdminRepository {
   Future<void> buildPayroll(DateTime month) async {
     if (_status[_m(month)] == 'approved') throw StateError('Payroll for this month is already approved');
     _status[_m(month)] = 'draft';
-    _lines[_m(month)] = [for (final s in _staff.where((s) => s.isPaidStaff)) _line(s, month, 'draft')];
+    final built = clock.now();
+    _lines[_m(month)] = [
+      for (final s in _staff.where((s) => s.isPaidStaff))
+        // As the server: an ended employment is paid only for months with classes.
+        if (!_ended.contains(s.id) || _line(s, month, 'draft').classes > 0) _line(s, month, 'draft', builtAt: built),
+    ];
   }
 
   @override
@@ -675,19 +856,40 @@ class DemoAdminRepository implements AdminRepository {
     if (!force && missing.isNotEmpty) throw StateError('Attendance not submitted yet: ${missing.join(', ')}');
     if (_status[_m(month)] != 'draft') throw StateError('Build the payroll first');
     _status[_m(month)] = 'approved';
-    _lines[_m(month)] = [for (final l in _lines[_m(month)] ?? const <PayLine>[]) l.withStatus('approved')];
+    final at = clock.now();
+    _lines[_m(month)] = [for (final l in _lines[_m(month)] ?? const <PayLine>[]) l.withStatus('approved', approvedAt: at)];
   }
 
   @override
   Future<List<SettingItem>> settings() async => [for (final e in _settings.entries) SettingItem(e.key, e.value)];
 
   @override
-  Future<void> saveSetting(String key, Object value) async => _settings[key] = value;
+  Future<void> saveSetting(String key, Object value) async {
+    // As the database (B-111): a rule number outside its range is refused.
+    final range = settingRanges[key];
+    if (range != null && (value is! int || value < range.$1 || value > range.$2)) {
+      throw StateError('Enter a whole number from ${range.$1} to ${range.$2}.');
+    }
+    _settings[key] = value;
+  }
 
   @override
   Future<List<OverdueFamily>> overdue() async =>
       [OverdueFamily(parentName: 'Rahman family', learners: 'Ibrahim, Zaid', graceUntil: clock.now().add(const Duration(days: 3)),
-          familyId: 'demo-family-rahman')];
+          familyId: 'demo-family-rahman', amountCents: 14400, currency: 'GBP',
+          failedAt: clock.now().subtract(const Duration(days: 2)))];
+
+  /// B-178: messages the office sent to overdue families (demo).
+  static final overdueMessages = <(String, String)>[];
+
+  @override
+  Future<void> messageOverdueFamily(String familyId, String text) async {
+    // As the database: only an overdue family, and a real message.
+    if (!(await overdue()).any((f) => f.familyId == familyId)) throw StateError('This family is not overdue.');
+    final t = text.trim();
+    if (t.length < 2 || t.length > 500) throw StateError('Write a message of 2 to 500 characters.');
+    overdueMessages.add((familyId, t));
+  }
 
   /// The signed-in Teacher's or QC's pay (B-242): last month's payslip and
   /// this month so far count the classes on their team's sheet.
@@ -699,7 +901,8 @@ class DemoAdminRepository implements AdminRepository {
     final team = _teamOf(me.id);
     final so = team == null ? const StaffMonth() : DemoSheets.activity(team, now, teacher: me.role == 'teacher');
     return (
-      [_line(me, last, 'approved')],
+      // Approved on the 2nd of this month, built the day before.
+      [_line(me, last, 'approved', builtAt: DateTime(now.year, now.month, 1, 21), approvedAt: DateTime(now.year, now.month, 2, 10))],
       {'classes_taken': so.taken, 'absences': so.absences, 'makeups': so.makeups, 'classes': so.classes},
     );
   }
@@ -717,7 +920,9 @@ class DemoAdminRepository implements AdminRepository {
   @override
   Future<Map<String, StaffAccount>> staffAccounts() async => {
         for (final s in _staff)
-          s.id: _invitedEmails.containsKey(s.id)
+          s.id: _ended.contains(s.id)
+              ? StaffAccount(userId: s.id, state: 'ended', email: _invitedEmails[s.id] ?? _demoEmails[s.id])
+              : _invitedEmails.containsKey(s.id)
               ? StaffAccount(userId: s.id, state: 'invited', email: _invitedEmails[s.id], invitedAt: clock.now())
               : StaffAccount(userId: s.id, state: 'active', email: _demoEmails[s.id],
                   lastSignInAt: clock.now().subtract(const Duration(hours: 2))),
@@ -741,6 +946,61 @@ class DemoAdminRepository implements AdminRepository {
     _staff[i] = StaffMember(id: s.id, name: s.name, role: role, gender: s.gender, teamName: s.teamName,
         payType: paid ? (s.payType ?? 'monthly') : s.payType, payRateCents: paid ? (s.payRateCents ?? 0) : s.payRateCents,
         classesPerMonth: s.classesPerMonth, absenceDeductionCents: s.absenceDeductionCents);
+  }
+
+  /// Staff whose employment ended (B-030).
+  final _ended = <String>{};
+
+  @override
+  Future<void> setStaffActive(String staffId, bool active) async {
+    final s = _staff.firstWhere((x) => x.id == staffId);
+    if (!active) {
+      // As the server: someone on a team is moved off it first.
+      final team = _teams.where((t) => t.teacherId == staffId || t.qcId == staffId).firstOrNull;
+      if (team != null) throw StateError('Move them off ${team.name} first.');
+      _ended.add(s.id);
+    } else {
+      _ended.remove(s.id);
+    }
+  }
+
+  @override
+  Future<TeamImpact> teamImpact(String teamId) async {
+    final team = _teams.firstWhere((t) => t.id == teamId);
+    final asked = _femaleAsked[teamId];
+    // The Khan children on Team Amina are one family.
+    return TeamImpact(
+      learners: team.learners,
+      familiesFemaleTeacher: (asked?.teacher ?? false) ? 1 : 0,
+      familiesFemaleQc: (asked?.qc ?? false) ? 1 : 0,
+    );
+  }
+
+  /// The two demo families pay for the children's plans.
+  @override
+  Future<int> planFamilies(String planId) async =>
+      _plans.where((p) => p.id == planId && p.category == LearnerCategory.child).isEmpty ? 0 : 2;
+
+  @override
+  Future<List<MoneySummary>> moneySummary() async {
+    final revenue = ((await dashboard())['revenue_this_month'] as Map).cast<String, int>();
+    return [
+      // The Rahman family's card payment failed this month (the Overdue list).
+      MoneySummary(currency: 'GBP', thisMonth: revenue['GBP'] ?? 0, lastMonth: 24400, failed: (await overdue()).length),
+      MoneySummary(currency: 'USD', thisMonth: revenue['USD'] ?? 0, lastMonth: 9000),
+    ];
+  }
+
+  /// The Teacher's absences on their team's sheet (the demo records no QC marks).
+  @override
+  Future<List<PayAbsence>> payAbsences(DateTime month, {String? staffId}) async {
+    final me = _staff.where((s) => s.id == (staffId ?? _demoStaffId)).firstOrNull;
+    final team = me == null ? null : _teamOf(me.id);
+    if (me == null || team == null || me.role != 'teacher') return const [];
+    return [
+      for (final r in DemoSheets.rows(month, teamId: team))
+        if (r.teacherMark == 'absent') PayAbsence(startsAt: r.startsAt, learner: r.studentName),
+    ];
   }
 
   /// A demo staff id as the demo person id (modules, sign-in).
@@ -782,3 +1042,4 @@ final plansProvider = FutureProvider<List<Plan>>((ref) => ref.watch(adminReposit
 final settingsProvider = FutureProvider<List<SettingItem>>((ref) => ref.watch(adminRepositoryProvider).settings());
 final overdueProvider = FutureProvider<List<OverdueFamily>>((ref) => ref.watch(adminRepositoryProvider).overdue());
 final myPayProvider = FutureProvider<(List<PayLine>, Map<String, int>)>((ref) => ref.watch(adminRepositoryProvider).myPay());
+final moneySummaryProvider = FutureProvider<List<MoneySummary>>((ref) => ref.watch(adminRepositoryProvider).moneySummary());

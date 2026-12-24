@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +10,9 @@ import '../../shared/text_dialog.dart' show showMessage;
 import '../../data/account_repository.dart';
 import '../../shared/request_inbox.dart';
 import 'slots_overdue_screens.dart';
+import '../../core/theme.dart' show RattilColors;
+import '../../data/admin_repository.dart' show overdueProvider, dashboardProvider;
+import '../office/oversight_screens.dart' show CountTile;
 import '../../shared/async_view.dart';
 
 /// Makeup classes to book, then every request.
@@ -24,16 +27,25 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        child: Wrap(spacing: 8, runSpacing: 8, children: [
-          ActionChip(
-            avatar: const Icon(Icons.grid_view, size: 18),
-            label: const Text('Free slots'),
-            onPressed: () => _push(context, 'Free slots', const SlotsScreen()),
+        // B-178: two tiles with their counts.
+        child: Row(children: [
+          Expanded(
+            child: CountTile(
+              key: const ValueKey('tile-overdue'),
+              label: 'Overdue families',
+              value: ref.watch(overdueProvider).value?.length ?? 0,
+              color: (ref.watch(overdueProvider).value?.isNotEmpty ?? false) ? RattilColors.bad : null,
+              onTap: () => _push(context, 'Overdue families', const OverdueScreen()),
+            ),
           ),
-          ActionChip(
-            avatar: const Icon(Icons.warning_amber_outlined, size: 18),
-            label: const Text('Overdue families'),
-            onPressed: () => _push(context, 'Overdue families', const OverdueScreen()),
+          const SizedBox(width: 8),
+          Expanded(
+            child: CountTile(
+              key: const ValueKey('tile-slots'),
+              label: 'Free slots',
+              value: freeSlotsTotal(ref.watch(dashboardProvider).value),
+              onTap: () => _push(context, 'Free slots', const SlotsScreen()),
+            ),
           ),
         ]),
       ),
@@ -49,7 +61,7 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
                   for (final c in items)
                     ListTile(
                       title: Text(c.studentName),
-                      subtitle: Text('Use by ${DateFormat('d MMM').format(c.expiresAt.toLocal())}'),
+                      subtitle: Text('Use by ${shortDate(c.expiresAt)}'),
                       trailing: FilledButton(onPressed: () => _book(context, ref, c), child: const Text('Book')),
                     ),
                 ]),
@@ -113,7 +125,7 @@ class MakeupSlotsSheet extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('The team\'s free times before ${DateFormat('d MMM').format(credit.expiresAt.toLocal())}, '
+            child: Text('The team\'s free times before ${shortDate(credit.expiresAt)}, '
                 'Monday to Friday in the family\'s time. Tap one to book.'),
           ),
           Flexible(

@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rattil/core/theme.dart' show PillTone, StatusPill;
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/roles.dart';
@@ -131,8 +132,11 @@ void main() {
           home: Scaffold(body: Column(children: [MonitorChip(MonitorStage.lateStart, lateMinutes: 6), MonitorChip(MonitorStage.live, lateMinutes: 6)]))));
       expect(find.text('Late start · 6 min'), findsOneWidget);
       expect(find.text('Live'), findsOneWidget);
+      // B-101: the shared pill in its bad tone.
+      final pill = tester.widget<StatusPill>(find.ancestor(of: find.text('Late start · 6 min'), matching: find.byType(StatusPill)));
+      expect(pill.tone, PillTone.bad);
       final style = tester.widget<Text>(find.text('Late start · 6 min')).style!;
-      expect(style.color, Theme.of(tester.element(find.text('Live'))).colorScheme.error);
+      expect(style.color, StatusPill.colorOf(PillTone.bad));
     });
   });
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/core/theme.dart' show PillTone, StatusPill;
 import 'package:rattil/data/admin_repository.dart';
 import 'package:rattil/data/coordinator_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
@@ -87,8 +88,10 @@ void main() {
       // B-161: every team with classes, not submitted in the warn style.
       expect(find.textContaining('Team Amina · '), findsOneWidget);
       expect(find.textContaining('Team Bilal · '), findsOneWidget);
-      final notSent = tester.widget<Text>(find.textContaining('Team Bilal · '));
-      expect(notSent.style?.color, isNotNull);
+      // B-101: "Not submitted" is the shared warn pill.
+      final pills = tester.widgetList<StatusPill>(find.byType(StatusPill)).where((p) => p.label.startsWith('Not submitted'));
+      expect(pills, hasLength(2));
+      expect(pills.every((p) => p.tone == PillTone.warn), isTrue);
       expect(find.byIcon(Icons.warning_amber_rounded), findsNWidgets(2));
       await tester.tap(find.text('Build payroll'));
       await tester.pumpAndSettle();
@@ -189,7 +192,7 @@ void main() {
 
     testWidgets('every old setting is on one of the group pages', (tester) async {
       await start(tester, 'Admin');
-      await tester.tap(find.text('Settings'));
+      await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
       await tester.pumpAndSettle();
       for (final g in SettingsGroup.values) {
         expect(find.byKey(ValueKey('settings-${g.name}')), findsOneWidget);
@@ -226,7 +229,7 @@ void main() {
 
     testWidgets('Settings home fits a small phone', (tester) async {
       await start(tester, 'Admin', size: const Size(360, 780));
-      await tester.tap(find.text('Settings'));
+      await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
       await tester.pumpAndSettle();
       expect(find.text('Quran and companion'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -366,9 +369,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextFormField, 'Full name'), 'Ustadh Umar');
       await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'umar@example.com');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Monthly salary'), '250'); // B-121: required
       await tester.tap(find.text('Send invite'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Invited · Teacher'), findsOneWidget);
+      // B-121: the state is a pill by the name; the row says role, gender, team.
+      expect(find.descendant(of: find.byType(StatusPill), matching: find.text('Invited')), findsOneWidget);
+      expect(find.textContaining('Teacher · Male · No team'), findsOneWidget);
       await tester.tap(find.text('Ustadh Umar'));
       await tester.pumpAndSettle();
       expect(find.text('Invited'), findsOneWidget);

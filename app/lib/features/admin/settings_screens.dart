@@ -23,6 +23,21 @@ const settingLabels = {
   'team_wait_days': 'Days we promise to find a team in',
 };
 
+/// B-111: the unit shown after each number.
+String settingUnit(String key) => key.endsWith('_hours')
+    ? 'hours'
+    : key.endsWith('_days')
+        ? 'days'
+        : key.endsWith('_minutes') || key.endsWith('_minutes_before')
+            ? 'min'
+            : key.endsWith('_pct')
+                ? '%'
+                : key == 'max_learners_per_team_shift' || key == 'max_learners_per_family'
+                    ? 'learners'
+                    : key.endsWith('_per_month')
+                        ? 'a month'
+                        : '';
+
 /// One line of help under a setting (B-172: the two "late" settings).
 const settingHelp = {
   'late_after_minutes': 'Joins this many minutes after the start are marked Late.',
@@ -73,6 +88,12 @@ List<(String, SettingsGroup)> searchSettings(String query, Iterable<String> numb
     for (final k in numberKeys)
       if (hit(settingLabels[k] ?? k)) (settingLabels[k] ?? k, groupOfSetting(k)),
   ];
+}
+
+/// B-104: Settings opens from the Admin's profile menu as its own page.
+class AdminSettingsPage {
+  static void open(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Settings')), body: const SettingsScreen())));
 }
 
 /// Settings home (B-170): five groups, each its own page, and a search box.
@@ -198,11 +219,17 @@ class SettingsGroupScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.edit_outlined),
                   onTap: () => _editPlan(context, ref, p),
                 ),
+              // One line; the rule is behind the "i".
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('New prices apply to new sign-ups. Families already paying get a notice '
-                    'and the date it applies from (their first renewal 30 or more days later).',
-                    style: TextStyle(color: RattilColors.ink2, fontSize: 13)),
+                padding: EdgeInsets.only(left: 16),
+                child: Row(children: [
+                  Expanded(child: Text('New prices are for new sign-ups first.', style: TextStyle(color: RattilColors.ink2, fontSize: 13))),
+                  InfoButton(
+                    title: 'Price changes',
+                    text: 'Families already paying get a notice and pay the new price from their first renewal '
+                        '30 or more days later.',
+                  ),
+                ]),
               ),
             ],
           ),
@@ -256,7 +283,7 @@ class SettingsGroupScreen extends ConsumerWidget {
                 ListTile(
                   title: Text(settingLabels[s.key] ?? s.key),
                   subtitle: settingHelp[s.key] == null ? null : Text(settingHelp[s.key]!, maxLines: 2),
-                  trailing: Text('${s.value}', style: text.titleMedium),
+                  trailing: Text('${s.value} ${settingUnit(s.key)}'.trim(), style: text.titleMedium),
                   onTap: () => _edit(context, ref, s),
                 ),
             ]);
@@ -276,21 +303,14 @@ class SettingsGroupScreen extends ConsumerWidget {
     }
   }
 
+  /// B-111: a number sheet with the current value, its unit and its range.
   Future<void> _edit(BuildContext context, WidgetRef ref, SettingItem s) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await showTextDialog<bool>(
-      context,
-      title: settingLabels[s.key] ?? s.key,
-      label: 'Now ${s.value}',
-      hint: 'New value',
-      actions: const [('Save', true)],
+    final value = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SettingNumberSheet(settingKey: s.key, current: (s.value as num?)?.toInt()),
     );
-    if (result == null || !context.mounted) return;
-    final value = int.tryParse(result.$2.trim());
-    if (value == null || value < 0) {
-      showMessage(messenger, 'Enter a whole number.');
-      return;
-    }
+    if (value == null || !context.mounted) return;
     await _save(context, ref, s.key, value);
   }
 
@@ -298,11 +318,17 @@ class SettingsGroupScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final result = await showDialog<(Map<String, int>, Map<String, int>)>(context: context, builder: (_) => _PlanDialog(plan: plan));
     if (result == null || !context.mounted) return;
+    int families;
+    try {
+      families = await ref.read(adminRepositoryProvider).planFamilies(plan.id);
+    } catch (_) {
+      families = -1;
+    }
+    if (!context.mounted) return;
     final ok = await confirmAction(
       context,
       title: 'Change the prices of ${plan.name}?',
-      message: 'New sign-ups pay the new price now. Families already paying get a notice and pay it from their '
-          'first renewal 30 or more days later.',
+      message: planChangeText(families, clock.now()),
       confirm: 'Save prices',
     );
     if (!ok) return;
@@ -396,4 +422,86 @@ class _PlanDialogState extends State<_PlanDialog> {
           ),
         ],
       );
+}
+
+/// B-171: "New price for new sign-ups now. 2 families get a notice and pay
+/// it from their renewal on or after Fri 22 Jan." [families] below 0: the
+/// count could not be loaded.
+String planChangeText(int families, DateTime now) {
+  final from = dayDate(now.add(const Duration(days: 30)));
+  final who = families < 0
+      ? 'Families already paying get a notice'
+      : families == 0
+          ? 'No family is paying for this plan yet'
+          : '${plural(families, 'family', 'families')} already paying ${families == 1 ? 'gets' : 'get'} a notice';
+  return families == 0
+      ? 'New price for new sign-ups now. $who.'
+      : 'New price for new sign-ups now. $who and pay it from their renewal on or after $from.';
+}
+
+/// B-111: one number on one line, with the number keyboard, its unit, its
+/// range under the field and the current value filled in.
+class SettingNumberSheet extends StatefulWidget {
+  const SettingNumberSheet({super.key, required this.settingKey, this.current});
+  final String settingKey;
+  final int? current;
+
+  @override
+  State<SettingNumberSheet> createState() => _SettingNumberSheetState();
+}
+
+class _SettingNumberSheetState extends State<SettingNumberSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _value = TextEditingController(text: widget.current?.toString() ?? '');
+
+  @override
+  void dispose() {
+    _value.dispose();
+    super.dispose();
+  }
+
+  (int, int) get _range => settingRanges[widget.settingKey] ?? (0, 100000);
+
+  @override
+  Widget build(BuildContext context) {
+    final (lo, hi) = _range;
+    final unit = settingUnit(widget.settingKey);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Form(
+          key: _form,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+            Text(settingLabels[widget.settingKey] ?? widget.settingKey, style: Theme.of(context).textTheme.titleLarge),
+            TextFormField(
+              key: const Key('setting-value'),
+              controller: _value,
+              autofocus: true,
+              maxLines: 1,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: 'Value',
+                suffixText: unit.isEmpty ? null : unit,
+                helperText: 'From $lo to $hi',
+              ),
+              validator: (v) {
+                final n = int.tryParse((v ?? '').trim());
+                return n == null || n < lo || n > hi ? 'Enter a whole number from $lo to $hi' : null;
+              },
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: () {
+                  if (_form.currentState!.validate()) Navigator.pop(context, int.parse(_value.text.trim()));
+                },
+                child: const Text('Save'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

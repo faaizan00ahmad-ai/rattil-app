@@ -1,10 +1,15 @@
 import 'package:rattil/core/clock.dart';
+import '../../core/formats.dart';
 import '../reader/admin_read_side_card.dart';
 import '../companion/admin_companion_card.dart';
 import '../../data/companion/companion_repository.dart' show hijriAdjustKey;
 import '../../shared/complaints_screen.dart';
 import '../qc/team_attendance_screen.dart';
 import '../coordinator/allotment_screen.dart';
+import '../coordinator/slots_overdue_screens.dart' show OverdueScreen;
+import '../../data/oversight_repository.dart';
+import '../../data/class_flow_repository.dart' show lateStartMinutesProvider;
+import '../../shared/role_shell.dart' show shellTabRequestProvider, ProfileButton;
 import '../office/oversight_screens.dart';
 import '../../data/qc_repository.dart';
 import '../donations/donations_admin_screen.dart';
@@ -17,7 +22,6 @@ import 'video_settings_card.dart';
 import '../scholars/scholars_admin_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -26,6 +30,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/admin_repository.dart';
 import '../../data/catalog.dart';
 import '../../shared/async_view.dart';
+import '../../shared/info_button.dart';
 import '../../shared/text_dialog.dart';
 
 part 'settings_screens.dart';
@@ -39,111 +44,182 @@ String _errorText(Object e) => e is PostgrestException
             : friendlyError(e);
 
 // ------------------------------------------------------------------ Dashboard
+/// B-181: six tiles in two equal columns, each opening its list; money per
+/// currency; free slots per shift. B-243: the counts are the lists' own.
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
+  static void _page(BuildContext context, String title, Widget body) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
-        value: ref.watch(dashboardProvider),
-        onRetry: () => ref.invalidate(dashboardProvider),
-        builder: (d) {
-          final revenue = (d['revenue_this_month'] as Map?) ?? const {};
-          final capacity = (d['free_capacity'] as List?) ?? const [];
-          return RefreshIndicator(
-            onRefresh: () => ref.refresh(dashboardProvider.future),
-            child: ListView(padding: const EdgeInsets.all(12), children: [
-              // Two even columns on a phone, so the tiles fill the width.
-              LayoutBuilder(builder: (context, box) => Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final t in [
-                _Tile('Active learners', '${d['active_learners']}'),
-                _Tile('Waiting for a team', '${d['awaiting_team']}'),
-                _Tile('Paused', '${d['paused_learners']}'),
-                _Tile('Classes today', '${d['classes_today']}'),
-                _Tile('Attendance, 30 days', d['attendance_pct_30d'] == null ? '–' : '${d['attendance_pct_30d']}%'),
-                _Tile('Overdue families', '${d['overdue_families']}', warn: (d['overdue_families'] as num? ?? 0) > 0),
-                _Tile('Open complaints', '${d['open_complaints']}', warn: (d['open_complaints'] as num? ?? 0) > 0),
-                if ((d['refunds_to_issue'] as num? ?? 0) > 0)
-                  _Tile('Refunds to issue', '${d['refunds_to_issue']}', warn: true),
-                ])
-                  SizedBox(width: box.maxWidth >= 560 ? (box.maxWidth - 16) / 3 : (box.maxWidth - 8) / 2, child: t),
-              ])),
-              const SizedBox(height: 12),
-              Card(
-                child: Column(children: [
-                  ListTile(
-                    leading: const Icon(Icons.report_outlined),
-                    title: const Text('Complaints'),
-                    subtitle: const Text('Escalated ones come to you after the QC and Coordinator'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Complaints')), body: const ComplaintsScreen()))),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.assignment_ind_outlined),
-                    title: const Text('Allotment'),
-                    subtitle: const Text('New learners waiting for a team'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(appBar: AppBar(title: const Text('Allotment')), body: const AllotmentQueueScreen()))),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: const Text('Reports'),
-                    subtitle: const Text('Every daily, weekly and assessment report'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => OfficeReportsScreen.open(context),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.fact_check_outlined),
-                    title: const Text('Attendance sheets'),
-                    subtitle: const Text('What each QC submitted for payroll'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => TeamAttendanceScreen.openForAdmin(context),
-                  ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = clock.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final classes = ref.watch(monitorProvider(today)).value;
+    final lateAfter = ref.watch(lateStartMinutesProvider);
+    final money = ref.watch(moneySummaryProvider).value ?? const <MoneySummary>[];
+    return AsyncView(
+      value: ref.watch(dashboardProvider),
+      onRetry: () => ref.invalidate(dashboardProvider),
+      builder: (d) {
+        final capacity = ((d['free_capacity'] as List?) ?? const []).cast<Map>();
+        int n(String k) => (d[k] as num?)?.toInt() ?? 0;
+        final nowUtc = now.toUtc();
+        final late = classes?.where((c) => needsAttention(c.stage(nowUtc, lateMinutes: lateAfter))).length;
+        final text = Theme.of(context).textTheme;
+        Widget tile(String key, String label, int value, VoidCallback onTap, {bool warn = false}) => CountTile(
+              key: ValueKey('dash-$key'),
+              label: label,
+              value: value,
+              color: warn && value > 0 ? RattilColors.bad : null,
+              onTap: onTap,
+            );
+        final tiles = [
+          tile('classes', 'Classes today', classes?.length ?? n('classes_today'),
+              () => ref.read(shellTabRequestProvider.notifier).open(['Classes'])),
+          tile('late', 'Late or missed', late ?? 0, () => ClassMonitorScreen.open(context, filter: MonitorFilter.lateOrMissed),
+              warn: true),
+          tile('complaints', 'Open complaints', n('open_complaints'),
+              () => _page(context, 'Complaints', const ComplaintsScreen()), warn: true),
+          tile('overdue', 'Overdue families', n('overdue_families'),
+              () => _page(context, 'Overdue families', const OverdueScreen()), warn: true),
+          tile('waiting', 'Waiting for a team', n('awaiting_team'),
+              () => _page(context, 'Allotment', const AllotmentQueueScreen())),
+          tile('learners', 'Active learners', n('active_learners'),
+              () => ref.read(shellTabRequestProvider.notifier).open(['Staff'])),
+        ];
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(monitorProvider(today));
+            ref.invalidate(moneySummaryProvider);
+            final _ = await ref.refresh(dashboardProvider.future);
+          },
+          child: GutterList(children: [
+            for (var i = 0; i < tiles.length; i += 2) ...[
+              IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: tiles[i]),
+                  const SizedBox(width: 8),
+                  Expanded(child: tiles[i + 1]),
                 ]),
               ),
-              const SizedBox(height: 16),
-              Text('Revenue this month, less refunds', style: Theme.of(context).textTheme.titleMedium),
-              if (revenue.isEmpty) const ListTile(title: Text('No payments yet')),
-              for (final e in revenue.entries)
-                ListTile(dense: true, title: Text(e.key as String), trailing: Text(money((e.value as num).toInt(), e.key as String))),
               const SizedBox(height: 8),
-              Text('Free slots by shift', style: Theme.of(context).textTheme.titleMedium),
-              for (final c in capacity.cast<Map>())
-                ListTile(
-                  dense: true,
-                  title: Text('${c['shift']} · ${c['teacher_gender'] == 'female' ? 'Female' : 'Male'} teachers'),
-                  subtitle: LinearProgressIndicator(
-                    value: (c['total_slots'] as num) == 0 ? 0 : 1 - (c['free_slots'] as num) / (c['total_slots'] as num),
+            ],
+            Text(
+              [
+                if (d['attendance_pct_30d'] != null) 'Attendance ${d['attendance_pct_30d']}% in 30 days',
+                '${n('paused_learners')} paused',
+              ].join(' · '),
+              style: text.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(children: [
+                if (n('refunds_to_issue') > 0)
+                  ListTile(
+                    leading: const Icon(Icons.currency_exchange, color: RattilColors.warn),
+                    title: Text('${plural(n('refunds_to_issue'), 'refund')} to issue'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => RefundsScreen.open(context),
                   ),
-                  trailing: Text('${c['free_slots']} of ${c['total_slots']} free'),
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Reports'),
+                  subtitle: const Text('Daily, weekly and assessment'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => OfficeReportsScreen.open(context),
                 ),
-            ]),
-          );
-        },
-      );
+                ListTile(
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: const Text('Attendance sheets'),
+                  subtitle: const Text('What each QC submitted'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => TeamAttendanceScreen.openForAdmin(context),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Text('Money, less refunds', style: text.titleMedium),
+            if (money.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No payments yet.')),
+            for (final m in money) MoneyCard(summary: m),
+            const SizedBox(height: 12),
+            Text('Free slots', style: text.titleMedium),
+            for (final shift in {for (final c in capacity) c['shift'] as String})
+              FreeSlotsRow(shift: shift, rows: [for (final c in capacity) if (c['shift'] == shift) c]),
+          ]),
+        );
+      },
+    );
+  }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile(this.label, this.value, {this.warn = false});
-  final String label;
-  final String value;
-  final bool warn;
+/// One currency: this month, last month and failed payments (B-181).
+class MoneyCard extends StatelessWidget {
+  const MoneyCard({super.key, required this.summary});
+  final MoneySummary summary;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final m = summary;
+    final text = Theme.of(context).textTheme;
+    Widget row(String label, String value, {Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(children: [
+            Expanded(child: Text(label, style: text.bodyMedium)),
+            Text(value, style: text.bodyMedium?.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        );
     return Card(
-      margin: EdgeInsets.zero,
-      color: warn ? scheme.errorContainer.withValues(alpha: 0.7) : null,
+      key: ValueKey('money-${m.currency}'),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: warn ? RattilColors.bad : null)),
-          SizedBox(
-              height: 36,
-              child: Text(label,
-                  maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall)),
+          Text(m.currency, style: text.titleSmall),
+          const SizedBox(height: 4),
+          row('This month', money(m.thisMonth, m.currency)),
+          row('Last month', money(m.lastMonth, m.currency)),
+          row('Failed payments', '${m.failed}', color: m.failed > 0 ? RattilColors.bad : null),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One shift's free slots with a bar, and the hire hint (B-181).
+class FreeSlotsRow extends StatelessWidget {
+  const FreeSlotsRow({super.key, required this.shift, required this.rows});
+  final String shift;
+  final List<Map> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    int sum(String k) => rows.fold<int>(0, (t, r) => t + (r[k] as num).toInt());
+    final free = sum('free_slots'), total = sum('total_slots');
+    String g(Map r) => r['teacher_gender'] == 'female' ? 'female' : 'male';
+    final full = [for (final r in rows) if ((r['free_slots'] as num) == 0) g(r)];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(shift, style: text.titleSmall)),
+            Text('$free of $total free', style: text.bodyMedium),
+          ]),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: total == 0 ? 0 : 1 - free / total, minHeight: 8),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              for (final r in rows) '${g(r) == 'female' ? 'Female' : 'Male'} teachers ${r['free_slots']} of ${r['total_slots']}',
+              for (final x in full) 'hire a $x Teacher',
+            ].join(' · '),
+            style: text.bodySmall?.copyWith(color: full.isEmpty ? null : RattilColors.warn),
+          ),
         ]),
       ),
     );
@@ -151,6 +227,16 @@ class _Tile extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ Staff and teams
+/// "Teacher · Male · Team Bilal" (B-121: the first of two lines).
+String staffRowLine(StaffMember s) =>
+    [StaffScreen._roleLabel(s.role), s.gender == 'female' ? 'Female' : 'Male', s.teamName ?? 'No team'].join(' · ');
+
+/// "$250.00 / month · $1.14 off per missed class" (B-121: the second line).
+String? staffPayLine(StaffMember s) => s.payRateCents == null
+    ? null
+    : '${money(s.payRateCents!, payCurrency)}${s.payType == 'per_class' ? ' / class' : ' / month'}'
+        '${s.isPaidStaff ? ' · ${payRuleText(s)}' : ''}';
+
 class StaffScreen extends ConsumerWidget {
   const StaffScreen({super.key});
 
@@ -159,19 +245,17 @@ class StaffScreen extends ConsumerWidget {
     final staff = ref.watch(staffProvider);
     final teams = ref.watch(teamsProvider);
     final accounts = ref.watch(staffAccountsProvider).value;
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _invite(context, ref),
-        icon: const Icon(Icons.person_add_alt),
-        label: const Text('Invite staff'),
-      ),
-      body: AsyncView(
-        value: staff,
-        onRetry: () => ref.invalidate(staffProvider),
-        builder: (people) => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+    final text = Theme.of(context).textTheme;
+    return AsyncView(
+      value: staff,
+      onRetry: () => ref.invalidate(staffProvider),
+      builder: (people) {
+        // B-030: someone whose employment ended is not offered for a team.
+        final current = [for (final p in people) if (accounts?[p.id]?.state != 'ended') p];
+        return GutterList(children: [
           Row(children: [
-            Expanded(child: Text('Teams', style: Theme.of(context).textTheme.titleMedium)),
-            TextButton.icon(onPressed: () => _newTeam(context, ref, people), icon: const Icon(Icons.add), label: const Text('New team')),
+            Expanded(child: Text('Teams', style: text.titleMedium)),
+            TextButton.icon(onPressed: () => _newTeam(context, ref, current), icon: const Icon(Icons.add), label: const Text('New team')),
           ]),
           ...teams.maybeWhen(
             data: (list) => [
@@ -182,33 +266,44 @@ class StaffScreen extends ConsumerWidget {
                     title: Text(t.name),
                     subtitle: Text('${t.teacherName} (teacher) · ${t.qcName} (QC)'),
                     trailing: Text(plural(t.learners, 'learner')),
-                    onTap: () => _editTeam(context, ref, t, people),
+                    onTap: () => _editTeam(context, ref, t, current, people),
                   ),
                 ),
             ],
             orElse: () => [const LinearProgressIndicator()],
           ),
           const SizedBox(height: 12),
-          Text('Staff', style: Theme.of(context).textTheme.titleMedium),
-          for (final s in people)
-            ListTile(
-              leading: CircleAvatar(child: Text(s.name.isEmpty ? '?' : s.name[0])),
-              title: Text(s.name),
-              subtitle: Text([
-                if (accounts?[s.id]?.state == 'invited') 'Invited',
-                _roleLabel(s.role),
-                s.gender == 'female' ? 'Female' : 'Male',
-                s.teamName ?? 'No team',
-                if (s.isPaidStaff) payRuleText(s),
-              ].join(' · ')),
-              trailing: s.payRateCents == null
-                  ? null
-                  : Text('${money(s.payRateCents!, payCurrency)}${s.payType == 'per_class' ? ' / class' : ' / month'}'),
-              // B-120: every staff row opens the person's page.
-              onTap: s.role == 'scholar' ? null : () => StaffPersonScreen.open(context, s),
+          // B-121: Invite sits by the heading, not over the list.
+          Row(children: [
+            Expanded(child: Text('Staff', style: text.titleMedium)),
+            TextButton.icon(
+              onPressed: () => _invite(context, ref),
+              icon: const Icon(Icons.person_add_alt),
+              label: const Text('Invite staff'),
             ),
-        ]),
-      ),
+          ]),
+          Card(
+            child: Column(children: [
+              for (final s in people)
+                ListTile(
+                  key: ValueKey('staff-${s.id}'),
+                  leading: CircleAvatar(child: Text(ProfileButton.initials(s.name))),
+                  title: Row(children: [
+                    Flexible(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    if (accounts?[s.id] case final a? when a.state != 'active') ...[
+                      const SizedBox(width: 8),
+                      StatusPill(a.stateLabel, tone: staffStateTone(a.state)),
+                    ],
+                  ]),
+                  subtitle: Text([staffRowLine(s), ?staffPayLine(s)].join('\n'), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  isThreeLine: staffPayLine(s) != null,
+                  // B-120: every staff row opens the person's page.
+                  onTap: s.role == 'scholar' ? null : () => StaffPersonScreen.open(context, s),
+                ),
+            ]),
+          ),
+        ]);
+      },
     );
   }
 
@@ -236,8 +331,9 @@ class StaffScreen extends ConsumerWidget {
   }
 
   /// Admin assigns a different Quran Teacher or QC to a team. Its learners
-  /// get them from the next class.
-  Future<void> _editTeam(BuildContext context, WidgetRef ref, TeamInfo team, List<StaffMember> people) async {
+  /// get them from the next class. [all] includes ended staff, to name who
+  /// is leaving the team.
+  Future<void> _editTeam(BuildContext context, WidgetRef ref, TeamInfo team, List<StaffMember> people, List<StaffMember> all) async {
     final messenger = ScaffoldMessenger.of(context);
     final teachers = people.where((s) => s.role == 'teacher').toList();
     final qcs = people.where((s) => s.role == 'qc').toList();
@@ -247,26 +343,32 @@ class StaffScreen extends ConsumerWidget {
       builder: (_) => _TeamDialog(teachers: teachers, qcs: qcs, initial: team, teams: ref.read(teamsProvider).value ?? const []),
     );
     if (result == null || !context.mounted) return;
-    // A new Teacher or QC changes every learner's classes: say so, and warn
-    // when the gender changes (families may have asked for a female teacher).
     if (result.$2 != team.teacherId || result.$3 != team.qcId) {
-      StaffMember? byId(String id) => people.where((p) => p.id == id).firstOrNull;
-      final changes = [
-        if (result.$2 != team.teacherId) ('Teacher', byId(team.teacherId), byId(result.$2)),
-        if (result.$3 != team.qcId) ('QC', byId(team.qcId), byId(result.$3)),
+      StaffMember? byId(String id) => all.where((p) => p.id == id).firstOrNull;
+      TeamImpact impact;
+      try {
+        impact = await ref.read(adminRepositoryProvider).teamImpact(team.id);
+      } catch (_) {
+        impact = TeamImpact(learners: team.learners);
+      }
+      if (!context.mounted) return;
+      final newTeacher = result.$2 == team.teacherId ? null : byId(result.$2);
+      final newQc = result.$3 == team.qcId ? null : byId(result.$3);
+      // B-171: a different gender needs the Admin's tick (the server still
+      // refuses it where a family asked for female staff, B-005).
+      final mismatch = [
+        if (newTeacher != null && byId(team.teacherId) != null && byId(team.teacherId)!.gender != newTeacher.gender) 'Teacher',
+        if (newQc != null && byId(team.qcId) != null && byId(team.qcId)!.gender != newQc.gender) 'QC',
       ];
-      final lines = [
-        for (final (role, from, to) in changes)
-          '$role: ${from?.name ?? 'none'} → ${to?.name ?? '?'}'
-              '${from != null && to != null && from.gender != to.gender ? ' (now ${to.gender}; check families who asked for a ${from.gender} $role)' : ''}',
-      ];
-      final ok = await confirmAction(
-        context,
-        title: 'Change ${team.name}?',
-        message: '${lines.join('\n')}\n\n${plural(team.learners, 'learner')} get the new staff from their next class.',
-        confirm: 'Change team',
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => TeamChangeDialog(
+          title: 'Change ${team.name}?',
+          message: teamChangeText(team, impact, teacher: newTeacher, qc: newQc),
+          genderChange: mismatch,
+        ),
       );
-      if (!ok) return;
+      if (ok != true) return;
     }
     try {
       await ref.read(adminRepositoryProvider).updateTeam(team.id, result.$1, result.$2, result.$3);
@@ -301,6 +403,71 @@ class StaffScreen extends ConsumerWidget {
     }
   }
 }
+
+/// B-171: what a new Teacher or QC means, in numbers. "3 learners move to
+/// Ustadh Umar from their next class. 1 family asked for a female Teacher."
+String teamChangeText(TeamInfo team, TeamImpact impact, {StaffMember? teacher, StaffMember? qc}) {
+  final who = [if (teacher != null) teacher.name, if (qc != null) '${qc.name} (QC)'].join(' and ');
+  final lines = <String>[
+    '${plural(impact.learners, 'learner')} ${impact.learners == 1 ? 'moves' : 'move'} to $who from their next class.',
+    if (teacher != null && impact.familiesFemaleTeacher > 0)
+      '${plural(impact.familiesFemaleTeacher, 'family', 'families')} asked for a female Teacher'
+          '${teacher.gender == 'female' ? '.' : ', so a male Teacher will be refused.'}',
+    if (qc != null && impact.familiesFemaleQc > 0)
+      '${plural(impact.familiesFemaleQc, 'family', 'families')} asked for a female QC'
+          '${qc.gender == 'female' ? '.' : ', so a male QC will be refused.'}',
+  ];
+  return lines.join(' ');
+}
+
+/// B-171: the team change confirm; a gender change needs a tick first.
+class TeamChangeDialog extends StatefulWidget {
+  const TeamChangeDialog({super.key, required this.title, required this.message, this.genderChange = const []});
+  final String title;
+  final String message;
+
+  /// 'Teacher' and/or 'QC' when the new person's gender differs.
+  final List<String> genderChange;
+
+  @override
+  State<TeamChangeDialog> createState() => _TeamChangeDialogState();
+}
+
+class _TeamChangeDialogState extends State<TeamChangeDialog> {
+  var _override = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final needsTick = widget.genderChange.isNotEmpty;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.message),
+          if (needsTick)
+            CheckboxListTile(
+              key: const Key('gender-override'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _override,
+              onChanged: (v) => setState(() => _override = v ?? false),
+              title: Text('Change the ${widget.genderChange.join(' and ')}\'s gender anyway'),
+            ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: needsTick && !_override ? null : () => Navigator.pop(context, true),
+          child: const Text('Change team'),
+        ),
+      ],
+    );
+  }
+}
+
+/// B-101: the staff sign-in state in the shared pill tones.
+PillTone staffStateTone(String state) => switch (state) { 'invited' => PillTone.warn, 'ended' => PillTone.bad, _ => PillTone.good };
 
 
 /// How absences are deducted from this person's pay, in words.
@@ -449,7 +616,8 @@ class _InviteDialogState extends State<_InviteDialog> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _name = TextEditingController();
-  final _pay = TextEditingController(text: '250');
+  // B-121: no made-up default; the Admin types the agreed amount.
+  final _pay = TextEditingController();
   var _role = 'teacher';
   var _gender = 'male';
   var _payType = 'monthly';
@@ -521,9 +689,10 @@ class _InviteDialogState extends State<_InviteDialog> {
               ),
               if (_role != 'scholar') TextFormField(
                 controller: _pay,
-                decoration: const InputDecoration(labelText: 'Amount (US\$)', prefixText: r'$'),
+                decoration: InputDecoration(
+                    labelText: _payType == 'monthly' ? 'Monthly salary' : 'Pay per class', prefixText: r'$ ', suffixText: 'USD'),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                validator: (v) => (double.tryParse((v ?? '').trim()) ?? -1) < 0 ? 'Enter an amount' : null,
+                validator: (v) => (double.tryParse((v ?? '').trim()) ?? 0) <= 0 ? 'Enter the agreed amount' : null,
               ),
             ]),
           ),
@@ -634,6 +803,24 @@ class _TeamDialogState extends State<_TeamDialog> {
 }
 
 // ------------------------------------------------------------------ Finance: payroll
+/// "Salary $250.00 · 2 missed × $1.14 = −$2.27", or "18 classes × $10.00 =
+/// $180.00" (B-166): how a pay line was worked out.
+String payLineWorking(PayLine l) {
+  String m(int c) => money(c, payCurrency);
+  if (l.payType == 'per_class') return '${plural(l.classesTaken, 'class', 'classes')} × ${m(l.rateCents)} = ${m(l.baseCents)}';
+  final salary = 'Salary ${m(l.baseCents)}';
+  if (l.deductionCents == 0) return salary;
+  return '$salary · ${l.missedNotMadeUp} missed × ${m(l.perMissedCents)} = −${m(l.deductionCents)}';
+}
+
+/// "Draft, built 9:01 PM", "Approved Fri 2 Jan", "Not built yet" (B-166).
+String payrollStatusText(List<PayLine> items) {
+  if (items.isEmpty) return 'Not built yet';
+  final l = items.first;
+  if (l.status == 'draft') return l.builtAt == null ? 'Draft' : 'Draft, built ${whenLabel(l.builtAt!)}';
+  return l.approvedAt == null ? 'Approved' : 'Approved ${dayDate(l.approvedAt!)}';
+}
+
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
@@ -648,6 +835,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   @override
   Widget build(BuildContext context) {
     final lines = ref.watch(payrollProvider(_month));
+    final text = Theme.of(context).textTheme;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
@@ -657,7 +845,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
             icon: const Icon(Icons.chevron_left),
           ),
-          Expanded(child: Text('Payroll · ${DateFormat('MMMM y').format(_month)}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(child: Text('Payroll · ${monthYear(_month)}', textAlign: TextAlign.center, style: text.titleMedium)),
           IconButton(
             tooltip: 'Next month',
             onPressed: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
@@ -672,32 +860,44 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           builder: (items) {
             final status = items.isEmpty ? 'none' : items.first.status;
             final total = items.fold<int>(0, (a, l) => a + l.amountCents);
-            return ListView(padding: const EdgeInsets.all(12), children: [
+            return GutterList(top: 4, children: [
               if (status != 'approved') _SheetsReadiness(month: _month),
               _EvidenceFlags(month: _month),
-              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Chip(label: Text(switch (status) { 'approved' => 'Approved', 'draft' => 'Draft', _ => 'Not built' })),
-                if (status != 'approved')
-                  FilledButton.tonal(onPressed: _busy ? null : _build, child: Text(status == 'none' ? 'Build payroll' : 'Rebuild')),
-                if (status == 'draft') FilledButton(onPressed: _busy ? null : _approve, child: const Text('Approve')),
-                if (items.isNotEmpty) OutlinedButton.icon(onPressed: () => _copyCsv(items), icon: const Icon(Icons.copy), label: const Text('Copy CSV')),
+              // B-166: the status is text; Approve is the one black button.
+              Row(children: [
+                Expanded(child: Text(payrollStatusText(items), key: const Key('payroll-status'), style: text.bodyMedium)),
+                const InfoButton(
+                  title: 'Payroll',
+                  text: 'Pay is worked out from the attendance sheets each QC submits. Build the payroll, check each '
+                      'line, then approve. You can rebuild until you approve; an approved month cannot change.',
+                ),
               ]),
-              if (items.isNotEmpty) ListTile(title: const Text('Total'), trailing: Text(money(total, payCurrency), style: Theme.of(context).textTheme.titleMedium)),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Build the payroll to work out each teacher and QC\'s pay from attendance. '
-                      'You can rebuild it until you approve it.'),
+              const SizedBox(height: 4),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (status == 'draft') FilledButton(onPressed: _busy ? null : _approve, child: const Text('Approve')),
+                if (status != 'approved')
+                  OutlinedButton(onPressed: _busy ? null : _build, child: Text(status == 'none' ? 'Build payroll' : 'Rebuild')),
+                if (items.isNotEmpty)
+                  TextButton.icon(onPressed: () => _copyCsv(items), icon: const Icon(Icons.copy, size: 18), label: const Text('Copy CSV')),
+              ]),
+              if (items.isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Total'),
+                  trailing: Text(money(total, payCurrency), style: text.titleMedium),
                 ),
               for (final l in items)
-                ListTile(
-                  title: Text(l.name),
-                  // B-162: the class count is the team's attendance sheet's.
-                  subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${plural(l.sheetClasses, 'class', 'classes')} on the sheet · '
-                      '${plural(l.absences, 'absence')} · ${plural(l.makeups, 'makeup')}'
-                      '${l.adjustmentCents == 0 ? '' : ' · adjusted ${l.adjustmentCents > 0 ? '+' : '−'}${money(l.adjustmentCents.abs(), payCurrency)}'}'),
-                  trailing: Text(money(l.amountCents, payCurrency)),
-                  onTap: () => _details(l, status),
+                Card(
+                  child: ListTile(
+                    title: Text(l.name),
+                    // B-162: the class count is the team's attendance sheet's.
+                    subtitle: Text('${l.role == 'qc' ? 'QC' : 'Teacher'} · ${plural(l.sheetClasses, 'class', 'classes')} on the sheet\n'
+                        '${payLineWorking(l)}'
+                        '${l.adjustmentCents == 0 ? '' : ' · ${l.adjustmentCents > 0 ? '+' : '−'}${money(l.adjustmentCents.abs(), payCurrency)}'}'),
+                    isThreeLine: true,
+                    trailing: Text(money(l.amountCents, payCurrency), style: text.titleSmall),
+                    onTap: () => _details(l, status),
+                  ),
                 ),
             ]);
           },
@@ -777,20 +977,19 @@ class _EvidenceFlags extends ConsumerWidget {
     final flags = ref.watch(evidenceFlagsProvider(month)).value ?? const <EvidenceFlag>[];
     if (flags.isEmpty) return const SizedBox.shrink();
     final classes = {for (final f in flags) f.sessionId}.length;
-    final date = DateFormat('EEE d MMM, HH:mm');
     return Card(
-      color: Theme.of(context).colorScheme.errorContainer,
       child: ExpansionTile(
-        leading: const Icon(Icons.report_problem_outlined),
-        title: Text('$classes ${classes == 1 ? 'class' : 'classes'} marked present with no join record'),
-        subtitle: const Text('No Join class tap and no Meet link. Check before you approve.'),
+        leading: const Icon(Icons.report_problem_outlined, color: RattilColors.warn),
+        title: Text('${plural(classes, 'class', 'classes')} with no join record'),
+        subtitle: const Text('Check before you approve.'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Text('Marked present, but nobody tapped Join class and no Meet link was set.'),
           for (final f in flags)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text('${date.format(f.startsAt.toLocal())} · ${f.teamName} · ${f.learner}\n'
+              child: Text('${dateTime(f.startsAt)} · ${f.teamName} · ${f.learner}\n'
                   '${f.who} ${f.personName} marked ${f.mark}'),
             ),
         ],
@@ -815,28 +1014,20 @@ class _SheetsReadiness extends ConsumerWidget {
         return Card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ListTile(
-              leading: Icon(done == items.length ? Icons.check_circle : Icons.pending_actions,
-                  color: done == items.length ? RattilColors.good : RattilColors.warn),
               title: Text('Attendance sheets: $done of ${items.length} submitted'),
-              subtitle: const Text('Each QC submits their team\'s month before you approve pay.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => TeamAttendanceScreen.openForAdmin(context),
             ),
-            // B-161: every team with classes this month; not submitted in the warn style.
+            // B-161: every team with classes this month. B-101: the warn pill.
             for (final s in items)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(children: [
-                  Icon(s.submitted ? Icons.check_circle_outline : Icons.warning_amber_rounded,
-                      size: 18, color: s.submitted ? RattilColors.good : RattilColors.warn),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${s.teamName} · ${plural(s.classes, 'class', 'classes')} · '
-                      '${s.submitted ? 'submitted ${DateFormat('d MMM').format(s.submittedAt!.toLocal())}' : 'not submitted${s.unmarked > 0 ? ', ${s.unmarked} unmarked' : ''}'}',
-                      style: s.submitted ? null : const TextStyle(color: RattilColors.warn, fontWeight: FontWeight.w600),
-                    ),
-                  ),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('${s.teamName} · ${plural(s.classes, 'class', 'classes')}'),
+                  s.submitted
+                      ? StatusPill('Submitted ${shortDate(s.submittedAt!)}', tone: PillTone.good)
+                      : StatusPill('Not submitted${s.unmarked > 0 ? ' · ${s.unmarked} unmarked' : ''}',
+                          tone: PillTone.warn, icon: Icons.warning_amber_rounded),
                 ]),
               ),
           ]),
@@ -865,9 +1056,15 @@ class PayLineSheet extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(current.name, style: Theme.of(context).textTheme.titleLarge),
+          Text('${plural(current.sheetClasses, 'class', 'classes')} on the sheet', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
-          _row('Salary or classes', m(current.baseCents)),
-          if (current.deductionCents > 0) _row('Missed classes not made up', '−${m(current.deductionCents)}'),
+          // B-166: what the base is, and what one missed class costs.
+          if (current.payType == 'per_class')
+            _row('${plural(current.classesTaken, 'class', 'classes')} × ${m(current.rateCents)}', m(current.baseCents))
+          else
+            _row('Salary', m(current.baseCents)),
+          if (current.deductionCents > 0)
+            _row('${current.missedNotMadeUp} missed × ${m(current.perMissedCents)}', '−${m(current.deductionCents)}'),
           ...adjustments.maybeWhen(
             data: (list) => [
               for (final a in list.where((a) => a.staffId == current.staffId))
@@ -888,10 +1085,11 @@ class PayLineSheet extends ConsumerWidget {
           _row('Total', m(current.amountCents), bold: true),
           const SizedBox(height: 8),
           if (editable)
-            Wrap(spacing: 8, children: [
-              FilledButton.tonalIcon(onPressed: () => _add(context, ref, 1), icon: const Icon(Icons.add), label: const Text('Bonus')),
-              OutlinedButton.icon(onPressed: () => _add(context, ref, -1), icon: const Icon(Icons.remove), label: const Text('Deduction')),
-            ])
+            OutlinedButton.icon(
+              onPressed: () => _add(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('Bonus or deduction'),
+            )
           else
             const Text('This month is approved, so it cannot be changed.'),
         ]),
@@ -907,27 +1105,16 @@ class PayLineSheet extends ConsumerWidget {
         ]),
       );
 
-  Future<void> _add(BuildContext context, WidgetRef ref, int sign) async {
+  /// B-166: one sheet with the kind, the amount and the reason.
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
-    final amount = await showTextDialog<bool>(context,
-        title: sign > 0 ? 'Bonus for ${line.name}' : 'Deduction for ${line.name}',
-        label: r'Amount in $',
-        actions: const [('Next', true)]);
-    if (amount == null || !context.mounted) return;
-    final value = double.tryParse(amount.$2.trim());
-    if (value == null || value <= 0) {
-      showMessage(messenger, 'Enter an amount above 0.');
-      return;
-    }
-    final note = await showTextDialog<bool>(context,
-        title: 'Reason', hint: sign > 0 ? 'e.g. Covered extra classes' : 'e.g. Late without notice', actions: const [('Save', true)]);
-    if (note == null) return;
-    if (note.$2.trim().length < 2) {
-      showMessage(messenger, 'Write a short reason, so the staff member can see why.');
-      return;
-    }
-    await _change(messenger, ref,
-        () => ref.read(adminRepositoryProvider).addAdjustment(month, line.staffId, sign * (value * 100).round(), note.$2.trim()));
+    final result = await showModalBottomSheet<(int, String)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AdjustmentSheet(name: line.name),
+    );
+    if (result == null) return;
+    await _change(messenger, ref, () => ref.read(adminRepositoryProvider).addAdjustment(month, line.staffId, result.$1, result.$2));
   }
 
   Future<void> _change(ScaffoldMessengerState messenger, WidgetRef ref, Future<void> Function() action) async {
@@ -942,13 +1129,93 @@ class PayLineSheet extends ConsumerWidget {
   }
 }
 
+/// Bonus or deduction: amount (in $, 0.01 to 10,000) and a reason, in one
+/// sheet (B-166, B-111). Returns the signed cents and the reason.
+class AdjustmentSheet extends StatefulWidget {
+  const AdjustmentSheet({super.key, required this.name});
+  final String name;
+
+  static const maxCents = 1000000;
+
+  @override
+  State<AdjustmentSheet> createState() => _AdjustmentSheetState();
+}
+
+class _AdjustmentSheetState extends State<AdjustmentSheet> {
+  final _form = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  var _sign = 1;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Form(
+            key: _form,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+              Text('Bonus or deduction for ${widget.name}', style: Theme.of(context).textTheme.titleLarge),
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 1, label: Text('Bonus')),
+                  ButtonSegment(value: -1, label: Text('Deduction')),
+                ],
+                selected: {_sign},
+                onSelectionChanged: (v) => setState(() => _sign = v.first),
+              ),
+              TextFormField(
+                key: const Key('adjustment-amount'),
+                controller: _amount,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                decoration: const InputDecoration(labelText: 'Amount', prefixText: r'$ ', helperText: r'From $0.01 to $10,000'),
+                validator: (v) {
+                  final d = double.tryParse((v ?? '').trim());
+                  if (d == null || d <= 0) return 'Enter an amount above 0';
+                  if ((d * 100).round() > AdjustmentSheet.maxCents) return r'At most $10,000';
+                  return null;
+                },
+              ),
+              TextFormField(
+                key: const Key('adjustment-reason'),
+                controller: _reason,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                    labelText: 'Reason', hintText: _sign > 0 ? 'e.g. Covered extra classes' : 'e.g. Late without notice'),
+                validator: (v) => (v ?? '').trim().length < 2 ? 'Write a short reason, so they can see why' : null,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: () {
+                    if (!_form.currentState!.validate()) return;
+                    Navigator.pop(context, (_sign * (double.parse(_amount.text.trim()) * 100).round(), _reason.text.trim()));
+                  },
+                  child: const Text('Save'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
 String payrollCsv(List<PayLine> items) {
   String q(String s) => s.contains(RegExp('[",\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
   return [
     'month,name,role,classes_taken,absences,makeups,base_usd,deduction_usd,adjustment_usd,amount_usd,status',
     for (final l in items)
       [
-        DateFormat('yyyy-MM').format(l.month),
+        fileDate(l.month).substring(0, 7),
         q(l.name),
         l.role,
         l.classesTaken,

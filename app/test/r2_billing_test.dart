@@ -212,7 +212,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await startAs(tester, 'demo-admin');
-    await tester.tap(find.text('Settings'));
+    await tapProfileItem(tester, 'Settings'); // B-104: Settings is in the profile menu
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-money'))); // B-170: settings in groups
     await tester.pumpAndSettle();
@@ -245,6 +245,8 @@ void main() {
     expect(find.text('Hold'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Hold'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Hold'))); // B-175: confirm
     await tester.pumpAndSettle();
     expect(DemoBillingStore.zaid, 'held');
     expect(DemoBillingStore.zaidHeldUntil!.difference(clock.now()).inHours, inInclusiveRange(47, 48));

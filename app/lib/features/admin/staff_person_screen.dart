@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,13 +8,13 @@ import '../../data/admin_repository.dart';
 import '../../data/modules_repository.dart' show ModulePerson;
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
-import 'admin_screens.dart' show PayDialog, payRuleText;
+import 'admin_screens.dart' show PayDialog, payRuleText, staffStateTone;
 import 'modules_screen.dart' show PersonModulesScreen;
 
 const staffRoleLabels = {'teacher': 'Teacher', 'qc': 'QC', 'coordinator': 'Coordinator', 'admin': 'Admin', 'scholar': 'Scholar'};
 
 /// One staff member (B-120): status, role, team, pay, their modules, and the
-/// Admin's actions. End employment waits for B-030 (deactivating a login).
+/// Admin's actions, including ending employment (B-030).
 class StaffPersonScreen extends ConsumerWidget {
   const StaffPersonScreen({super.key, required this.staffId});
   final String staffId;
@@ -40,7 +40,7 @@ class StaffPersonScreen extends ConsumerWidget {
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
               Expanded(child: Text(s.name, style: text.titleLarge)),
-              if (account != null) _StateChip(account),
+              if (account != null) StatusPill(account.stateLabel, tone: staffStateTone(account.state)),
             ]),
             const SizedBox(height: 4),
             Text([staffRoleLabels[s.role] ?? s.role, s.gender == 'female' ? 'Female' : 'Male', s.teamName ?? 'No team'].join(' · ')),
@@ -54,12 +54,12 @@ class StaffPersonScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.schedule_send_outlined),
                     title: const Text('Has not signed in yet'),
-                    subtitle: account?.invitedAt == null ? null : Text('Invited ${DateFormat('d MMM y').format(account!.invitedAt!.toLocal())}'),
+                    subtitle: account?.invitedAt == null ? null : Text('Invited ${shortDate(account!.invitedAt!, year: true)}'),
                   ),
                 if (state == 'active' && account?.lastSignInAt != null)
                   ListTile(
                     leading: const Icon(Icons.login),
-                    title: Text('Last signed in ${DateFormat('d MMM, h:mm a').format(account!.lastSignInAt!.toLocal())}'),
+                    title: Text('Last signed in ${whenLabel(account!.lastSignInAt!)}'),
                   ),
                 ListTile(
                   leading: const Icon(Icons.groups_outlined),
@@ -95,13 +95,30 @@ class StaffPersonScreen extends ConsumerWidget {
                   icon: const Icon(Icons.send_outlined),
                   label: const Text('Resend invite'),
                 ),
-              if (s.role != 'scholar')
+              if (s.role != 'scholar' && state != 'ended')
                 OutlinedButton.icon(
                   onPressed: () => _changeRole(context, ref, s),
                   icon: const Icon(Icons.swap_horiz),
                   label: const Text('Change role'),
                 ),
+              if (state == 'ended')
+                OutlinedButton.icon(
+                  onPressed: () => _setActive(context, ref, s, true),
+                  icon: const Icon(Icons.restart_alt),
+                  label: const Text('Reactivate'),
+                )
+              else if (account != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: RattilColors.bad),
+                  onPressed: () => _setActive(context, ref, s, false),
+                  icon: const Icon(Icons.person_off_outlined),
+                  label: const Text('End employment'),
+                ),
             ]),
+            if (state == 'ended') ...[
+              const SizedBox(height: 8),
+              Text('${s.name} cannot sign in. Past classes and pay stay on record.', style: text.bodySmall),
+            ],
           ]);
         },
       ),
@@ -163,20 +180,32 @@ class StaffPersonScreen extends ConsumerWidget {
     }
   }
 
-  static String _error(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
-}
-
-class _StateChip extends StatelessWidget {
-  const _StateChip(this.account);
-  final StaffAccount account;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (account.state) { 'invited' => RattilColors.warn, 'ended' => RattilColors.bad, _ => RattilColors.good };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(account.stateLabel, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+  /// B-030: ending employment signs the person out for good and keeps
+  /// their history; it is refused while they are on a team.
+  Future<void> _setActive(BuildContext context, WidgetRef ref, StaffMember s, bool active) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!active && s.teamName != null) {
+      showMessage(messenger, 'Move ${s.name} off ${s.teamName} first (Staff, tap the team).');
+      return;
+    }
+    final ok = await confirmAction(
+      context,
+      title: active ? 'Reactivate ${s.name}?' : 'End ${s.name}\'s employment?',
+      message: active
+          ? '${s.name} can sign in again with the same email.'
+          : '${s.name} is signed out and cannot sign in. Past classes, reports and pay stay on record.',
+      confirm: active ? 'Reactivate' : 'End employment',
     );
+    if (!ok) return;
+    try {
+      await ref.read(adminRepositoryProvider).setStaffActive(s.id, active);
+      ref.invalidate(staffAccountsProvider);
+      ref.invalidate(staffProvider);
+      showMessage(messenger, active ? '${s.name} can sign in again.' : '${s.name}\'s employment has ended.');
+    } catch (e) {
+      showMessage(messenger, 'Could not change this: ${_error(e)}');
+    }
   }
+
+  static String _error(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 }

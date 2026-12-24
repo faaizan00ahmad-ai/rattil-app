@@ -31,8 +31,18 @@ grant select on b144 to authenticated;
 do $$ begin
   assert (select count(*) from b144) = 2, 'the demo has two upcoming classes for Ahmed';
 end $$;
-update public.class_sessions cs set starts_at = now() + interval '3 hours', ends_at = now() + interval '3 hours 30 minutes'
-  from b144 where b144.id = cs.id and b144.n = 1;
+-- Move it to the first free half hour 1 to 11 hours ahead (inside the
+-- 12-hour notice), so it never overlaps another class of the same team.
+update public.class_sessions cs set starts_at = slot.t, ends_at = slot.t + interval '30 minutes'
+  from b144,
+       lateral (select t from generate_series(date_trunc('minute', now()) + interval '1 hour',
+                                              date_trunc('minute', now()) + interval '11 hours', interval '5 minutes') t
+                 where not exists (select 1 from public.class_sessions o
+                                    where o.team_id = (select team_id from public.class_sessions where id = b144.id)
+                                      and o.id <> b144.id
+                                      and tstzrange(o.starts_at, o.ends_at) && tstzrange(t, t + interval '30 minutes'))
+                 order by t limit 1) slot
+ where b144.id = cs.id and b144.n = 1;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true); -- Ahmed
