@@ -27,7 +27,7 @@ void main() {
   }
 
   Future<void> signIn(WidgetTester tester, String entry, String login, String password) async {
-    await tester.tap(find.text(entry));
+    await tapWelcome(tester, entry);
     await tester.pumpAndSettle();
     final learner = entry == 'I am a Learner';
     await tester.enterText(find.widgetWithText(TextField, learner ? 'Username' : 'Email'), login);

@@ -17,6 +17,7 @@ import '../../shared/text_dialog.dart';
 import '../class_room/class_room_screen.dart';
 import '../class_room/live_room.dart';
 import 'answer_composer_screen.dart';
+import 'guest_scholars.dart';
 
 /// Plain-English text for an error from the server or the demo.
 String scholarError(Object e) => switch (e) {
@@ -82,7 +83,8 @@ class ScholarsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(myScholarSettingsProvider).value ?? const ScholarSettings();
+    // A guest gets the switches for everyone, without the library.
+    final s = ref.watch(askerScholarSettingsProvider).value ?? const ScholarSettings();
     final tabs = [
       if (s.askEnabled) const (Tab(text: 'Questions'), MyQuestionsTab()),
       if (s.bookEnabled) const (Tab(text: 'Calls'), MyCallsTab()),
@@ -112,7 +114,16 @@ class MyQuestionsTab extends ConsumerWidget {
   const MyQuestionsTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider) == null) {
+      return const _GuestStart(
+        button: 'Ask a question',
+        icon: Icons.edit_outlined,
+        line: 'Ask about the Quran, prayer, fasting, Zakat or family life. Write it first; you sign in only to send it.',
+        call: false,
+      );
+    }
+    return AsyncView(
         value: ref.watch(scholarQuestionsProvider),
         onRetry: () => ref.invalidate(scholarQuestionsProvider),
         builder: (all) {
@@ -130,6 +141,46 @@ class MyQuestionsTab extends ConsumerWidget {
                 child: Text('Ask about the Quran, prayer, fasting, Zakat or family life. A scholar answers here.'),
               ),
             for (final q in mine) QuestionCard(question: q, all: all),
+          ]);
+        },
+      );
+  }
+}
+
+/// A guest's Questions or Calls tab: the button, one line, and a draft
+/// that is waiting for a sign-in.
+class _GuestStart extends StatelessWidget {
+  const _GuestStart({required this.button, required this.icon, required this.line, required this.call});
+  final String button;
+  final IconData icon;
+  final String line;
+  final bool call;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ScholarDraft?>(
+        future: ScholarDraft.load(),
+        builder: (context, snap) {
+          final draft = snap.data;
+          final waiting = draft != null && draft.isCall == call;
+          return ListView(padding: const EdgeInsets.all(12), children: [
+            FilledButton.icon(
+              onPressed: () => call ? BookCallScreen.open(context) : AskQuestionScreen.open(context),
+              icon: Icon(icon),
+              label: Text(button),
+            ),
+            Padding(padding: const EdgeInsets.all(16), child: Text(line)),
+            if (waiting)
+              Card(
+                key: const ValueKey('guest-draft'),
+                child: ListTile(
+                  leading: const Icon(Icons.schedule_send_outlined),
+                  title: Text(call ? 'Call at ${callWhen(draft.startsAt!)}' : 'Your question'),
+                  subtitle: Text(call ? 'With ${draft.scholarName}. Sign in to book it.' : '${draft.body}\nSign in to send it.',
+                      maxLines: 3, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => signInToSend(context, draft),
+                ),
+              ),
           ]);
         },
       );
@@ -235,6 +286,25 @@ class _AskQuestionScreenState extends ConsumerState<AskQuestionScreen> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    // A guest's saved question comes back as it was typed.
+    if (ref.read(sessionProvider) == null) {
+      ScholarDraft.load().then((d) {
+        if (!mounted || d == null || d.isCall) return;
+        setState(() {
+          _body.text = d.body ?? '';
+          _topic = scholarTopics.containsKey(d.category) ? d.category! : _topic;
+          _private = d.keepPrivate;
+          _female = d.preferFemale;
+          _publish = d.allowPublish;
+          _adult = d.adult;
+        });
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _body.dispose();
     super.dispose();
@@ -243,6 +313,25 @@ class _AskQuestionScreenState extends ConsumerState<AskQuestionScreen> {
   Future<void> _send() async {
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
+    if (ref.read(sessionProvider) == null) {
+      if (_body.text.trim().isEmpty) {
+        showMessage(messenger, 'Write your question');
+        return;
+      }
+      // Sign-in is the last step; the question is kept until then.
+      await signInToSend(
+        context,
+        ScholarDraft.question(
+          category: _topic,
+          body: _body.text.trim(),
+          keepPrivate: _private,
+          preferFemale: _female,
+          allowPublish: _publish,
+          adult: _adult,
+        ),
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
       await ref.read(scholarsRepositoryProvider).ask(
@@ -265,7 +354,9 @@ class _AskQuestionScreenState extends ConsumerState<AskQuestionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final reader = ref.watch(sessionProvider)?.role == AppRole.reader;
+    // A guest signs in with a free reading account, so the same 18+ box.
+    final user = ref.watch(sessionProvider);
+    final reader = user == null || user.role == AppRole.reader;
     final due = ref.watch(scholarSettingsProvider).value?.answerDueHours ?? 72;
     return Scaffold(
       appBar: AppBar(title: const Text('Ask a scholar')),
@@ -334,7 +425,16 @@ class MyCallsTab extends ConsumerWidget {
   const MyCallsTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider) == null) {
+      return const _GuestStart(
+        button: 'Book a call',
+        icon: Icons.event_available_outlined,
+        line: 'Book a short call with a scholar. Calls are free and are not recorded. Pick a time first; you sign in only to book it.',
+        call: true,
+      );
+    }
+    return AsyncView(
         value: ref.watch(scholarCallsProvider),
         onRetry: () => ref.invalidate(scholarCallsProvider),
         builder: (all) {
@@ -355,6 +455,7 @@ class MyCallsTab extends ConsumerWidget {
           ]);
         },
       );
+  }
 }
 
 /// One call: when, with whom, how it runs, and the actions for the caller
@@ -585,6 +686,15 @@ class _ScholarCallRoomScreenState extends ConsumerState<ScholarCallRoomScreen> {
 
 // =================================================================== booking
 
+/// The parts of the day the free times are grouped under (local hours).
+const slotParts = [('Morning', 0, 12), ('Afternoon', 12, 17), ('Evening', 17, 24)];
+
+/// "Morning", "Afternoon" or "Evening" for a time, in the phone's zone.
+String slotPartOf(DateTime t) {
+  final h = t.toLocal().hour;
+  return slotParts.firstWhere((p) => h >= p.$2 && h < p.$3).$1;
+}
+
 /// Free times of one scholar, by day, in the phone's own time zone.
 class SlotPicker extends ConsumerStatefulWidget {
   const SlotPicker({super.key, required this.scholarId, required this.onPick});
@@ -631,15 +741,33 @@ class _SlotPickerState extends ConsumerState<SlotPicker> {
                   ),
               ]),
             ),
-            const SizedBox(height: 12),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final s in times)
-                ActionChip(
-                  key: ValueKey('slot-${s.startsAt.toIso8601String()}'),
-                  label: Text(_timeFmt.format(s.startsAt.toLocal())),
-                  onPressed: () => widget.onPick(s),
+            // B-231: the times in a 3-column grid, under Morning, Afternoon
+            // and Evening (the phone's own time).
+            for (final (part, _, _) in slotParts)
+              if (times.where((s) => slotPartOf(s.startsAt) == part).toList() case final inPart when inPart.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(part, key: ValueKey('slot-part-$part'), style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.6,
+                  children: [
+                    for (final s in inPart)
+                      ActionChip(
+                        key: ValueKey('slot-${s.startsAt.toIso8601String()}'),
+                        label: SizedBox(
+                          width: double.infinity,
+                          child: Text(_timeFmt.format(s.startsAt.toLocal()), textAlign: TextAlign.center, maxLines: 1),
+                        ),
+                        onPressed: () => widget.onPick(s),
+                      ),
+                  ],
                 ),
-            ]),
+              ],
           ]);
         },
       );
@@ -699,6 +827,22 @@ class _BookCallScreenState extends ConsumerState<BookCallScreen> {
       builder: (_) => ConfirmCallSheet(scholar: scholar, slot: slot),
     );
     if (request == null) return;
+    if (ref.read(sessionProvider) == null) {
+      if (!mounted) return;
+      // Sign-in is the last step; the time and topic are kept until then.
+      await signInToSend(
+        context,
+        ScholarDraft.call(
+          scholarId: scholar.id,
+          scholarName: scholar.name,
+          startsAt: slot.startsAt,
+          slotMinutes: scholar.slotMinutes,
+          topic: request.topic,
+          adult: request.adult,
+        ),
+      );
+      return;
+    }
     try {
       await ref.read(scholarsRepositoryProvider).book(request);
       refreshScholars(ref);
@@ -735,9 +879,11 @@ class _ConfirmCallSheetState extends ConsumerState<ConfirmCallSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final role = ref.watch(sessionProvider)?.role;
+    final user = ref.watch(sessionProvider);
+    final role = user?.role;
     final parent = role == AppRole.parent;
-    final reader = role == AppRole.reader;
+    // A guest books with a free reading account: the same 18+ box.
+    final reader = user == null || role == AppRole.reader;
     final learners = parent ? ref.watch(myLearnersProvider).value ?? const <MyLearner>[] : const <MyLearner>[];
     final ok = (!reader || _adult) && (_studentId == null || _present);
     return Padding(
@@ -752,7 +898,8 @@ class _ConfirmCallSheetState extends ConsumerState<ConfirmCallSheet> {
             TextField(
               controller: _topic,
               maxLength: 500,
-              decoration: const InputDecoration(labelText: 'What would you like to talk about? (optional)'),
+              // B-231: a short label that is never cut.
+              decoration: const InputDecoration(labelText: 'Topic (optional)', hintText: 'What would you like to talk about?'),
             ),
             if (parent && learners.isNotEmpty)
               DropdownButtonFormField<String?>(

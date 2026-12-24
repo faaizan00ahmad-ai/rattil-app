@@ -21,7 +21,7 @@ void main() {
       overrides: [appDatabaseProvider.overrideWithValue(db)],
       child: const RattilApp(),
     ));
-    await tester.tap(find.text(role == 'Admin' ? 'Admin' : 'Staff'));
+    await tapWelcome(tester, role == 'Admin' ? 'Admin' : 'Staff');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
     await signOut(tester);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Staff'));
+    await tapWelcome(tester, 'Staff');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Coordinator'));
     await tester.pumpAndSettle();

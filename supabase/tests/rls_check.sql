@@ -1442,7 +1442,8 @@ begin
 end $$;
 
 -- QA-R2-08: signed-out callers (anon) may run only companion_settings() and donation_catalog()
--- (Explore Islam free). "revoke ... from anon" alone is not enough: anon
+-- (Explore Islam free, the guest Donate page) and the guest Scholars browse (scholar_settings,
+-- guest_scholars, guest_scholar_slots). "revoke ... from anon" alone is not enough: anon
 -- also runs what PUBLIC may, so functions revoke from public and anon.
 reset role;
 do $$
@@ -1455,7 +1456,10 @@ begin
     and (n.nspname = 'public' or has_schema_privilege('anon', n.oid, 'usage'))
     and p.oid not in ('public.companion_settings()'::regprocedure,
                       -- The Donate page for guests (donations v2): funds and gateways on, no gifts.
-                      'public.donation_catalog()'::regprocedure)
+                      'public.donation_catalog()'::regprocedure,
+                      'public.scholar_settings()'::regprocedure,
+                      'public.guest_scholars()'::regprocedure,
+                      'public.guest_scholar_slots(uuid, timestamptz, timestamptz)'::regprocedure)
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
   if v is not null then
     raise exception 'FAIL: anon can execute %', v;

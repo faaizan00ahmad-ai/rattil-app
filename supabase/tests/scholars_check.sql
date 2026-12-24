@@ -51,7 +51,10 @@ begin
   assert not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and (p.proname like '%scholar%' or p.proname = 'qa_library')
-      and has_function_privilege('anon', p.oid, 'execute')), 'no scholar function for anon';
+      and has_function_privilege('anon', p.oid, 'execute')
+      -- The guest browse (20261262000100): the switches, the scholars and
+      -- their free times. Asking and booking stay signed-in only.
+      and p.proname not in ('scholar_settings', 'guest_scholars', 'guest_scholar_slots')), 'no other scholar function for anon';
   assert has_function_privilege('authenticated', 'public.ask_scholar(text, text, boolean, boolean, boolean, boolean)', 'execute'),
          'signed in may ask';
 end $$;

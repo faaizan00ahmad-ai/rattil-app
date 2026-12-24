@@ -44,7 +44,7 @@ class CompanionSettingsCard extends ConsumerWidget {
               SwitchListTile(
                 key: const ValueKey('companion-guest'),
                 title: const Text('Explore without an account'),
-                subtitle: const Text('"Explore Islam free" on the start screen'),
+                subtitle: const Text('The free side on the welcome screen'),
                 value: c.guest,
                 onChanged: (v) => _run(context, ref, () => repo.setSwitch(guestKey, v)),
               ),

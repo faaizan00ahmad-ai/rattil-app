@@ -8,11 +8,14 @@ import 'learner_draft.dart';
 
 /// Add or edit one learner. Returns the [LearnerDraft] with Navigator.pop.
 class LearnerFormScreen extends StatefulWidget {
-  const LearnerFormScreen({super.key, required this.catalog, required this.country, this.initial});
+  const LearnerFormScreen({super.key, required this.catalog, required this.country, this.initial, this.prefill});
   final Catalog catalog;
   final Country country;
   String get currency => country.currency;
   final LearnerDraft? initial;
+
+  /// A new learner with some details filled in (the parent themselves).
+  final LearnerDraft? prefill;
 
   @override
   State<LearnerFormScreen> createState() => _LearnerFormScreenState();
@@ -20,7 +23,7 @@ class LearnerFormScreen extends StatefulWidget {
 
 class _LearnerFormScreenState extends State<LearnerFormScreen> {
   final _form = GlobalKey<FormState>();
-  late LearnerDraft _d = widget.initial ?? const LearnerDraft();
+  late LearnerDraft _d = widget.initial ?? widget.prefill ?? const LearnerDraft();
   late final _name = TextEditingController(text: _d.fullName);
   late final _age = TextEditingController(text: _d.age?.toString() ?? '');
   bool _triedSave = false;
@@ -193,6 +196,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
             if (_triedSave && _d.gender == null) _missing("Choose the learner's gender"),
             const SizedBox(height: 20),
             DropdownButtonFormField<Course>(
+              isExpanded: true,
               initialValue: _d.course,
               decoration: const InputDecoration(labelText: 'Course'),
               items: [for (final c in Course.values) DropdownMenuItem(value: c, child: Text(c.label))],
@@ -200,6 +204,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _d.level,
               decoration: const InputDecoration(labelText: 'Current level'),
               items: [for (final l in learnerLevels) DropdownMenuItem(value: l, child: Text(l))],

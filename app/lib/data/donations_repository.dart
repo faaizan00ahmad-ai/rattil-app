@@ -1056,10 +1056,20 @@ final donationsRepositoryProvider = Provider<DonationsRepository>((ref) {
     // A guest on the Donate page.
     return AppConfig.hasBackend
         ? SupabaseDonationsRepository()
-        : DemoDonationsRepository('demo-guest', '', AppRole.reader, guest: true);
+        : DemoDonationsRepository(guestDonorId, '', AppRole.reader, guest: true);
   }
   if (user.demo) return DemoDonationsRepository(user.id, user.name, user.role);
   return SupabaseDonationsRepository();
+});
+
+/// The demo guest's gifts (no account).
+const guestDonorId = 'demo-guest';
+
+/// Whether a guest (signed out) may give: the Admin's donations switch,
+/// read from the public catalog.
+final guestDonationsOpenProvider = Provider<bool>((ref) {
+  if (ref.watch(sessionProvider) != null) return false;
+  return ref.watch(donationCatalogProvider).value?.settings.enabled ?? false;
 });
 
 final donationSettingsProvider =

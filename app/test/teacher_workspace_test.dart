@@ -135,7 +135,7 @@ void main() {
     // suggests Present for them.
     await signOut(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Staff'));
+    await tapWelcome(tester, 'Staff');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as QC'));
     await tester.pumpAndSettle();

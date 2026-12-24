@@ -68,7 +68,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       LoginEntry.learner => 'Learner sign in',
       LoginEntry.staff => 'Staff sign in',
       LoginEntry.admin => 'Admin sign in',
-      LoginEntry.reader => 'Read Quran free',
+      LoginEntry.reader => 'Free reading account',
     };
     final learner = widget.entry == LoginEntry.learner;
     return Scaffold(

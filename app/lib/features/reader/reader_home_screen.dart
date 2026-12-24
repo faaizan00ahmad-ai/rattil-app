@@ -10,6 +10,7 @@ import '../../data/reader_repository.dart';
 import '../../shared/home_front.dart';
 import '../../shared/role_shell.dart';
 import '../../shared/text_dialog.dart';
+import '../scholars/guest_scholars.dart';
 import '../scholars/scholars_screen.dart';
 import 'enroll_screen.dart';
 import 'quran_screens.dart';
@@ -47,14 +48,16 @@ class ReaderHomeScreen extends ConsumerWidget {
       initialTab: tab,
       menu: menu,
       // Readers are told when a scholar answers or a call is near.
-      actions: const [ScholarsAction()],
+      // ScholarDraftSender: a question or call written as a guest is sent
+      // as soon as the reading account is signed in.
+      actions: const [ScholarsAction(), ScholarDraftSender()],
       hasClasses: access.on('reader_enroll'),
       classesTitle: 'Join classes',
       classesLine: 'Live 1-on-1 with a teacher',
       classes: (onHome) => RoleShell(
         title: 'Rattil',
         onHome: onHome,
-        actions: const [ScholarsAction()],
+        actions: const [ScholarsAction(), ScholarDraftSender()],
         tabs: _tabs,
       ),
     );

@@ -5,7 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/roles.dart';
 import '../../core/theme.dart';
 import '../../data/companion/companion_repository.dart';
+import '../../data/donations_repository.dart';
+import '../donations/donate_screen.dart';
 
+/// The welcome screen. "Enrol your child or yourself" for new families;
+/// sign-in only for learning ("I am a Parent", "I am a Learner"), and Staff
+/// or Admin behind the small icon at the top right. Under them, one entry
+/// to the free Islamic side (no account) and Donate.
 class RolePickerScreen extends StatelessWidget {
   const RolePickerScreen({super.key});
 
@@ -26,47 +32,62 @@ class RolePickerScreen extends StatelessWidget {
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Spacer(),
-                  const Text('رتّل',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 56, color: RattilColors.ink, height: 2.1)),
-                  const SizedBox(height: 4),
-                  Text('Rattil', textAlign: TextAlign.center, style: text.headlineMedium),
-                  const SizedBox(height: 6),
-                  Text('Live 1-on-1 Quran classes', textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: RattilColors.ink2)),
-                  const Spacer(),
-                  Glass(
-                    padding: const EdgeInsets.all(14),
-                    radius: 30,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent, primary: true),
-                        const SizedBox(height: 10),
-                        _EntryButton(label: 'I am a Learner', entry: LoginEntry.learner),
-                        const SizedBox(height: 10),
-                        Row(children: [
-                          Expanded(child: _EntryButton(label: 'Staff', entry: LoginEntry.staff)),
-                          const SizedBox(width: 10),
-                          Expanded(child: _EntryButton(label: 'Admin', entry: LoginEntry.admin)),
-                        ]),
-                      ],
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Align(alignment: Alignment.centerRight, child: StaffSignInButton()),
+                          const Spacer(),
+                          const Text('رتّل',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 56, color: RattilColors.ink, height: 2.1)),
+                          const SizedBox(height: 4),
+                          Text('Rattil', textAlign: TextAlign.center, style: text.headlineMedium),
+                          const SizedBox(height: 6),
+                          Text('Live 1-on-1 Quran classes',
+                              textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: RattilColors.ink2)),
+                          const Spacer(),
+                          const SizedBox(height: 16),
+                          Glass(
+                            padding: const EdgeInsets.all(14),
+                            radius: 30,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // New families: who is learning, sign-up,
+                                // learners, price and payment.
+                                FilledButton(
+                                  key: const ValueKey('welcome-enrol'),
+                                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(RattilType.buttonHeight + 4)),
+                                  onPressed: () => context.push('/enrol'),
+                                  child: const Text('Enrol your child or yourself'),
+                                ),
+                                const SizedBox(height: 4),
+                                Text('New to Rattil? Book live 1-on-1 Quran classes',
+                                    textAlign: TextAlign.center, style: text.bodySmall),
+                                const SizedBox(height: 12),
+                                Text('Already enrolled? Sign in', textAlign: TextAlign.center, style: text.bodySmall),
+                                const SizedBox(height: 6),
+                                _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent),
+                                const SizedBox(height: 10),
+                                _EntryButton(label: 'I am a Learner', entry: LoginEntry.learner),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const FreeSideCard(),
+                          const _DonatePill(),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextButton.icon(
-                    onPressed: () => context.push('/login/${LoginEntry.reader.name}'),
-                    icon: const Icon(Icons.menu_book_outlined),
-                    label: const Text('Read Quran free'),
-                  ),
-                  const _ExploreButton(),
-                  const SizedBox(height: 8),
-                ],
+                ),
               ),
             ),
           ),
@@ -76,35 +97,159 @@ class RolePickerScreen extends StatelessWidget {
   }
 }
 
-/// "Explore Islam free": the Islamic companion without an account (B-078),
-/// while the Admin has it on.
-class _ExploreButton extends ConsumerWidget {
-  const _ExploreButton();
+/// The small staff icon at the top right: Staff (Teacher, QC, Coordinator,
+/// Scholar) and Admin sign in.
+class StaffSignInButton extends StatelessWidget {
+  const StaffSignInButton({super.key});
+
+  static const label = 'Staff and Admin sign in';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(companionProvider).value?.guest != true) return const SizedBox.shrink();
-    return TextButton.icon(
-      onPressed: () => context.push('/explore'),
-      icon: const Icon(Icons.explore_outlined),
-      label: const Text('Explore Islam free'),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: label,
+          child: Glass(
+            padding: EdgeInsets.zero,
+            radius: 20,
+            blur: 12,
+            child: InkWell(
+              key: const ValueKey('staff-sign-in'),
+              customBorder: const CircleBorder(),
+              onTap: () => showModalBottomSheet<void>(context: context, builder: (_) => const StaffSignInSheet()),
+              child: const SizedBox.square(
+                dimension: 40,
+                child: Icon(Icons.badge_outlined, size: 22, color: RattilColors.ink),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Staff or Admin: each opens its existing sign-in.
+class StaffSignInSheet extends StatelessWidget {
+  const StaffSignInSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    void go(LoginEntry e) {
+      Navigator.pop(context);
+      context.push('/login/${e.name}');
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('Sign in for work', style: text.titleLarge)),
+          const SizedBox(height: 8),
+          ListTile(
+            key: const ValueKey('staff-entry-staff'),
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Staff'),
+            subtitle: const Text('Teacher, QC, Coordinator, Scholar'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => go(LoginEntry.staff),
+          ),
+          ListTile(
+            key: const ValueKey('staff-entry-admin'),
+            leading: const Icon(Icons.admin_panel_settings_outlined),
+            title: const Text('Admin'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => go(LoginEntry.admin),
+          ),
+        ]),
+      ),
     );
   }
 }
 
-class _EntryButton extends StatelessWidget {
-  const _EntryButton({required this.label, required this.entry, this.primary = false});
-  final String label;
-  final LoginEntry entry;
-  final bool primary;
+/// One entry to the free Islamic side: Quran, Dhikr, Hadith, Qibla and
+/// Scholars without an account. With the Admin's guest switch off, it opens
+/// the free reading account's sign-in instead.
+class FreeSideCard extends ConsumerWidget {
+  const FreeSideCard({super.key});
+
+  static const title = 'Quran · Dhikr · Hadith · Qibla · Scholars';
 
   @override
-  Widget build(BuildContext context) {
-    void go() => context.push('/login/${entry.name}');
-    // The theme's one pill height, a little taller here as the page's only actions.
-    const size = Size.fromHeight(RattilType.buttonHeight + 4);
-    return primary
-        ? FilledButton(style: FilledButton.styleFrom(minimumSize: size), onPressed: go, child: Text(label))
-        : OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: size), onPressed: go, child: Text(label));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final guest = ref.watch(companionProvider).value?.guest ?? false;
+    const icons = [
+      Icons.menu_book_outlined,
+      Icons.wb_twilight_outlined,
+      Icons.library_books_outlined,
+      Icons.explore_outlined,
+      Icons.mosque_outlined,
+    ];
+    return Semantics(
+      button: true,
+      label: '$title. Free, no account needed',
+      excludeSemantics: true,
+      child: Glass(
+        padding: EdgeInsets.zero,
+        radius: 24,
+        child: InkWell(
+          key: const ValueKey('free-side'),
+          onTap: () => context.push(guest ? '/explore' : '/login/${LoginEntry.reader.name}'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    for (final i in icons) ...[Icon(i, size: 18, color: RattilColors.ink), const SizedBox(width: 10)],
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(title, style: text.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text('Free · no account needed', style: text.bodySmall),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: RattilColors.ink2),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
+}
+
+/// Donate without an account, while the Admin has donations on.
+class _DonatePill extends ConsumerWidget {
+  const _DonatePill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(guestDonationsOpenProvider)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Center(
+        child: GlassPill(
+          key: const ValueKey('welcome-donate'),
+          label: 'Donate',
+          icon: Icons.volunteer_activism_outlined,
+          onTap: () => DonateScreen.open(context),
+        ),
+      ),
+    );
+  }
+}
+
+/// "I am a Parent" or "I am a Learner": a glass pill that opens the sign-in.
+class _EntryButton extends StatelessWidget {
+  const _EntryButton({required this.label, required this.entry});
+  final String label;
+  final LoginEntry entry;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(RattilType.buttonHeight)),
+        onPressed: () => context.push('/login/${entry.name}'),
+        child: Text(label),
+      );
 }

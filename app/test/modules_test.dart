@@ -34,7 +34,7 @@ void main() {
 
   /// Signs in as one demo person (tap their card, then Sign in).
   Future<void> signInAs(WidgetTester tester, String entry, String personId) async {
-    await tester.tap(find.text(entry));
+    await shell.tapWelcome(tester, entry);
     await tester.pumpAndSettle();
     final card = find.byKey(ValueKey('demo-account-$personId'));
     await tester.dragUntilVisible(card, find.byType(ListView).first, const Offset(0, -300));

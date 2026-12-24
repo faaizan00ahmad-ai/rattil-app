@@ -63,7 +63,7 @@ void main() {
   }
 
   Future<void> signIn(WidgetTester tester, String entry, String login, String password) async {
-    await tester.tap(find.text(entry));
+    await shell.tapWelcome(tester, entry);
     await tester.pumpAndSettle();
     final learner = entry == 'I am a Learner';
     await tester.enterText(find.widgetWithText(TextField, learner ? 'Username' : 'Email'), login);
@@ -88,7 +88,7 @@ void main() {
 
   testWidgets('a wrong password is refused; the login screen lists the demo accounts', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Staff'));
+    await shell.tapWelcome(tester, 'Staff');
     await tester.pumpAndSettle();
     expect(find.text('Usman · QC'), findsOneWidget);
     expect(find.text('Ustadh Bilal · Quran Teacher'), findsOneWidget);

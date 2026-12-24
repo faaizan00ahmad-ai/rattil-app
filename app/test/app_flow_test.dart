@@ -41,7 +41,7 @@ void main() {
     addTearDown(db.close);
     await tester.pumpWidget(app(db));
 
-    await tester.tap(find.text('Staff'));
+    await tapWelcome(tester, 'Staff');
     await tester.pumpAndSettle();
     expect(find.text('Continue as Quran Teacher'), findsOneWidget);
     expect(find.text('Continue as QC'), findsOneWidget);

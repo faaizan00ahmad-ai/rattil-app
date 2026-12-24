@@ -26,7 +26,7 @@ void main() {
 
   testWidgets('coordinator allots a waiting learner to a suggested team', (tester) async {
     await start(tester);
-    await tester.tap(find.text('Staff'));
+    await tapWelcome(tester, 'Staff');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Coordinator'));
     await tester.pumpAndSettle();

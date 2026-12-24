@@ -65,8 +65,7 @@ void main() {
   }
 
   Future<void> continueAs(WidgetTester tester, String door, String role) async {
-    await tester.tap(find.text(door));
-    await tester.pumpAndSettle();
+    await tapWelcome(tester, door);
     await tester.tap(find.text('Continue as $role'));
     await tester.pumpAndSettle();
     await enterClasses(tester);

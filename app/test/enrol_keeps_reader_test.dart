@@ -99,7 +99,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(c.read(sessionProvider)!.role, AppRole.parent);
-    expect(find.text('Waiting for a team'), findsOneWidget, reason: 'their own family, not the Khan family');
+    // Home's Next class card and the My classes tile both say it.
+    expect(find.descendant(of: find.byKey(const ValueKey('home-next-class')), matching: find.text('Waiting for a team')), findsOneWidget,
+        reason: 'their own family, not the Khan family');
+    expect(find.text('Waiting for a team'), findsNWidgets(2));
     expect(find.textContaining('Aisha'), findsNothing);
   });
 

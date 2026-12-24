@@ -71,7 +71,7 @@ void main() {
   }
 
   Future<void> signInReader(WidgetTester tester) async {
-    await tester.tap(find.text('Read Quran free'));
+    await shell.openReaderSignIn(tester);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Email'), 'reader@rattil.demo');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
@@ -80,7 +80,7 @@ void main() {
   }
 
   Future<void> signInScholar(WidgetTester tester) async {
-    await tester.tap(find.text('Staff'));
+    await shell.tapWelcome(tester, 'Staff');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Scholar'));
     await tester.pumpAndSettle();

@@ -130,6 +130,10 @@ void main() {
       expect(bar(t), findsOneWidget, reason: t);
     }
     await goHome(tester);
+    // Home keeps its scroll place (the Next class card pushes the tiles
+    // down); the greeting is at the top.
+    await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-name')), findsOneWidget);
 
     await enterSpace(tester, 'quran');
@@ -150,9 +154,17 @@ void main() {
     // The system back button goes Home from a space's first page.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-name')), findsOneWidget);
 
-    // The Qibla tile opens Dhikr on its Qibla tab.
+    // The Qibla tile opens Dhikr on its Qibla tab (lower on Home, past the
+    // Next class card).
+    final qibla = find.byKey(const ValueKey('home-tile-qibla'));
+    await tester.scrollUntilVisible(qibla, 200, scrollable: find.byType(Scrollable).first);
+    // Clear of the floating bar.
+    await Scrollable.ensureVisible(tester.element(qibla), alignment: 0.5);
+    await tester.pumpAndSettle();
     await enterSpace(tester, 'qibla');
     expect(bar('Qibla'), findsOneWidget);
     expect(selected(), 3);

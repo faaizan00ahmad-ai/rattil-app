@@ -273,7 +273,8 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname not in ('companion_settings', 'donation_catalog')
+    -- The guest Scholars browse (20261262000100) and the guest Donate page are open on purpose.
+    and p.proname not in ('companion_settings', 'donation_catalog', 'scholar_settings', 'guest_scholars', 'guest_scholar_slots')
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
   if v is not null then
     insert into qa_holes values (30, 'anon can execute (through PUBLIC; "revoke ... from anon" alone does not remove it): ' || v);

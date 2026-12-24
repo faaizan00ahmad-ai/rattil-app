@@ -39,8 +39,7 @@ void main() {
       overrides: [appDatabaseProvider.overrideWithValue(db)],
       child: const RattilApp(),
     ));
-    await tester.tap(find.text('Admin'));
-    await tester.pumpAndSettle();
+    await tapWelcome(tester, 'Admin');
     await tester.tap(find.text('Continue as Admin'));
     await tester.pumpAndSettle();
     await enterClasses(tester);

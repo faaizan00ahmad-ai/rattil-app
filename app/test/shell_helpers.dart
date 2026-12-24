@@ -56,3 +56,44 @@ Future<void> expectHomeGreets(WidgetTester tester, String firstName) async {
   expect(tester.widget<Text>(find.byKey(const ValueKey('home-name'))).data, firstName);
   await enterClasses(tester);
 }
+
+/// Taps an entry on the welcome screen. Staff and Admin sit behind the small
+/// staff icon at the top right ("Staff and Admin sign in").
+Future<void> tapWelcome(WidgetTester tester, String entry) async {
+  if (entry == 'Staff' || entry == 'Admin') {
+    await tester.tap(find.byKey(const ValueKey('staff-sign-in')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('staff-entry-${entry.toLowerCase()}')));
+  } else {
+    await tester.tap(find.text(entry));
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Opens the free side (Quran, Dhikr, Hadith, Qibla, Scholars) from the
+/// welcome screen.
+Future<void> openFreeSide(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('free-side')));
+  await tester.pumpAndSettle();
+}
+
+/// The free reading account's sign-in: the free side's "Sign in".
+Future<void> openReaderSignIn(WidgetTester tester) async {
+  await openFreeSide(tester);
+  final signIn = find.byKey(const ValueKey('guest-sign-in'));
+  // With the guest side off, the entry opens the sign-in straight away.
+  if (signIn.evaluate().isNotEmpty) {
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+  }
+}
+
+/// The whole companion (every section) from the free side's "More" tile.
+Future<void> openGuestCompanion(WidgetTester tester) async {
+  await openFreeSide(tester);
+  final more = find.byKey(const ValueKey('home-tile-more'));
+  await tester.ensureVisible(more);
+  await tester.pumpAndSettle();
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+}
