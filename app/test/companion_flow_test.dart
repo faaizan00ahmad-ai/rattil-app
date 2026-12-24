@@ -11,6 +11,7 @@ import 'package:rattil/data/companion/places.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/features/companion/admin_companion_card.dart';
+import 'package:rattil/data/companion/prayer_location.dart';
 import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/quran_audio.dart';
 import 'package:rattil/features/reader/tasbeeh_screen.dart';
@@ -52,7 +53,7 @@ void main() {
         ayahAudioPlayerFactoryProvider.overrideWithValue(() => player),
         tasbeehClockProvider.overrideWithValue(() => DateTime(2027, 3, 1, 12)),
         compassHeadingProvider.overrideWith((ref, at) => Stream.value(null)),
-        locateProvider.overrideWithValue(() async => cities.firstWhere((c) => c.name == 'Karachi')),
+        locateProvider.overrideWithValue(() async => LocateResult.found(cities.firstWhere((c) => c.name == 'Karachi'))),
       ],
       child: const RattilApp(),
     ));

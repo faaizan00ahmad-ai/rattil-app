@@ -206,7 +206,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
     if (!ok && mounted) {
       setState(
         () => _error = app
-            ? 'Could not open Google Meet. Try "Chrome in the app", or open the Meet app yourself.'
+            ? 'Could not open Google Meet. Try "Chrome", or open the Meet app yourself.'
             : 'Could not open a browser. Try the Google Meet app, or install Chrome.',
       );
     }
@@ -483,7 +483,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                             child: OutlinedButton.icon(
                               onPressed: () => _openMeet(app: false),
                               icon: const Icon(Icons.open_in_browser),
-                              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Chrome in app', maxLines: 1)),
+                              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Chrome', maxLines: 1)),
                             ),
                           ),
                         ],

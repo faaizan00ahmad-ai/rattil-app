@@ -1,6 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rattil/data/sample_data.dart';
+import 'package:rattil/core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
@@ -98,7 +100,9 @@ void main() {
     test('a learner gets only their own class', () async {
       DemoWorld.useId('demo-learner');
       final items = await DemoNotificationsRepository(userId: 'demo-learner', role: AppRole.learner).recent();
-      expect(items.first.body, 'Your class starts in 15 minutes.');
+      // B-154: the time is the one on the learner's Today.
+      final aisha = SampleData.todayClasses().firstWhere((c) => c.studentName == 'Aisha');
+      expect(items.first.body, 'Your class starts at ${localTime(aisha.startsAt)}.');
       for (final other in ['Yusuf', 'Maryam']) {
         expect(items.any((n) => n.title.contains(other) || n.body.contains(other)), isFalse, reason: other);
       }

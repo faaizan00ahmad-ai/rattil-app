@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -11,11 +12,17 @@ import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/qibla.dart';
 import 'place_picker.dart';
 
-/// The phone's compass heading from true north, or nothing on phones (and
-/// in tests) without a magnetometer. Tests override it.
-final compassHeadingProvider = StreamProvider.autoDispose.family<double?, ({double lat, double lng})>((ref, at) {
+/// The phone's compass from true north: tilt-compensated from the
+/// accelerometer and magnetometer (sensors_plus), smoothed across the
+/// 359°/0° wrap, with the World Magnetic Model declination applied, the
+/// field strength, the tilt and an accuracy estimate. Nothing on phones
+/// (and in tests, and on the web) without a magnetometer. The sensors run
+/// only while the Qibla screen watches this.
+final compassHeadingProvider = StreamProvider.autoDispose.family<CompassReading?, ({double lat, double lng})>((ref, at) {
   final declination = magneticDeclination(at.lat, at.lng, clock.now());
-  final out = StreamController<double?>();
+  final out = StreamController<CompassReading?>();
+  final smoother = HeadingSmoother();
+  final fields = <double>[];
   AccelerometerEvent? acc;
   final subs = <StreamSubscription<Object>>[];
   try {
@@ -24,8 +31,17 @@ final compassHeadingProvider = StreamProvider.autoDispose.family<double?, ({doub
       magnetometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((m) {
         final a = acc;
         if (a == null) return;
+        final field = math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
+        fields.add(field);
+        if (fields.length > 25) fields.removeAt(0);
         final h = compassHeading(ax: a.x, ay: a.y, az: a.z, mx: m.x, my: m.y, mz: m.z);
-        out.add(h == null ? null : (h + declination + 360) % 360);
+        if (h == null) return;
+        out.add(CompassReading(
+          heading: smoother.add((h + declination + 360) % 360),
+          field: field,
+          tilt: tiltFromFlat(a.x, a.y, a.z),
+          accuracy: compassAccuracy(fields),
+        ));
       }, onError: (_) => out.add(null)),
     );
   } catch (_) {
@@ -47,12 +63,15 @@ class QiblaScreen extends ConsumerStatefulWidget {
   ConsumerState<QiblaScreen> createState() => _QiblaScreenState();
 }
 
-class _QiblaScreenState extends ConsumerState<QiblaScreen> {
+class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingObserver {
   bool _followed = false;
+  bool _wasAligned = false;
+  bool _awake = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ref.listenManual(companionPrefsProvider, (_, prefs) {
       if (prefs.loaded && !_followed) {
         _followed = true;
@@ -62,14 +81,38 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Screen off or app in the background: the sensors stop.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final awake = state == AppLifecycleState.resumed;
+    if (awake != _awake) setState(() => _awake = awake);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final place = ref.watch(companionPrefsProvider).place;
     final bearing = qiblaBearing(place.latitude, place.longitude);
     final km = distanceToKaabaKm(place.latitude, place.longitude);
-    final heading = ref.watch(compassHeadingProvider((lat: place.latitude, lng: place.longitude))).value;
+    // A hidden tab (TickerMode off) or a sleeping app does not listen, so
+    // the sensors are released.
+    final listening = _awake && TickerMode.valuesOf(context).enabled;
+    final reading = listening ? ref.watch(compassHeadingProvider((lat: place.latitude, lng: place.longitude))).value : null;
+    final heading = reading?.heading;
     final text = Theme.of(context).textTheme;
     final turn = heading == null ? null : turnTo(heading, bearing);
-    final facing = turn != null && turn.abs() <= 3;
+    final facing = isAligned(turn);
+    if (facing && !_wasAligned) unawaited(HapticFeedback.mediumImpact());
+    _wasAligned = facing;
+    final warnings = [
+      if (reading != null && reading.accuracy == CompassAccuracy.low) 'calibrate',
+      if (reading != null && !reading.flat) 'Hold the phone flat, screen up.',
+      if (reading != null && reading.disturbed) 'Metal or a magnet nearby is pulling the compass. Move away from it.',
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Qibla')),
       body: ListView(
@@ -84,19 +127,26 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                 Row(
                   children: [
                     Expanded(child: Text('Qibla', style: text.titleMedium)),
-                    _Status(heading != null),
+                    _Status(reading),
                   ],
                 ),
                 const SizedBox(height: 12),
                 QiblaDial(bearing: bearing, heading: heading, facing: facing),
                 const SizedBox(height: 14),
                 Text(
-                  '${bearing.toStringAsFixed(1)}° from true north',
+                  facing ? 'Facing the Qibla' : '${bearing.toStringAsFixed(1)}° from true north',
                   key: const ValueKey('qibla-bearing'),
                   textAlign: TextAlign.center,
-                  style: text.headlineSmall,
+                  style: text.headlineSmall?.copyWith(color: facing ? RattilColors.good : null),
                 ),
-                Text('${_compassPoint(bearing)} · ${km.round()} km to the Kaaba', textAlign: TextAlign.center, style: text.bodySmall),
+                Text(
+                  heading == null
+                      ? '${_compassPoint(bearing)} · ${_km(km)} km to the Kaaba'
+                      : 'Qibla ${bearing.round()}° · You ${heading.round() % 360}°${facing ? '' : ' · ${_turnShort(turn!)}'}',
+                  key: const ValueKey('qibla-numbers'),
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall,
+                ),
                 const SizedBox(height: 10),
                 Text(
                   turn == null
@@ -106,6 +156,19 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                   textAlign: TextAlign.center,
                   style: text.titleMedium?.copyWith(color: facing ? RattilColors.good : null),
                 ),
+                for (final w in warnings)
+                  w == 'calibrate'
+                      ? const _Calibrate()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline, size: 18, color: RattilColors.warn),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(w, style: text.bodySmall?.copyWith(color: RattilColors.ink))),
+                            ],
+                          ),
+                        ),
               ],
             ),
           ),
@@ -138,6 +201,15 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
     );
   }
 
+  /// "4,794".
+  static String _km(double km) {
+    final s = km.round().toString();
+    return s.length > 3 ? '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}' : s;
+  }
+
+  /// "turn right 8°".
+  static String _turnShort(double d) => d > 0 ? 'turn right ${d.round()}°' : 'turn left ${(-d).round()}°';
+
   static const _calibrate = [
     'Hold the phone flat, screen up, away from metal, magnets and other phones.',
     'If the arrow jumps or seems wrong, calibrate: move the phone slowly in a figure of eight a few times.',
@@ -151,7 +223,7 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
   ];
 
   static String _turn(double d) {
-    if (d.abs() <= 3) return 'You are facing the Qibla';
+    if (isAligned(d)) return 'You are facing the Qibla';
     return d > 0 ? 'Turn right ${d.round()}°' : 'Turn left ${(-d).round()}°';
   }
 
@@ -166,23 +238,105 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
 }
 
 class _Status extends StatelessWidget {
-  const _Status(this.live);
-  final bool live;
+  const _Status(this.reading);
+  final CompassReading? reading;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      color: live ? RattilColors.ink : const Color(0x66FFFFFF),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: live ? RattilColors.ink : RattilColors.glassEdge),
-    ),
-    child: Text(
-      live ? 'Compass on' : 'No compass',
-      key: const ValueKey('qibla-status'),
-      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: live ? Colors.white : RattilColors.ink),
+  Widget build(BuildContext context) {
+    final r = reading;
+    final live = r != null;
+    final label = r == null
+        ? 'No compass'
+        : switch (r.accuracy) {
+            CompassAccuracy.high => 'Compass on',
+            CompassAccuracy.medium => 'Compass on · fair',
+            CompassAccuracy.low => 'Compass · low accuracy',
+          };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: live ? RattilColors.ink : const Color(0x66FFFFFF),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: live ? RattilColors.ink : RattilColors.glassEdge),
+      ),
+      child: Text(
+        label,
+        key: const ValueKey('qibla-status'),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: live ? Colors.white : RattilColors.ink),
+      ),
+    );
+  }
+}
+
+/// "Calibrate: move your phone in a figure 8", with a dot tracing an 8.
+class _Calibrate extends StatefulWidget {
+  const _Calibrate();
+
+  @override
+  State<_Calibrate> createState() => _CalibrateState();
+}
+
+class _CalibrateState extends State<_Calibrate> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const ValueKey('qibla-calibrate'),
+    padding: const EdgeInsets.only(top: 10),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 54,
+          height: 28,
+          child: AnimatedBuilder(animation: _c, builder: (_, _) => CustomPaint(painter: _EightPainter(_c.value))),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Calibrate: move your phone in a figure 8',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
     ),
   );
+}
+
+class _EightPainter extends CustomPainter {
+  const _EightPainter(this.t);
+  final double t;
+
+  Offset _at(double u, Size s) {
+    final a = u * 2 * math.pi;
+    final d = 1 + math.pow(math.sin(a), 2);
+    return Offset(s.width / 2 + (s.width / 2 - 3) * math.cos(a) / d, s.height / 2 + (s.height - 4) * math.sin(a) * math.cos(a) / d);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..moveTo(_at(0, size).dx, _at(0, size).dy);
+    for (var i = 1; i <= 60; i++) {
+      final p = _at(i / 60, size);
+      path.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = RattilColors.ink2,
+    );
+    canvas.drawCircle(_at(t, size), 4, Paint()..color = RattilColors.ink);
+  }
+
+  @override
+  bool shouldRepaint(_EightPainter old) => old.t != t;
 }
 
 /// A thin compass dial: N, E, S, W and ticks, and a needle to the Qibla.
@@ -207,7 +361,7 @@ class QiblaDial extends StatelessWidget {
             angle: rotate,
             child: CustomPaint(
               size: const Size.square(230),
-              painter: _DialPainter(bearing: bearing, color: ink),
+              painter: _DialPainter(bearing: bearing, color: ink, facing: facing),
             ),
           ),
           // Where the phone points: a small mark at the top.
@@ -227,9 +381,12 @@ class QiblaDial extends StatelessWidget {
 }
 
 class _DialPainter extends CustomPainter {
-  const _DialPainter({required this.bearing, required this.color});
+  const _DialPainter({required this.bearing, required this.color, this.facing = false});
   final double bearing;
   final Color color;
+
+  /// Facing the Qibla: the ring turns green.
+  final bool facing;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -241,8 +398,8 @@ class _DialPainter extends CustomPainter {
       r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = const Color(0x40000000),
+        ..strokeWidth = facing ? 4 : 1.5
+        ..color = facing ? RattilColors.good : const Color(0x40000000),
     );
     final tick = Paint()
       ..color = const Color(0x55000000)
@@ -265,10 +422,11 @@ class _DialPainter extends CustomPainter {
       final at = c + Offset(math.sin(a), -math.cos(a)) * (r - 22);
       tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
     }
-    // The needle to the Qibla, with a small Kaaba square at its tip.
+    // The needle to the Qibla, and the Kaaba marker on the ring.
     final a = bearing * math.pi / 180;
     final dir = Offset(math.sin(a), -math.cos(a));
     final tip = c + dir * (r - 34);
+    final kaaba = c + dir * r;
     canvas.drawLine(
       c,
       tip,
@@ -278,15 +436,18 @@ class _DialPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
     canvas.save();
-    canvas.translate(tip.dx, tip.dy);
-    canvas.rotate(a + math.pi / 4);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 15, height: 15), const Radius.circular(3)),
-      Paint()..color = color,
-    );
+    canvas.translate(kaaba.dx, kaaba.dy);
+    canvas.rotate(a);
+    final box = Rect.fromCenter(center: Offset.zero, width: 18, height: 18);
+    canvas.drawRRect(RRect.fromRectAndRadius(box.inflate(2), const Radius.circular(4)), Paint()..color = Colors.white);
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)), Paint()..color = const Color(0xFF1D1D1F));
+    // The gold band of the kiswa, drawn as a thin white line (no gold in Style A).
+    canvas.drawLine(Offset(box.left + 2, box.top + 6), Offset(box.right - 2, box.top + 6), Paint()
+      ..color = Colors.white
+      ..strokeWidth = 1.5);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_DialPainter old) => old.bearing != bearing || old.color != color;
+  bool shouldRepaint(_DialPainter old) => old.bearing != bearing || old.color != color || old.facing != facing;
 }

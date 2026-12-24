@@ -60,6 +60,13 @@ dependencies:
   geolocator: ^14.2.0
   speech_to_text: ^7.5.0
   share_plus: ^13.3.1
+  # Fajr alarm: a true alarm on Android, the camera check with an on-phone
+  # image model, and a time-sensitive notification on iPhone.
+  alarm: ^5.15.0
+  camera: ^0.12.2
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  tflite_flutter: ^0.12.1
   # Hadith books and Zakat metal prices are downloaded from public datasets.
   http: ^1.6.0
   crypto: ^3.0.6
@@ -100,6 +107,9 @@ flutter:
     - assets/adhkar/library/
     # The 99 Names (assets/companion/SOURCE.md).
     - assets/companion/names/
+    # Fajr alarm: the wake-up photo model and the alarm chime (assets/models/SOURCE.md).
+    - assets/models/wake_object.tflite
+    - assets/sounds/fajr_chime.wav
     # Hadith: the book index and the 40 Hadith of an-Nawawi (assets/hadith/SOURCE.md).
     - assets/hadith/
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).

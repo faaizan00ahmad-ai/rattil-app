@@ -16,6 +16,7 @@ import 'package:rattil/data/donations_repository.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/data/scholars_repository.dart';
 import 'package:rattil/features/reader/adhkar_data.dart';
+import 'package:rattil/features/companion/fajr_alarm/fajr_alarm_screen.dart';
 import 'package:rattil/features/companion/hadith_library_screen.dart';
 import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/adhkar_screens.dart';
@@ -156,9 +157,13 @@ void main() {
     for (final t in ['Times', 'Qibla', 'Alerts', 'Hijri']) {
       expect(bar(t), findsOneWidget, reason: t);
     }
+    // Times holds the Fajr alarm and the way to the adhan settings.
+    await tester.scrollUntilVisible(find.byType(FajrAlarmTile), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byType(FajrAlarmTile), findsOneWidget);
     await tester.tap(bar('Alerts'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('alert-fajr')), findsOneWidget);
+    // Alerts holds the adhan settings for each prayer.
+    expect(find.byKey(const ValueKey('adhan-modes')), findsOneWidget);
     await goHome(tester);
 
     await enterSpace(tester, 'dhikr');

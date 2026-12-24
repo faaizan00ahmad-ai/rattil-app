@@ -28,3 +28,9 @@ Deno.test("stopping twice is fine; an unfinished checkout is only marked", () =>
   assertEquals(decideStop({ ...gift, monthly_ended_at: "2026-12-01T00:00:00Z" }, "donor"), { kind: "already_stopped" });
   assertEquals(decideStop({ ...gift, stripe_subscription_id: null }, "donor"), { kind: "mark_stopped" });
 });
+
+Deno.test("the Admin may stop any donor's running monthly gift", () => {
+  assertEquals(decideStop(gift, "the-admin", true), { kind: "cancel_in_stripe", subscriptionId: "sub_123" });
+  assertEquals(decideStop(null, "the-admin", true).kind, "refuse");
+  assertEquals(decideStop({ ...gift, recurring: false }, "the-admin", true).kind, "refuse");
+});

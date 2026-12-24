@@ -93,6 +93,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -q -f supabase/demo_donations.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/donations_check.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/donations_v2_check.sql
       - name: Check modules and permissions
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/modules_check.sql
       - name: QA verify probes (round 1)
@@ -123,6 +124,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/office_check.sql
       - name: Check UX batch 2 (the team is told when a parent cancels)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/ux_batch2_check.sql
+      - name: Check Teacher and QC fixes (report due after 2 hours, staff see how a cancellation counts)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/teaching_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql
@@ -150,4 +153,4 @@ jobs:
         run: deno check */index.ts
       - name: Unit tests
         working-directory: supabase/functions
-        run: deno test stop-monthly-gift/
+        run: deno test stop-monthly-gift/ pk-webhook/ payment-status/ _shared/

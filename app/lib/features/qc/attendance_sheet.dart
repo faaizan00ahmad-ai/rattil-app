@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../data/class_flow_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../data/teacher_repository.dart';
 import '../../shared/async_view.dart';
 import '../../core/theme.dart';
-import '../../core/domain.dart';
 import '../../core/formats.dart';
 
 const attendanceMarks = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'excused': 'Excused'};
@@ -54,24 +54,40 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
     _start = r.startsAt.toLocal();
   }
 
-  Future<void> _pickTime(bool joined) async {
-    final base = (joined ? _joined : _left) ?? _start ?? clock.now();
-    final picked = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
-    if (picked == null) return;
-    final day = _start ?? clock.now();
-    final value = DateTime(day.year, day.month, day.day, picked.hour, picked.minute);
-    setState(() => joined ? _joined = value : _left = value);
+  Future<void> _pickTime(bool joined, {DateTime? initial}) async {
+    final base = initial ?? (joined ? _joined : _left) ?? _start ?? clock.now();
+    final picked = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(base),
+        initialEntryMode: TimePickerEntryMode.input,
+        helpText: joined ? 'When did they join?' : 'When did they leave?');
+    if (picked == null || !mounted) return;
+    setState(() => joined ? _joined = _onClassDay(picked) : _left = _onClassDay(picked));
   }
 
-  void _setMark(String mark) => setState(() {
-        _learner = mark;
-        if (mark == 'absent' || mark == 'excused') {
-          _joined = null;
-          _left = null;
-        } else {
-          _joined ??= _selfJoined?.toLocal() ?? _start;
-        }
-      });
+  /// The picked time on the class's day; a class near midnight keeps a time
+  /// after midnight on the next day (the night shift).
+  DateTime _onClassDay(TimeOfDay t) {
+    final start = _start ?? clock.now();
+    var value = DateTime(start.year, start.month, start.day, t.hour, t.minute);
+    if (value.isBefore(start.subtract(const Duration(hours: 12)))) value = value.add(const Duration(days: 1));
+    if (value.isAfter(start.add(const Duration(hours: 12)))) value = value.subtract(const Duration(days: 1));
+    return value;
+  }
+
+  Future<void> _setMark(String mark) async {
+    setState(() {
+      _learner = mark;
+      if (mark == 'absent' || mark == 'excused') {
+        _joined = null;
+        _left = null;
+      } else if (mark == 'present') {
+        _joined ??= _selfJoined?.toLocal() ?? _start;
+      }
+    });
+    // B-139: a late learner: ask when they joined (their own Join, else now).
+    if (mark == 'late') await _pickTime(true, initial: _selfJoined?.toLocal() ?? clock.now());
+  }
 
   Future<void> _save() async {
     if (_learner == null) {
@@ -109,6 +125,8 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
     final (teacherJoined, learnerJoined) = joinTimes(ref.watch(checkInsProvider(widget.sessionId)).value ?? const []);
     final accepted = ref.watch(acceptedAtProvider(widget.sessionId)).value;
     _selfJoined = learnerJoined;
+    final lateAfter = ref.watch(lateAfterMinutesProvider);
+    final absentAfter = ref.watch(absentAfterMinutesProvider);
     final text = Theme.of(context).textTheme;
     const time = timeFormat;
     final noTimes = _learner == 'absent' || _learner == 'excused';
@@ -120,10 +138,13 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
           error: (e, _) => Text('Could not load. ${friendlyError(e)}'),
           data: (r) {
             _load(r);
-            // Suggest the Teacher's mark from their own join (the QC can change it).
-            if (_teacher == null && teacherJoined != null && !_teacherSuggested) {
+            // B-051: suggest the Teacher's mark from their own join, by the
+            // Admin's late and absent minutes (the QC can change it).
+            final suggested = suggestedTeacherMark(
+                startsAt: r.startsAt, joinedAt: teacherJoined, now: clock.now(), lateAfter: lateAfter, absentAfter: absentAfter);
+            if (_teacher == null && suggested != null && !_teacherSuggested) {
               _teacherSuggested = true;
-              _teacher = teacherJoined.difference(r.startsAt).inMinutes >= lateAfterMinutes ? 'late' : 'present';
+              _teacher = suggested;
             }
             final late = _joined != null && _start != null ? _joined!.difference(_start!).inMinutes : null;
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -158,21 +179,25 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
                     ),
                   ),
                 ]),
-                Row(children: [
+                // A wrap: the minutes go under the buttons on a narrow phone.
+                Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   TextButton(onPressed: () => setState(() => _joined = clock.now()), child: const Text('Joined now')),
                   TextButton(onPressed: () => setState(() => _left = clock.now()), child: const Text('Left now')),
-                  const Spacer(),
                   if (late != null && late > 0)
-                    Text(late >= lateAfterMinutes ? '$late min late: Late' : '$late min after start',
-                        style: TextStyle(color: late >= lateAfterMinutes ? RattilColors.warn : RattilColors.ink2)),
+                    Text(late >= lateAfter || _learner == 'late' ? '$late min late' : '$late min after start',
+                        key: const ValueKey('learner-late'),
+                        style: TextStyle(color: late >= lateAfter ? RattilColors.warn : RattilColors.ink2)),
                 ]),
               ],
               const SizedBox(height: 12),
               Text('Teacher', style: text.titleSmall),
-              Text([
-                accepted == null ? 'Not accepted' : 'Accepted ${time.format(accepted.toLocal())}',
-                teacherJoined == null ? 'has not tapped Join class' : 'joined ${time.format(teacherJoined.toLocal())}',
-              ].join(' · '), style: text.bodySmall),
+              Text(accepted == null ? 'Not accepted' : 'Accepted ${time.format(accepted.toLocal())}', style: text.bodySmall),
+              // B-051: the join with its minutes and the suggested mark.
+              Text(
+                  teacherJoinLine(
+                      startsAt: r.startsAt, joinedAt: teacherJoined, suggested: suggested, absentAfter: absentAfter),
+                  key: const ValueKey('teacher-join-line'),
+                  style: text.bodySmall),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 for (final m in attendanceMarks.entries)
@@ -190,4 +215,16 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
       ),
     );
   }
+}
+
+/// B-051: "Joined 2:13 AM · 8 min after start → Present", or "Not joined
+/// yet", or "Not joined 20 min after start → Absent".
+String teacherJoinLine({required DateTime startsAt, required DateTime? joinedAt, required String? suggested, required int absentAfter}) {
+  final mark = suggested == null ? '' : ' → ${attendanceMarks[suggested]}';
+  if (joinedAt == null) {
+    return suggested == 'absent' ? 'Not joined $absentAfter min after start$mark' : 'Has not tapped Join class yet';
+  }
+  final m = joinedAt.difference(startsAt).inMinutes;
+  final when = m <= 0 ? 'on time' : '$m min after start';
+  return 'Joined ${timeFormat.format(joinedAt.toLocal())} · $when$mark';
 }

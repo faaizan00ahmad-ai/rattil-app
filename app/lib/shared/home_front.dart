@@ -452,24 +452,51 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
   }
 }
 
-/// "Next prayer · London", "Maghrib 4:02 PM", "in 38 min".
-class _NextPrayerCard extends StatelessWidget {
+/// "Next prayer · London", "Maghrib 4:02 PM", "in 0:38:12" (ticking). After
+/// Isha it shows tomorrow's Fajr; before a place is chosen it shows the
+/// default for the phone's time zone with "Set your location".
+class _NextPrayerCard extends StatefulWidget {
   const _NextPrayerCard({required this.now, required this.prefs, required this.onTap});
   final DateTime now;
   final CompanionPrefs prefs;
   final VoidCallback onTap;
 
   @override
+  State<_NextPrayerCard> createState() => _NextPrayerCardState();
+}
+
+class _NextPrayerCardState extends State<_NextPrayerCard> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final prefs = widget.prefs;
     final place = prefs.place;
+    final now = clock.now();
     final next = nextPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: prefs.settings);
+    final local = next.at.toLocal(), today = now.toLocal();
+    final tomorrow = DateTime(local.year, local.month, local.day) == DateTime(today.year, today.month, today.day + 1);
     return Glass(
       key: const ValueKey('home-next-prayer'),
       padding: EdgeInsets.zero,
       radius: 24,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -478,9 +505,24 @@ class _NextPrayerCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text('${prayerLabel(next.prayer, next.at.toLocal())} ${hhmm(next.at)}', style: text.headlineMedium),
+              child: Text('${prayerLabel(next.prayer, local)} ${hhmm(next.at)}${tomorrow ? ' tomorrow' : ''}',
+                  key: const ValueKey('home-next-prayer-time'), style: text.headlineMedium),
             ),
-            Text('in ${countdown(next.at.difference(now))}', style: text.bodySmall),
+            Text('in ${clockCountdown(next.at.difference(now))}',
+                key: const ValueKey('home-next-prayer-countdown'),
+                style: text.bodySmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+            if (prefs.loaded && !prefs.placeChosen)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  const Icon(Icons.place_outlined, size: 16),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text('Set your location', key: const ValueKey('home-set-location'),
+                        style: text.bodySmall?.copyWith(color: RattilColors.ink, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
           ]),
         ),
       ),

@@ -7,7 +7,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'pdf_fonts.dart';
 
 import '../data/donations_repository.dart';
-import 'async_view.dart' show money;
 import '../core/formats.dart';
 
 const _grey = pdfGrey;
@@ -32,8 +31,10 @@ Future<Uint8List> donationReceiptPdf(Donation d, DonationSettings s, {bool withF
     ('From', d.donorName.isEmpty ? 'Donor' : d.donorName),
     ('Cause', d.causeName),
     ('Fund', d.isZakat ? 'Zakat (kept apart from other gifts)' : 'General'),
-    ('Amount', money(d.amountCents, d.currency)),
+    if (d.inNameOf != null) ('In the name of', d.inNameOf!),
+    ('Amount', giftMoney(d.amountCents, d.currency)),
     ('Type', d.recurring ? 'Monthly gift' : 'One-off gift'),
+    ('Paid through', gatewayLabel(d.gateway)),
     if (s.isCharity && d.currency == 'GBP') ('Gift Aid', d.giftAid ? 'Declared' : 'Not declared'),
     if (d.status == 'refunded') ('Status', 'Refunded'),
   ];

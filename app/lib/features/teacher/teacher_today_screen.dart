@@ -25,6 +25,7 @@ import 'lesson_log_screen.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
 import '../../shared/info_button.dart';
+import '../qc/qc_today_screen.dart' show untilText;
 
 String _hm(DateTime t) => localTime(t);
 
@@ -41,6 +42,9 @@ class TeacherTodayScreen extends ConsumerStatefulWidget {
 class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
   Timer? _tick;
   var _ticks = 0;
+
+  /// B-141: "Remarks due" shows only the classes still needing remarks.
+  var _remarksOnly = false;
   late DateTime _updatedAt = clock.now();
 
   @override
@@ -122,11 +126,19 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
             for (final c in open)
               if (ref.watch(acceptedAtProvider(c.id)).value == null && c.endsAt.isAfter(now)) c,
           ];
-          final remarksDone = open.where((c) => (ref.watch(reportProvider(c.id)).value?.lesson ?? '').isNotEmpty).length;
           final stillToDo = [
             for (final c in earlier)
               if (!c.endsAt.isAfter(now) && teacherRemarksMissing(ref.watch(reportProvider(c.id)).value)) c,
           ];
+          // B-141: classes of tonight that ended without remarks.
+          final remarksDue = [
+            for (final c in open)
+              if (!c.endsAt.isAfter(now) && teacherRemarksMissing(ref.watch(reportProvider(c.id)).value)) c,
+          ];
+          final dueCount = remarksDue.length + stillToDo.length;
+          final next = open.where((c) => c.endsAt.isAfter(now)).firstOrNull;
+          final shown = _remarksOnly ? remarksDue : open;
+          final canAccept = ref.watch(moduleAccessProvider).on('teacher_accept');
           return GutterList(children: [
             Row(children: [
               Expanded(child: Text(shift.title, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -142,34 +154,41 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
               const ZoneTag(family: true),
             ]),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _Stat(Icons.event, '${open.length}', 'Classes')),
-              const SizedBox(width: 8),
-              Expanded(child: _Stat(Icons.task_alt, '${open.length - toAccept.length}', 'Accepted')),
-              const SizedBox(width: 8),
-              Expanded(child: _Stat(Icons.edit_note, '$remarksDone', 'Remarks done')),
-            ]),
-            if (toAccept.isNotEmpty && ref.watch(moduleAccessProvider).on('teacher_accept'))
+            // B-141: what is next, in place of the stat tiles.
+            if (next != null) _NextHero(item: next, now: now),
+            if (dueCount > 0 || _remarksOnly)
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                FilterChip(
+                  key: const ValueKey('remarks-due'),
+                  avatar: const Icon(Icons.edit_note, size: 18),
+                  label: Text('Remarks due $dueCount'),
+                  tooltip: 'Show only the classes that need remarks',
+                  selected: _remarksOnly,
+                  onSelected: (v) => setState(() => _remarksOnly = v),
+                ),
+              ]),
+            if (toAccept.isNotEmpty && canAccept && !_remarksOnly)
               Card(
+                key: const ValueKey('accept-banner'),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                  child: Row(children: [
-                    const Icon(Icons.pending_actions, color: RattilColors.warn),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${plural(toAccept.length, 'class')} to accept', style: text.titleMedium),
-                        Text('Your QC sees what you accept.', style: text.bodySmall),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(onPressed: () => _acceptAll(toAccept), child: const Text('Accept all')),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('${plural(toAccept.length, 'class', 'classes')} to accept',
+                        style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('Your QC sees what you accept.', style: text.bodySmall),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                        key: const ValueKey('accept-all'),
+                        onPressed: () => _acceptAll(toAccept),
+                        child: Text(toAccept.length == 1 ? 'Accept this class' : 'Accept all ${toAccept.length}')),
                   ]),
                 ),
               ),
             if (open.isEmpty)
               const Padding(padding: EdgeInsets.all(24), child: Text('No classes tonight.', textAlign: TextAlign.center)),
-            for (final c in open) TeacherClassCard(item: c, now: now),
+            if (_remarksOnly && remarksDue.isEmpty && stillToDo.isEmpty)
+              const Padding(padding: EdgeInsets.all(24), child: Text('All remarks are written.', textAlign: TextAlign.center)),
+            for (final c in shown) TeacherClassCard(item: c, now: now),
             if (stillToDo.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Still to do', style: text.titleMedium),
@@ -183,25 +202,38 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.icon, this.value, this.label);
-  final IconData icon;
-  final String value;
-  final String label;
+/// B-141: "Next: Yusuf in 8 min" with Join, or the class running now.
+class _NextHero extends ConsumerWidget {
+  const _NextHero({required this.item, required this.now});
+  final ClassItem item;
+  final DateTime now;
 
   @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(children: [
-            Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-            Text(value, style: Theme.of(context).textTheme.headlineSmall),
-            FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12))),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final running = !now.isBefore(item.startsAt);
+    final accepted = ref.watch(acceptedAtProvider(item.id)).value != null;
+    final title = running ? 'Now: ${item.studentName}' : 'Next: ${item.studentName} ${untilText(item.startsAt, now)}';
+    return Card(
+      key: const ValueKey('next-hero'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text('${courseLabel(item.course)} · ${_hm(item.startsAt)}', style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: () => TeacherClassCard(item: item, now: now).join(context, ref, accepted: accepted),
+            child: const Text('Join'),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// One class with its three steps: Accept, Join, Remarks.
@@ -217,8 +249,11 @@ class TeacherClassCard extends ConsumerWidget {
   /// nearer classes show Join class, which accepts on the way in.
   static const acceptAhead = Duration(minutes: 30);
 
+  /// B-140: how long after the start a missing learner is pointed out.
+  static const learnerWait = Duration(minutes: 5);
+
   /// Join class accepts the class first (B-130), then joins.
-  Future<void> _join(BuildContext context, WidgetRef ref, {required bool accepted}) async {
+  Future<void> join(BuildContext context, WidgetRef ref, {required bool accepted}) async {
     final container = ProviderScope.containerOf(context);
     if (!accepted && container.read(moduleAccessProvider).on('teacher_accept')) {
       try {
@@ -242,13 +277,17 @@ class TeacherClassCard extends ConsumerWidget {
     }
   }
 
-  Future<void> _message(BuildContext context, WidgetRef ref) async {
+  Future<void> _message(BuildContext context, WidgetRef ref, {String? draft}) async {
     final navigator = Navigator.of(context);
     final threadId = await ref.read(chatRepositoryProvider).openChat(item.studentId);
     final qc = ref.read(reportProvider(item.id)).value?.qcName;
     await navigator.push(MaterialPageRoute<void>(
         builder: (_) => ChatScreen(
-            threadId: threadId, title: item.studentName, studentId: item.studentId, staff: qc == null ? null : '$qc (QC)')));
+            threadId: threadId,
+            title: item.studentName,
+            studentId: item.studentId,
+            staff: qc == null ? null : '$qc (QC)',
+            draft: draft)));
     ref.invalidate(chatInboxProvider);
   }
 
@@ -268,23 +307,30 @@ class TeacherClassCard extends ConsumerWidget {
     final qcName = report?.qcName ?? 'the QC';
     final assessment = item.status == 'assessment';
     final remarksOpen = access.on('teacher_remarks') && !now.isBefore(item.startsAt);
+    // B-140: the class is on, 5 minutes in, and the learner has not joined.
+    final learnerMissing = started &&
+        !ended &&
+        learnerJoined == null &&
+        !now.isBefore(item.startsAt.add(learnerWait)) &&
+        access.on('teacher_messages');
 
     final String state;
+    // B-128: short labels, on their own line.
     if (ended) {
-      state = remarks ? 'Done' : 'Write remarks';
+      state = remarks ? 'Done' : 'Remarks due';
     } else if (started) {
       state = joined == null ? 'Join now' : 'In class';
     } else if (accepted == null) {
       // Join accepts too (B-130), so the chip names the step, not a button.
       state = 'To accept';
     } else {
-      state = live ? 'Waiting for the QC' : 'Accepted';
+      state = live ? 'Waiting for QC' : 'Accepted';
     }
     // B-101: things to do are warn, not errors (bad stays for real
     // problems); good only for a finished class.
     final tone = switch (state) {
       'Done' => PillTone.good,
-      'Write remarks' || 'To accept' || 'Waiting for the QC' => PillTone.warn,
+      'Remarks due' || 'To accept' || 'Waiting for QC' => PillTone.warn,
       _ => PillTone.neutral,
     };
 
@@ -295,18 +341,9 @@ class TeacherClassCard extends ConsumerWidget {
           Row(children: [
             // The phone's time; the family's is on its own line below
             // (B-124), so the row fits the narrowest phones at any hour.
-            Flexible(
+            Expanded(
               child: Text('${showDay ? '${weekdayName(item.startsAt, short: true)} ' : ''}${_hm(item.startsAt)}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
-            ),
-            const SizedBox(width: 8),
-            // The chip takes the room left (no Spacer sharing it), so it
-            // only shortens on the narrowest phones.
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: StatusPill(state, tone: tone),
-              ),
             ),
             if (access.on('teacher_messages'))
               IconButton(
@@ -316,6 +353,9 @@ class TeacherClassCard extends ConsumerWidget {
                 icon: const Icon(Icons.chat_bubble_outline),
               ),
           ]),
+          // B-128: the status on its own line, never cut.
+          StatusPill(state, tone: tone),
+          const SizedBox(height: 4),
           Text(item.studentName, style: text.titleMedium),
           Text('${courseLabel(item.course)} · ${_hm(item.startsAt)} – ${_hm(item.endsAt)}'
               '${assessment ? ' · Placement assessment with the QC' : ''}', style: text.bodySmall),
@@ -328,6 +368,17 @@ class TeacherClassCard extends ConsumerWidget {
             _Step('Remarks written', remarks ? '' : null),
             if (report?.teacherMark != null) _Step('QC marked you', report!.teacherMark),
           ]),
+          if (learnerMissing)
+            Row(key: const ValueKey('learner-missing'), children: [
+              const Icon(Icons.person_off_outlined, size: 16, color: RattilColors.warn),
+              const SizedBox(width: 6),
+              Expanded(child: Text('${item.studentName} hasn\'t joined', style: text.bodySmall, maxLines: 2)),
+              TextButton.icon(
+                onPressed: () => _message(context, ref, draft: waitingForLearnerMessage(item.studentName)),
+                icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                label: const Text('Message family'),
+              ),
+            ]),
           if (waiting)
             // B-131: from the start time, remind a QC who has not started.
             Row(children: [
@@ -351,7 +402,7 @@ class TeacherClassCard extends ConsumerWidget {
             else if (!ended)
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => _join(context, ref, accepted: accepted != null),
+                  onPressed: () => join(context, ref, accepted: accepted != null),
                   icon: const Icon(Icons.video_call),
                   label: const Text('Join class', maxLines: 1),
                 ),
@@ -360,11 +411,14 @@ class TeacherClassCard extends ConsumerWidget {
             if (!ended && remarksOpen) const SizedBox(width: 8),
             if (remarksOpen)
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => LessonLogScreen.open(context, item),
-                  icon: const Icon(Icons.edit_note),
-                  label: Text(remarks ? 'Edit remarks' : 'Remarks', maxLines: 1),
-                ),
+                // B-128: "Edit remarks" without the icon, so it is never cut.
+                child: remarks
+                    ? OutlinedButton(onPressed: () => LessonLogScreen.open(context, item), child: const Text('Edit remarks', maxLines: 1))
+                    : OutlinedButton.icon(
+                        onPressed: () => LessonLogScreen.open(context, item),
+                        icon: const Icon(Icons.edit_note),
+                        label: const Text('Remarks', maxLines: 1),
+                      ),
               ),
             const SizedBox(width: 6),
           ]),
@@ -373,6 +427,9 @@ class TeacherClassCard extends ConsumerWidget {
     );
   }
 }
+
+/// B-140: the message ready to send when the learner has not joined.
+String waitingForLearnerMessage(String name) => 'Assalamu alaikum, we are waiting for $name in class.';
 
 /// True when the Teacher still owes remarks for a class that ran (B-122
 /// "Still to do"): none written, and the learner was not marked absent.

@@ -89,7 +89,7 @@ select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000e1
 do $$
 declare v uuid;
 begin
-  v := public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false);
+  v := public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false);
   perform set_config('qv.hamza_gift', v::text, false);
   begin
     perform public.class_join_info((select aisha_next from qv));
@@ -173,13 +173,13 @@ do $$
 declare v uuid;
 begin
   -- Gift Aid stays off without a charity number, even if asked for.
-  v := public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false, false, null, true);
+  v := public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false, false, null, true);
   if (select gift_aid from public.donations where id = v) then
     raise exception 'HOLE V70g: Gift Aid recorded without a charity number';
   end if;
   -- Zakat cause refused while Zakat is off.
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc03', 1000, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000010', 1000, 'GBP', false);
     raise exception 'HOLE V70h: gave to Zakat while Zakat is off';
   exception when invalid_parameter_value then null; end;
 end $$;
@@ -205,11 +205,11 @@ select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0
 do $$
 declare v uuid;
 begin
-  v := public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'USD', false, false, null, true);
+  v := public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'USD', false, false, null, true);
   if (select gift_aid from public.donations where id = v) then
     raise exception 'HOLE V70j: Gift Aid recorded on a gift in dollars';
   end if;
-  v := public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false, false, null, true);
+  v := public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false, false, null, true);
   assert (select gift_aid from public.donations where id = v), 'Gift Aid with a charity number in pounds';
 end $$;
 
@@ -231,7 +231,7 @@ exception when insufficient_privilege then null;
 end $$;
 -- A learner can't give.
 do $$ begin
-  perform public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false);
+  perform public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false);
   raise exception 'HOLE V70l: a learner gave';
 exception when insufficient_privilege then null;
 end $$;

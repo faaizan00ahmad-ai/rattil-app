@@ -107,6 +107,10 @@ The demo sign-in screens list these accounts (tap one to fill it in), and "Conti
    - Turn on the customer portal in Stripe (Settings → Billing → Customer portal).
    - Donations use the same webhook endpoint. Also tick `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `charge.refunded` on it. Gifts carry `kind=donation` in their Stripe metadata; see "Donations" below.
    - Test with Stripe's test card 4242 4242 4242 4242 before switching to live keys.
+   - Payments in PKR (donations) go through Safepay, not Stripe. Set its keys as secrets only, never in a file:
+     `supabase secrets set PK_GATEWAY_MERCHANT_ID=... PK_GATEWAY_SECRET=... PK_GATEWAY_WEBHOOK_SECRET=...`,
+     and register the webhook `https://<ref>.supabase.co/functions/v1/pk-webhook` in Safepay's dashboard.
+     Steps, sandbox testing and what is still to confirm with Safepay: `docs/team/payments_pakistan.md`.
 6. LiveKit (video): create a project at [livekit.io](https://livekit.io), then
    ```bash
    supabase secrets set LIVEKIT_URL=wss://<project>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...
@@ -140,13 +144,16 @@ accept Zakat" (Zakat causes then show, but only once a policy text is written;
 Zakat gifts are a separate fund in every total) and enter a registered charity
 number (without one, Gift Aid is hidden and receipts say "Not tax deductible").
 
-Parents (Account tab) and staff (the heart button in the top bar) give one-off
-or monthly, in GBP, EUR, USD or CAD, through Stripe Checkout
-(`create-donation`). A gift is pending until `stripe-webhook` hears from
-Stripe; the app can never mark it paid. "My donations" lists each gift with a
-PDF receipt. Learners never see Donate.
+Anyone can give at `/donate`, signed in or not (guests sign in anonymously
+only at payment; turn on Anonymous sign-ins in Supabase Auth). Gifts are
+one-off or monthly in GBP, EUR, USD or CAD through Stripe Checkout, or one-off
+in PKR through Safepay (`create-donation` picks the gateway). A gift is pending
+until `stripe-webhook` or `pk-webhook` hears from the gateway; the app can never
+mark it paid. "My donations" lists each gift with a PDF receipt. Learners never
+see Donate. The Admin manages funds, gifts, monthly gifts and payment settings
+in Admin → Donations.
 
-Demo mode has donations on, three causes and a fake checkout that marks the
+Demo mode has donations on, the ten default funds and a fake checkout that marks the
 gift paid at once. For the same on a real test project, run
 `supabase/demo_donations.sql` after `supabase/demo_people.sql`.
 `supabase/tests/donations_check.sql` checks the rules.

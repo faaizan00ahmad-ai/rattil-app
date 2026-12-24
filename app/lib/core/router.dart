@@ -10,6 +10,7 @@ import '../features/auth/signup_screen.dart';
 import '../features/parent/onboarding/onboarding_screen.dart';
 import '../features/companion/companion_home_screen.dart';
 import '../features/coordinator/coordinator_home_screen.dart';
+import '../features/donations/donate_screen.dart';
 import '../features/learner/learner_home_screen.dart';
 import '../features/parent/parent_home_screen.dart';
 import '../features/qc/qc_home_screen.dart';
@@ -36,6 +37,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       // B-114: the reset link's page works signed in or not.
       if (loc == resetPasswordPath) return null;
+      // Donations v2: the Donate page works signed in or not (guests give
+      // without an account).
+      if (loc == donatePath) return null;
       final atAuth = loc == '/' || loc.startsWith('/login') || loc.startsWith('/signup') || loc == '/explore';
       if (user == null) return atAuth ? null : '/';
       if (user.needsOnboarding) return loc == onboardingPath ? null : onboardingPath;
@@ -55,6 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // The Islamic companion without an account (B-078).
       GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
+      GoRoute(path: donatePath, builder: (_, _) => const DonateScreen()),
       GoRoute(path: resetPasswordPath, builder: (_, _) => const SetNewPasswordScreen()),
       GoRoute(path: '/signup/reader', builder: (_, _) => const ReaderSignUpScreen()),
       // A reader who is enrolling keeps "Back to reading" on top (B-118).

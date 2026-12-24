@@ -146,7 +146,11 @@ class _AssessmentScreenState extends ConsumerState<AssessmentScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Assessment · ${widget.item.studentName}'),
+        // B-147: the learner's name, with what this is under it.
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(widget.item.studentName, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text('Placement assessment', style: Theme.of(context).textTheme.bodySmall),
+        ]),
         actions: [
           IconButton(
             tooltip: 'Attendance',
@@ -177,6 +181,9 @@ class _AssessmentScreenState extends ConsumerState<AssessmentScreen> {
                 ),
               ),
             Text('Listen to ${widget.item.studentName} read, then score each skill.', style: text.bodyMedium),
+            const SizedBox(height: 4),
+            // B-147: one legend for the 1 to 5 scores.
+            Text(scoreLegend, key: const ValueKey('score-legend'), style: text.bodySmall),
             const SizedBox(height: 8),
             for (final e in assessmentSkills.entries) _skill(e.key, e.value.$1, e.value.$2),
             const SizedBox(height: 8),
@@ -365,3 +372,6 @@ class _AssessmentResultScreenState extends ConsumerState<AssessmentResultScreen>
     );
   }
 }
+
+/// B-147: "1 Not yet · 2 Beginning · 3 Developing · 4 Good · 5 Excellent".
+final scoreLegend = [for (final e in scoreLabels.entries) '${e.key} ${e.value}'].join(' · ');

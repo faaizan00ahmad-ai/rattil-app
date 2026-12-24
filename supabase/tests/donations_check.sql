@@ -10,29 +10,29 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true);
 do $$ declare v uuid; begin
-  assert (select count(*) from public.donation_causes) = 2, 'parent sees 2 causes, not Zakat';
+  assert (select count(*) from public.donation_causes) = 9, 'parent sees the 9 default funds, not Zakat';
   assert (public.donation_settings() ->> 'enabled')::boolean, 'donations are on in the demo';
   assert not (public.donation_settings() ->> 'zakat_enabled')::boolean, 'Zakat is off';
-  v := public.start_donation('d0000000-0000-4000-8000-00000000dc01', 1000, 'GBP', false, false, 'For a learner', true);
+  v := public.start_donation('fd000000-0000-4000-8000-000000000007', 1000, 'GBP', false, false, 'For a learner', true);
   perform set_config('test.ahmed_gift', v::text, true);
   assert (select status from public.donations where id = v) = 'pending', 'a new gift is pending';
   assert (select fund from public.donations where id = v) = 'general', 'general fund';
   assert not (select gift_aid from public.donations where id = v), 'no Gift Aid without a charity number';
   assert (select donor_name from public.donations where id = v) = 'Ahmed Khan', 'donor name kept for the receipt';
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc03', 1000, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000010', 1000, 'GBP', false);
     raise exception 'FAIL: gave to Zakat while Zakat is off';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc01', 50, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000007', 50, 'GBP', false);
     raise exception 'FAIL: gave under the minimum';
   exception when invalid_parameter_value then null;
   end;
   -- No direct writes, and the donor can't mark a gift paid.
   begin
     insert into public.donations (donor_id, cause_id, fund, amount_cents, currency, status)
-    values (auth.uid(), 'd0000000-0000-4000-8000-00000000dc01', 'general', 1000, 'GBP', 'paid');
+    values (auth.uid(), 'fd000000-0000-4000-8000-000000000007', 'general', 1000, 'GBP', 'paid');
     raise exception 'FAIL: wrote a donation directly';
   exception when insufficient_privilege then null;
   end;
@@ -73,13 +73,13 @@ end $$;
 -- Staff can give; learners (children) can't.
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000011', true); -- Ustadha Amina
 do $$ begin
-  assert public.start_donation('d0000000-0000-4000-8000-00000000dc02', 2500, 'GBP', true) is not null, 'a Teacher gives monthly';
+  assert public.start_donation('fd000000-0000-4000-8000-000000000009', 2500, 'GBP', true) is not null, 'a Teacher gives monthly';
   assert (select count(*) from public.donations) = 1, 'the Teacher sees only her gift';
 end $$;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a2', true); -- Yusuf
 do $$ begin
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false);
     raise exception 'FAIL: a learner gave';
   exception when insufficient_privilege then null;
   end;
@@ -108,7 +108,7 @@ do $$ declare c uuid; begin
   perform public.admin_set_donation_settings(true, true, 'Zakat goes only to eligible learners.', '1234567');
   assert (public.donation_settings() ->> 'zakat_enabled')::boolean, 'Zakat on';
   c := public.admin_save_cause(null, 'Masjid roof', 'Repairs', 500000, 'GBP', false, true, 4);
-  assert (select count(*) from public.donation_causes) = 4, 'Admin sees every cause';
+  assert (select count(*) from public.donation_causes) = 11, 'Admin sees every cause';
   perform public.admin_save_cause(c, 'Masjid roof', 'Repairs', 500000, 'GBP', false, false, 4);
   assert not (select active from public.donation_causes where id = c), 'Admin closed the cause';
   assert (select count(*) from public.donations) = 2, 'Admin sees every gift';
@@ -116,9 +116,9 @@ end $$;
 
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true); -- Ahmed
 do $$ declare z uuid; begin
-  assert (select count(*) from public.donation_causes) = 3, 'parent now sees Zakat, not the closed cause';
+  assert (select count(*) from public.donation_causes) = 10, 'parent now sees Zakat, not the closed cause';
   assert length(public.donation_settings() ->> 'zakat_policy') > 0, 'parent reads the Zakat policy';
-  z := public.start_donation('d0000000-0000-4000-8000-00000000dc03', 5000, 'GBP', false, true, null, true);
+  z := public.start_donation('fd000000-0000-4000-8000-000000000010', 5000, 'GBP', false, true, null, true);
   perform set_config('test.ahmed_zakat', z::text, true);
   assert (select fund from public.donations where id = z) = 'zakat', 'Zakat fund';
   assert (select gift_aid from public.donations where id = z), 'Gift Aid with a charity number';
@@ -165,7 +165,7 @@ do $$ begin
   assert (select sum(total_cents) from public.donation_totals where fund = 'zakat') = 5000, 'Zakat total apart';
   assert (select sum(total_cents) from public.donation_totals where fund = 'general') = 1000 + 2500 + 2500, 'general total';
   assert (select raised_cents from public.donation_cause_progress()
-          where cause_id = 'd0000000-0000-4000-8000-00000000dc01') = 1000, 'progress toward the target';
+          where cause_id = 'fd000000-0000-4000-8000-000000000007') = 1000, 'progress toward the target';
   -- Donations off: causes hidden, giving refused.
   perform public.admin_set_donation_settings(false, true, 'Zakat goes only to eligible learners.', '1234567');
 end $$;
@@ -176,7 +176,7 @@ do $$ begin
   assert not (public.donation_settings() ->> 'zakat_enabled')::boolean, 'Zakat off with donations off';
   assert (select count(*) from public.donations) = 2, 'past gifts and receipts stay visible';
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false);
     raise exception 'FAIL: gave while donations are off';
   exception when insufficient_privilege then null;
   end;
@@ -187,7 +187,7 @@ reset role;
 set local role anon;
 do $$ begin
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false);
     raise exception 'FAIL: anon gave';
   exception when insufficient_privilege then null;
   end;

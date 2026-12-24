@@ -641,7 +641,7 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 ## Dhikr developer: Prayer and Dhikr spaces, Tasbeeh, voice counting, Adhkar library, 99 Names (2026-12-23)
 
 **What changed**
-- Spaces (B-252, with the Families developer): Prayer and Dhikr are separate spaces. Prayer: Times, Qibla, Alerts (a switch per prayer and the prayer time settings; the Adhan settings join this tab), Hijri. Dhikr: Tasbeeh, Adhkar, 99 Names, Hadith, More (Zakat, 99 Names of Allah, About the content). Each tab follows its module; a space with one tab has no bar.
+- Spaces (B-252, with the Families developer): Prayer and Dhikr are separate spaces. Prayer: Times (with the Fajr alarm and the link to Adhan and reminders), Qibla, Alerts (the Prayer developer's Alerts and adhan screen), Hijri. Dhikr: Tasbeeh, Adhkar, 99 Names, Hadith, More (Zakat, 99 Names of Allah, About the content). Each tab follows its module; a space with one tab has no bar.
 - Home: six tiles in a 2 x 3 grid that fits above the bar at 360 x 780: My classes, Quran, Prayer ("Asr 14:04 · in 38 min"), Dhikr, Scholars ("Call Thu 10:00 AM" or "Ask a question or book a call"), Donate ("Sadaqah, water, feed the poor"). Scholars and Donate follow `scholarsOpenProvider` and `donationsEnabledProvider` and open the existing screens. The Qibla tile went into Prayer. Bar: Home, Quran, Prayer, Dhikr, Classes. The next prayer card is unchanged and now opens Prayer on Times.
 - Links: `?space=prayer&tab=Qibla`, `?space=dhikr&tab=Hadith`; older `?space=dhikr&tab=Prayer|Qibla|Hijri` links open the Prayer space.
 - Staff: the pill reads "Quran · Prayer · Dhikr" and the switch is Quran | Prayer | Dhikr.
@@ -649,7 +649,8 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - Voice counting (B-259): the Voice button listens with the phone's Arabic recogniser (ar-SA first) and counts each match of the chosen phrase (Arabic or transliteration, spelling-tolerant). Without Arabic recognition it offers "Count each phrase I say" (a burst of voice and a pause is one). A pulsing mic and Stop show while on; it stops on Stop, when the page is left or the app is put away, and after 2 quiet minutes. Microphone refused: a message and Open settings. Nothing is recorded; the "i" says some phones use their speech service online. Hidden on the web. `speech_to_text` 7.5.0; iOS microphone and speech texts; Android `RecognitionService` query added to the manifest.
 - Adhkar (B-204, B-260, B-261): a random short dhikr card (Arabic, meaning, reference, Another, Share) on Adhkar and under the Tasbeeh history; search; Morning and Evening keep their per-day progress; categories After prayer, Sleeping and waking, Home and travel, Food, Distress and anxiety, Forgiveness, Prophetic duas, Quranic duas (Arabic from the Tanzil text by surah and ayah), Daily life; "By hadith book"; each item opens with Arabic, transliteration, meaning, reference and a dial counter. New data: Fitrahive "Dua & Dhikr" (MIT), see `assets/adhkar/SOURCE.md`. `share_plus` 13.3.1 for Share.
 - 99 Names (B-262): each name as a card (number, Arabic, transliteration, meaning), name of the day, search by transliteration or meaning, detail view with the reference line; from More and the 99 Names tab. Data: `MuhammadAhsan-Shafiq/99-Names-of-Allah-JSON` (MIT), see `assets/companion/SOURCE.md`.
-- Hadith (B-209): one "Coming soon" card naming the books not yet added.
+- Hadith: the Hadith tab and More follow the Hadith library from origin; the earlier stub screen was removed.
+- Space tabs are built when first opened and only the open tab animates (saves battery; a hidden tab's loading spinner no longer runs).
 
 **Files**
 - New: `features/reader/tasbeeh_phrases.dart`, `features/reader/voice_counter.dart`, `features/reader/adhkar_library.dart`, `assets/adhkar/library/*`, `assets/companion/names/*`, tests `tasbeeh_test.dart`, `adhkar_library_test.dart`, `names_test.dart`.
@@ -664,6 +665,161 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - No sourced Urdu or Hindi adhkar or 99 Names meanings with a licence: English for everyone. The shared content-language helper was not on the branch; nothing switches language yet because there is nothing to switch to.
 - The 99 Names file keeps four spelling mistakes from its publisher; the academy's own meanings wait on Q-12.
 - B-217 (Morning and Evening hero cards, prayer-time highlight, Arabic size) is still todo.
+
+## Fajr alarm with a wake-up photo check (B-255, B-256, B-257)
+
+**What changed**
+- A Fajr alarm that stops only when the camera sees the object the person photographed at setup (their basin, for example). "Fajr alarm" is one line in the Prayer tab (`FajrAlarmTile`), shown on Android and iPhone, hidden on the web.
+- Settings: follow Fajr (at Fajr, or 5-minute steps up to 60 min before or after, recomputed every day from the app's prayer times and the chosen place and method) or a fixed clock time; days of the week; Soft chime or the phone's alarm sound; volume ramp (full at once, 30 s, 60 s); vibrate; snooze (off by default; once, 5 minutes); strictness Easy / Normal / Strict.
+- Setup: three photos (light on, light off, another angle) taken from the live camera with the torch on; each becomes a 1024-number embedding from a bundled MobileNetV3-small model (Apache 2.0, 4.1 MB, `assets/models/SOURCE.md`). Only the embeddings and a 112 px picture are kept, in shared preferences on the phone. "Test it now" must match before the switch turns on; retaking a photo turns the alarm off until it is tested again.
+- Matching: cosine similarity of live frames (about three a second) to the best of the three references; Easy 0.62 / 2 frames, Normal 0.70 / 3, Strict 0.78 / 4 in a row. Frames too dark or too plain are not counted. Thresholds were calibrated by running the model on CC0 / public-domain scikit-image photos with simulated torch, dim, angle and blur (same object: 0.64 to 0.95; other objects: under 0.5 apart from two near-identical grey textures).
+- Ringing: `FajrAlarmGate` (in `app.dart`) shows the ring screen over everything when an alarm rings, or when the app opens within 30 minutes of a due ring. "I'm up" opens the camera with the torch. After 3 failed tries of 20 s or 2 minutes, "Type this code instead" shows a random 12-character code (no 0/O/1/I/L) to type exactly. Afterwards: "Fajr at 5:32 AM · Pray now" with Prayer times (Parent, Learner and Reader go to their Dhikr space's Prayer tab; others open Prayer times on top).
+- Android: the `alarm` plugin: `setAlarmClock` exact alarms (Doze-exempt), full-screen intent over the lock screen, a foreground service playing on the alarm stream with the volume held, a boot receiver; the next 7 rings are scheduled each time, and the app reschedules after each dismissal. Swiping the app or the notification away does not stop it; there is no Stop button on the notification. A marked block in `android/app/build.gradle.kts` adds core library desugaring (for flutter_local_notifications) and leaves out the TensorFlow Lite GPU delegate; `proguard-fajr-alarm.pro` keeps R8 quiet about it. A marked block in `AndroidManifest.xml` lists the alarm permissions and removes the plugin's storage permission.
+- iPhone: `flutter_local_notifications` time-sensitive notifications, one a minute for 10 minutes, for the next 3 mornings (iOS holds 64 at most); opening the app inside the 30-minute window shows the check, and the chime then plays in the app. Settings say so, with an "i".
+- Also from B-255 to B-257: "Test alarm in 10 seconds" (once the photo is tested); a warning with "Allow" when Android refuses exact alarms; "Remove" for the wake-up photo; the code is offered at once when the camera is refused or broken; after a failed try "Move closer and turn on the light"; the last stop shows as "Stopped with photo" or "Stopped with code".
+
+**Files**
+- New: `lib/data/companion/fajr_alarm.dart` (settings, ring times, matcher, safety code), `fajr_alarm_controller.dart`, `fajr_alarm_ring.dart`, `fajr_alarm_frames.dart`, `fajr_alarm_embedder*.dart`; `lib/features/companion/fajr_alarm/` (settings, photo setup, ring flow, camera); `assets/models/wake_object.tflite` + `SOURCE.md`, `assets/sounds/fajr_chime.wav` (made for Rattil); `test/fajr_alarm_test.dart`, `test/fixtures/wake_embeddings.json`.
+- Changed: `pubspec.yaml` (alarm, camera, tflite_flutter, flutter_local_notifications, timezone), `app.dart` (the gate), `prayer_screen.dart` (one line), `android/app/build.gradle.kts`, `AndroidManifest.xml`, `ios/Runner/Info.plist` (camera text).
+
+**See it**
+- Demo on an Android phone: any account with the Prayer tab (or Explore) → Prayer → Fajr alarm. Set my wake-up photo (3 photos) → Test it now → Done → switch on. To try it without waiting for Fajr, choose Fixed time a few minutes ahead.
+- Not visible in the web preview (hidden there by design).
+
+**Owner test at Fajr (real Android phone)**
+1. Install the APK; Prayer → Fajr alarm; allow notifications, alarms and the camera when asked.
+2. Photograph the basin: light on, light off, a step to the side. Test it now must say Matched. Turn the alarm on; note "Rings …".
+3. Lock the phone, leave it on the charger overnight (also try once with the app swiped away, and once after a restart).
+4. At the time: the screen lights over the lock screen and the chime grows louder. Volume buttons should not quieten it.
+5. Tap I'm up, walk to the basin; it should stop within a second or two of pointing at it. Then "Fajr at … · Pray now".
+6. Another morning: point at something else for 2 minutes; Type this code instead appears; type it; it stops.
+7. Check Settings → Apps → Rattil → Alarms & reminders is allowed, and on Samsung / Xiaomi that battery optimisation is off for Rattil.
+
+**Left**
+- For the lead: B-255 says no snooze and B-257 says the code after 60 s; the Fajr alarm brief said a snooze switch (off by default, once, 5 min) and the code after 3 tries or 2 minutes. Built to the brief; each is one constant or one switch to change.
+- iOS 26 system alarms (AlarmKit) are not used yet.
+- Not built here: there is no Android SDK in this environment, so the APK build runs only in CI. The added size is an estimate (model 4.1 MB, TensorFlow Lite CPU runtime about 1.5 MB per ABI, camera and alarm code about 1 MB): about +10 MB for the universal APK, about +6 MB per-ABI.
+- Play Store: USE_FULL_SCREEN_INTENT and USE_EXACT_ALARM are limited to alarm and calling apps; the listing must explain the Fajr alarm, or USE_EXACT_ALARM can be dropped (SCHEDULE_EXACT_ALARM then needs the user's switch). On Android 14+ without full-screen permission it rings as a heads-up notification; tapping opens the check.
+- iPhone: needs the time-sensitive entitlement in Xcode for the notification to break through Focus; a custom notification sound would need a file in the Runner bundle. When the prayer developer's notification setup lands, the two `initialize` calls should become one.
+- tflite_flutter is marked discontinued on pub.dev in favour of flutter_litert; flutter_litert builds native code with CMake and downloads at build time, so it was not taken while the CI build cannot be tried here. Worth moving later.
+
+## Donations v2: a proper Donate page, the Admin's funds and payments, and PKR through Safepay (owner request)
+Owner asked for a proper Donate page linked to the Admin side, a Pakistani payment option, and these funds: Sadaqah Jariyah, Build a water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran and General Sadaqah. Zakat is kept too, hidden until there is a policy.
+
+**Donate page** (`/donate`, for everyone, signed in or not)
+- A hero card, "Support Quran teaching", then the Admin's funds as a grid of glass cards. Each card has a monochrome icon, a name and one short line. There are no impact claims or prices unless the Admin writes them.
+- Tap a fund to choose an amount:
+  - One-off or monthly.
+  - Chips of 10, 25, 50 or 100, or the Admin's own amounts, plus Other.
+  - The currency comes from the family's country, else the phone's region (GBP, EUR, USD, CAD or PKR).
+  - Gift Aid for a UK charity, giving in someone's name, giving anonymously, and a message.
+- A summary comes next with one black "Donate £25" button, then a thank-you page with the receipt. Signed-in donors also have "My donations".
+- Guests give without an account. Only at payment, the app signs them in anonymously in the background and asks just for a receipt email (and Gift Aid details if they tick it). Anonymous logins get no profile and see only their own gifts (SQL tested).
+- PKR goes through Safepay and is one-off only; the page says "Monthly gifts in PKR are not available yet." Every other currency goes through Stripe, unchanged.
+
+**Admin → Donations** (one screen, tabs Funds, Gifts, Monthly, Settings; Admin tab count unchanged)
+- Funds:
+  - Make, edit, order (up and down), archive and restore funds.
+  - Per fund: icon, short line, impact line, suggested amounts per currency, which currencies and gateways it takes, target, Zakat, open or closed.
+- Gifts:
+  - Filters by fund, date, currency, gateway and status.
+  - Paid totals by fund and by month (Zakat apart).
+  - Copy CSV, safe against spreadsheet formulas (B-077).
+  - A detail sheet with the receipt, Gift Aid status and what the gateway reported, refunds included.
+- Monthly: every monthly gift, with Stop.
+- Settings: the donation settings, plus Payment settings:
+  - Each gateway on or off, Test or Live.
+  - "Key set ✓ / Key not set" and the webhook URL, read through the `payment-status` function. Keys are never stored or shown.
+  - Test connection.
+  - Routing by country.
+
+**Backend**
+- Migrations `20261268000100_pkr_currency.sql` and `20261268000200_donations_v2.sql` add:
+  - PKR;
+  - the gateways and country routes;
+  - fund options;
+  - the default funds, seeded only when there are none;
+  - guest gifts;
+  - gateway and provider refs;
+  - `donation_catalog()` for guests;
+  - the admin fund and payment RPCs;
+  - `gateway_donation_session`/`gateway_donation_result` for the service role.
+- `seed.sql` and `demo_donations.sql` call the same seed.
+- New SQL check: `supabase/tests/donations_v2_check.sql`, in `db_checks.sh` and CI.
+- Edge functions:
+  - a gateway interface (`_shared/payment_gateway.ts`);
+  - Stripe, unchanged;
+  - Safepay (`_shared/gateways/safepay.ts`);
+  - a gateway-agnostic `create-donation`;
+  - the new `pk-webhook` (signature check, then the payment is confirmed with Safepay's API, idempotent) and `payment-status`;
+  - the Admin can stop any monthly gift.
+- Deno tests for both webhook signatures, using fake payloads. They are in the CI functions job.
+- Research, the choice of gateway and the owner's go-live steps are in `docs/team/payments_pakistan.md`. Safepay's documentation sites were not reachable from the build session, so the Safepay API details are marked "to confirm in the sandbox".
+
+**Owner must do**
+- Supabase → Authentication → Sign In / Providers → turn on **Anonymous sign-ins**. Without it, guests cannot give; signed-in donors are not affected.
+- For PKR:
+  - Open a Safepay merchant account.
+  - Run `supabase secrets set PK_GATEWAY_MERCHANT_ID=… PK_GATEWAY_SECRET=… PK_GATEWAY_WEBHOOK_SECRET=…`.
+  - Register the webhook URL `https://<project-ref>.supabase.co/functions/v1/pk-webhook`.
+  - Turn Safepay on in Admin → Donations → Settings, in Test mode, and test in the sandbox first.
+
+**See it in the demo**
+- Signed out, open `/donate`: the fund grid. Give water → $25 or £25 → email → Continue → summary → Donate → thank-you with the receipt.
+- Phone region Pakistan, or a route set to Safepay in Admin: rupee chips, one-off only, "Safepay's secure page".
+- Admin → Settings → Money → Donations: the four tabs.
+
+**Files**
+- `app/lib/data/donations_repository.dart`
+- `app/lib/features/donations/donate_screen.dart`
+- `app/lib/features/donations/donations_admin_screen.dart`
+- `app/lib/shared/donation_receipt_pdf.dart` (In the name of, Paid through)
+- `app/lib/core/router.dart` (`/donate`)
+- Tests: `app/test/donations_test.dart` and `app/test/donations_v2_test.dart`
+- Supabase:
+  - migrations;
+  - functions `create-donation`, `pk-webhook`, `payment-status`, `stop-monthly-gift` and `_shared/gateways`;
+  - `supabase/tests/donations_v2_check.sql` (the existing donation checks were moved to the new fund ids);
+  - `rls_check.sql` and `qa_verify_r2_probe.sql`, which allow `donation_catalog` for anon;
+  - `scripts/build_database_file.sh`, which accepts uppercase enum values;
+  - `dist/rattil_database.sql`.
+
+**Left**
+- Monthly PKR, once Safepay confirms subscriptions for donations.
+- Refunds are issued in the gateway's dashboard.
+- The Learn banner's Donate tile (`features/companion/learn_banner.dart`, owned by the companion work) still sends guests to sign in; it can link to `/donate` instead.
+- B-097 QV-10 (a bundled receipt font) is still todo.
+
+## UX fixes, teaching dev: Teacher and QC screens (B-051, B-112 part, B-123, B-128, B-137 rest, B-139 to B-142, B-144 rest, B-147, B-153 to B-155, B-244)
+
+**What changed**
+- B-051: the attendance sheet reads "Learner or Teacher counts as late after" and "absent after" from the Admin settings (`lateAfterMinutesProvider`, `absentAfterMinutesProvider`), not constants. The Teacher line reads "Joined 2:13 AM · 8 min after start → Present"; no join by 20 minutes suggests Absent (`suggestedTeacherMark`, `teacherJoinLine`). The demo's settings now live for the whole run, so an Admin's change shows to the QC.
+- B-139: choosing Late for a learner asks "When did they join?" (their own Join, else now) and shows "12 min late". A time after midnight stays on the class's night.
+- B-128, B-142: QC Today has the date on one line, Meet links on the "Updated" line, tiles "Classes · Live · Due · Complaints" that set the filter (Complaints opens the Inbox and counts only "To handle"), a wrap of chips with counts ("All 3 · To start 2 · Live 0 · Report due 1 · Done 0"), and "✓ Attendance" / "✓ Report sent" on each card. Meet buttons read "Chrome".
+- B-128, B-141: Teacher Today puts the status pill on its own line with short labels (To accept, Accepted, Waiting for QC, Join now, In class, Remarks due, Done). The three stat tiles became a "Next: Yusuf in 8 min · Join" card, a "Remarks due N" chip that filters the list, and a glass "N classes to accept" card with a full-width "Accept all N". "Edit remarks" has no icon, so it is never cut. Messages keeps one short line with the rules behind an "i".
+- B-140: five minutes into a started class with no learner join, the card says "Aisha hasn't joined · Message family", which opens the chat with "Assalamu alaikum, we are waiting for Aisha in class." ready to send (`ChatScreen.draft`).
+- B-244: staff chats have three quick replies that fill the message box.
+- B-147: the assessment title is the learner's name with "Placement assessment" under it, and one score legend at the top.
+- B-123: staff Timetable groups by night shift: a class from midnight to noon (Pakistan time) shows under the evening before with "after midnight", and the week counts each shift's classes once (`shiftDayOf`, `staffWeekClassesProvider`). The Timetable opens on tonight's shift after midnight.
+- B-153, B-154: notices carry their data (`AppNotification.data`). Tapping a report notice opens the report (family), a chat notice the thread, a complaint notice the complaint, a class notice its tab and the class's sheet; anything else its tab, as before. Demo notices use the real demo class time and the learner's real last lesson, and the QC notice gives the 2-hour rule.
+- B-137, B-052: report due after 2 hours. Migration `20261263000100_teaching_fixes.sql` changes `report_due_hours` from 12 to 2 only where nobody saved it (the row still has the timestamp it shares with `late_start_minutes`); `seed.sql` has 2; the app's fallback and the demo are 2.
+- B-144: new RPC `class_cancel_outcomes(ids)` (security definer, only classes the caller can see, revoked from public and anon) tells a Teacher or QC how a cancellation counts, so their Timetable says "Cancelled · counts as taken" instead of "Missed".
+- Report detail: the rating word no longer overflows at 360 px; the attendance sheet's "Joined now / Left now" row wraps.
+
+**Files**
+- Migration `supabase/migrations/20261263000100_teaching_fixes.sql`; new check `supabase/tests/teaching_check.sql` (also B-154: each person reads only their own notices), in `docs/team/db_checks.sh` and CI; `supabase/seed.sql`; `dist/rattil_database.sql` rebuilt.
+- App: `features/qc/attendance_sheet.dart`, `qc_today_screen.dart`, `assessment_screen.dart`, `meeting_links_screen.dart`, `start_class_sheet.dart`, `features/teacher/teacher_today_screen.dart`, `shared/timetable_list.dart`, `shared/notifications_screen.dart`, `shared/chat_screens.dart`, `shared/reports_list.dart`, `data/class_flow_repository.dart`, `data/classes_repository.dart`, `data/notifications_repository.dart`, `data/reports_repository.dart` (`latestSent`), `data/admin_repository.dart` (demo settings).
+- Tests: new `test/teaching_fixes_test.dart` (23 tests, all on a fixed clock); label updates in `teacher_workspace_test`, `qc_workspace_test`, `class_room_test`, `demo_accounts_test`, `demo_story_test`, `batch1_class_flow_test`.
+
+**See it in the demo**
+- Staff → QC: Today's chips and tiles; tap Due; Attendance → Late asks the join time; Reports → Assessment → Score.
+- Staff → Quran Teacher: the Next card, Remarks due chip, Accept all N; Timetable after midnight; bell → "Class at …" opens the class sheet; Messages → a chat → quick replies.
+- Admin → Settings → change "counts as late after", then sign in as QC: the sheet follows it.
+
+**Left**
+- B-052 (old backlog): the office monitor and QC scorecard in demo still use `reportHours = 12` as the default in `data/oversight_repository.dart` (office files); the server already reads the setting, now 2.
+- B-112: QC score cards and dashboard tiles are in the office and admin files.
+- B-150 (P3, report wording) and B-149 (parent report filters) were not done.
 
 ## Hadith books and the Zakat calculator (B-263 to B-266, B-209, B-227)
 
@@ -688,3 +844,47 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 
 **Left**
 - Riyad as-Salihin: no openly licensed copy (Q-12, sunnah.com). B-263 download resume (a failed download restarts) and B-265 search across books, "Bukhari 52" jump, bookmark sync and Saved tab. Translations: the dataset has no Hindi; Urdu and most English translators are unnamed (SOURCE.md, Q-12). Nisab weights are fixed standard figures, not Admin settings; the Admin's price date is B-184.
+
+## Prayer: location, next prayer, alerts, adhan, Qibla (owner's phone report)
+
+**Why the next prayer went missing or wrong.** `nextPrayer` and `previousPrayer` walked the *phone's* calendar days and worked out the place's prayers for those dates. When the phone's date and the place's date differ (a phone in Pakistan or New Zealand with London chosen, or London as the fallback because location failed) prayers were skipped: the card jumped to a Fajr 18 hours away or showed none for the evening. They now walk the place's own days (by its longitude) from yesterday to two days ahead and take the first prayer after now, so after Isha it is tomorrow's Fajr in any phone time zone and across clock changes. Before a place was chosen the app also sat on London for everyone; it now starts on the listed city of the phone's time zone (Asia/Karachi gives Karachi) and says "Set your location".
+
+**Why location did nothing.** Only ACCESS_COARSE_LOCATION was declared, the fix used the low-power setting with a 20-second limit and no feedback, and every failure became one generic line. Now: fine and coarse location in the manifest; services off, refused, blocked ("Don't ask again"), timeout and no-GPS each have their own message, with a Settings / App settings button where that fixes it; "Finding your location…" shows while it works; medium accuracy with a 15-second limit, then the phone's last known fix. The place keeps the phone's time zone; a GPS place with no listed city within 60 km shows its coordinates and zone.
+
+**Changed**
+- `data/companion/prayer.dart`: place-day `nextPrayer`, `previousPrayer`, `upcomingAlerts`.
+- `data/companion/places.dart`: each city has its time zone; 55 cities (UK, Ireland, US, Canada, Pakistan, India, Bangladesh, UAE, Saudi, Egypt); `searchCities`, `defaultPlaceForZone`.
+- `data/companion/prayer_location.dart` (new): `LocationService` (geolocator) behind an interface, `locateWith`, `LocateFailure` and its messages, the phone's time zone.
+- `data/companion/companion_prefs.dart`: `placeChosen`, per-prayer `modes`, `preAlert`, `muezzin`; `followPhone` returns why it failed; `refreshDefaultPlace` after a time zone change.
+- `features/companion/place_picker.dart`: city search, the location messages, "Set your location".
+- `features/companion/prayer_screen.dart`: "tomorrow" after Isha, "Set your location", past prayers greyed, the Alerts check and a link to Alerts and adhan. The screen no longer schedules alerts itself.
+- `shared/home_front.dart` (Next prayer card only): its own one-second countdown ("in 2:05:09"), "tomorrow", "Set your location".
+- Alerts: `data/companion/prayer_alerts.dart` (`planAlerts`, `ScheduledAlert`, the scheduler interface), `prayer_alerts_native.dart` (flutter_local_notifications on Android and iOS, downloads, player), `prayer_alerts_stub.dart` (web: in-app only), `prayer_adhan.dart` (modes, voices, which sound plays). `features/companion/prayer_alert_host.dart` wraps the app (one line in `app.dart`): schedules the next 7 days at start, on any place, method or alert change, on return to the app, and cancels everything when Prayer times is off for the person; shows a banner "Maghrib · 4:02 PM — time to pray" with the sound when a prayer begins while the app is open.
+- `features/companion/adhan_settings_screen.dart` (new, for the Prayer space's Alerts tab): the Alerts check (allowed / not allowed, Allow alerts, Allow exact timing, Send a test alert), the mode per prayer (Full adhan, Short adhan, Notification sound, Vibrate only, Off) with "Play now", a reminder per prayer 5, 10, 15 or 30 minutes before ("Asr in 10 minutes · 3:12 PM"), and the adhan voice with preview and one-time download. B-253: every prayer starts Off; the first one switched on asks for notification permission once. B-254: a voice without a recorded licence (`Muezzin.licensed`) is not offered in a live build; the demo lists them as "Not uploaded yet".
+- Qibla (`data/companion/qibla.dart`, `features/companion/qibla_screen.dart`): heading smoothed on the unit circle (no 359°/0° jump), WMM-2025 declination (geomag, NOAA coefficients), accuracy from the field's strength and steadiness with "Calibrate: move your phone in a figure 8" and a small animation, "Hold the phone flat", a metal/magnet warning, "Qibla 258° · You 250° · turn right 8°", the Kaaba marker on the ring, the ring turns green with one vibration and "Facing the Qibla" within 3°. Sensors stop when the app is in the background or the tab is hidden. No compass (and web): the static dial with N and the bearing.
+- Android: ACCESS_FINE_LOCATION, RECEIVE_BOOT_COMPLETED, SCHEDULE_EXACT_ALARM (inexact when refused), VIBRATE, the plugin's two receivers (boot and package update reschedule), core library desugaring, `res/drawable/ic_stat_rattil.xml` (monochrome), `res/raw/prayer_chime.mp3`, `res/raw/keep.xml`. iOS: the notification centre delegate in `AppDelegate.swift`.
+- `pubspec.yaml`: flutter_local_notifications, timezone; asset `assets/adhan/prayer_chime.mp3` (25 KB).
+- `scripts/upload_adhan_audio.sh`, `assets/adhan/SOURCE.md`.
+
+**Adhan sound: what works and the limits**
+- No adhan recording with a clear redistributable licence could be found (open-source apps ship adhans without stating the recordings' rights; Wikimedia Commons was not reachable). The bundled sound is a neutral chime made for Rattil. The owner supplies licensed recordings; `scripts/upload_adhan_audio.sh` puts them in the public `companion-audio` bucket (folder `adhan/`), and the app downloads each voice once.
+- With the app closed, Android plays the bundled sound through its own notification channel (alarm audio); Notification sound, Vibrate only and the reminder use their own channels. A downloaded voice plays in full only while the app is open (a channel's sound must be a bundled resource; a full-length adhan with the app closed would need a foreground-service player, not built). iPhone uses the default notification sound.
+- Some phones (Xiaomi, Huawei, Oppo, Samsung battery saver) stop alarms of closed apps; the "i" on Alerts and adhan says so.
+
+**Tests** `test/prayer_place_alerts_test.dart`: after Isha across midnight, the March clock change, every hour for two days in five places, the week of alerts; which alerts and modes are planned, pre-alerts, the Fajr sound, a missing download falling back to the bundled sound, modes saved; every location failure with a fake service, the time zone default, a city search pick that saves and moves the times, the settings buttons; the Adhan screen at 360 x 780; the in-app banner at prayer time; alerts cancelled when Prayer times is off; Qibla bearings for six cities against the adhan library, WMM declination for three cities, the smoothing wrap, ±3° alignment, calibration and flat warnings, the no-compass fallback.
+
+**See it in the demo** Parent → Home: the Next prayer card ticks and says "Set your location". Dhikr → Prayer: Change → search "lah" → Lahore; scroll to "Alerts on this phone" → Send a test alert (banner); Adhan and reminders → modes, 10 min before. Qibla: no compass in a browser, so the static dial.
+
+**Checks** flutter analyze clean; full flutter test passes with RATTIL_TEST_CLOCK 2027-03-28T00:59:00Z, 2026-12-22T22:07:00Z and 2027-01-12T19:30:00Z. Without a clock (24 Dec 2026) one test fails, `qc_workspace_test.dart` "every QC screen fits a phone" (no complaint card with "Aisha" in the inbox). It fails the same way on the base branch without any Prayer change and passes with a clock, so it depends on the date and is not part of this work. DB checks OK (no DB change). The web build compiles.
+
+**Left**
+- The owner's phone test (below), licensed adhan recordings, full-length adhan with the app closed (foreground service), a custom iOS sound (.caf in the bundle).
+- Bearings: Lahore is 260.4° by the great-circle formula (the adhan library agrees to 0.05°), not 258–259°; Dublin is 114.1°.
+- The compass is the accelerometer and magnetometer (sensors_plus) with tilt compensation and smoothing, not Android's rotation-vector sensor; sensors_plus does not report the sensor's own accuracy, so accuracy is estimated from the field.
+
+**Owner: test on the phone (CI APK)**
+1. Prayer → Change → Use my location: allow it; the place becomes "Near <city>" or "My location" with coordinates. Try with location off (Settings button) and after "Don't allow" twice (App settings button).
+2. Change → type a city → pick it; close and reopen the app: the place and times stay; Home's Next prayer card shows the same prayer and a ticking countdown. After Isha it shows "Fajr … tomorrow".
+3. Prayer → Alerts on this phone: Allow alerts (Android 13+ asks), then Allow exact timing if shown. Send a test alert: a notification with the chime, and a banner in the app.
+4. Alerts and adhan: set Maghrib to Vibrate only and a 5-minute reminder; close the app (swipe it away) and wait for the next prayer: the notification arrives on time. Restart the phone before a prayer: the alert still comes.
+5. Qibla: hold the phone flat away from metal; turn until the ring turns green and it vibrates once; compare with a known mosque direction. Move it in a figure 8 if it asks.

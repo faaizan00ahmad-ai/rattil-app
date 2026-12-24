@@ -36,8 +36,8 @@ What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (bui
 | B-250 | Enrol: "Who is learning? My child / Myself / Both" | P1 | M | in progress (Families/Welcome developer) |
 | B-251 | Sign-in only where it is needed | P1 | M | in progress (Families/Welcome developer) |
 | B-252 | Home tiles; Prayer and Dhikr as separate spaces | P1 | M | in progress (Families/Welcome developer) |
-| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | in progress (Prayer/Adhan/Qibla developer) |
-| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | in progress (Prayer/Adhan/Qibla developer) |
+| B-253 | Adhan at prayer times, a mode per prayer | P1 | M | done (Prayer/Adhan/Qibla developer) |
+| B-254 | Muezzin choice, pre-alert and the Fajr adhan | P2 | S | done, waiting for licensed recordings (Prayer/Adhan/Qibla developer) |
 | B-255 | Fajr alarm that rings until stopped | P2 | M | in progress (Fajr alarm developer) |
 | B-256 | Stop the alarm by matching a saved photo | P2 | M | in progress (Fajr alarm developer) |
 | B-257 | Typed-code safety exit | P2 | S | in progress (Fajr alarm developer) |
@@ -50,11 +50,11 @@ What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (bui
 | B-264 | Hadith browser | P1 | M | done |
 | B-265 | Hadith search and bookmarks | P2 | S | doing: search in a book and bookmarks on the phone done; search across books and bookmark sync left |
 | B-266 | Zakat calculator: silver nisab by default, gold option | P1 | M | done |
-| B-267 | Donation funds | P1 | S | in progress (Donations developer) |
-| B-268 | Guest donations with Supabase anonymous sign-in | P1 | M | in progress (Donations developer) |
-| B-269 | PKR gifts: payment-gateway choice and a demo gateway | P1 | M | in progress (Donations developer) |
-| B-270 | Pakistani gateway checkout and signed webhook | P1 | M | in progress (Donations developer) |
-| B-271 | Admin sees gifts by gateway and currency | P2 | S | in progress (Donations developer) |
+| B-267 | Donation funds | P1 | S | done (Donations developer) |
+| B-268 | Guest donations with Supabase anonymous sign-in | P1 | M | partly done (identity link left) |
+| B-269 | PKR gifts: payment-gateway choice and a demo gateway | P1 | M | done (Donations developer) |
+| B-270 | Pakistani gateway checkout and signed webhook | P1 | M | done; sandbox run left to the owner |
+| B-271 | Admin sees gifts by gateway and currency | P2 | S | done (Donations developer) |
 | B-272 | Classes not accepted 30 minutes before start alert the Coordinator (Q-24) | P2 | S | todo (Batch 4) |
 | B-273 | iPhones open rattil:// links (reset email, Stripe return) | P1 | S | todo (Batch 4) |
 
@@ -776,10 +776,10 @@ Acceptance:
 - [ ] The reader follows the choice (for example, the Basmala as a header line above ayah 1 of every surah but 1 and 9), with the text kept verbatim; `quran_asset_test.dart` still passes.
 
 ### B-077 (R1 QV-06, QV-07) Donations CSV is safe, and Copy my data includes gifts and reading
-- Source: QA verify r1 QV-06, QV-07. Priority P3. Size S. Status: **todo**.
+- Source: QA verify r1 QV-06, QV-07. Priority P3. Size S. Status: **partly done** (Donations v2: the CSV part; Copy my data still todo).
 - Split in R3: QV-05, QV-08, QV-09 and QV-10 are now B-097.
 - Acceptance:
-  - [ ] The Admin donations CSV prefixes any cell starting with `=`, `+`, `-` or `@` with `'` (test with a donor named `=HYPERLINK("http://x","click")`).
+  - [x] The Admin donations CSV prefixes any cell starting with `=`, `+`, `-` or `@` with `'` (test with a donor named `=HYPERLINK("http://x","click")`).
   - [ ] SQL: `export_my_data()` includes the person's donations, `reader_bookmarks`, `reader_progress` and `companion_notes` (it already has notices and refunds). Demo Copy my data matches.
 
 ### B-078 · P1 · L · DONE, partly, awaiting QA re-verify (prayer notifications are now B-083; QA r2 PARTIAL fixed: hub, Search and Pages follow the person's modules; sections are B-068 modules; a guest's notes, bookmarks and place move into the account at sign-in) (translations, 99 Names, Hadith pending licensed sources; prayer notifications next; decided 2026-12-23: the remaining parts are B-246 to B-266) — Public Islamic companion (feature set like the big Pakistani Islamic apps, Rattil's own design)  ← OWNER REQUEST
@@ -818,7 +818,7 @@ README merge break and scholar visibility text; cancel notices in each person's 
 ## Round 3 items (added 2026-12-22 from QA verify r1 to r3, dev_log and the consultant's gaps)
 
 ### B-083 (R3-1) Prayer-time notifications
-- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **in progress (Prayer/Adhan/Qibla developer)**, as the base of the adhan items B-253 and B-254 (owner instruction 2026-12-23). Round: R3 (10).
+- Source: owner request (B-078 section 3, "optional local notifications for each prayer"; dev_log B-078 "Left"). Priority P2. Size M. Status: **done** (Prayer/Adhan/Qibla developer, the base of B-253 and B-254; see dev_log "Prayer: location, next prayer, alerts, adhan, Qibla"; alerts start on for the five prayers as before; the text is "Maghrib · 4:02 PM — time to pray" as the owner asked). Round: R3 (10).
 - Files: `pubspec.yaml` (`flutter_local_notifications`, `timezone`), Android desugaring and the exact-alarm permission (with an inexact fallback when it is refused), a notification scheduler behind an interface (a fake in tests and demo), Prayer times screen (a switch per prayer), `companion_prayer` module.
 - Acceptance:
   - [ ] Prayer times → **Notifications**: one switch per prayer (Fajr, Dhuhr, Asr, Maghrib, Isha), off by default; turning one on asks for permission once.
@@ -849,6 +849,7 @@ README merge break and scholar visibility text; cancel notices in each person's 
   - [x] My donations → a monthly gift → **Stop this monthly gift** → confirm → status "Stopped"; no later month is charged.
   - [x] SQL: only the webhook (service role) changes the gift's status; a donor can stop only their own gift (another donor's id is refused by the function).
   - [x] Deno test with sample events; demo mode with the fake Stripe. Fits 360 x 780.
+  - [x] Donations v2: the Admin can also stop any monthly gift (Admin → Donations → Monthly → Stop).
 
 ### B-087 (R3-5) The charged first payment equals the agreed summary
 - Source: QA-R3-14. Priority P3. Size S. Status: **todo**.
@@ -912,9 +913,9 @@ README merge break and scholar visibility text; cancel notices in each person's 
   - [ ] Demo: QC Today shows a past class to mark.
 
 ### B-097 (R3-15) Read side and donation small fixes
-- Source: QA verify r1 QV-05, QV-08, QV-09, QV-10 (split from B-077). Priority P3. Size S. Status: **todo**.
+- Source: QA verify r1 QV-05, QV-08, QV-09, QV-10 (split from B-077). Priority P3. Size S. Status: **partly done** (Donations v2: QV-05; QV-08 to QV-10 still todo).
 - Acceptance:
-  - [ ] QV-05: Donate starts in the currency of the person's market (family country, else the phone's region): USD, CAD, EUR or GBP (test per market).
+  - [x] QV-05 (also PKR for Pakistan, through Safepay): Donate starts in the currency of the person's market (family country, else the phone's region): USD, CAD, EUR or GBP (test per market).
   - [ ] QV-08: no `DateTime.now()` left in `app/lib` (today: `reader_repository.dart` and the Tasbeeh clock provider); a test greps for it.
   - [ ] QV-09: a reader who became a parent and left onboarding half done can sign in through "Read Quran free" (or is told to use the Parent sign-in) and can open Quran and Adhkar without finishing onboarding (test).
   - [ ] QV-10: donation receipts use a bundled font, so € and Arabic names print offline; the "Helvetica has no Unicode support" log is gone.

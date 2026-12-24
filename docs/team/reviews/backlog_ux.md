@@ -168,7 +168,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 | B-086 | A donor can stop a monthly gift in the app | R4 J, O P1: the delete dialog says gifts stop but the donor cannot stop one. | **P2 to P1.** Batch 1, Dev B. |
 | B-089 | Demo billing numbers match the server | R3 demo dashboard numbers. B-243 covers the dashboard. | None. |
 
-### B-051 · P1 · S · in progress (screen auditor) — Late after 10 minutes, Absent after 20, shown with the minutes
+### B-051 · P1 · S · done (teaching dev: values from the Admin setting, minutes shown) — Late after 10 minutes, Absent after 20, shown with the minutes
 - Source: R2 A1 (P1); old B-051, D3. Roles: QC, Teacher (pay), Admin (payroll). Decision: none (docs/03 and D3).
 - Files: `features/qc/attendance_sheet.dart`, `data/qc_repository.dart`, settings read, new migration if the seed still says 15.
 - Acceptance:
@@ -286,7 +286,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Setting edits and the bonus amount open a one-line field with a number keyboard, the current value filled in, the unit as suffix (hours, minutes, %, currency) and the allowed range under it.
   - [ ] Percentages outside 0 to 100 and negative minutes are refused with a message; SQL check constraint or RPC refuses them too.
 
-### B-112 · P2 · S · todo — Tappable cards are announced as buttons
+### B-112 · P2 · S · partly done (teaching dev: QC Today tiles and timetable rows; QC score cards and dashboard tiles are office/admin files) — Tappable cards are announced as buttons
 - Source: R3 Across (QC score cards). Roles: all (screen readers). Decision: none.
 - Acceptance:
   - [ ] QC score cards, dashboard tiles and timetable rows that open something have a button role and a label (a widget test finds them with `find.bySemanticsLabel`).
@@ -378,7 +378,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] A "Still to do" group lists any class from the last 24 hours with remarks, attendance or report missing.
   - [ ] The tests do not depend on the time of day (charter rule).
 
-### B-123 · P2 · S · todo — Timetable keeps the night shift together
+### B-123 · P2 · S · done (teaching dev) — Timetable keeps the night shift together
 - Source: R2 TT3. Roles: Teacher, QC. Depends on B-122. Decision: none.
 - Acceptance:
   - [ ] In staff Timetable, classes from 00:00 to the shift end show under the previous evening with "after midnight".
@@ -414,7 +414,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 4: Class flow (start, join, accept, attendance, reports)
 
-### B-128 · P1 · S · in progress (screen auditor) — Nothing clipped on staff cards and headers
+### B-128 · P1 · S · done (teaching dev) — Nothing clipped on staff cards and headers
 - Source: R2 X3 (P1), Q3, Q4 (labels), Q6, ML1, T6 (label). Roles: Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] Teacher status chip sits on its own line with short labels: To accept, Accepted, Waiting for QC, Join now, In class, Remarks due, Done; none cut at 390 or 360 px.
@@ -485,7 +485,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Leaving and coming back keeps a local draft per class.
   - [ ] Save is pinned above the keyboard; Remarks is offered from the class start, not before.
 
-### B-137 · P2 · M · done (Dev A, Batch 2) — Daily report drafts, Edit and resend, and the 2-hour countdown
+### B-137 · P2 · M · done (Dev A, Batch 2; 2-hour default by the teaching dev, B-052) — Daily report drafts, Edit and resend, and the 2-hour countdown
 - Source: R2 DR3, DR4, Q8. Roles: QC, Parent. Related B-052. Decision: none.
 - Acceptance:
   - [ ] Ratings and notes survive leaving the screen (local draft).
@@ -500,24 +500,24 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Once per shift the QC can "Use for all tonight's classes"; all tonight's classes of that team get the link (SQL: rows for each class; B-009 one-family rule still holds).
   - [ ] Meet links order: Upcoming classes, Saved links, Test meeting (collapsed).
 
-### B-139 · P2 · S · todo — Late learner: ask the join time
+### B-139 · P2 · S · done (teaching dev) — Late learner: ask the join time
 - Source: R2 A2. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Choosing Late for a learner asks for the join time (default now) and shows "12 min late".
 
-### B-140 · P2 · S · todo — Learner not joined: message the family
+### B-140 · P2 · S · done (teaching dev) — Learner not joined: message the family
 - Source: R2 T7. Roles: Teacher, Parent. Decision: none.
 - Acceptance:
   - [ ] 5 minutes after start with no learner join, the card shows "Aisha hasn't joined · Message family"; tapping opens the chat with "Assalamu alaikum, we are waiting for Aisha in class." ready to send.
 
-### B-141 · P2 · M · todo — Teacher Today layout
+### B-141 · P2 · M · done (teaching dev; the intro and Messages rules sit behind an "i" per the owner's typography pass, not a one-time tip) — Teacher Today layout
 - Source: R2 T3, T4, T9, M1. Roles: Teacher. Decision: none.
 - Acceptance:
   - [ ] Accept banner is a glass card: one-line title "3 classes to accept", full-width "Accept all 3".
   - [ ] Stats row replaced by a "Next: Yusuf in 8 min · Join" hero; "Remarks due 2" opens the filtered list.
   - [ ] The intro line and the Messages rules paragraph are one-time dismissible tips.
 
-### B-142 · P2 · S · todo — QC Today tiles and card actions
+### B-142 · P2 · S · done (teaching dev) — QC Today tiles and card actions
 - Source: R2 Q4, Q5, Q7. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Each stat tile sets the filter.
@@ -532,7 +532,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Teacher: Join / Remarks. QC: Start / Attendance.
   - [ ] The time is not shown twice; the space shows the family time for staff (B-124).
 
-### B-144 · P2 · S · done (Dev A, Batch 2) — Cancelled classes and makeups show in the Timetable
+### B-144 · P2 · S · done (Dev A, Batch 2; staff RLS gap closed by the teaching dev) — Cancelled classes and makeups show in the Timetable
 - Source: R1 §11, sync table. Roles: Parent, Teacher, QC. Related B-037, B-039. Decision: none.
 - Acceptance:
   - [ ] A cancelled class stays in the Timetable greyed with "Cancelled · makeup pending", or "Cancelled · counts as taken".
@@ -553,7 +553,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Weekly: learners with 0 classes that week are hidden.
   - [ ] Assessment: pending assessments listed ("Maryam · today 3:10 AM · not scored") with Score.
 
-### B-147 · P2 · S · todo — Assessment screen polish
+### B-147 · P2 · S · done (teaching dev) — Assessment screen polish
 - Source: R2 AS2, AS3. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Title "Maryam", subtitle "Placement assessment", nothing cut.
@@ -598,7 +598,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 5: Sync and notifications
 
-### B-153 · P1 · M · in progress (screen auditor) — Tapping a notification opens its screen
+### B-153 · P1 · M · done (teaching dev; a scholar answer opens the Questions tab, not the one question: scholar files) — Tapping a notification opens its screen
 - Source: R1 §14, sync table; R2 N2; R3 Notifications (P1); R4 K, X. Roles: all. Decision: none.
 - Files: `shared/notifications_screen.dart`, `data/notifications_repository.dart`, `core/router.dart`.
 - Acceptance:
@@ -606,7 +606,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Opening also marks it read.
   - [ ] A widget test taps one of each kind in demo.
 
-### B-154 · P1 · M · in progress (screen auditor) — Each person sees only their own notices; Learner view bell shows only that child
+### B-154 · P1 · M · done (screen auditor and teaching dev) — Each person sees only their own notices; Learner view bell shows only that child
 - Source: R1 §13, §14; R2 N1, N3; R3 Notifications (P1). Roles: all. Decision: none.
 - Acceptance:
   - [ ] Demo lists per role: Teacher sees class and remarks notices, no "Payment received"; Coordinator sees no family notices; learner sees her own class, homework and chat.
@@ -614,7 +614,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Demo notice text matches the demo (Aisha's report says Noorani Qaida; class times match Today).
   - [ ] SQL: the live query returns only rows for the signed-in person.
 
-### B-155 · P2 · S · in progress (screen auditor) — A learner opening a report keeps the parent's unread mark
+### B-155 · P2 · S · done (screen auditor; app test added by teaching dev) — A learner opening a report keeps the parent's unread mark
 - Source: R1 §13, sync table. Roles: Learner, Parent. Decision: none.
 - Acceptance:
   - [ ] Demo: open a report from Learner view; back as the parent, it is still bold.
@@ -1113,7 +1113,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Card "Keep your bookmarks and notes safe. Create a free account" with a black pill (guests only).
   - [ ] Today card is the hero: big next-prayer time and countdown.
 
-### B-223 · P2 · M · todo — Prayer times
+### B-223 · P2 · M · done, partly (prayer dev: city search, next prayer pill row, past prayers greyed; the Hijri date between the arrows is left) — Prayer times
 - Source: R4 Q. Roles: Reader, guest. Decision: default method is Q-35 (B-224).
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-35): the default method follows B-224; adhan settings are B-253 and B-254.
@@ -1127,7 +1127,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-35): first use asks "Which mosque timetable do you follow?" (method list plus "I'm not sure"). "I'm not sure" uses the default for the person's country: Pakistan and India Karachi with Hanafi Asr; the UK, Ireland, the US, Canada and everyone else Muslim World League, standard Asr and the current high-latitude rule. Unit test per country (PK, IN, GB, IE, US, CA).
   - [ ] First use asks the country's options the owner approves; defaults per UK, IE, US, CA as decided (unit test per country).
 
-### B-225 · P2 · M · todo — Qibla guidance
+### B-225 · P2 · M · done, waiting for the phone test (prayer dev: Kaaba marker on the ring, turn left/right, one vibration and "Facing the Qibla" within 3°, the location line before the prompt, 4,794 km; the owner tests on an Android phone) — Qibla guidance
 - Source: R4 R. Roles: Reader, guest. Decision: none.
 - Acceptance:
   - [ ] Kaaba marker on the ring; "Turn left" / "Turn right"; haptic tick and "Facing the Qibla" within 3 degrees.
@@ -1151,19 +1151,19 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - Done (Hadith/Zakat developer): every gold and silver row shows its unit (g or tola, 1 tola = 11.664 g) or "value", with karat (gold) or fineness (silver); the "i" explains weight and purity. Pay Zakat follows Q-37 (B-266).
 
 
-### B-228 · P2 · S · todo — Donate polish
+### B-228 · P2 · S · done (Donations v2) — Donate polish
 - Source: R1 §15; R4 O. Roles: Parent, Reader. Decision: none.
 - Acceptance:
-  - [ ] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267 with General Sadaqah preselected; Pakistan sees PKR (B-269); Give works without signing in (B-268).
-  - [ ] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected).
-  - [ ] Progress "£0 raised of £1,000" with a thicker bar.
-  - [ ] Give is pinned at the bottom at 360 px.
+  - [x] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267; Pakistan sees PKR (B-269); Give works without signing in (B-268). Done; instead of preselecting General Sadaqah the page opens on the fund cards, as the owner asked.
+  - [x] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected). Done differently: the page opens on a grid of fund cards, and a fund is chosen by tapping one; "Continue" is always enabled on the amount step.
+  - [x] Progress "£0 raised of £1,000" with a thicker bar.
+  - [x] Give is pinned at the bottom at 360 px ("Continue", then "Donate £25").
 
-### B-229 · P2 · S · todo (unblocked: Q-39 decided) — Review step before a live donation
+### B-229 · P2 · S · done (Donations v2; Q-39 answered by the owner's request for a proper Donate page) — Review step before a live donation
 - Source: R4 O. Roles: Parent, Reader. Decision: Q-39.
 - Acceptance:
-  - [ ] Decision (2026-12-23, Q-39): a review sheet (fund, amount, one-off or monthly, currency), then Stripe Checkout for GBP, EUR, USD and CAD (Apple Pay and Google Pay where the phone supports them) or the Pakistani gateway for PKR (B-269). Demo: the fake checkout for both.
-  - [ ] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses.
+  - [x] Decision (2026-12-23, Q-39): the summary shows fund, amount, one-off or monthly and currency, then Stripe Checkout for GBP, EUR, USD and CAD or Safepay for PKR (B-269). Demo: the fake checkout for both.
+  - [x] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses. It is a summary step (cause, amount, how often, in whose name, Gift Aid, receipt email, which secure page) with one "Donate £25" button.
 
 ### B-230 · P2 · S · todo — Ask a scholar form
 - Source: R4 L. Roles: Reader. Decision: none.
@@ -1264,7 +1264,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Open complaints, classes today and the other tiles equal the counts in their lists in demo (test).
 
-### B-244 · P3 · S · todo — Chat quick replies for staff
+### B-244 · P3 · S · done (teaching dev) — Chat quick replies for staff
 - Source: R2 M3. Roles: Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] Three templates in staff chat: "Class is starting, please join", "Running 5 minutes late", "Please revise page …".
@@ -1357,7 +1357,7 @@ Rules for every item here:
 
 (B-083 prayer notifications is the base; the Prayer/Adhan/Qibla developer owns it with these.)
 
-### B-253 · P1 · M · in progress (Prayer/Adhan/Qibla developer) — Adhan at prayer times, a mode per prayer
+### B-253 · P1 · M · done (Prayer/Adhan/Qibla developer; the adhan is the bundled neutral chime until licensed recordings are uploaded, see assets/adhan/SOURCE.md; iPhone uses the default sound) — Adhan at prayer times, a mode per prayer
 - Source: owner instruction 2026-12-23. Builds on B-083's scheduler.
 - Acceptance:
   - [ ] Prayer → Adhan: for each of Fajr, Dhuhr, Asr, Maghrib, Isha a mode: Full adhan, Short, Beep, Vibrate, Off. Every prayer starts Off until the person chooses; the first choice asks for notification permission once.
@@ -1366,7 +1366,7 @@ Rules for every item here:
   - [ ] Changing city, method or mode reschedules; the `companion_prayer` module off cancels everything (test).
   - [ ] Demo: "Play now" previews each mode.
 
-### B-254 · P2 · S · in progress (Prayer/Adhan/Qibla developer) — Muezzin choice, pre-alert and the Fajr adhan
+### B-254 · P2 · S · done, waiting for recordings (Prayer/Adhan/Qibla developer: voice list with preview and one-time download, Fajr file used for Fajr, reminder per prayer; no recording has a recorded licence yet, so a live build offers only the bundled sound) — Muezzin choice, pre-alert and the Fajr adhan
 - Source: owner instruction 2026-12-23.
 - Acceptance:
   - [ ] "Muezzin": a list of recordings with a preview button; the choice is used for every Full and Short adhan.
@@ -1376,30 +1376,32 @@ Rules for every item here:
 
 ### Fajr alarm
 
-### B-255 · P2 · M · in progress (Fajr alarm developer) — Fajr alarm that rings until stopped
+### B-255 · P2 · M · done (two open points for the lead) — Fajr alarm that rings until stopped
 - Source: owner instruction 2026-12-23. Roles: anyone (no sign-in). Lives in the Prayer space.
+- Files: `data/companion/fajr_alarm*.dart`, `features/companion/fajr_alarm/*`; one line in `prayer_screen.dart` (`FajrAlarmTile`, a `ListTile` that pushes `FajrAlarmScreen`; move it into the new Prayer space when B-249 lands); `FajrAlarmGate` in `app.dart`.
 - Acceptance:
-  - [ ] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change).
-  - [ ] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
-  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms.
-  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257.
-  - [ ] Demo: "Test alarm in 10 seconds".
+  - [x] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change). Also "after Fajr", up to 60 min; tests cross the UK clock change both ways.
+  - [x] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
+  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms. Done: the 10 notifications and the note (behind "i"). Not done: the iOS 26 system alarm service (AlarmKit) — no maintained Flutter plugin was taken in this pass.
+  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257. Open: the Fajr alarm brief from the lead (agreed with the owner) asks for a snooze switch, off by default, at most once for 5 minutes. Built that way; lead to confirm or remove (one switch in `fajr_alarm_screen.dart`).
+  - [x] Demo: "Test alarm in 10 seconds" (shown once the photo is tested).
 
-### B-256 · P2 · M · in progress (Fajr alarm developer) — Stop the alarm by matching a saved photo
+### B-256 · P2 · M · done — Stop the alarm by matching a saved photo
 - Source: owner instruction 2026-12-23 (owner chose photo match over OCR).
 - Acceptance:
-  - [ ] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted).
-  - [ ] When ringing, "Stop" opens the camera; the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface).
-  - [ ] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not.
-  - [ ] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
-  - [ ] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone").
+  - [x] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted). Three photos (light on, light off, another angle) are kept only as embeddings and one small picture; "Remove" deletes them.
+  - [x] When ringing, "Stop" opens the camera ("I'm up"); the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface: `WakeVision`, `WakeEmbedder`, `WakeMatcher`).
+  - [x] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not (embeddings of CC0 sample images from the bundled model, `test/fixtures/wake_embeddings.json`).
+  - [x] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
+  - [x] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone"). Android has no permission text; the iOS string is updated.
+  - [x] "Test it now" must match before the alarm can be turned on (test).
 
-### B-257 · P2 · S · in progress (Fajr alarm developer) — Typed-code safety exit
+### B-257 · P2 · S · done (one open point for the lead) — Typed-code safety exit
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm.
-  - [ ] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
-  - [ ] The alarm's history shows "Stopped with photo" or "Stopped with code".
+  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm. Done: at once with no camera (test). Open: the lead's brief says after 3 failed tries or 2 minutes of the camera, labelled "Type this code instead"; built that way (`SafetyExit.waitAllowed`), lead to pick 60 s or 2 min.
+  - [x] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
+  - [x] The alarm's history shows "Stopped with photo" or "Stopped with code".
 
 ### Dhikr, Tasbeeh, Adhkar and 99 Names
 
@@ -1477,41 +1479,41 @@ Rules for every item here:
 
 ### Donations
 
-### B-267 · P1 · S · in progress (Donations developer) — Donation funds
+### B-267 · P1 · S · done (Donations developer; see notes) — Donation funds
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
-  - [ ] A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
-  - [ ] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
+  - [x] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
+  - [x] (Partly) A new migration seeds them only where no fund exists yet, per the lead's instruction, so a project with its own causes keeps them untouched; it does not rename "Sponsor a learner". The Admin can edit, reorder, close or archive any fund. Was: A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
+  - [x] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
 
-### B-268 · P1 · M · in progress (Donations developer) — Guest donations with Supabase anonymous sign-in
+### B-268 · P1 · M · partly done (Donations developer; identity link and the full anonymous RPC sweep left) — Guest donations with Supabase anonymous sign-in
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] A guest taps Give: the app signs in anonymously, asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
-  - [ ] SQL probe (in `db_checks.sh`): an anonymous user can create and read only their own donations; every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
-  - [ ] When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
-  - [ ] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
+  - [x] A guest taps Give: the app signs in anonymously (only at payment), asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
+  - [x] (Partly) SQL probe (in `db_checks.sh`, `donations_v2_check.sql`): an anonymous user can create and read only their own donations, gets no profile and so no role, and is refused the Admin fund and payment RPCs. Left: a sweep of every other RPC granted to `authenticated`. Was: every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
+  - [ ] (Left) When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
+  - [x] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
 
-### B-269 · P1 · M · in progress (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
+### B-269 · P1 · M · done (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
 - Source: owner instruction 2026-12-23 ("a Pakistani payment gateway next to Stripe for PKR"). First of two parts.
 - Acceptance:
-  - [ ] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
-  - [ ] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
-  - [ ] PKR gifts are one-off; "Monthly" shows "Monthly giving in PKR is coming later".
-  - [ ] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
+  - [x] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
+  - [x] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
+  - [x] PKR gifts are one-off (the page says "Monthly gifts in PKR are not available yet."); "Monthly" shows "Monthly giving in PKR is coming later".
+  - [x] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
 
-### B-270 · P1 · M · in progress (Donations developer) — Pakistani gateway checkout and signed webhook
+### B-270 · P1 · M · done against Safepay's published API, sandbox run left to the owner (Donations developer) — Pakistani gateway checkout and signed webhook
 - Source: as B-269. Second part. Direction: a hosted-checkout gateway with a sandbox and signed webhooks (shortlist: Safepay, PayFast, JazzCash); the developer builds against the sandbox of the one the owner opens an account with.
 - Acceptance:
-  - [ ] A new edge function starts the gateway's hosted checkout for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
-  - [ ] A webhook function verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
-  - [ ] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
+  - [x] A new edge function starts the gateway's hosted checkout (`create-donation`, gateway-agnostic) for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
+  - [x] A webhook function (`pk-webhook`) verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
+  - [x] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
 
-### B-271 · P2 · S · in progress (Donations developer) — Admin sees gifts by gateway and currency
+### B-271 · P2 · S · done (Donations developer) — Admin sees gifts by gateway and currency
 - Source: owner instruction 2026-12-23 ("link it to the admin side").
 - Acceptance:
-  - [ ] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
-  - [ ] Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
+  - [x] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
+  - [x] (In Admin → Donations → Settings → Payment settings) Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
 
 ### From the decisions and the go-live review
 

@@ -9,6 +9,7 @@ import '../data/chat_repository.dart';
 import '../data/class_flow_repository.dart';
 import '../data/notifications_repository.dart';
 import 'async_view.dart';
+import 'info_button.dart';
 import '../core/formats.dart';
 
 /// One conversation per learner.
@@ -34,11 +35,18 @@ class ChatInboxScreen extends ConsumerWidget {
               ])
             : ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(forLearner
-                      ? 'Chat with your Teacher and QC. Your parent can see these messages too.'
-                      : 'Messages stay in the app. Phone numbers and emails are removed automatically. '
-                          'The family, the learner, the Teacher and the QC share one chat per learner.'),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
+                  child: forLearner
+                      ? const Text('Chat with your Teacher and QC. Your parent can see these messages too.')
+                      // B-141: one short line; the rules are behind the "i".
+                      : Row(children: [
+                          Expanded(child: Text('One chat per learner, kept in the app.', style: Theme.of(context).textTheme.bodySmall)),
+                          const InfoButton(
+                            title: 'Messages',
+                            text: 'Messages stay in the app. Phone numbers and emails are removed automatically. '
+                                'The family, the learner, the Teacher and the QC share one chat per learner.',
+                          ),
+                        ]),
                 ),
                 for (final c in items)
                   ListTile(
@@ -64,9 +72,12 @@ class ChatInboxScreen extends ConsumerWidget {
 }
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.threadId, required this.title, this.studentId, this.staff});
+  const ChatScreen({super.key, required this.threadId, required this.title, this.studentId, this.staff, this.draft});
   final String threadId;
   final String title;
+
+  /// A message ready to send (B-140: "we are waiting for Aisha in class").
+  final String? draft;
 
   /// The learner, so staff see the family's time in the header (B-124).
   final String? studentId;
@@ -79,7 +90,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _input = TextEditingController();
+  late final _input = TextEditingController(text: widget.draft);
   // Kept in fields: `ref` must not be used in dispose().
   late final ChatRepository _repo = ref.read(chatRepositoryProvider);
   late final Stream<List<ChatMessage>> _stream = _repo.messages(widget.threadId);
@@ -114,6 +125,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  bool get _staffViewer {
+    final role = ref.read(sessionProvider)?.role;
+    return role == AppRole.teacher || role == AppRole.qc;
   }
 
   /// "Aisha" over "Family · Aisha · Sana (QC) · 9:14 PM in London".
@@ -177,6 +193,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             },
           ),
         ),
+        // B-244: quick replies for the Teacher and the QC.
+        if (_staffViewer)
+          SingleChildScrollView(
+            key: const ValueKey('quick-replies'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Row(children: [
+              for (final q in staffQuickReplies)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    label: Text(q),
+                    onPressed: () => setState(() {
+                      _input.text = q.endsWith('…') ? q.substring(0, q.length - 1) : q;
+                      _input.selection = TextSelection.collapsed(offset: _input.text.length);
+                    }),
+                  ),
+                ),
+            ]),
+          ),
         SafeArea(
           top: false,
           child: Padding(
@@ -203,3 +239,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 }
+
+/// B-244: ready messages for staff; "…" means the staff finish the line.
+const staffQuickReplies = ['Class is starting, please join', 'Running 5 minutes late', 'Please revise page …'];

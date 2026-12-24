@@ -2,15 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
-import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/companion_repository.dart';
-import '../../data/companion/prayer.dart';
-import '../../data/companion/prayer_alerts.dart';
 import '../../shared/pill_nav_bar.dart';
 import '../reader/adhkar_screens.dart';
 import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
+import 'adhan_settings_screen.dart';
 import 'hijri_screen.dart';
 import 'hadith_library_screen.dart';
 import 'names_hadith_screens.dart';
@@ -20,7 +18,7 @@ import 'quran_extras.dart';
 import 'zakat_screen.dart';
 
 /// The companion spaces a signed-in person can enter: Quran (read, listen,
-/// saved, search), Prayer (times, qibla, alerts, Hijri) and Dhikr (tasbeeh,
+/// saved, search), Prayer (times with the Fajr alarm, qibla, alerts and adhan, Hijri) and Dhikr (tasbeeh,
 /// adhkar, 99 Names, hadith, more).
 enum CompanionSpaceKind { quran, prayer, dhikr }
 
@@ -59,7 +57,7 @@ class CompanionOffer {
         if (companion.on(CompanionSection.prayer)) const SpaceTab('Times', Icons.access_time, PrayerTimesScreen()),
         if (companion.on(CompanionSection.qibla)) const SpaceTab('Qibla', Icons.explore_outlined, QiblaScreen()),
         if (companion.on(CompanionSection.prayer))
-          const SpaceTab('Alerts', Icons.notifications_active_outlined, PrayerAlertsScreen()),
+          const SpaceTab('Alerts', Icons.notifications_active_outlined, AdhanSettingsScreen()),
         if (companion.on(CompanionSection.hijri)) const SpaceTab('Hijri', Icons.calendar_month_outlined, HijriCalendarScreen()),
       ];
 
@@ -332,48 +330,4 @@ class NothingSwitchedOnHere extends StatelessWidget {
   Widget build(BuildContext context) => const Center(
         child: Padding(padding: EdgeInsets.all(24), child: Text('Nothing is open here yet.', textAlign: TextAlign.center)),
       );
-}
-
-/// The Prayer space's Alerts tab: an alert switch for each prayer and the
-/// calculation settings. The adhan settings (modes and sounds) join this
-/// tab once they are built.
-class PrayerAlertsScreen extends ConsumerWidget {
-  const PrayerAlertsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prefs = ref.watch(companionPrefsProvider);
-    final ctrl = ref.read(companionPrefsProvider.notifier);
-    final closed = ref.watch(prayerAlertSchedulerProvider).worksWhenClosed;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Alerts')),
-      body: GutterList(children: [
-        Text(closed ? 'An alert comes at each prayer you turn on.' : 'Alerts show while the app is open.',
-            style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(children: [
-            for (final (i, p) in [for (final p in Prayer.values) if (p != Prayer.sunrise) p].indexed) ...[
-              if (i > 0) const Divider(indent: 16),
-              SwitchListTile(
-                key: ValueKey('alert-${p.name}'),
-                title: Text(p.label),
-                value: prefs.alerts.contains(p),
-                onChanged: (on) => ctrl.setAlert(p, on),
-              ),
-            ],
-          ]),
-        ),
-        ListTile(
-          key: const ValueKey('alerts-settings'),
-          leading: const Icon(Icons.tune),
-          title: const Text('Prayer time settings'),
-          subtitle: const Text('Method, Asr and high latitudes'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => showModalBottomSheet<void>(
-              context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const PrayerSettingsSheet()),
-        ),
-      ]),
-    );
-  }
 }
