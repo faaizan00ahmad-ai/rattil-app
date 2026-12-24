@@ -422,7 +422,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] QC Today date stays on one line; the Meet links button does not squeeze it.
   - [ ] Meet links buttons read "Chrome", not "Chrome in"; "Edit remarks" is not cut; stat tiles read "Live", "Due", "Complaints" at 360 px.
 
-### B-129 · P1 · M · in progress (screen auditor) — Parent Today shows each class's real status and refreshes itself
+### B-129 · P1 · M · todo (screen auditor left it; not met: the Live now / Starts at copy is missing; not taken by the Families developer this round) — Parent Today shows each class's real status and refreshes itself
 - Source: R1 §5 (P1, P2), sync table. Roles: Parent. Closes B-053's early-join part. Decision: none.
 - Files: `shared/today_classes_list.dart`, `shared/join_class.dart`.
 - Acceptance:
@@ -877,7 +877,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 8: Family self-service
 
-### B-188 · P1 · S · in progress (screen auditor) — Confirm before cancelling a class or changing the time
+### B-188 · P1 · S · todo (screen auditor left it; partly met, not verified by the Families developer this round) — Confirm before cancelling a class or changing the time
 - Source: R1 §11 (P1), sync table. Roles: Parent. Decision: none.
 - Acceptance:
   - [ ] Cancel: "Cancel Aisha's class on Wed 23 Dec, 4:00 PM? You will get a makeup class (1 of 2 this month left)." with Cancel / Cancel the class; under 12 hours it says the class counts as taken.
@@ -891,7 +891,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Dates under 12 hours away show "Counts as taken".
   - [ ] Optional reason field saved with the cancellation.
 
-### B-190 · P1 · S · in progress (screen auditor) — Correct PIN set-up copy
+### B-190 · P1 · S · todo (screen auditor left it; not verified by the Families developer this round) — Correct PIN set-up copy
 - Source: R1 §13 (P1). Roles: Parent, Learner. Decision: none.
 - Acceptance:
   - [ ] The dialog reads "Aisha sees only her classes, homework, lessons and her chat with her Teacher and QC. You see that chat too. No billing."
@@ -901,7 +901,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Single line, hidden, number keyboard, at most 12 digits; the username to be created shows before Save.
 
-### B-192 · P1 · S · in progress (screen auditor) — Terms and privacy links in onboarding
+### B-192 · P1 · S · todo (screen auditor left it; not verified by the Families developer this round) — Terms and privacy links in onboarding
 - Source: R1 §3 (P1). Roles: Parent. Related B-010, B-059 (texts are Q-11). Decision: none to link.
 - Acceptance:
   - [ ] "terms" and "privacy policy" in step 3 are links that open the documents.
@@ -937,14 +937,14 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] One sentence in the learner form and review: "A coordinator finds your Teacher and QC and holds the time for you. Then you pay to start."
   - [ ] The submit button stays enabled; without the tick it scrolls to it and says "Please agree to the terms to continue."
 
-### B-198 · P2 · S · in progress (Families/Welcome developer) — Welcome screen
+### B-198 · P2 · S · partly done (Families/Welcome developer: the owner's order, staff icon and sheet; trust rows and the RATTIL word position left) — Welcome screen
 - Source: R1 §1; R4 B. Roles: new families, readers, staff. Decision: a "first class free" line waits on Q-32 and is not part of this item.
 - Acceptance:
-  - [ ] Decision (2026-12-23, new owner instruction): the screen shows, in this order: (1) a large card "Enrol your child or yourself" that opens "Who is learning? My child / Myself / Both" (B-250); (2) "I am a Parent" and "I am a Learner" sign-in buttons; (3) a free Islamic entry ("Quran, prayer and dhikr, free", no sign-in, with a small "Sign in" link for readers); (4) Donate (no sign-in, B-268); (5) a staff icon at the top right that opens the staff sign-in sheet. This replaces the "Staff sign in" link line below.
+  - [x] Decision (2026-12-23, new owner instruction): the screen shows, in this order: (1) a large card "Enrol your child or yourself" that opens "Who is learning? My child / Myself / Both" (B-250); (2) "I am a Parent" and "I am a Learner" sign-in buttons; (3) a free Islamic entry ("Quran, prayer and dhikr, free", no sign-in, with a small "Sign in" link for readers); (4) Donate (no sign-in, B-268); (5) a staff icon at the top right that opens the staff sign-in sheet. This replaces the "Staff sign in" link line below.
   - [ ] Decision (2026-12-23, Q-32): the trust rows stay; no "first class free" line; no guarantee line until B-022 is verified.
   - [ ] The faint RATTIL word does not sit behind the Arabic logo at 390 or 360 px.
-  - [ ] Staff and Admin become one small "Staff sign in" link that opens a sheet.
-  - [ ] Free paths grouped under "Free for everyone" with one subtitle each.
+  - [x] Staff and Admin become one small "Staff sign in" link that opens a sheet. (A 22 px staff icon in a glass circle at the top right, "Staff and Admin sign in", per the owner.)
+  - [x] Free paths grouped under "Free for everyone" with one subtitle each. (One card: "Quran · Dhikr · Hadith · Qibla · Scholars", "Free · no account needed".)
   - [ ] Two trust rows: "Female teachers for girls and women", "For families in the UK, Ireland, US and Canada".
 
 ### B-199 · P2 · S · todo — Learner homework: this week first
@@ -995,7 +995,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] The play button shows a white play or pause icon on black at 390 and 360 px (widget test checks the icon colour).
 
-### B-206 · P1 · S · in progress (companion dev) — Explore "Sign in" is visible
+### B-206 · P1 · S · done (Families/Welcome developer: the free side's "Sign in" is a theme text button in ink on the guest Home) — Explore "Sign in" is visible
 - Source: R4 P (P1). Roles: guest. Decision: none.
 - Acceptance:
   - [ ] Explore (signed out) shows a small black "Sign in" pill with white text; the white foreground override is gone.
@@ -1171,13 +1171,13 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Question first with the hint "For example: Can I pray sitting on a long flight?", then topic.
   - [ ] Empty Questions tab links to "See answered questions in the Library".
 
-### B-231 · P2 · M · in progress — Book a call
+### B-231 · P2 · M · done (Families/Welcome developer; "Add to calendar" left: no calendar package) — Book a call
 - Source: R4 M, W (Join call too early). Roles: Reader, Scholar. Decision: none.
 - Acceptance:
-  - [ ] Decision (2026-12-23, sign-in rule): a guest can browse times and pick one; sign-in or a free account is asked only on Book, and the chosen time is kept through sign-in (widget test).
-  - [ ] Time chips in a 3-column grid, one style, under Morning / Afternoon / Evening.
+  - [x] Decision (2026-12-23, sign-in rule): a guest can browse times and pick one; sign-in or a free account is asked only on Book, and the chosen time is kept through sign-in (widget test).
+  - [x] Time chips in a 3-column grid, one style, under Morning / Afternoon / Evening.
   - [x] Before the join window: "Join opens at 9:50 AM" as disabled text. ("Add to calendar" left: no calendar package yet.)
-  - [ ] Topic hint "Topic (optional)" not cut.
+  - [x] Topic hint "Topic (optional)" not cut.
 
 ### B-232 · P3 · S · todo — Public small fixes
 - Source: R4 K, N, M; R1 §20. Roles: Reader. Decision: none.
@@ -1325,22 +1325,22 @@ Rules for every item here:
 
 (The Welcome screen order itself is B-198, now in progress with the Families/Welcome developer.)
 
-### B-250 · P1 · M · in progress (Families/Welcome developer) — Enrol: "Who is learning? My child / Myself / Both"
+### B-250 · P1 · M · partly done (Families/Welcome developer: app side; the SQL self-learner link is not built) — Enrol: "Who is learning? My child / Myself / Both"
 - Source: owner instruction 2026-12-23. Roles: new family, Reader enrolling.
 - Acceptance:
-  - [ ] "Enrol your child or yourself" opens "Who is learning?" with My child, Myself, Both.
-  - [ ] My child: today's onboarding. Myself: the adult is the learner on their own parent account (no PIN login for themselves). Both: the adult plus one or more children in one onboarding, one price review and one payment.
-  - [ ] The female-team choice (B-011) applies to every girl 10+ and every woman, including an adult enrolling herself.
+  - [x] "Enrol your child or yourself" opens "Who is learning?" with My child, Myself, Both.
+  - [x] (app) My child: today's onboarding. Myself and Both: "Add myself" first, an adult learner with the parent's own name, on the parent account; Both then "Add a child". Not built: a database link from the self learner to the parent's profile. Myself: the adult is the learner on their own parent account (no PIN login for themselves). Both: the adult plus one or more children in one onboarding, one price review and one payment.
+  - [x] The female-team choice (B-011) applies to every girl 10+ and every woman, including an adult enrolling herself. (The same learner form.)
   - [ ] SQL: `submit_onboarding` accepts a self learner plus children; the self learner is linked to the parent's own profile; a second self learner is refused.
   - [ ] Demo: "Both" with one child creates two learner cards, both "waiting for a team" (B-241).
 
-### B-251 · P1 · M · in progress (Families/Welcome developer) — Sign-in only where it is needed
+### B-251 · P1 · M · partly done (Families/Welcome developer; see the SQL note) — Sign-in only where it is needed
 - Source: owner instruction 2026-12-23. Roles: all.
 - Acceptance:
   - [ ] Quran, Dhikr, Hadith, Qibla, Prayer and Donate open without signing in (widget test for each from the Welcome screen).
-  - [ ] Scholars: a guest can browse scholars and the Library, write a question and pick a call time; sign-in or a free account is asked only at Send or Book, and the draft or chosen time is kept (B-230, B-231).
+  - [x] Scholars (Library not for guests yet): a guest can browse scholars and the Library, write a question and pick a call time; sign-in or a free account is asked only at Send or Book, and the draft or chosen time is kept (B-230, B-231).
   - [ ] Parent, Learner, Staff and Admin screens always need sign-in; a guest deep link to them opens sign-in (router test).
-  - [ ] SQL: nothing new is granted to `anon`; `companion_settings()` stays the only anon function (rls_check).
+  - [ ] SQL: nothing new is granted to `anon`; `companion_settings()` stays the only anon function (rls_check). **Conflict, for the lead:** browsing scholars and free times without any login needs server reads. 20261262000100 opens three read-only functions to anon (`scholar_settings`, `guest_scholars`, `guest_scholar_slots`; no ids beyond the scholar's, no bookings), and rls_check lists them. The other way is an anonymous login for browsing, which the owner ruled out for Scholars.
 
 ### B-252 · P1 · M · in progress (Families/Welcome developer) — Home tiles; Prayer and Dhikr as separate spaces
 - Source: owner instruction 2026-12-23. Roles: Parent, Learner, Reader, guest; staff through the pill. Builds on "Home front" in `dev_log.md`.

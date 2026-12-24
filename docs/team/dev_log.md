@@ -637,3 +637,36 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 **Left**
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
+
+## 2026-12-24 · Families & public: welcome screen, free side, guest Scholars and Donate, Enrol, Next class card
+
+**What changed**
+- Welcome screen (`features/auth/role_picker_screen.dart`), top to bottom: a black "Enrol your child or yourself" pill with "New to Rattil? Book live 1-on-1 Quran classes"; "Already enrolled? Sign in" with "I am a Parent" and "I am a Learner" glass pills; one glass entry "Quran · Dhikr · Hadith · Qibla · Scholars" ("Free · no account needed"); a "Donate" glass pill; at the top right a 22 px staff icon in a glass circle ("Staff and Admin sign in") that opens a sheet with Staff (Teacher, QC, Coordinator, Scholar) and Admin. `/login/staff` and `/login/admin` still work. This replaces "Read Quran free" and "Explore Islam free".
+- Free side (`/explore`, `features/companion/companion_home_screen.dart`): the Home front in guest mode, with no name, no profile and no classes, a "‹" back button, a "Sign in" link to the free reading account, and tiles for Hadith, Scholars, Donate and More (the rest of the companion). Reading stays on the device; it is carried into a free account at sign-up.
+- Scholars for guests (`features/scholars/guest_scholars.dart`, `scholars_screen.dart`, `data/scholars_repository.dart`): a guest browses scholars and free times, writes a question or picks a time; sign-in is asked only at "Send question" or "Book call", in a short sheet (email and password, Forgot password, "Create a free account"). The draft is kept on the device (`ScholarDraft`) through a failed sign-in, a restart and sign-up, and is sent right after sign-in; if the chosen time was taken, the next free times are offered. No anonymous login for Scholars. The Library is not shown to guests yet.
+- Book a call (B-231): times in a 3-column grid under Morning / Afternoon / Evening; the topic box is labelled "Topic (optional)".
+- Donate for guests (`features/donations/donate_screen.dart`, `data/donations_repository.dart`): a guest gives without an account through a silent Supabase anonymous login; a Gift Aid name field for guests. Demo mode uses a demo guest.
+- Database `20261262000100_guest_side.sql`: anonymous logins are always 'reader' and cannot take another role; they cannot ask or book a scholar ("Sign in to …"). Three read-only functions for signed-out browsing: `scholar_settings()`, `guest_scholars()`, `guest_scholar_slots()` (granted to anon; the allowlists in `rls_check.sql`, `scholars_check.sql` and `qa_verify_r2_probe.sql` were updated). New `supabase/tests/guest_check.sql` (in `db_checks.sh` and CI): an anonymous login sees only its own gifts and nothing of the academy.
+- Enrol (`features/parent/onboarding/enrol_who.dart`, route `/enrol`): "Who is learning?" with My child / children, Myself, Both, then the existing sign-up, onboarding, learners, price and payment. Myself and Both show "Add myself", which opens the learner form filled with the parent's own name as an adult; Both then shows "Add a child". After payment Home shows "Waiting for a team".
+- Next class card (`shared/next_class_card.dart`, one line in `shared/home_front.dart`): Parent and Learner Home show the next class: learner and course, "in 25 min" / "Tonight 7:30 PM", a black "Join class" pill when joining is allowed (same rule and action as Today), otherwise "Join opens at 7:20 PM"; "+1 more today" opens Classes; "No class today · Next Thu 7:30 PM"; "Waiting for a team" for a new family.
+- Learner form: the Course and Level menus no longer overflow at 360 px.
+
+**Owner action**
+- Supabase dashboard → Authentication → Sign In / Providers → turn on "Allow anonymous sign-ins" (guest Donate needs it; `config.toml` sets it for local runs). Consider the dashboard's CAPTCHA for anonymous logins.
+
+**See it in the demo**
+- Open the app: the welcome screen. Tap the staff icon at the top right for the sheet.
+- "Quran · Dhikr · Hadith · Qibla · Scholars": the free side; Scholars → Ask, write, Send: the sign-in sheet; "Fill demo reader" → Sign in: the question is sent.
+- "Donate" on the welcome screen: give as a guest.
+- "Enrol your child or yourself" → Myself → sign up → "Add myself".
+- Parent → Continue as Parent: the Next class card under the prayer card.
+
+**Tests**: `test/guest_side_test.dart` (16), plus updates where tests tapped the old welcome entries (`test/shell_helpers.dart` `tapWelcome`, `openFreeSide`, `openReaderSignIn`, `openGuestCompanion`).
+
+**Left**
+- The Next class card has no teacher name: there is no family-side source for it yet.
+- The Enrol choice is kept in memory only; if email confirmation interrupts sign-up, it falls back to "My child".
+- No database link from a "Myself" learner to the parent's own profile, and no limit of one self learner (B-250 SQL).
+- B-251's "companion_settings() stays the only anon function" conflicts with signed-out Scholars browsing; the lead decides (see B-251).
+- Anonymous Donate logins pile up in Auth; a clean-up job may be needed later.
+- "Add to calendar" on a booked call (no calendar package); the Welcome trust rows (B-198).
