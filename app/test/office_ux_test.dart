@@ -20,6 +20,7 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/oversight_repository.dart';
 import 'package:rattil/features/admin/admin_screens.dart';
+import 'package:rattil/features/auth/login_screen.dart' show signInErrorText;
 import 'package:rattil/features/office/oversight_screens.dart';
 import 'package:rattil/shared/payslip_screen.dart';
 
@@ -284,5 +285,9 @@ void main() {
     await tester.tap(find.textContaining('Aisha ·').first);
     await tester.pumpAndSettle();
     expect(find.textContaining(RegExp(r'^Priority: ')), findsOneWidget);
+  });
+  test('B-030: a banned login reads "This account is turned off"', () {
+    expect(signInErrorText('User is banned'), 'This account is turned off. Contact the academy.');
+    expect(signInErrorText('Invalid login credentials'), 'Invalid login credentials');
   });
 }
