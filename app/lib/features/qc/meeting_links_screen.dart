@@ -211,7 +211,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
                     child: OutlinedButton.icon(
                       onPressed: () => _make(app: false),
                       icon: const Icon(Icons.open_in_browser),
-                      label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Chrome in app', maxLines: 1)),
+                      label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Chrome', maxLines: 1)),
                     ),
                   ),
                 ]),

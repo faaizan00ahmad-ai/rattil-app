@@ -21,6 +21,8 @@ DateTime _mondayLocal(DateTime d) {
   return day.subtract(Duration(days: day.weekday - 1));
 }
 
+DateTime _dateOf(DateTime d) => DateTime(d.year, d.month, d.day);
+
 bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
 /// The timetable: a week strip with the number of classes each day, the
@@ -33,24 +35,38 @@ class TimetableList extends ConsumerStatefulWidget {
 }
 
 class _TimetableListState extends ConsumerState<TimetableList> {
-  late DateTime _day = DateTime(clock.now().year, clock.now().month, clock.now().day);
+  late DateTime _day = _today();
   DateTime get _monday => _mondayLocal(_day);
+
+  bool get _staff {
+    final role = ref.read(sessionProvider)?.role;
+    return role == AppRole.teacher || role == AppRole.qc;
+  }
+
+  /// Today; for staff after midnight, tonight's shift (B-123).
+  DateTime _today() => _staff ? shiftDayOf(clock.now()) : _dateOf(clock.now());
 
   void _go(DateTime d) => setState(() => _day = DateTime(d.year, d.month, d.day));
 
+  /// The week's classes: for staff, by night shift (B-123).
+  FutureProvider<List<ClassItem>> _weekProvider(bool staff) =>
+      staff ? staffWeekClassesProvider(_monday) : weekClassesProvider(_monday);
+
   @override
   Widget build(BuildContext context) {
-    final week = ref.watch(weekClassesProvider(_monday));
     final role = ref.watch(sessionProvider)?.role;
     final staff = role == AppRole.teacher || role == AppRole.qc;
+    final week = ref.watch(_weekProvider(staff));
+    // B-123: staff see a class under its night shift's evening.
+    DateTime dayOf(ClassItem c) => staff ? shiftDayOf(c.startsAt) : _dateOf(c.startsAt.toLocal());
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final today = clock.now();
+    final today = _today();
     final all = week.value ?? const <ClassItem>[];
     // Cancelled and moved classes stay on the day (B-144) but not in the totals.
     final items = all.where((c) => !c.isNotRunning).toList();
     final minutes = items.fold<int>(0, (s, c) => s + c.endsAt.difference(c.startsAt).inMinutes);
-    final dayItems = all.where((c) => _sameDay(c.startsAt.toLocal(), _day)).toList()
+    final dayItems = all.where((c) => _sameDay(dayOf(c), _day)).toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
     return Column(children: [
@@ -69,7 +85,7 @@ class _TimetableListState extends ConsumerState<TimetableList> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(children: [
-              for (var i = 0; i < 7; i++) _dayPill(context, _monday.add(Duration(days: i)), items, today),
+              for (var i = 0; i < 7; i++) _dayPill(context, _monday.add(Duration(days: i)), items, today, dayOf),
             ]),
           ),
           Padding(
@@ -88,10 +104,10 @@ class _TimetableListState extends ConsumerState<TimetableList> {
       ),
       Expanded(
         child: RefreshIndicator(
-          onRefresh: () => ref.refresh(weekClassesProvider(_monday).future),
+          onRefresh: () => ref.refresh(_weekProvider(staff).future),
           child: week.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => LoadError(what: 'the timetable', error: e, onRetry: () => ref.invalidate(weekClassesProvider(_monday))),
+            error: (e, _) => LoadError(what: 'the timetable', error: e, onRetry: () => ref.invalidate(_weekProvider(staff))),
             data: (_) => dayItems.isEmpty
                 ? ListView(children: [
                     Padding(
@@ -113,7 +129,8 @@ class _TimetableListState extends ConsumerState<TimetableList> {
                       padding: const EdgeInsets.only(left: 4, bottom: 8),
                       child: Text(dayFormat.format(_day), style: text.titleMedium),
                     ),
-                    for (final c in dayItems) _ClassRow(item: c, staff: staff),
+                    for (final c in dayItems)
+                      _ClassRow(item: c, staff: staff, afterMidnight: staff && !_sameDay(c.startsAt.toLocal(), _day)),
                   ]),
           ),
         ),
@@ -121,11 +138,11 @@ class _TimetableListState extends ConsumerState<TimetableList> {
     ]);
   }
 
-  Widget _dayPill(BuildContext context, DateTime d, List<ClassItem> items, DateTime today) {
+  Widget _dayPill(BuildContext context, DateTime d, List<ClassItem> items, DateTime today, DateTime Function(ClassItem) dayOf) {
     final scheme = Theme.of(context).colorScheme;
     final selected = _sameDay(d, _day);
     final isToday = _sameDay(d, today);
-    final n = items.where((c) => _sameDay(c.startsAt.toLocal(), d)).length;
+    final n = items.where((c) => _sameDay(dayOf(c), d)).length;
     final fg = selected ? scheme.onPrimary : scheme.onSurface;
     return Expanded(
       child: Padding(
@@ -164,8 +181,11 @@ class _TimetableListState extends ConsumerState<TimetableList> {
 }
 
 class _ClassRow extends StatelessWidget {
-  const _ClassRow({required this.item, this.staff = false});
+  const _ClassRow({required this.item, this.staff = false, this.afterMidnight = false});
   final ClassItem item;
+
+  /// B-123: the class is after midnight, in the evening's shift.
+  final bool afterMidnight;
 
   /// Staff also see the family's time (B-124).
   final bool staff;
@@ -201,6 +221,8 @@ class _ClassRow extends StatelessWidget {
               Text(clockTime(start),
                   style: text.labelLarge?.copyWith(decoration: off != null ? TextDecoration.lineThrough : null), maxLines: 1),
               Text('${end.difference(start).inMinutes} min', style: text.bodySmall),
+              if (afterMidnight)
+                Text('after midnight', key: const ValueKey('after-midnight'), style: text.bodySmall, textAlign: TextAlign.end),
             ]),
           ),
         ),

@@ -168,7 +168,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 | B-086 | A donor can stop a monthly gift in the app | R4 J, O P1: the delete dialog says gifts stop but the donor cannot stop one. | **P2 to P1.** Batch 1, Dev B. |
 | B-089 | Demo billing numbers match the server | R3 demo dashboard numbers. B-243 covers the dashboard. | None. |
 
-### B-051 · P1 · S · in progress (screen auditor) — Late after 10 minutes, Absent after 20, shown with the minutes
+### B-051 · P1 · S · done (teaching dev: values from the Admin setting, minutes shown) — Late after 10 minutes, Absent after 20, shown with the minutes
 - Source: R2 A1 (P1); old B-051, D3. Roles: QC, Teacher (pay), Admin (payroll). Decision: none (docs/03 and D3).
 - Files: `features/qc/attendance_sheet.dart`, `data/qc_repository.dart`, settings read, new migration if the seed still says 15.
 - Acceptance:
@@ -286,7 +286,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Setting edits and the bonus amount open a one-line field with a number keyboard, the current value filled in, the unit as suffix (hours, minutes, %, currency) and the allowed range under it.
   - [ ] Percentages outside 0 to 100 and negative minutes are refused with a message; SQL check constraint or RPC refuses them too.
 
-### B-112 · P2 · S · todo — Tappable cards are announced as buttons
+### B-112 · P2 · S · partly done (teaching dev: QC Today tiles and timetable rows; QC score cards and dashboard tiles are office/admin files) — Tappable cards are announced as buttons
 - Source: R3 Across (QC score cards). Roles: all (screen readers). Decision: none.
 - Acceptance:
   - [ ] QC score cards, dashboard tiles and timetable rows that open something have a button role and a label (a widget test finds them with `find.bySemanticsLabel`).
@@ -378,7 +378,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] A "Still to do" group lists any class from the last 24 hours with remarks, attendance or report missing.
   - [ ] The tests do not depend on the time of day (charter rule).
 
-### B-123 · P2 · S · todo — Timetable keeps the night shift together
+### B-123 · P2 · S · done (teaching dev) — Timetable keeps the night shift together
 - Source: R2 TT3. Roles: Teacher, QC. Depends on B-122. Decision: none.
 - Acceptance:
   - [ ] In staff Timetable, classes from 00:00 to the shift end show under the previous evening with "after midnight".
@@ -414,7 +414,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 4: Class flow (start, join, accept, attendance, reports)
 
-### B-128 · P1 · S · in progress (screen auditor) — Nothing clipped on staff cards and headers
+### B-128 · P1 · S · done (teaching dev) — Nothing clipped on staff cards and headers
 - Source: R2 X3 (P1), Q3, Q4 (labels), Q6, ML1, T6 (label). Roles: Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] Teacher status chip sits on its own line with short labels: To accept, Accepted, Waiting for QC, Join now, In class, Remarks due, Done; none cut at 390 or 360 px.
@@ -485,7 +485,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Leaving and coming back keeps a local draft per class.
   - [ ] Save is pinned above the keyboard; Remarks is offered from the class start, not before.
 
-### B-137 · P2 · M · done (Dev A, Batch 2) — Daily report drafts, Edit and resend, and the 2-hour countdown
+### B-137 · P2 · M · done (Dev A, Batch 2; 2-hour default by the teaching dev, B-052) — Daily report drafts, Edit and resend, and the 2-hour countdown
 - Source: R2 DR3, DR4, Q8. Roles: QC, Parent. Related B-052. Decision: none.
 - Acceptance:
   - [ ] Ratings and notes survive leaving the screen (local draft).
@@ -500,24 +500,24 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Once per shift the QC can "Use for all tonight's classes"; all tonight's classes of that team get the link (SQL: rows for each class; B-009 one-family rule still holds).
   - [ ] Meet links order: Upcoming classes, Saved links, Test meeting (collapsed).
 
-### B-139 · P2 · S · todo — Late learner: ask the join time
+### B-139 · P2 · S · done (teaching dev) — Late learner: ask the join time
 - Source: R2 A2. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Choosing Late for a learner asks for the join time (default now) and shows "12 min late".
 
-### B-140 · P2 · S · todo — Learner not joined: message the family
+### B-140 · P2 · S · done (teaching dev) — Learner not joined: message the family
 - Source: R2 T7. Roles: Teacher, Parent. Decision: none.
 - Acceptance:
   - [ ] 5 minutes after start with no learner join, the card shows "Aisha hasn't joined · Message family"; tapping opens the chat with "Assalamu alaikum, we are waiting for Aisha in class." ready to send.
 
-### B-141 · P2 · M · todo — Teacher Today layout
+### B-141 · P2 · M · done (teaching dev; the intro and Messages rules sit behind an "i" per the owner's typography pass, not a one-time tip) — Teacher Today layout
 - Source: R2 T3, T4, T9, M1. Roles: Teacher. Decision: none.
 - Acceptance:
   - [ ] Accept banner is a glass card: one-line title "3 classes to accept", full-width "Accept all 3".
   - [ ] Stats row replaced by a "Next: Yusuf in 8 min · Join" hero; "Remarks due 2" opens the filtered list.
   - [ ] The intro line and the Messages rules paragraph are one-time dismissible tips.
 
-### B-142 · P2 · S · todo — QC Today tiles and card actions
+### B-142 · P2 · S · done (teaching dev) — QC Today tiles and card actions
 - Source: R2 Q4, Q5, Q7. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Each stat tile sets the filter.
@@ -532,7 +532,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Teacher: Join / Remarks. QC: Start / Attendance.
   - [ ] The time is not shown twice; the space shows the family time for staff (B-124).
 
-### B-144 · P2 · S · done (Dev A, Batch 2) — Cancelled classes and makeups show in the Timetable
+### B-144 · P2 · S · done (Dev A, Batch 2; staff RLS gap closed by the teaching dev) — Cancelled classes and makeups show in the Timetable
 - Source: R1 §11, sync table. Roles: Parent, Teacher, QC. Related B-037, B-039. Decision: none.
 - Acceptance:
   - [ ] A cancelled class stays in the Timetable greyed with "Cancelled · makeup pending", or "Cancelled · counts as taken".
@@ -553,7 +553,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Weekly: learners with 0 classes that week are hidden.
   - [ ] Assessment: pending assessments listed ("Maryam · today 3:10 AM · not scored") with Score.
 
-### B-147 · P2 · S · todo — Assessment screen polish
+### B-147 · P2 · S · done (teaching dev) — Assessment screen polish
 - Source: R2 AS2, AS3. Roles: QC. Decision: none.
 - Acceptance:
   - [ ] Title "Maryam", subtitle "Placement assessment", nothing cut.
@@ -598,7 +598,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 
 ## Theme 5: Sync and notifications
 
-### B-153 · P1 · M · in progress (screen auditor) — Tapping a notification opens its screen
+### B-153 · P1 · M · done (teaching dev; a scholar answer opens the Questions tab, not the one question: scholar files) — Tapping a notification opens its screen
 - Source: R1 §14, sync table; R2 N2; R3 Notifications (P1); R4 K, X. Roles: all. Decision: none.
 - Files: `shared/notifications_screen.dart`, `data/notifications_repository.dart`, `core/router.dart`.
 - Acceptance:
@@ -606,7 +606,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Opening also marks it read.
   - [ ] A widget test taps one of each kind in demo.
 
-### B-154 · P1 · M · in progress (screen auditor) — Each person sees only their own notices; Learner view bell shows only that child
+### B-154 · P1 · M · done (screen auditor and teaching dev) — Each person sees only their own notices; Learner view bell shows only that child
 - Source: R1 §13, §14; R2 N1, N3; R3 Notifications (P1). Roles: all. Decision: none.
 - Acceptance:
   - [ ] Demo lists per role: Teacher sees class and remarks notices, no "Payment received"; Coordinator sees no family notices; learner sees her own class, homework and chat.
@@ -614,7 +614,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Demo notice text matches the demo (Aisha's report says Noorani Qaida; class times match Today).
   - [ ] SQL: the live query returns only rows for the signed-in person.
 
-### B-155 · P2 · S · in progress (screen auditor) — A learner opening a report keeps the parent's unread mark
+### B-155 · P2 · S · done (screen auditor; app test added by teaching dev) — A learner opening a report keeps the parent's unread mark
 - Source: R1 §13, sync table. Roles: Learner, Parent. Decision: none.
 - Acceptance:
   - [ ] Demo: open a report from Learner view; back as the parent, it is still bold.
@@ -1264,7 +1264,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
 - Acceptance:
   - [ ] Open complaints, classes today and the other tiles equal the counts in their lists in demo (test).
 
-### B-244 · P3 · S · todo — Chat quick replies for staff
+### B-244 · P3 · S · done (teaching dev) — Chat quick replies for staff
 - Source: R2 M3. Roles: Teacher, QC. Decision: none.
 - Acceptance:
   - [ ] Three templates in staff chat: "Class is starting, please join", "Running 5 minutes late", "Please revise page …".

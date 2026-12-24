@@ -45,7 +45,8 @@ void main() {
     await start(tester);
     await signIn(tester, 'Staff', 'QC');
     expect(find.text('Classes'), findsOneWidget);
-    expect(find.text('Reports due'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
     for (final name in ['Aisha', 'Yusuf', 'Maryam']) {
       expect(find.text(name), findsWidgets);
     }
@@ -59,7 +60,8 @@ void main() {
     await signIn(tester, 'Staff', 'QC');
     await tester.tap(find.descendant(of: find.widgetWithText(Card, 'Maryam'), matching: find.byIcon(Icons.edit_note)).first);
     await tester.pumpAndSettle();
-    expect(find.text('Assessment · Maryam'), findsOneWidget);
+    expect(find.text('Placement assessment'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Maryam')), findsOneWidget);
 
     await tester.tap(find.text('Send to family'));
     await tester.pumpAndSettle();

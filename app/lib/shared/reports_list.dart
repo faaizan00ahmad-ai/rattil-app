@@ -275,7 +275,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             child: Row(children: [
               SizedBox(width: 100, child: Text(label)),
               for (var i = 1; i <= 5; i++) Icon(i <= v ? Icons.star : Icons.star_border, size: 20, color: RattilColors.ink),
-              Text('  ${scoreLabels[v]}'),
+              // Flexible: "Developing" shortens rather than overflow 360 px.
+              Flexible(child: Text('  ${scoreLabels[v]}', maxLines: 1, overflow: TextOverflow.ellipsis)),
             ]),
           );
     return Scaffold(

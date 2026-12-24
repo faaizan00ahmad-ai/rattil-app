@@ -418,6 +418,14 @@ class DemoReportsRepository implements ReportsRepository {
   }
 
   /// A class's report, created from the demo timetable the first time.
+  /// B-154: the learner's newest sent daily report (the demo notices name it).
+  static ClassReport? latestSent(String name) {
+    if (_reports.isEmpty) _seed();
+    final sent = _reports.values.where((r) => r.studentName == name && r.isSent && !r.isAssessment).toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    return sent.firstOrNull;
+  }
+
   static ClassReport _ensure(String sessionId) => _reports.putIfAbsent(sessionId, () {
         final item = [...SampleData.todayClasses(everyone: true), ...SampleData.recentClasses(everyone: true)]
             .where((c) => c.id == sessionId)

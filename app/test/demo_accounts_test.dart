@@ -141,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Chrome opens on top of Rattil at meet.google.com/new.
-    await tester.tap(find.text('Chrome in app'));
+    await tester.tap(find.text('Chrome'));
     await tester.pumpAndSettle();
     expect(launcher.opened.last, ('https://meet.google.com/new', PreferredLaunchMode.inAppBrowserView));
 
