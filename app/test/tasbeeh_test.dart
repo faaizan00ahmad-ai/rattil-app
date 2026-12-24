@@ -383,6 +383,11 @@ void main() {
     });
 
     testWidgets('voice without Arabic recognition offers counting by sound', (tester) async {
+      // The levels' own clock (the run may have a fixed one).
+      final before = debugClockOverride;
+      var now = DateTime.utc(2027, 3, 3, 12);
+      debugSetClock(Clock(() => now));
+      addTearDown(() => debugSetClock(before));
       final (_, fake) = await pump(tester, recognizer: FakeRecognizer(locale: null));
       await tester.tap(find.byKey(const ValueKey('tasbeeh-voice')));
       await tester.pumpAndSettle();
@@ -396,6 +401,7 @@ void main() {
       for (var k = 0; k < 2; k++) {
         for (final l in [...List.filled(5, 0.0), ...List.filled(25, 9.0), ...List.filled(30, 0.0)]) {
           fake.level(l);
+          now = now.add(const Duration(milliseconds: 20));
           await tester.pump(const Duration(milliseconds: 20));
         }
       }
