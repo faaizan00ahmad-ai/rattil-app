@@ -55,7 +55,7 @@ String giftMoney(int cents, String currency) {
 }
 
 /// The currency people in [country] usually give in.
-String currencyForCountry(String? country) => switch (country?.toUpperCase()) {
+String donationCurrencyForCountry(String? country) => switch (country?.toUpperCase()) {
       'GB' || 'IM' || 'JE' || 'GG' => 'GBP',
       'US' => 'USD',
       'CA' => 'CAD',
@@ -90,7 +90,7 @@ class PaymentOptions {
   String defaultCurrency(String? country) {
     final gateway = gatewayForCountry(country);
     if (gateway == pkGateway) return 'PKR';
-    final c = currencyForCountry(country);
+    final c = donationCurrencyForCountry(country);
     return c == 'PKR' ? 'USD' : c;
   }
 
