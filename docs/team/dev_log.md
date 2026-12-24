@@ -637,3 +637,34 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 **Left**
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
+
+## 2026-12-24 · Office UX pass (Coordinator and Admin)
+
+**What changed**
+- Admin has five tabs (Overview, Classes, QCs, Staff, Payroll); Settings is in the profile menu (B-104, B-185 "QCs").
+- Overview (B-181, B-243): six tiles in two columns (Classes today, Late or missed, Open complaints, Overdue families, Waiting for a team, Active learners), each opening its list; one money card per currency (this month, last month, failed payments); free slots per shift with a bar. Demo counts come from the demo lists.
+- Classes monitor (B-177, B-159): four equal tiles that filter; "Today · Tue 22 Dec" opens a day sheet; Assessment is its own pill; "Remind QC" starts with the suggested text, sends "Send reminder", then shows "Reminded 9:01 PM by Nadia" and rests for 10 minutes (stored in `office_nudges`, read by `class_nudges`).
+- Payroll (B-166): "Draft, built 9:01 PM" or "Approved Fri 2 Jan" as text; Approve black, Rebuild outlined; each line "Salary $250.00 · 2 missed × $1.14 = −$2.27"; one Bonus or deduction sheet with amount and reason; sheet status pills; help behind the "i".
+- Payslip (B-168): My pay → a month opens base, missed classes with dates, bonuses, total, approved date and a PDF.
+- Staff (B-121, B-120, B-030): two-line rows with initials and Invited/Ended pills; "Invite staff" by the heading; the salary starts empty and is required. The person page has End employment and Reactivate; ending is refused while the person is on a team; ended staff are not offered for teams. Database: `admin_set_staff_active` (Admin only, audited), ended accounts see nothing under RLS, payroll skips them in months with no classes; edge function `deactivate-staff` bans or unbans the login and deletes device tokens. A banned sign-in reads "This account is turned off. Contact the academy."
+- Confirmations (B-171): team change says "3 learners move to Ustadh Umar from their next class. 1 family asked for a female Teacher, ..." from `team_change_impact`; a gender change needs a tick; price change says how many families (`plan_families`) and from which date.
+- Settings numbers (B-111): one-line number sheet with unit, range and current value; the database refuses out-of-range values (`app_settings_range` trigger) and so does the demo; a test checks the app's ranges equal the migration's.
+- Coordinator (B-175, B-178): Hold asks "Hold Team Bilal at 6:00 PM UK · ... for 48 hours?"; capacity reads "9 of 10 slots free" in Allotment and Free slots; Requests has two tiles with counts; Overdue rows show "£144.00 · 2 days overdue", "The card payment failed. We try again automatically." and Message (`message_overdue_family` sends a notice).
+- Complaints (B-179, B-180): tabs "For me (n) · With others · Closed" (Coordinator) and "Escalated to me (n) · All open · Closed" (Admin); an escalation is one timeline row with the staff note under it; "Priority: High" pill to change it; one black button for the next step; a lateness complaint shows that week's classes with start and join times (office roles).
+- Also: B-182 (record icon, "In-app video is not set up yet. Ask your developer.", "Same as everyone / On / Off", "Everyone: on" in a role's view), B-112 (score cards, tiles and monitor rows announced), B-101/B-102 (StatusPill and GutterList in office screens), B-109 (one date format), B-185 (Remind in the QC detail app bar, Consents search and Withdrawn filter).
+
+**Files**
+- Migrations `supabase/migrations/20261264000100_office_ux.sql`, `20261264000200_overdue_message.sql`; checks `supabase/tests/office_ux_check.sql` (run by `docs/team/db_checks.sh` and CI); `supabase/functions/deactivate-staff/`; `dist/rattil_database.sql` rebuilt.
+- App: `features/admin/` (admin_home_screen, admin_screens, settings_screens, staff_person_screen, consents_screen, modules_screen, recordings_switch, video_settings_card, refunds_screen), `features/office/oversight_screens.dart`, `features/coordinator/` (allotment, requests, slots_overdue), `shared/complaints_screen.dart`, `shared/my_pay_screen.dart`, new `shared/payslip_screen.dart`, `features/auth/login_screen.dart` (banned message), `data/admin_repository.dart`, `data/oversight_repository.dart`.
+- Tests: new `test/office_ux_test.dart`; updated admin_flow, office_batch1, oversight, coordinator_flow, r1_compliance, r2_billing, requests_flow, modules, video_options, batch1_class_flow and the Settings-tab tests.
+
+**See it in the demo**
+- Admin: Overview tiles; Staff → Team Bilal → pick a new Teacher (confirm with numbers); Ustadh Bilal → End employment (refused while on a team); Payroll → Build payroll; profile menu → Settings → Rules → any number.
+- Coordinator: Classes → tap "Late or missed" → Remind QC; Allotment → Zaid → Hold; Requests → Overdue families → Message.
+- Teacher: profile menu → My pay → last month.
+
+**Left**
+- B-030: the demo sign-in does not yet refuse an ended demo person (the live app does, through the ban).
+- B-121: no Team field in the Invite dialog (teams are set in the team editor).
+- B-182 Zakat cause note, B-184 Zakat price date, B-185 Scholars tab scroll: donations and scholars files, not office.
+- B-167 (Approve anyway reason) is newly unblocked and not done in this pass.

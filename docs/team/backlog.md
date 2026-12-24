@@ -435,7 +435,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] Note for B-036: cover assignment must use the same check.
 
 ### B-030 (R1-30) Deactivate a staff member: sign-in and data access stop
-- Source: G20 (part 1). Priority P1 (former staff keep access to children's data). Size M. Status: **todo**. Round: R3 (4).
+- Source: G20 (part 1). Priority P1 (former staff keep access to children's data). Size M. Status: **done** (office dev, UX pass; the UI says "End employment", and the refusal names the team: "Move them off Team Bilal first."). Round: R3 (4).
 - Split in R3: this item blocks access. Choosing replacements in the same step is B-098. Until B-098, a person still on a team can't be deactivated ("Move them off their teams first"), and the Admin uses the existing team edit. Scholars already have their own switch-off (B-080).
 - Files: new migration (`profiles.active`, checked in the `private` access helpers and `my_team_ids`; `admin_set_staff_active` RPC, Admin only, audited), new edge function `deactivate-staff` (Supabase Auth ban through the admin API, delete device tokens; service role), Admin → Staff → **Deactivate** / **Reactivate**, sign-in message.
 - Acceptance:
