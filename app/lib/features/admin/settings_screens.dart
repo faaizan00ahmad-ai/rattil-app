@@ -178,7 +178,7 @@ class SettingsGroupScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.volunteer_activism_outlined),
             title: const Text('Donations'),
-            subtitle: const Text('Turn on, causes, Zakat, receipts and totals'),
+            subtitle: const Text('Funds, gifts, monthly gifts and payments'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => DonationsAdminScreen.open(context),
           ),

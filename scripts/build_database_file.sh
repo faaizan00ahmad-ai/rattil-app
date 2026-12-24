@@ -21,7 +21,7 @@ mkdir -p "$(dirname "$out")"
 pairs=""
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
-  re="^alter type (public\.[a-z_]+) add value if not exists '([a-z_]+)';$"
+  re="^alter type (public\.[a-z_]+) add value if not exists '([A-Za-z_]+)';$"
   if [[ "$line" =~ $re ]]; then
     pairs+="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"$'\n'
   else

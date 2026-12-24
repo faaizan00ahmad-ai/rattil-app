@@ -1151,19 +1151,19 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - Done (Hadith/Zakat developer): every gold and silver row shows its unit (g or tola, 1 tola = 11.664 g) or "value", with karat (gold) or fineness (silver); the "i" explains weight and purity. Pay Zakat follows Q-37 (B-266).
 
 
-### B-228 · P2 · S · todo — Donate polish
+### B-228 · P2 · S · done (Donations v2) — Donate polish
 - Source: R1 §15; R4 O. Roles: Parent, Reader. Decision: none.
 - Acceptance:
-  - [ ] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267 with General Sadaqah preselected; Pakistan sees PKR (B-269); Give works without signing in (B-268).
-  - [ ] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected).
-  - [ ] Progress "£0 raised of £1,000" with a thicker bar.
-  - [ ] Give is pinned at the bottom at 360 px.
+  - [x] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267; Pakistan sees PKR (B-269); Give works without signing in (B-268). Done; instead of preselecting General Sadaqah the page opens on the fund cards, as the owner asked.
+  - [x] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected). Done differently: the page opens on a grid of fund cards, and a fund is chosen by tapping one; "Continue" is always enabled on the amount step.
+  - [x] Progress "£0 raised of £1,000" with a thicker bar.
+  - [x] Give is pinned at the bottom at 360 px ("Continue", then "Donate £25").
 
-### B-229 · P2 · S · todo (unblocked: Q-39 decided) — Review step before a live donation
+### B-229 · P2 · S · done (Donations v2; Q-39 answered by the owner's request for a proper Donate page) — Review step before a live donation
 - Source: R4 O. Roles: Parent, Reader. Decision: Q-39.
 - Acceptance:
-  - [ ] Decision (2026-12-23, Q-39): a review sheet (fund, amount, one-off or monthly, currency), then Stripe Checkout for GBP, EUR, USD and CAD (Apple Pay and Google Pay where the phone supports them) or the Pakistani gateway for PKR (B-269). Demo: the fake checkout for both.
-  - [ ] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses.
+  - [x] Decision (2026-12-23, Q-39): the summary shows fund, amount, one-off or monthly and currency, then Stripe Checkout for GBP, EUR, USD and CAD or Safepay for PKR (B-269). Demo: the fake checkout for both.
+  - [x] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses. It is a summary step (cause, amount, how often, in whose name, Gift Aid, receipt email, which secure page) with one "Donate £25" button.
 
 ### B-230 · P2 · S · todo — Ask a scholar form
 - Source: R4 L. Roles: Reader. Decision: none.
@@ -1479,41 +1479,41 @@ Rules for every item here:
 
 ### Donations
 
-### B-267 · P1 · S · in progress (Donations developer) — Donation funds
+### B-267 · P1 · S · done (Donations developer; see notes) — Donation funds
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
-  - [ ] A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
-  - [ ] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
+  - [x] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
+  - [x] (Partly) A new migration seeds them only where no fund exists yet, per the lead's instruction, so a project with its own causes keeps them untouched; it does not rename "Sponsor a learner". The Admin can edit, reorder, close or archive any fund. Was: A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
+  - [x] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
 
-### B-268 · P1 · M · in progress (Donations developer) — Guest donations with Supabase anonymous sign-in
+### B-268 · P1 · M · partly done (Donations developer; identity link and the full anonymous RPC sweep left) — Guest donations with Supabase anonymous sign-in
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] A guest taps Give: the app signs in anonymously, asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
-  - [ ] SQL probe (in `db_checks.sh`): an anonymous user can create and read only their own donations; every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
-  - [ ] When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
-  - [ ] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
+  - [x] A guest taps Give: the app signs in anonymously (only at payment), asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
+  - [x] (Partly) SQL probe (in `db_checks.sh`, `donations_v2_check.sql`): an anonymous user can create and read only their own donations, gets no profile and so no role, and is refused the Admin fund and payment RPCs. Left: a sweep of every other RPC granted to `authenticated`. Was: every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
+  - [ ] (Left) When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
+  - [x] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
 
-### B-269 · P1 · M · in progress (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
+### B-269 · P1 · M · done (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
 - Source: owner instruction 2026-12-23 ("a Pakistani payment gateway next to Stripe for PKR"). First of two parts.
 - Acceptance:
-  - [ ] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
-  - [ ] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
-  - [ ] PKR gifts are one-off; "Monthly" shows "Monthly giving in PKR is coming later".
-  - [ ] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
+  - [x] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
+  - [x] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
+  - [x] PKR gifts are one-off (the page says "Monthly gifts in PKR are not available yet."); "Monthly" shows "Monthly giving in PKR is coming later".
+  - [x] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
 
-### B-270 · P1 · M · in progress (Donations developer) — Pakistani gateway checkout and signed webhook
+### B-270 · P1 · M · done against Safepay's published API, sandbox run left to the owner (Donations developer) — Pakistani gateway checkout and signed webhook
 - Source: as B-269. Second part. Direction: a hosted-checkout gateway with a sandbox and signed webhooks (shortlist: Safepay, PayFast, JazzCash); the developer builds against the sandbox of the one the owner opens an account with.
 - Acceptance:
-  - [ ] A new edge function starts the gateway's hosted checkout for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
-  - [ ] A webhook function verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
-  - [ ] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
+  - [x] A new edge function starts the gateway's hosted checkout (`create-donation`, gateway-agnostic) for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
+  - [x] A webhook function (`pk-webhook`) verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
+  - [x] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
 
-### B-271 · P2 · S · in progress (Donations developer) — Admin sees gifts by gateway and currency
+### B-271 · P2 · S · done (Donations developer) — Admin sees gifts by gateway and currency
 - Source: owner instruction 2026-12-23 ("link it to the admin side").
 - Acceptance:
-  - [ ] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
-  - [ ] Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
+  - [x] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
+  - [x] (In Admin → Donations → Settings → Payment settings) Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
 
 ### From the decisions and the go-live review
 

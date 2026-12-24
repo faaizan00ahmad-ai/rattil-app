@@ -64,15 +64,22 @@ void main() {
     expect(find.byType(DonationsAdminScreen), findsOneWidget);
   }
 
-  testWidgets('Admin adds a cause, a parent gives £10 in demo, it shows in My donations and Admin totals', (tester) async {
+  Future<void> adminTab(WidgetTester tester, String label) async {
+    await tester.tap(find.descendant(of: find.byType(TabBar), matching: find.text(label)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Admin adds a fund, a parent gives £10 in demo, it shows in My donations and Admin totals', (tester) async {
     await open(tester);
     await openAdminDonations(tester);
-    await tester.tap(find.text('New cause'));
+    await tester.tap(find.byKey(const ValueKey('new-fund')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Masjid roof');
+    await tester.scrollUntilVisible(find.widgetWithText(TextField, 'Target (optional)'), 200, scrollable: vertical());
     await tester.enterText(find.widgetWithText(TextField, 'Target (optional)'), '500');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.byKey(const ValueKey('save-fund')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Masjid roof'), 200, scrollable: vertical());
     expect(find.text('Masjid roof'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -81,30 +88,45 @@ void main() {
     await continueAs(tester, 'I am a Parent', 'Parent');
     await tapProfileItem(tester, 'Donate');
     await tester.pumpAndSettle();
+    expect(find.text('Support Quran teaching'), findsOneWidget);
     expect(find.text('Zakat'), findsNothing, reason: 'Zakat is hidden until the Admin writes a policy');
-    expect(find.text('Add Gift Aid'), findsNothing, reason: 'no charity number');
     await tapVisible(tester, find.text('Masjid roof'));
-    await tapVisible(tester, find.text('Donate £10.00'));
-    expect(find.textContaining('Your gift of £10.00 is paid'), findsOneWidget);
+    expect(find.text('Add Gift Aid'), findsNothing, reason: 'no charity number');
+    await tester.tap(find.widgetWithText(ChoiceChip, '£10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('donate-continue')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your gift'), findsOneWidget);
+    await tester.tap(find.text('Donate £10'));
+    await tester.pumpAndSettle();
+    expect(find.text('JazakAllahu khayran'), findsOneWidget);
+    expect(find.textContaining('Your gift of £10 to Masjid roof is paid'), findsOneWidget);
+    expect(find.byKey(const ValueKey('download-receipt')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('My donations'));
     await tester.pumpAndSettle();
-    expect(find.text('£10.00 · Masjid roof'), findsOneWidget);
+    expect(find.text('£10 · Masjid roof'), findsOneWidget);
     expect(find.byTooltip('Receipt'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await signOut(tester);
 
     await openAdminDonations(tester);
-    await tester.scrollUntilVisible(find.text('Open · £10.00 of £500.00'), 200, scrollable: vertical());
-    expect(find.text('Open · £10.00 of £500.00'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('General fund, all time'), 200, scrollable: vertical());
-    expect(find.text('General fund, all time'), findsOneWidget);
-    expect(find.text('£10.00'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('£10 raised of £500'), 200, scrollable: vertical());
+    expect(find.text('£10 raised of £500'), findsOneWidget);
+    await adminTab(tester, 'Gifts');
+    expect(find.text('Masjid roof'), findsWidgets);
+    expect(find.text('£10'), findsWidgets);
+    expect(find.text('£10 · Masjid roof'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Admin turns donations off: Donate is hidden and giving is refused', (tester) async {
     await open(tester);
     await openAdminDonations(tester);
+    await adminTab(tester, 'Settings');
     await tester.tap(find.text('Accept donations'));
     await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Save donation settings'));
@@ -240,5 +262,28 @@ void main() {
     expect(csv.split('\n').first, startsWith('receipt,date,donor'));
     expect(csv, contains('"Khan, Ahmed"'));
     expect(csv, contains('10.00,GBP'));
+  });
+
+  test('B-077: CSV cells a spreadsheet would run as a formula start with an apostrophe', () {
+    final csv = donationsCsv([
+      Donation(
+        id: '1',
+        donorName: '=HYPERLINK("http://x","click")',
+        causeName: '+cmd',
+        fund: 'general',
+        amountCents: 1000,
+        currency: 'PKR',
+        status: 'paid',
+        createdAt: DateTime(2026, 12, 1),
+        gateway: 'pk',
+        inNameOf: '@me',
+      ),
+    ]);
+    final row = csv.split('\n')[1];
+    expect(row, contains('"\'=HYPERLINK(""http://x"",""click"")"'));
+    expect(row, contains("'+cmd"));
+    expect(row, contains("'@me"));
+    expect(row, contains('10.00,PKR'));
+    expect(row, contains(',pk,'));
   });
 }

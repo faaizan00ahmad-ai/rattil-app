@@ -1,5 +1,5 @@
 // A donor stops their own monthly gift from the app (B-086): My gifts →
-// Stop monthly gift. Cancels the Stripe subscription, then marks the gift
+// Stop monthly gift. The Admin can stop any (Donations, Monthly gifts). Cancels the Stripe subscription, then marks the gift
 // stopped (the webhook's customer.subscription.deleted does the same, so a
 // late webhook changes nothing). Earlier gifts and receipts are kept.
 import { admin, callingUser, json, stripe } from "../_shared/clients.ts";
@@ -18,7 +18,8 @@ Deno.serve(async (req) => {
   const { data: gift } = await db.from("donations")
     .select("id, donor_id, recurring, parent_id, monthly_ended_at, stripe_subscription_id")
     .eq("id", id).maybeSingle();
-  const decision = decideStop(gift, user.id);
+  const { data: me } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  const decision = decideStop(gift, user.id, me?.role === "admin");
   if (decision.kind === "refuse") return json({ error: decision.error }, decision.status);
   if (decision.kind === "already_stopped") return json({ stopped: true });
 
