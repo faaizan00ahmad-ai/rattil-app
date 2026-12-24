@@ -264,7 +264,7 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
--- ================================================================ anon: only companion_settings()
+-- ================================================================ anon: only companion_settings() and donation_catalog() (guest Donate page)
 reset role;
 do $$
 declare v text;
@@ -273,7 +273,7 @@ begin
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname <> 'companion_settings'
+    and p.proname not in ('companion_settings', 'donation_catalog')
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
   if v is not null then
     insert into qa_holes values (30, 'anon can execute (through PUBLIC; "revoke ... from anon" alone does not remove it): ' || v);

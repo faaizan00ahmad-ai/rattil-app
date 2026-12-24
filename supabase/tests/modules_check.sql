@@ -288,7 +288,7 @@ select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0
 do $$ begin
   assert (public.my_modules() ->> 'read_quran')::boolean, 'Quran on for others';
   begin
-    perform public.start_donation('d0000000-0000-4000-8000-00000000dc01', 1000, 'GBP', false);
+    perform public.start_donation('fd000000-0000-4000-8000-000000000007', 1000, 'GBP', false);
     raise exception 'FAIL: donated with donations off for this person';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -303,7 +303,7 @@ select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000e1
 insert into public.reader_bookmarks (user_id, surah, ayah) values ('d0000000-0000-4000-8000-0000000000e1', 1, 1);
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true); -- Ahmed
 do $$ begin
-  assert public.start_donation('d0000000-0000-4000-8000-00000000dc01', 1000, 'GBP', false) is not null, 'donation works again';
+  assert public.start_donation('fd000000-0000-4000-8000-000000000007', 1000, 'GBP', false) is not null, 'donation works again';
 end $$;
 
 -- ================================================================ video: one family on a different provider

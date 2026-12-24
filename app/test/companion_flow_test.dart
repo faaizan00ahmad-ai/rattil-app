@@ -11,6 +11,7 @@ import 'package:rattil/data/companion/places.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/features/companion/admin_companion_card.dart';
+import 'package:rattil/data/companion/prayer_location.dart';
 import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/quran_audio.dart';
 import 'package:rattil/features/reader/tasbeeh_screen.dart';
@@ -52,7 +53,7 @@ void main() {
         ayahAudioPlayerFactoryProvider.overrideWithValue(() => player),
         tasbeehClockProvider.overrideWithValue(() => DateTime(2027, 3, 1, 12)),
         compassHeadingProvider.overrideWith((ref, at) => Stream.value(null)),
-        locateProvider.overrideWithValue(() async => cities.firstWhere((c) => c.name == 'Karachi')),
+        locateProvider.overrideWithValue(() async => LocateResult.found(cities.firstWhere((c) => c.name == 'Karachi'))),
       ],
       child: const RattilApp(),
     ));
@@ -129,10 +130,15 @@ void main() {
 
     // Zakat with the demo's sample prices (GBP silver 1.00 a gram).
     await section(tester, 'Zakat');
+    // The place is Karachi, so the currency starts as PKR; switch to GBP.
+    await tester.tap(find.byKey(const ValueKey('zakat-currency')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('GBP').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('zakat-cash')), '10000');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const ValueKey('zakat-result')), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Zakat due: £250'), findsOneWidget);
+    expect(find.text('Zakat due: £250 (2.5% of £10,000)'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -141,7 +147,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await section(tester, 'Hadith');
-    expect(find.text('Coming soon'), findsNWidgets(6));
+    expect(find.text('Hadith of the day'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 

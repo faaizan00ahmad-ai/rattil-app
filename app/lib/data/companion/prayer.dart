@@ -118,28 +118,51 @@ PrayerDay prayerDay({
   });
 }
 
-/// The next prayer (not sunrise) after [now], looking into tomorrow.
+/// The calendar date at the place (by its longitude: the sun's time), so a
+/// phone in another time zone still gets the place's own days.
+DateTime _placeDate(DateTime now, double longitude) {
+  final t = now.toUtc().add(Duration(minutes: (longitude * 4).round()));
+  return DateTime.utc(t.year, t.month, t.day);
+}
+
+/// Every prayer (not sunrise) from [fromDay] to [toDay] days around the
+/// place's own date at [now], in time order.
+List<({Prayer prayer, DateTime at})> _prayersAround({
+  required double latitude,
+  required double longitude,
+  required DateTime now,
+  required PrayerSettings settings,
+  int fromDay = -1,
+  int toDay = 1,
+}) {
+  final base = _placeDate(now, longitude);
+  final out = <({Prayer prayer, DateTime at})>[];
+  for (var add = fromDay; add <= toDay; add++) {
+    final day = prayerDay(
+      latitude: latitude,
+      longitude: longitude,
+      date: DateTime.utc(base.year, base.month, base.day + add),
+      settings: settings,
+    );
+    for (final p in Prayer.values) {
+      if (p != Prayer.sunrise) out.add((prayer: p, at: day[p]));
+    }
+  }
+  out.sort((x, y) => x.at.compareTo(y.at));
+  return out;
+}
+
+/// The next prayer (not sunrise) after [now], looking into tomorrow (after
+/// Isha it is tomorrow's Fajr). Days are the place's own, so it works when
+/// the phone is set to another time zone.
 ({Prayer prayer, DateTime at}) nextPrayer({
   required double latitude,
   required double longitude,
   required DateTime now,
   PrayerSettings settings = const PrayerSettings(),
 }) {
-  final local = now.toLocal();
-  for (var add = 0; add < 2; add++) {
-    final day = prayerDay(
-      latitude: latitude,
-      longitude: longitude,
-      date: DateTime(local.year, local.month, local.day + add),
-      settings: settings,
-    );
-    for (final p in Prayer.values) {
-      if (p == Prayer.sunrise) continue;
-      if (day[p].isAfter(now)) return (prayer: p, at: day[p]);
-    }
-  }
-  final d = prayerDay(latitude: latitude, longitude: longitude, date: DateTime(local.year, local.month, local.day + 2), settings: settings);
-  return (prayer: Prayer.fajr, at: d[Prayer.fajr]);
+  final all = _prayersAround(latitude: latitude, longitude: longitude, now: now, settings: settings, toDay: 2);
+  return all.firstWhere((x) => x.at.isAfter(now), orElse: () => all.last);
 }
 
 /// "2 h 05 min", "12 min", "under a minute".
@@ -158,21 +181,8 @@ String countdown(Duration d) {
   required DateTime now,
   PrayerSettings settings = const PrayerSettings(),
 }) {
-  final local = now.toLocal();
-  for (var add = 0; add > -2; add--) {
-    final day = prayerDay(
-      latitude: latitude,
-      longitude: longitude,
-      date: DateTime(local.year, local.month, local.day + add),
-      settings: settings,
-    );
-    for (final p in Prayer.values.reversed) {
-      if (p == Prayer.sunrise) continue;
-      if (!day[p].isAfter(now)) return (prayer: p, at: day[p]);
-    }
-  }
-  final d = prayerDay(latitude: latitude, longitude: longitude, date: DateTime(local.year, local.month, local.day - 2), settings: settings);
-  return (prayer: Prayer.isha, at: d[Prayer.isha]);
+  final all = _prayersAround(latitude: latitude, longitude: longitude, now: now, settings: settings, fromDay: -2);
+  return all.lastWhere((x) => !x.at.isAfter(now), orElse: () => all.first);
 }
 
 /// How far through the wait for the next prayer we are, 0 to 1.
@@ -196,11 +206,12 @@ bool isJumuah(DateTime localDay) => localDay.weekday == DateTime.friday;
 /// The prayer's name on [localDay]: "Jumu'ah" for Dhuhr on Fridays.
 String prayerLabel(Prayer p, DateTime localDay) => p == Prayer.dhuhr && isJumuah(localDay) ? "Jumu'ah" : p.label;
 
-/// One alert to give: [prayer] begins [at] (UTC).
+/// One alert to give: [prayer] begins [at] (UTC). [before] is a reminder
+/// that many minutes ahead (0: the alert at the time itself).
 typedef PrayerAlert = ({Prayer prayer, DateTime at});
 
-/// Every alert from [from] for [days] calendar days, in time order: the
-/// list a phone reminder service schedules.
+/// Every prayer start from [from] for [days] days, in time order: the list
+/// a phone reminder service schedules (for the prayers in [alerts]).
 List<PrayerAlert> upcomingAlerts({
   required double latitude,
   required double longitude,
@@ -209,19 +220,9 @@ List<PrayerAlert> upcomingAlerts({
   PrayerSettings settings = const PrayerSettings(),
   int days = 7,
 }) {
-  final local = from.toLocal();
-  final out = <PrayerAlert>[];
-  for (var add = 0; add < days; add++) {
-    final day = prayerDay(
-      latitude: latitude,
-      longitude: longitude,
-      date: DateTime(local.year, local.month, local.day + add),
-      settings: settings,
-    );
-    for (final p in Prayer.values) {
-      if (p == Prayer.sunrise || !alerts.contains(p)) continue;
-      if (day[p].isAfter(from)) out.add((prayer: p, at: day[p]));
-    }
-  }
-  return out;
+  final until = from.add(Duration(days: days));
+  return [
+    for (final x in _prayersAround(latitude: latitude, longitude: longitude, now: from, settings: settings, toDay: days))
+      if (alerts.contains(x.prayer) && x.at.isAfter(from) && !x.at.isAfter(until)) x,
+  ];
 }

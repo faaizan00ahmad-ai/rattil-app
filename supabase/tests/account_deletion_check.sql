@@ -16,7 +16,7 @@ insert into public.reader_bookmarks (user_id, surah, ayah) values ('d0000000-000
 insert into public.reader_progress (user_id, surah, ayah) values ('d0000000-0000-4000-8000-0000000000e1', 18, 10);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000e1', true);
-select set_config('test.gift', public.start_donation('d0000000-0000-4000-8000-00000000dc02', 1000, 'GBP', false, false,
+select set_config('test.gift', public.start_donation('fd000000-0000-4000-8000-000000000009', 1000, 'GBP', false, false,
                                                     'For the masjid', false)::text, true);
 do $$ begin
   begin
@@ -73,7 +73,7 @@ end $$;
 -- A parent's gifts are anonymised the same way (erase_parent).
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000b0', true); -- Fatima
-select set_config('test.gift2', public.start_donation('d0000000-0000-4000-8000-00000000dc02', 2000, 'GBP', false, false,
+select set_config('test.gift2', public.start_donation('fd000000-0000-4000-8000-000000000009', 2000, 'GBP', false, false,
                                                      'From the Rahmans', false)::text, true);
 reset role;
 set local role service_role;

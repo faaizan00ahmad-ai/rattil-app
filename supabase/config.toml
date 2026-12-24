@@ -16,3 +16,8 @@ verify_jwt = false
 # Called by pg_cron with a shared secret, not a user token.
 [functions.push-dispatch]
 verify_jwt = false
+
+# The Pakistani gateway (Safepay) calls this without a Supabase login; the
+# function checks Safepay's signature instead (donations v2).
+[functions.pk-webhook]
+verify_jwt = false

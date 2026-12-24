@@ -1013,11 +1013,12 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-41): confirmed as below; the hub is now Home (B-252).
   - [ ] The banner shows on the Explore hub and after Zakat and Quran only; not on Prayer times, Qibla, 99 Names or Hadith.
 
-### B-209 · P2 · S · in progress (companion dev) — Hadith "Coming soon" as one card
+### B-209 · P2 · S · done — Hadith "Coming soon" as one card
 - Source: R4 U, P. Roles: Reader, guest. Decision: content is Q-12.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-12): the nine books are B-263 to B-265. This card shows only for a book whose text is not yet licensed or downloaded.
   - [ ] Hadith shows one card "Coming soon: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah"; no rows that look tappable.
+  - Done (Hadith/Zakat developer): the old list is replaced by the Hadith library (`features/companion/hadith_library_screen.dart`). In a live build the library is one "Coming soon" card naming the nine books until the Admin ticks "Hadith licence on file" (Q-12); demo shows the books. The lead links Dhikr → More → Hadith to `HadithLibraryScreen`.
 
 ### B-210 · P1 · S · in progress (companion dev) — Basmala as an optional header, off by default
 - Source: R4 D (P1). Roles: Reader, Learner. Related B-076. Decision: turning it on needs Q-05; the code path ships off.
@@ -1112,7 +1113,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Card "Keep your bookmarks and notes safe. Create a free account" with a black pill (guests only).
   - [ ] Today card is the hero: big next-prayer time and countdown.
 
-### B-223 · P2 · M · todo — Prayer times
+### B-223 · P2 · M · done, partly (prayer dev: city search, next prayer pill row, past prayers greyed; the Hijri date between the arrows is left) — Prayer times
 - Source: R4 Q. Roles: Reader, guest. Decision: default method is Q-35 (B-224).
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-35): the default method follows B-224; adhan settings are B-253 and B-254.
@@ -1126,7 +1127,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-35): first use asks "Which mosque timetable do you follow?" (method list plus "I'm not sure"). "I'm not sure" uses the default for the person's country: Pakistan and India Karachi with Hanafi Asr; the UK, Ireland, the US, Canada and everyone else Muslim World League, standard Asr and the current high-latitude rule. Unit test per country (PK, IN, GB, IE, US, CA).
   - [ ] First use asks the country's options the owner approves; defaults per UK, IE, US, CA as decided (unit test per country).
 
-### B-225 · P2 · M · todo — Qibla guidance
+### B-225 · P2 · M · done, waiting for the phone test (prayer dev: Kaaba marker on the ring, turn left/right, one vibration and "Facing the Qibla" within 3°, the location line before the prompt, 4,794 km; the owner tests on an Android phone) — Qibla guidance
 - Source: R4 R. Roles: Reader, guest. Decision: none.
 - Acceptance:
   - [ ] Kaaba marker on the ring; "Turn left" / "Turn right"; haptic tick and "Facing the Qibla" within 3 degrees.
@@ -1142,26 +1143,27 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Tapping a day shows both dates in a small sheet.
   - [ ] (Contrast fix is in B-103.)
 
-### B-227 · P2 · S · todo — Zakat inputs
+### B-227 · P2 · S · done — Zakat inputs
 - Source: R4 T. Roles: Reader. Decision: "Pay Zakat" link is Q-37.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-37): silver nisab by default with a gold switch (the calculator is B-266); "Pay Zakat" shows only when the Admin offers Zakat.
   - [ ] Gold and Silver always show "g" and the helper "Weight in grams".
+  - Done (Hadith/Zakat developer): every gold and silver row shows its unit (g or tola, 1 tola = 11.664 g) or "value", with karat (gold) or fineness (silver); the "i" explains weight and purity. Pay Zakat follows Q-37 (B-266).
 
 
-### B-228 · P2 · S · todo — Donate polish
+### B-228 · P2 · S · done (Donations v2) — Donate polish
 - Source: R1 §15; R4 O. Roles: Parent, Reader. Decision: none.
 - Acceptance:
-  - [ ] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267 with General Sadaqah preselected; Pakistan sees PKR (B-269); Give works without signing in (B-268).
-  - [ ] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected).
-  - [ ] Progress "£0 raised of £1,000" with a thicker bar.
-  - [ ] Give is pinned at the bottom at 360 px.
+  - [x] Decision (2026-12-23, new owner instruction): the funds are the ten in B-267; Pakistan sees PKR (B-269); Give works without signing in (B-268). Done; instead of preselecting General Sadaqah the page opens on the fund cards, as the owner asked.
+  - [x] The main button is enabled and scrolls to the causes when none is chosen (or General Sadaqah is pre-selected). Done differently: the page opens on a grid of fund cards, and a fund is chosen by tapping one; "Continue" is always enabled on the amount step.
+  - [x] Progress "£0 raised of £1,000" with a thicker bar.
+  - [x] Give is pinned at the bottom at 360 px ("Continue", then "Donate £25").
 
-### B-229 · P2 · S · todo (unblocked: Q-39 decided) — Review step before a live donation
+### B-229 · P2 · S · done (Donations v2; Q-39 answered by the owner's request for a proper Donate page) — Review step before a live donation
 - Source: R4 O. Roles: Parent, Reader. Decision: Q-39.
 - Acceptance:
-  - [ ] Decision (2026-12-23, Q-39): a review sheet (fund, amount, one-off or monthly, currency), then Stripe Checkout for GBP, EUR, USD and CAD (Apple Pay and Google Pay where the phone supports them) or the Pakistani gateway for PKR (B-269). Demo: the fake checkout for both.
-  - [ ] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses.
+  - [x] Decision (2026-12-23, Q-39): the summary shows fund, amount, one-off or monthly and currency, then Stripe Checkout for GBP, EUR, USD and CAD or Safepay for PKR (B-269). Demo: the fake checkout for both.
+  - [x] A review sheet (cause, amount, monthly or one-off) before the payment step the owner chooses. It is a summary step (cause, amount, how often, in whose name, Gift Aid, receipt email, which secure page) with one "Donate £25" button.
 
 ### B-230 · P2 · S · todo — Ask a scholar form
 - Source: R4 L. Roles: Reader. Decision: none.
@@ -1355,7 +1357,7 @@ Rules for every item here:
 
 (B-083 prayer notifications is the base; the Prayer/Adhan/Qibla developer owns it with these.)
 
-### B-253 · P1 · M · in progress (Prayer/Adhan/Qibla developer) — Adhan at prayer times, a mode per prayer
+### B-253 · P1 · M · done (Prayer/Adhan/Qibla developer; the adhan is the bundled neutral chime until licensed recordings are uploaded, see assets/adhan/SOURCE.md; iPhone uses the default sound) — Adhan at prayer times, a mode per prayer
 - Source: owner instruction 2026-12-23. Builds on B-083's scheduler.
 - Acceptance:
   - [ ] Prayer → Adhan: for each of Fajr, Dhuhr, Asr, Maghrib, Isha a mode: Full adhan, Short, Beep, Vibrate, Off. Every prayer starts Off until the person chooses; the first choice asks for notification permission once.
@@ -1364,7 +1366,7 @@ Rules for every item here:
   - [ ] Changing city, method or mode reschedules; the `companion_prayer` module off cancels everything (test).
   - [ ] Demo: "Play now" previews each mode.
 
-### B-254 · P2 · S · in progress (Prayer/Adhan/Qibla developer) — Muezzin choice, pre-alert and the Fajr adhan
+### B-254 · P2 · S · done, waiting for recordings (Prayer/Adhan/Qibla developer: voice list with preview and one-time download, Fajr file used for Fajr, reminder per prayer; no recording has a recorded licence yet, so a live build offers only the bundled sound) — Muezzin choice, pre-alert and the Fajr adhan
 - Source: owner instruction 2026-12-23.
 - Acceptance:
   - [ ] "Muezzin": a list of recordings with a preview button; the choice is used for every Full and Short adhan.
@@ -1374,30 +1376,32 @@ Rules for every item here:
 
 ### Fajr alarm
 
-### B-255 · P2 · M · in progress (Fajr alarm developer) — Fajr alarm that rings until stopped
+### B-255 · P2 · M · done (two open points for the lead) — Fajr alarm that rings until stopped
 - Source: owner instruction 2026-12-23. Roles: anyone (no sign-in). Lives in the Prayer space.
+- Files: `data/companion/fajr_alarm*.dart`, `features/companion/fajr_alarm/*`; one line in `prayer_screen.dart` (`FajrAlarmTile`, a `ListTile` that pushes `FajrAlarmScreen`; move it into the new Prayer space when B-249 lands); `FajrAlarmGate` in `app.dart`.
 - Acceptance:
-  - [ ] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change).
-  - [ ] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
-  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms.
-  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257.
-  - [ ] Demo: "Test alarm in 10 seconds".
+  - [x] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change). Also "after Fajr", up to 60 min; tests cross the UK clock change both ways.
+  - [x] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
+  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms. Done: the 10 notifications and the note (behind "i"). Not done: the iOS 26 system alarm service (AlarmKit) — no maintained Flutter plugin was taken in this pass.
+  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257. Open: the Fajr alarm brief from the lead (agreed with the owner) asks for a snooze switch, off by default, at most once for 5 minutes. Built that way; lead to confirm or remove (one switch in `fajr_alarm_screen.dart`).
+  - [x] Demo: "Test alarm in 10 seconds" (shown once the photo is tested).
 
-### B-256 · P2 · M · in progress (Fajr alarm developer) — Stop the alarm by matching a saved photo
+### B-256 · P2 · M · done — Stop the alarm by matching a saved photo
 - Source: owner instruction 2026-12-23 (owner chose photo match over OCR).
 - Acceptance:
-  - [ ] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted).
-  - [ ] When ringing, "Stop" opens the camera; the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface).
-  - [ ] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not.
-  - [ ] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
-  - [ ] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone").
+  - [x] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted). Three photos (light on, light off, another angle) are kept only as embeddings and one small picture; "Remove" deletes them.
+  - [x] When ringing, "Stop" opens the camera ("I'm up"); the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface: `WakeVision`, `WakeEmbedder`, `WakeMatcher`).
+  - [x] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not (embeddings of CC0 sample images from the bundled model, `test/fixtures/wake_embeddings.json`).
+  - [x] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
+  - [x] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone"). Android has no permission text; the iOS string is updated.
+  - [x] "Test it now" must match before the alarm can be turned on (test).
 
-### B-257 · P2 · S · in progress (Fajr alarm developer) — Typed-code safety exit
+### B-257 · P2 · S · done (one open point for the lead) — Typed-code safety exit
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm.
-  - [ ] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
-  - [ ] The alarm's history shows "Stopped with photo" or "Stopped with code".
+  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm. Done: at once with no camera (test). Open: the lead's brief says after 3 failed tries or 2 minutes of the camera, labelled "Type this code instead"; built that way (`SafetyExit.waitAllowed`), lead to pick 60 s or 2 min.
+  - [x] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
+  - [x] The alarm's history shows "Stopped with photo" or "Stopped with code".
 
 ### Dhikr, Tasbeeh, Adhkar and 99 Names
 
@@ -1439,28 +1443,31 @@ Rules for every item here:
 
 ### Hadith and Zakat
 
-### B-263 · P1 · M · in progress (Hadith/Zakat developer) — Hadith data for nine books, downloaded once per book
+### B-263 · P1 · M · doing — Hadith data for nine books, downloaded once per book
 - Source: owner instruction 2026-12-23; Q-12. Books: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta, Riyad as-Salihin, 40 Nawawi.
 - Acceptance:
   - [ ] One data format for all nine (book, chapter, number, Arabic, English, grade where given, reference), documented in `SOURCE.md` with the source and licence of each book.
   - [ ] Each book downloads on first open from the academy's Supabase storage (manifest with SHA-256, resume, checksum check) and then works offline; guests can download (public read, service-role write).
   - [ ] Asset or import test per book: the hadith count matches the manifest; spot-check Bukhari 1 and 40 Nawawi 1 references.
   - [ ] Demo: a small placeholder set per book labelled "Sample".
+  - Doing (Hadith/Zakat developer). Done: one format for all books (the dataset's edition files, joined by hadith number; book, chapter, number, Arabic, translation, grades, reference), source, licence, translators and SHA-256 in `assets/hadith/SOURCE.md`; each book downloads once (Arabic + the person's translation), checked against its SHA-256, kept on the phone; guests can download; tests check the bundled index (counts, chapters, Bukhari title and translator) and 40 Nawawi 1. Source: the public-domain hadith-api dataset at a pinned commit (lead's instruction), from its CDN with GitHub as fallback; the Admin can point at the academy's Supabase storage (`scripts/hadith_upload_storage.sh`). Left: Riyad as-Salihin (no openly licensed copy; needs sunnah.com, Q-12); download resume (a failed download starts again); the demo uses the real books, not a sample set.
 
-### B-264 · P1 · M · in progress (Hadith/Zakat developer) — Hadith browser
+### B-264 · P1 · M · done — Hadith browser
 - Source: owner instruction 2026-12-23. After B-263.
 - Acceptance:
   - [ ] Hadith → nine book cards (with "Download" or "Ready") → chapters → hadith list → hadith page with Arabic, English, grade and "Sahih al-Bukhari 1" style reference.
   - [ ] Copy and Share give the text with its reference and source; Next and Previous move within the chapter.
   - [ ] A book whose licence is not on file is shown as "Coming soon" in a live build (B-209 card).
+  - Done (Hadith/Zakat developer): Hadith → eight books with "In the app", size or "On this phone" and a Download button, Riyad as-Salihin "Not added yet" → chapters → hadith list → page with Arabic (Amiri Quran), English or Urdu, grades with grader, "Sahih al-Bukhari 1". Copy and Share (WhatsApp, email, copy) give text, reference, grade and source; Next/Previous stay in the chapter. Live build without the licence: Coming soon card. Tests: `test/hadith_library_test.dart`.
 
-### B-265 · P2 · S · in progress (Hadith/Zakat developer) — Hadith search and bookmarks
+### B-265 · P2 · S · doing — Hadith search and bookmarks
 - Source: owner instruction 2026-12-23. After B-264.
 - Acceptance:
   - [ ] Search in English and Arabic across downloaded books, results grouped by book; "Bukhari 52" jumps to that hadith.
   - [ ] Bookmarks for hadith sit in Saved next to ayah bookmarks; they sync when signed in (SQL: owner-only rows, like `reader_bookmarks`).
+  - Doing (Hadith/Zakat developer). Done: search in a book by number ("52", "402.2") or English/Arabic words (harakat ignored); Bookmarks on the phone (app bar of Hadith). Left: search across all downloaded books grouped by book, "Bukhari 52" jump, and bookmark sync (a table like `reader_bookmarks`) and showing them in Quran → Saved (Quran developer's screen).
 
-### B-266 · P1 · M · in progress (Hadith/Zakat developer) — Zakat calculator: silver nisab by default, gold option
+### B-266 · P1 · M · done — Zakat calculator: silver nisab by default, gold option
 - Source: owner instruction 2026-12-23; Q-37.
 - Acceptance:
   - [ ] Inputs: cash at home and in the bank, gold and silver (grams or value), business stock, money owed to you that you expect back, shares and investments, minus debts due now; each with a one-line help.
@@ -1468,44 +1475,45 @@ Rules for every item here:
   - [ ] Result: "Zakat due: £X (2.5% of £Y)" or "Below the nisab of £Z: no Zakat due", in the person's currency including PKR; a breakdown by input.
   - [ ] Unit tests on fixed numbers: below silver nisab, above silver but below gold, debts larger than assets, PKR.
   - [ ] "Pay Zakat" shows only when the Admin offers Zakat (Q-37); the disclaimer and "Ask a scholar" link stay.
+  - Done (Hadith/Zakat developer): inputs cash, gold and silver (weight in g or tola with karat or fineness, or value), business stock, money owed, investments, pension, other, less debts and bills, each with an "i"; silver nisab by default with a note, gold switch; prices prefilled from a free CC0 source with "Price updated … · source", else the academy's, else entered; always editable. Result "Zakat due: £X (2.5% of £Y)" or "Below the nisab of £Z: no Zakat due" in GBP, EUR, USD, CAD or PKR, breakdown, hawl note with the Hijri date, Give your zakat only when the Admin offers Zakat, Ask a scholar. Unit tests in `test/zakat_test.dart`. Nisab weights are the fixed standard figures (87.48 g, 612.36 g), not Admin settings; the Admin's price date is B-184.
 
 ### Donations
 
-### B-267 · P1 · S · in progress (Donations developer) — Donation funds
+### B-267 · P1 · S · done (Donations developer; see notes) — Donation funds
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
-  - [ ] A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
-  - [ ] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
+  - [x] Funds, in order: Sadaqah Jariyah, Water well, Masjid, Feed the poor, Give water, Gift a Quran, Sponsor a student, Help teach the Quran, General Sadaqah, and Zakat only when the Admin offers it; each with a one-line description and an icon.
+  - [x] (Partly) A new migration seeds them only where no fund exists yet, per the lead's instruction, so a project with its own causes keeps them untouched; it does not rename "Sponsor a learner". The Admin can edit, reorder, close or archive any fund. Was: A new migration seeds them (existing causes and their gifts are kept; "Sponsor a learner" becomes "Sponsor a student"); the Admin can edit, reorder and switch any off.
+  - [x] Demo has the same list; a gift to each fund shows in My donations and the Admin totals (test for two funds).
 
-### B-268 · P1 · M · in progress (Donations developer) — Guest donations with Supabase anonymous sign-in
+### B-268 · P1 · M · partly done (Donations developer; identity link and the full anonymous RPC sweep left) — Guest donations with Supabase anonymous sign-in
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] A guest taps Give: the app signs in anonymously, asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
-  - [ ] SQL probe (in `db_checks.sh`): an anonymous user can create and read only their own donations; every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
-  - [ ] When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
-  - [ ] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
+  - [x] A guest taps Give: the app signs in anonymously (only at payment), asks only for an email for the receipt (and a name unless "Give anonymously"), and goes to the review sheet (B-229) and checkout.
+  - [x] (Partly) SQL probe (in `db_checks.sh`, `donations_v2_check.sql`): an anonymous user can create and read only their own donations, gets no profile and so no role, and is refused the Admin fund and payment RPCs. Left: a sweep of every other RPC granted to `authenticated`. Was: every other RPC granted to `authenticated` refuses or returns nothing for an anonymous user (checked through the `is_anonymous` claim), and anonymous users cannot become any other role.
+  - [ ] (Left) When the guest later creates an account on the same phone, their gifts move to it (identity link test); receipts reach the email given.
+  - [x] Demo: Give works signed out with the fake checkout. Go-live: anonymous sign-ins on, with CAPTCHA (checklist).
 
-### B-269 · P1 · M · in progress (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
+### B-269 · P1 · M · done (Donations developer) — PKR gifts: payment-gateway choice and a demo gateway
 - Source: owner instruction 2026-12-23 ("a Pakistani payment gateway next to Stripe for PKR"). First of two parts.
 - Acceptance:
-  - [ ] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
-  - [ ] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
-  - [ ] PKR gifts are one-off; "Monthly" shows "Monthly giving in PKR is coming later".
-  - [ ] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
+  - [x] PKR is a currency in Donate; a person in Pakistan (prayer place or phone region) starts in PKR (B-097 rule extended); amounts and fund targets show "Rs 5,000".
+  - [x] Each donation records its payment provider (`stripe` or the Pakistani gateway); `create-donation` sends PKR to the Pakistani gateway and the other currencies to Stripe (Deno test).
+  - [x] PKR gifts are one-off (the page says "Monthly gifts in PKR are not available yet."); "Monthly" shows "Monthly giving in PKR is coming later".
+  - [x] Demo: a fake Pakistani checkout that marks the gift paid; it shows in My donations and the Admin totals in PKR.
 
-### B-270 · P1 · M · in progress (Donations developer) — Pakistani gateway checkout and signed webhook
+### B-270 · P1 · M · done against Safepay's published API, sandbox run left to the owner (Donations developer) — Pakistani gateway checkout and signed webhook
 - Source: as B-269. Second part. Direction: a hosted-checkout gateway with a sandbox and signed webhooks (shortlist: Safepay, PayFast, JazzCash); the developer builds against the sandbox of the one the owner opens an account with.
 - Acceptance:
-  - [ ] A new edge function starts the gateway's hosted checkout for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
-  - [ ] A webhook function verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
-  - [ ] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
+  - [x] A new edge function starts the gateway's hosted checkout (`create-donation`, gateway-agnostic) for a pending PKR donation and returns the payment URL; the return goes to `rattil://app/...`.
+  - [x] A webhook function (`pk-webhook`) verifies the gateway's signature, is idempotent, checks amount and currency against the stored donation, and is the only path that marks a PKR gift paid or failed (Deno tests with sample signed and tampered payloads).
+  - [x] Keys only as Supabase secrets; README "Payments" section lists them and the webhook URL.
 
-### B-271 · P2 · S · in progress (Donations developer) — Admin sees gifts by gateway and currency
+### B-271 · P2 · S · done (Donations developer) — Admin sees gifts by gateway and currency
 - Source: owner instruction 2026-12-23 ("link it to the admin side").
 - Acceptance:
-  - [ ] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
-  - [ ] Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
+  - [x] Admin → Donations: totals per fund per currency (PKR never added into GBP), a Provider filter (Stripe, Pakistani gateway), and the CSV has provider and currency columns (B-077 safety kept).
+  - [x] (In Admin → Donations → Settings → Payment settings) Admin → Settings → Payments shows "Stripe: set up / not set up" and "Pakistani gateway: set up / not set up" from a check that returns only true or false, never a secret (Deno test).
 
 ### From the decisions and the go-live review
 

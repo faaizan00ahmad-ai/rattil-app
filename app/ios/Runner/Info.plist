@@ -3,7 +3,7 @@
 <plist version="1.0">
 	<dict>
 		<key>NSCameraUsageDescription</key>
-		<string>Rattil uses the camera for live Quran classes.</string>
+		<string>Rattil uses the camera for live Quran classes, and to stop your Fajr alarm; the photo stays on this phone.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Rattil uses the microphone for live Quran classes.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
