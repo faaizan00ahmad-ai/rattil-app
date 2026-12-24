@@ -12,6 +12,7 @@ import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
 import 'hijri_screen.dart';
+import 'hadith_library_screen.dart';
 import 'names_hadith_screens.dart';
 import 'prayer_screen.dart';
 import 'qibla_screen.dart';
@@ -68,7 +69,7 @@ class CompanionOffer {
       if (side.tasbeeh) const SpaceTab('Tasbeeh', Icons.touch_app_outlined, _Titled('Tasbeeh', TasbeehTab(footer: RandomDhikrCard()))),
       if (side.adhkar) const SpaceTab('Adhkar', Icons.wb_twilight_outlined, _Titled('Adhkar', AdhkarTab())),
       if (companion.on(CompanionSection.names)) const SpaceTab('99 Names', Icons.star_outline, NamesScreen()),
-      if (companion.on(CompanionSection.hadith)) const SpaceTab('Hadith', Icons.library_books_outlined, HadithScreen()),
+      if (companion.on(CompanionSection.hadith)) const SpaceTab('Hadith', Icons.library_books_outlined, HadithLibraryScreen()),
       if (more) const SpaceTab('More', Icons.more_horiz, DhikrMoreScreen()),
     ];
   }

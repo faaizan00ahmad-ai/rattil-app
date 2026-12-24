@@ -9,6 +9,7 @@ import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
 import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/companion/companion_repository.dart';
+import 'package:rattil/data/companion/hadith_library.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/donations_repository.dart';
@@ -44,6 +45,9 @@ void main() {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         initialUserProvider.overrideWithValue(user),
+        // The Hadith tab stays built in the Dhikr space; a small index keeps
+        // the bundled one (read off the test clock) from loading forever.
+        hadithIndexProvider.overrideWith((ref) async => const HadithIndex(commit: 'test', books: [])),
         ...overrides,
       ],
       child: const RattilApp(),

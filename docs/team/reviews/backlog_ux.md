@@ -1013,11 +1013,12 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Decision (2026-12-23, Q-41): confirmed as below; the hub is now Home (B-252).
   - [ ] The banner shows on the Explore hub and after Zakat and Quran only; not on Prayer times, Qibla, 99 Names or Hadith.
 
-### B-209 · P2 · S · done (Dhikr developer: one card lists only the books not added yet; no rows) — Hadith "Coming soon" as one card
+### B-209 · P2 · S · done — Hadith "Coming soon" as one card
 - Source: R4 U, P. Roles: Reader, guest. Decision: content is Q-12.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-12): the nine books are B-263 to B-265. This card shows only for a book whose text is not yet licensed or downloaded.
   - [ ] Hadith shows one card "Coming soon: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah"; no rows that look tappable.
+  - Done (Hadith/Zakat developer): the old list is replaced by the Hadith library (`features/companion/hadith_library_screen.dart`). In a live build the library is one "Coming soon" card naming the nine books until the Admin ticks "Hadith licence on file" (Q-12); demo shows the books. The lead links Dhikr → More → Hadith to `HadithLibraryScreen`.
 
 ### B-210 · P1 · S · in progress (companion dev) — Basmala as an optional header, off by default
 - Source: R4 D (P1). Roles: Reader, Learner. Related B-076. Decision: turning it on needs Q-05; the code path ships off.
@@ -1142,11 +1143,12 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Tapping a day shows both dates in a small sheet.
   - [ ] (Contrast fix is in B-103.)
 
-### B-227 · P2 · S · todo — Zakat inputs
+### B-227 · P2 · S · done — Zakat inputs
 - Source: R4 T. Roles: Reader. Decision: "Pay Zakat" link is Q-37.
 - Acceptance:
   - [ ] Decision (2026-12-23, Q-37): silver nisab by default with a gold switch (the calculator is B-266); "Pay Zakat" shows only when the Admin offers Zakat.
   - [ ] Gold and Silver always show "g" and the helper "Weight in grams".
+  - Done (Hadith/Zakat developer): every gold and silver row shows its unit (g or tola, 1 tola = 11.664 g) or "value", with karat (gold) or fineness (silver); the "i" explains weight and purity. Pay Zakat follows Q-37 (B-266).
 
 
 ### B-228 · P2 · S · todo — Donate polish
@@ -1439,28 +1441,31 @@ Rules for every item here:
 
 ### Hadith and Zakat
 
-### B-263 · P1 · M · in progress (Hadith/Zakat developer) — Hadith data for nine books, downloaded once per book
+### B-263 · P1 · M · doing — Hadith data for nine books, downloaded once per book
 - Source: owner instruction 2026-12-23; Q-12. Books: Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta, Riyad as-Salihin, 40 Nawawi.
 - Acceptance:
   - [ ] One data format for all nine (book, chapter, number, Arabic, English, grade where given, reference), documented in `SOURCE.md` with the source and licence of each book.
   - [ ] Each book downloads on first open from the academy's Supabase storage (manifest with SHA-256, resume, checksum check) and then works offline; guests can download (public read, service-role write).
   - [ ] Asset or import test per book: the hadith count matches the manifest; spot-check Bukhari 1 and 40 Nawawi 1 references.
   - [ ] Demo: a small placeholder set per book labelled "Sample".
+  - Doing (Hadith/Zakat developer). Done: one format for all books (the dataset's edition files, joined by hadith number; book, chapter, number, Arabic, translation, grades, reference), source, licence, translators and SHA-256 in `assets/hadith/SOURCE.md`; each book downloads once (Arabic + the person's translation), checked against its SHA-256, kept on the phone; guests can download; tests check the bundled index (counts, chapters, Bukhari title and translator) and 40 Nawawi 1. Source: the public-domain hadith-api dataset at a pinned commit (lead's instruction), from its CDN with GitHub as fallback; the Admin can point at the academy's Supabase storage (`scripts/hadith_upload_storage.sh`). Left: Riyad as-Salihin (no openly licensed copy; needs sunnah.com, Q-12); download resume (a failed download starts again); the demo uses the real books, not a sample set.
 
-### B-264 · P1 · M · in progress (Hadith/Zakat developer) — Hadith browser
+### B-264 · P1 · M · done — Hadith browser
 - Source: owner instruction 2026-12-23. After B-263.
 - Acceptance:
   - [ ] Hadith → nine book cards (with "Download" or "Ready") → chapters → hadith list → hadith page with Arabic, English, grade and "Sahih al-Bukhari 1" style reference.
   - [ ] Copy and Share give the text with its reference and source; Next and Previous move within the chapter.
   - [ ] A book whose licence is not on file is shown as "Coming soon" in a live build (B-209 card).
+  - Done (Hadith/Zakat developer): Hadith → eight books with "In the app", size or "On this phone" and a Download button, Riyad as-Salihin "Not added yet" → chapters → hadith list → page with Arabic (Amiri Quran), English or Urdu, grades with grader, "Sahih al-Bukhari 1". Copy and Share (WhatsApp, email, copy) give text, reference, grade and source; Next/Previous stay in the chapter. Live build without the licence: Coming soon card. Tests: `test/hadith_library_test.dart`.
 
-### B-265 · P2 · S · in progress (Hadith/Zakat developer) — Hadith search and bookmarks
+### B-265 · P2 · S · doing — Hadith search and bookmarks
 - Source: owner instruction 2026-12-23. After B-264.
 - Acceptance:
   - [ ] Search in English and Arabic across downloaded books, results grouped by book; "Bukhari 52" jumps to that hadith.
   - [ ] Bookmarks for hadith sit in Saved next to ayah bookmarks; they sync when signed in (SQL: owner-only rows, like `reader_bookmarks`).
+  - Doing (Hadith/Zakat developer). Done: search in a book by number ("52", "402.2") or English/Arabic words (harakat ignored); Bookmarks on the phone (app bar of Hadith). Left: search across all downloaded books grouped by book, "Bukhari 52" jump, and bookmark sync (a table like `reader_bookmarks`) and showing them in Quran → Saved (Quran developer's screen).
 
-### B-266 · P1 · M · in progress (Hadith/Zakat developer) — Zakat calculator: silver nisab by default, gold option
+### B-266 · P1 · M · done — Zakat calculator: silver nisab by default, gold option
 - Source: owner instruction 2026-12-23; Q-37.
 - Acceptance:
   - [ ] Inputs: cash at home and in the bank, gold and silver (grams or value), business stock, money owed to you that you expect back, shares and investments, minus debts due now; each with a one-line help.
@@ -1468,6 +1473,7 @@ Rules for every item here:
   - [ ] Result: "Zakat due: £X (2.5% of £Y)" or "Below the nisab of £Z: no Zakat due", in the person's currency including PKR; a breakdown by input.
   - [ ] Unit tests on fixed numbers: below silver nisab, above silver but below gold, debts larger than assets, PKR.
   - [ ] "Pay Zakat" shows only when the Admin offers Zakat (Q-37); the disclaimer and "Ask a scholar" link stay.
+  - Done (Hadith/Zakat developer): inputs cash, gold and silver (weight in g or tola with karat or fineness, or value), business stock, money owed, investments, pension, other, less debts and bills, each with an "i"; silver nisab by default with a note, gold switch; prices prefilled from a free CC0 source with "Price updated … · source", else the academy's, else entered; always editable. Result "Zakat due: £X (2.5% of £Y)" or "Below the nisab of £Z: no Zakat due" in GBP, EUR, USD, CAD or PKR, breakdown, hawl note with the Hijri date, Give your zakat only when the Admin offers Zakat, Ask a scholar. Unit tests in `test/zakat_test.dart`. Nisab weights are the fixed standard figures (87.48 g, 612.36 g), not Admin settings; the Admin's price date is B-184.
 
 ### Donations
 
