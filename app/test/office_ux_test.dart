@@ -290,4 +290,40 @@ void main() {
     expect(signInErrorText('User is banned'), 'This account is turned off. Contact the academy.');
     expect(signInErrorText('Invalid login credentials'), 'Invalid login credentials');
   });
+  testWidgets('nothing overflows at 360 x 780 on the new office screens', (tester) async {
+    await start(tester, size: const Size(360, 780));
+    expect(tester.takeException(), isNull); // Overview
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('dash-overdue')), 150, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.byKey(const ValueKey('dash-overdue')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // Overdue families
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Classes').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // monitor tiles
+    await tester.tap(find.text('Payroll').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Build payroll'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // payroll lines
+    await tester.scrollUntilVisible(find.text('Ustadh Bilal'), 150, scrollable: find.byType(Scrollable).last);
+    // The floating nav bar may cover the row: open it through its tile.
+    tester.widget<ListTile>(find.ancestor(of: find.text('Ustadh Bilal').first, matching: find.byType(ListTile))).onTap!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bonus or deduction'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // adjustment sheet
+    await tester.tapAt(const Offset(180, 40));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(180, 40));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Staff').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // staff rows
+    await tester.scrollUntilVisible(find.text('Ustadh Bilal'), 150, scrollable: find.byType(Scrollable).last);
+    tester.widget<ListTile>(find.ancestor(of: find.text('Ustadh Bilal').last, matching: find.byType(ListTile))).onTap!();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull); // person page
+  });
 }
