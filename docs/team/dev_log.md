@@ -793,6 +793,37 @@ Owner asked for a proper Donate page linked to the Admin side, a Pakistani payme
 - B-112: QC score cards and dashboard tiles are in the office and admin files.
 - B-150 (P3, report wording) and B-149 (parent report filters) were not done.
 
+## Quran: printed mushaf Page view, translations, reciters, reading modes (owner's Option A and Android feedback)
+
+**What changed**
+- Read tab: a `Surah | Page` pill at the top. Surah is the ayah list as before (bundled Tanzil text, unchanged). Page is the Madani mushaf as printed: KFGQPC QCF v2, 604 pages, 15 lines, one font per page, swiped like a book (page 1 on the right), a framed page with the surah and juz above and the page number below, surah header and Basmala lines, pinch or double-tap to zoom (paging stops while zoomed), Go to page, and the last page remembered. "Continue reading" (Quran tab, Home tile and companion Home) opens the page in Page mode. Tapping a word opens its ayah's actions: listen, bookmark, keep my place, note, and the translation.
+- Inside a surah: a `Text | Mushaf` pill (same remembered choice). The ayah being recited is highlighted in both modes; the list scrolls and the page turns to follow it.
+- Downloads: nothing of the mushaf is bundled but `assets/quran_mushaf/manifest.json` (126 KB: sizes, SHA-256, first ayah per page). A page downloads when first opened and is kept; a file whose checksum differs is refused. "Download all pages" shows the size (about 210 MB), a progress bar and Cancel. Offline and not yet downloaded: "Connect to the internet once to download this page." with Retry.
+- Hosting: migration `20261261000100_quran_mushaf.sql` makes the public-read bucket `quran-mushaf` (no write policy; only the service role writes) and the setting `quran_mushaf_base_url` (empty = this project's bucket; must be https), which guests also get through `companion_settings()`. `scripts/upload_quran_mushaf.sh` downloads each file from the pinned upstream, checks its SHA-256 and uploads it unchanged, with the service key from the environment only. Admin, Settings, Read side: "Printed pages and translations from".
+- Translations: None, English (Pickthall), Urdu (Jalandhry or Maududi, right to left in Noto Naskh) or Hindi (Suhel Farooq Khan and Saifur Rahman Nadwi), downloaded once and checked. Default by country (`core/content_language.dart`, shared): Pakistan Urdu, India Hindi, else English; country from the profile, then the prayer place, then the phone. A manual pick is kept. When the default is not on the phone, the surah shows "Download Urdu translation (1.9 MB)" with Not now, and English is shown meanwhile if it is on the phone.
+- Reciters: eight more well-known everyayah.com reciters the Admin adds with one tap; each address is checked against Al-Faatiha 1:1 before it is added. Demo lists all eleven.
+- Lists: surah and juz names 16/600, Arabic names semi-bold; juz rows show the surah's Arabic name. Lists end with room for the phone's own bar.
+- B-207: the Quran tab offers "Search all ayahs for …" under the surah matches; the reading place is also saved when the app goes to the background. B-205 checked (white icon on black, test added).
+- About the text: credit for the KFGQPC page fonts, the layout source and the translators.
+
+**Files**
+- New: `lib/core/content_language.dart`, `lib/data/quran_downloads.dart`, `lib/data/quran_mushaf.dart`, `lib/data/quran_translations.dart`, `lib/features/reader/quran_mushaf_view.dart`, `assets/quran_mushaf/manifest.json`, `assets/quran/MUSHAF_SOURCE.md`, `test/quran_mushaf_test.dart`, `test/fixtures/quran_mushaf/` (pages 1 and 2, two translations; tests only), `supabase/migrations/20261261000100_quran_mushaf.sql`, `supabase/tests/quran_mushaf_check.sql`, `scripts/upload_quran_mushaf.sh`, `scripts/build_quran_mushaf_manifest.py`.
+- Changed: `features/reader/quran_screens.dart`, `quran_data.dart`, `admin_read_side_card.dart`, `features/companion/quran_extras.dart`, `companion_home_screen.dart` (Continue reading), `shared/home_front.dart` (one line: "Page n" on the Quran tile in Page mode), `data/reader_repository.dart`, `pubspec.yaml` (http, crypto; the manifest; Noto Naskh family for Urdu), `supabase/tests/supabase_stub.sql` (storage stub), `companion_check.sql` (18 keys), `db_checks.sh`, CI, `dist/rattil_database.sql`, `assets/quran/SOURCE.md`.
+
+**See it in the demo**
+- Read Quran free, Continue as Reader, Quran tile: the Surah | Page pill. Page downloads page 1 from the pinned public copy (needs the internet once); swipe right for page 2. The download icon opens "Download all".
+- Open Al-Baqara: Text | Mushaf; Reading options for the translation; play an ayah to see the highlight follow.
+- Admin, Settings, Read side: the eight suggested reciters and the download address.
+
+**Left / for the owner**
+- KFGQPC licence: allows free use, copying and distribution, forbids selling or modifying; "Reproduced" and the page fonts' missing licence text leave doubt. Written approval from the Complex is recommended before a paid release (quoted in MUSHAF_SOURCE.md).
+- Translations come from Tanzil, whose translations are for non-commercial use (Q-01). Confirm before uploading them to production.
+- IndoPak 16-line: no authentic, licensed page layout found; Madani 15-line only.
+- everyayah.com could not be reached here: the eight new folder names are checked on the Admin's phone before being added, and its terms are still unconfirmed (Q-03).
+- The bucket stays empty until `scripts/upload_quran_mushaf.sh` is run with the service key.
+- Later the same day (B-246 to B-249 as written in the backlog): "Urdu translation coming soon" with English when a language has no recorded file; translation text follows the reader's text size; Text to Mushaf opens the page of the ayah being read and back again (2:255 test); the last page survives leaving and coming back (page 50 test); "Remove downloaded pages"; the offline page also offers "Download all pages"; "Recitation host permission on file" (app_settings `quran_audio_host_permission`, off in a live build, on in demo; the migration, guard, guest settings and checks include it). Left: syncing the translation choice when signed in, a Nastaliq Urdu font, IndoPak (blocked), and a "Sample pages" demo set (demo downloads the real pages instead).
+- Final pass: the reading options, ayah actions and download sheets open above the space's bottom bar; an offline page shows its message at once (no silent retries); at normal size a drag turns the page and panning starts only once zoomed. `companion_settings()` in `20261261000100_quran_mushaf.sql` also lists the Hadith keys `hadith_licence_on_file` and `hadith_base_url` (their rows come from the later Hadith migration); `companion_check.sql` allows 21 keys. In the web preview a mouse drag did not turn the page in the scripted browser (touch swipes are tested); Go to page works there.
+
 ## Hadith books and the Zakat calculator (B-263 to B-266, B-209, B-227)
 
 **What changed**

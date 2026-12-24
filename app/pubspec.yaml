@@ -65,7 +65,8 @@ dependencies:
   flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
   tflite_flutter: ^0.12.1
-  # Hadith books and Zakat metal prices are downloaded from public datasets.
+  # Quran pages and translations (assets/quran/MUSHAF_SOURCE.md), Hadith
+  # books and Zakat metal prices are downloaded from public datasets.
   http: ^1.6.0
   crypto: ^3.0.6
 
@@ -105,6 +106,9 @@ flutter:
     # Fajr alarm: the wake-up photo model and the alarm chime (assets/models/SOURCE.md).
     - assets/models/wake_object.tflite
     - assets/sounds/fajr_chime.wav
+    # The checksums and page index for the downloaded mushaf pages and
+    # translations (the files themselves are downloaded, not bundled).
+    - assets/quran_mushaf/
     # Hadith: the book index and the 40 Hadith of an-Nawawi (assets/hadith/SOURCE.md).
     - assets/hadith/
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
@@ -115,6 +119,10 @@ flutter:
     - family: AmiriQuran
       fonts:
         - asset: assets/fonts/AmiriQuran-Regular.ttf
+    # Already bundled for PDFs; also used for Urdu translations.
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.otf

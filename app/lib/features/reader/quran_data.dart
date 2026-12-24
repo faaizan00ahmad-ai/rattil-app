@@ -9,11 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const quranAsset = 'assets/quran/quran_uthmani_v1.json';
 const surahNamesAsset = 'assets/quran/surah_names_en.json';
 
-/// Optional English translation, same shape as the ayahs:
-/// `{"name": ..., "source": ..., "ayahs": [[surah, ayah, "text"], ...]}`.
-/// None is shipped yet (see SOURCE.md); the toggle shows when one is added.
-const translationAsset = 'assets/quran/translation_en.json';
-
 /// Reads a bundled text file. (AssetBundle.loadString hands big files to
 /// another isolate, which widget tests never finish.)
 Future<String> _text(AssetBundle bundle, String key) async =>
@@ -156,31 +151,23 @@ class QuranText {
   }
 }
 
-/// An English translation, if one with a clear licence is bundled.
+/// A translation under the Arabic, downloaded once (see
+/// data/quran_translations.dart and assets/quran/MUSHAF_SOURCE.md).
 class QuranTranslation {
-  const QuranTranslation({required this.name, required this.source, required this.byAyah});
+  const QuranTranslation({this.id = '', this.language = 'en', required this.name, required this.source, required this.byAyah});
+  final String id;
+
+  /// en, ur or hi.
+  final String language;
   final String name;
   final String source;
   final Map<String, String> byAyah; // "surah:ayah" -> text
 
   String? of(int surah, int ayah) => byAyah['$surah:$ayah'];
-
-  static Future<QuranTranslation?> load(AssetBundle bundle) async {
-    try {
-      final j = jsonDecode(await _text(bundle, translationAsset)) as Map<String, dynamic>;
-      return QuranTranslation(
-        name: j['name'] as String? ?? 'English',
-        source: j['source'] as String? ?? '',
-        byAyah: {for (final a in (j['ayahs'] as List).cast<List>()) '${a[0]}:${a[1]}': a[2] as String},
-      );
-    } catch (_) {
-      return null; // not bundled
-    }
-  }
+  bool get rtl => language == 'ur';
 }
 
 final quranProvider = FutureProvider<QuranText>((ref) => QuranText.load(rootBundle));
-final translationProvider = FutureProvider<QuranTranslation?>((ref) => QuranTranslation.load(rootBundle));
 
 /// Arabic-Indic digits for ayah numbers.
 String arabicNumber(int n) => n.toString().split('').map((d) => String.fromCharCode(0x0660 + int.parse(d))).join();

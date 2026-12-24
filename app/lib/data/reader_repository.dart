@@ -45,6 +45,24 @@ const defaultReciters = [
       urlPattern: 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/{sss}{aaa}.mp3'),
 ];
 
+/// More well-known reciters on everyayah.com that the Admin can add with one
+/// tap (Settings, Read side). The Admin's phone checks each address against
+/// Al-Faatiha 1:1 before it is added, because everyayah.com could not be
+/// reached when this list was written (see assets/quran/SOURCE.md).
+const wellKnownReciters = [
+  Reciter(id: 'sudais', name: 'Abdul Rahman Al-Sudais', urlPattern: 'https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'shuraim', name: 'Saud Al-Shuraim', urlPattern: 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'muaiqly', name: 'Maher Al-Muaiqly', urlPattern: 'https://everyayah.com/data/MaherAlMuaiqly128kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'ghamdi', name: 'Saad Al-Ghamdi', urlPattern: 'https://everyayah.com/data/Ghamadi_40kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'shatri', name: 'Abu Bakr Al-Shatri', urlPattern: 'https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'minshawi', name: 'Muhammad Siddiq Al-Minshawi (Murattal)', urlPattern: 'https://everyayah.com/data/Minshawy_Murattal_128kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'alijaber', name: 'Ali Jaber', urlPattern: 'https://everyayah.com/data/Ali_Jaber_64kbps/{sss}{aaa}.mp3'),
+  Reciter(id: 'rifai', name: 'Hani Ar-Rifai', urlPattern: 'https://everyayah.com/data/Hani_Rifai_192kbps/{sss}{aaa}.mp3'),
+];
+
+/// Demo mode offers all of them.
+const demoReciters = [...defaultReciters, ...wellKnownReciters];
+
 /// Which parts of the free Read side are on (app_settings: the global gates;
 /// [readSideProvider] narrows them per person with the Modules system). Reading and listening are on only when
 /// their switch is on AND a qualified Teacher's name is recorded as having
@@ -55,26 +73,36 @@ class ReadSide {
     required this.quranSwitch,
     required this.adhkarSwitch,
     this.audioSwitch = false,
+    this.audioPermission = false,
     this.tasbeeh = false,
     this.reviewedBy,
     this.reviewedAt,
     this.reciters = const [],
+    this.mushafBaseUrl = '',
   });
 
   final bool quranSwitch;
   final bool adhkarSwitch;
   final bool audioSwitch;
+
+  /// B-249: the Admin has the recitation host's permission on file (Q-03).
+  /// Listening stays off in a live build until this is ticked.
+  final bool audioPermission;
   final bool tasbeeh;
   final String? reviewedBy;
   final DateTime? reviewedAt;
   final List<Reciter> reciters;
+
+  /// Where the printed mushaf pages and translations download from; empty
+  /// means the project's own storage bucket (Admin, Settings, Read side).
+  final String mushafBaseUrl;
 
   bool get reviewed => (reviewedBy ?? '').trim().isNotEmpty;
   bool get quran => quranSwitch && reviewed;
   bool get adhkar => adhkarSwitch && reviewed;
 
   /// Listening needs the Quran text on too (the playing ayah is shown).
-  bool get audio => audioSwitch && quran && reciters.isNotEmpty;
+  bool get audio => audioSwitch && audioPermission && quran && reciters.isNotEmpty;
   bool get any => quran || adhkar || tasbeeh;
 
   static const off = ReadSide(quranSwitch: false, adhkarSwitch: false);
@@ -84,21 +112,23 @@ class ReadSide {
         quranSwitch: quranSwitch && m.on('read_quran'),
         adhkarSwitch: adhkarSwitch && m.on('read_adhkar'),
         audioSwitch: audioSwitch && m.on('quran_audio'),
+        audioPermission: audioPermission,
         tasbeeh: tasbeeh && m.on('tasbeeh'),
         reviewedBy: reviewedBy,
         reviewedAt: reviewedAt,
         reciters: reciters,
+        mushafBaseUrl: mushafBaseUrl,
       );
 
   /// Demo default: everything on. Content review is recorded on a real server only.
   static const demoDefault = ReadSide(
-      quranSwitch: true, adhkarSwitch: true, audioSwitch: true, tasbeeh: true,
-      reviewedBy: 'Demo (not a real review)', reciters: defaultReciters);
+      quranSwitch: true, adhkarSwitch: true, audioSwitch: true, audioPermission: true, tasbeeh: true,
+      reviewedBy: 'Demo (not a real review)', reciters: demoReciters);
 
   /// The app_settings keys this reads.
   static const keys = [
     'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled', 'tasbeeh_enabled',
-    'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources',
+    'content_reviewed_by', 'content_reviewed_at', 'quran_audio_sources', mushafBaseUrlKey, audioPermissionKey,
   ];
 
   factory ReadSide.fromSettings(Map<String, Object?> s) {
@@ -107,13 +137,21 @@ class ReadSide {
       quranSwitch: s['read_quran_enabled'] == true,
       adhkarSwitch: s['read_adhkar_enabled'] == true,
       audioSwitch: s['quran_audio_enabled'] == true,
+      audioPermission: s[audioPermissionKey] == true,
       tasbeeh: s['tasbeeh_enabled'] == true,
       reviewedBy: text(s['content_reviewed_by']),
       reviewedAt: DateTime.tryParse(text(s['content_reviewed_at']) ?? ''),
       reciters: Reciter.listFrom(s['quran_audio_sources']),
+      mushafBaseUrl: text(s[mushafBaseUrlKey]) ?? '',
     );
   }
 }
+
+/// app_settings key for [ReadSide.mushafBaseUrl].
+const mushafBaseUrlKey = 'quran_mushaf_base_url';
+
+/// app_settings key for [ReadSide.audioPermission].
+const audioPermissionKey = 'quran_audio_host_permission';
 
 /// A place in the Quran: surah 1-114, ayah from 1.
 class AyahRef {
@@ -137,7 +175,7 @@ class AyahRef {
 }
 
 /// The Admin's switches, in the order shown.
-const switchKeys = ['read_quran_enabled', 'quran_audio_enabled', 'read_adhkar_enabled', 'tasbeeh_enabled'];
+const switchKeys = ['read_quran_enabled', 'quran_audio_enabled', audioPermissionKey, 'read_adhkar_enabled', 'tasbeeh_enabled'];
 
 /// Switches that show religious text or recitation (need the review).
 const reviewedSwitches = {'read_quran_enabled', 'read_adhkar_enabled', 'quran_audio_enabled'};
@@ -162,6 +200,10 @@ abstract class ReaderRepository {
 
   /// Admin: the reciters offered for listening.
   Future<void> setReciters(List<Reciter> reciters);
+
+  /// Admin: where mushaf pages and translations download from ('' is the
+  /// project's own storage). Must start with https://.
+  Future<void> setMushafBaseUrl(String url);
 }
 
 /// The reading place is also kept on the phone, so "Continue reading" works
@@ -259,6 +301,12 @@ class SupabaseReaderRepository implements ReaderRepository {
         'value': [for (final r in reciters) r.toJson()],
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('key', 'quran_audio_sources');
+
+  @override
+  Future<void> setMushafBaseUrl(String url) => _db.from('app_settings').update({
+        'value': url.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('key', mushafBaseUrlKey);
 }
 
 /// Demo mode: everything is kept on the phone (SharedPreferences), so it
@@ -277,9 +325,10 @@ class DemoReaderRepository implements ReaderRepository {
         'read_quran_enabled': true,
         'read_adhkar_enabled': true,
         'quran_audio_enabled': true,
+        audioPermissionKey: true,
         'tasbeeh_enabled': true,
         'content_reviewed_by': ReadSide.demoDefault.reviewedBy,
-        'quran_audio_sources': [for (final r in defaultReciters) r.toJson()],
+        'quran_audio_sources': [for (final r in demoReciters) r.toJson()],
       };
     }
     return (jsonDecode(raw) as Map).cast<String, Object?>();
@@ -342,6 +391,17 @@ class DemoReaderRepository implements ReaderRepository {
   Future<void> setReciters(List<Reciter> reciters) async {
     final s = await _settings();
     s['quran_audio_sources'] = [for (final r in reciters) r.toJson()];
+    await _saveSettings(s);
+  }
+
+  @override
+  Future<void> setMushafBaseUrl(String url) async {
+    final u = url.trim();
+    if (u.isNotEmpty && (!u.startsWith('https://') || u.contains(' '))) {
+      throw StateError('The address must start with https:// and have no spaces.');
+    }
+    final s = await _settings();
+    s[mushafBaseUrlKey] = u;
     await _saveSettings(s);
   }
 }

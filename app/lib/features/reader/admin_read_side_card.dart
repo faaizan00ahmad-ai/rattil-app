@@ -1,9 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../data/companion/companion_repository.dart';
+import '../../data/quran_downloads.dart';
 import '../../data/reader_repository.dart';
 import '../../shared/text_dialog.dart';
+
+/// Checks a reciter's address by asking for Al-Faatiha 1:1 (tests give a fake).
+typedef ReciterCheck = Future<bool> Function(Reciter r);
+
+Future<bool> _checkReciter(Reciter r) async {
+  try {
+    final res = await http.head(Uri.parse(r.urlFor(1, 1, 1))).timeout(const Duration(seconds: 15));
+    return res.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
+final reciterCheckProvider = Provider<ReciterCheck>((ref) => _checkReciter);
 
 /// Admin, Settings: the free Read side. Who reviewed the text, the four
 /// switches, and the reciters for listening.
@@ -13,6 +30,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
   static const _labels = {
     'read_quran_enabled': 'Read the Quran',
     'quran_audio_enabled': 'Listen to the Quran',
+    audioPermissionKey: 'Recitation host permission on file',
     'read_adhkar_enabled': 'Adhkar',
     'tasbeeh_enabled': 'Tasbeeh counter',
   };
@@ -28,6 +46,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
         final values = {
           'read_quran_enabled': side.quranSwitch,
           'quran_audio_enabled': side.audioSwitch,
+          audioPermissionKey: side.audioPermission,
           'read_adhkar_enabled': side.adhkarSwitch,
           'tasbeeh_enabled': side.tasbeeh,
         };
@@ -48,6 +67,9 @@ class ReadSideSettingsCard extends ConsumerWidget {
             SwitchListTile(
               key: ValueKey('switch-$k'),
               title: Text(_labels[k]!),
+              subtitle: k == audioPermissionKey
+                  ? const Text('Tick once the recitation site (everyayah.com) has allowed streaming in the app. Listening stays off until then.')
+                  : null,
               value: values[k]!,
               onChanged: (v) => _run(context, ref, () => ref.read(readerRepositoryProvider).setSwitch(k, v)),
             ),
@@ -67,6 +89,16 @@ class ReadSideSettingsCard extends ConsumerWidget {
                         () => ref.read(readerRepositoryProvider).setReciters([...side.reciters]..remove(r))),
                   ),
                 ),
+              for (final r in wellKnownReciters)
+                if (!side.reciters.any((x) => x.urlPattern == r.urlPattern))
+                  ListTile(
+                    key: ValueKey('suggested-${r.id}'),
+                    dense: true,
+                    leading: const Icon(Icons.add_circle_outline),
+                    title: Text(r.name),
+                    subtitle: const Text('Well known, on everyayah.com. Checked before it is added.'),
+                    onTap: () => _addChecked(context, ref, side.reciters, r),
+                  ),
               TextButton.icon(
                 onPressed: () => _addReciter(context, ref, side.reciters),
                 icon: const Icon(Icons.add),
@@ -74,9 +106,51 @@ class ReadSideSettingsCard extends ConsumerWidget {
               ),
             ],
           ),
+          ListTile(
+            key: const ValueKey('mushaf-base-url'),
+            title: const Text('Printed pages and translations from'),
+            subtitle: Text(side.mushafBaseUrl.isEmpty ? 'This project\'s storage (default)' : side.mushafBaseUrl,
+                maxLines: 2, overflow: TextOverflow.ellipsis),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: () => _baseUrl(context, ref, side.mushafBaseUrl),
+          ),
         ]);
       },
     );
+  }
+
+  Future<void> _addChecked(BuildContext context, WidgetRef ref, List<Reciter> now, Reciter r) async {
+    final messenger = ScaffoldMessenger.of(context);
+    showMessage(messenger, 'Checking ${r.name}...');
+    if (!await ref.read(reciterCheckProvider)(r)) {
+      showMessage(messenger, 'Could not play Al-Faatiha 1:1 for ${r.name}, so it was not added. Check your connection and try again.');
+      return;
+    }
+    if (!context.mounted) return;
+    await _run(context, ref, () => ref.read(readerRepositoryProvider).setReciters([...now, r]));
+  }
+
+  Future<void> _baseUrl(BuildContext context, WidgetRef ref, String now) async {
+    final r = await showTextDialog<bool>(
+      context,
+      title: 'Printed pages and translations',
+      message: 'Where the app downloads the mushaf pages and translations. Leave empty for this project\'s storage '
+          '(bucket "$quranMushafBucket", filled by scripts/upload_quran_mushaf.sh). Must start with https://',
+      label: 'Address',
+      initial: now,
+      hint: defaultMushafBaseUrl().isEmpty ? 'https://<project>.supabase.co/storage/v1/object/public/$quranMushafBucket' : defaultMushafBaseUrl(),
+      actions: const [('Save', true)],
+    );
+    if (r == null || !context.mounted) return;
+    final url = r.$2.trim();
+    if (url.isNotEmpty && (!url.startsWith('https://') || url.contains(' '))) {
+      showMessage(ScaffoldMessenger.of(context), 'The address must start with https:// and have no spaces.');
+      return;
+    }
+    await _run(context, ref, () async {
+      await ref.read(readerRepositoryProvider).setMushafBaseUrl(url);
+      ref.invalidate(companionProvider);
+    });
   }
 
   Future<void> _run(BuildContext context, WidgetRef ref, Future<void> Function() action) async {

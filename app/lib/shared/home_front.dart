@@ -14,6 +14,7 @@ import '../data/companion/companion_prefs.dart';
 import '../data/companion/prayer.dart';
 import '../data/companion/qibla.dart';
 import '../data/notifications_repository.dart';
+import '../data/quran_mushaf.dart';
 import '../data/reader_repository.dart';
 import '../features/companion/companion_spaces.dart';
 import '../features/companion/prayer_screen.dart' show hhmm;
@@ -296,6 +297,9 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
       final place = ref.watch(readingPlaceProvider).value;
       if (place == null || place.surah < 1 || place.surah > 114) return 'Start reading';
       final quran = ref.watch(quranProvider).value;
+      // Page mode: the last printed page read.
+      final page = ref.watch(readingModeProvider) == ReadingMode.mushaf ? ref.watch(mushafPlaceProvider) : null;
+      if (page != null) return quran == null ? 'Page $page' : 'Page $page · ${quran.surah(place.surah).name}';
       return quran == null ? 'Ayah ${place.ayah}' : '${quran.surah(place.surah).name} · Ayah ${place.ayah}';
     }
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rattil/data/quran_downloads.dart';
 import 'package:rattil/features/reader/quran_data.dart';
 
 /// SHA-256 of an ayah with Tanzil's optional marks (pause, sajdah, rub-el-hizb,
@@ -73,7 +74,18 @@ void main() {
     expect(q.search(''), hasLength(114));
   });
 
-  test('no translation is bundled, so the toggle stays hidden', () async {
-    expect(await QuranTranslation.load(rootBundle), isNull);
+  test('no translation is bundled: each is a download recorded in the manifest', () async {
+    var bundled = true;
+    try {
+      await rootBundle.load('assets/quran/translation_en.json');
+    } catch (_) {
+      bundled = false;
+    }
+    expect(bundled, isFalse);
+    final m = await QuranManifest.load(rootBundle);
+    expect(m.translations.map((t) => t.language).toSet(), {'en', 'ur', 'hi'});
+    for (final t in m.translations) {
+      expect(m.files[t.file], isNotNull, reason: t.id);
+    }
   });
 }

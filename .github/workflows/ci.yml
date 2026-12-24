@@ -126,6 +126,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/ux_batch2_check.sql
       - name: Check Teacher and QC fixes (report due after 2 hours, staff see how a cancellation counts)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/teaching_check.sql
+      - name: Check the printed mushaf files (public-read bucket only the service role writes, https address)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/quran_mushaf_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme.dart';
-import '../../data/companion/content_formats.dart';
+import '../../core/content_language.dart';
+import '../../data/quran_downloads.dart';
+import '../../data/quran_translations.dart';
 import '../../data/companion/notes_repository.dart';
 import '../../data/companion/quran_tools.dart';
 import '../../data/reader_repository.dart';
@@ -80,14 +82,14 @@ class ReadingThemeBox extends ConsumerWidget {
 // ------------------------------------------------------------------ reading options
 /// Text size, theme and translations, from the reader's app bar.
 Future<void> showReadingOptions(BuildContext context) => showModalBottomSheet<void>(
+  // Above the space's bottom bar, so no row is hidden behind it.
+  useRootNavigator: true,
   context: context,
   isScrollControlled: true,
   builder: (c) => Consumer(
     builder: (c, ref, _) {
       final size = ref.watch(readerFontSizeProvider);
       final theme = ref.watch(readingThemeProvider);
-      final translation = ref.watch(translationProvider).value;
-      final showing = ref.watch(showTranslationProvider);
       final text = Theme.of(c).textTheme;
       return SafeArea(
         child: SingleChildScrollView(
@@ -124,24 +126,8 @@ Future<void> showReadingOptions(BuildContext context) => showModalBottomSheet<vo
                 onChanged: (on) => ref.read(basmalaHeaderProvider.notifier).set(on),
               ),
               const SizedBox(height: 8),
-              Text('Translations', style: text.titleMedium),
-              if (translation != null)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(translation.name),
-                  value: showing,
-                  onChanged: (_) => ref.read(showTranslationProvider.notifier).toggle(),
-                ),
-              for (final o in translationOptions)
-                if (translation == null || o.id != 'en')
-                  ListTile(
-                    key: ValueKey('translation-${o.id}'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.translate),
-                    title: Text(o.title),
-                    subtitle: Text(o.status),
-                    enabled: false,
-                  ),
+              Text('Translation', style: text.titleMedium),
+              const TranslationPicker(),
             ],
           ),
         ),
@@ -233,15 +219,18 @@ class QuranOnly extends ConsumerWidget {
 // ------------------------------------------------------------------ search
 /// Search the Arabic text, or go to an ayah by number ("2:255").
 class QuranSearchScreen extends ConsumerStatefulWidget {
-  const QuranSearchScreen({super.key});
+  const QuranSearchScreen({super.key, this.initial = ''});
+
+  /// Words to search for straight away (from the Quran tab).
+  final String initial;
 
   @override
   ConsumerState<QuranSearchScreen> createState() => _QuranSearchScreenState();
 }
 
 class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
-  final _q = TextEditingController();
-  String _query = '';
+  late final _q = TextEditingController(text: widget.initial);
+  late String _query = widget.initial;
   Timer? _wait;
 
   @override
@@ -438,6 +427,26 @@ class _QuranPagesScreenState extends ConsumerState<QuranPagesScreen> {
   }
 }
 
+/// Asks for a page number (1 to 604); the current one starts selected.
+Future<int?> askPageNumber(BuildContext context, int current) async {
+  final raw = await showDialog<String>(
+    context: context,
+    builder: (_) => _EditTextDialog(
+      title: 'Go to page',
+      initial: '$current',
+      label: 'Page (1 to 604)',
+      saveLabel: 'Go',
+      number: true,
+      fieldKey: const ValueKey('goto-page'),
+      validate: (v) {
+        final n = int.tryParse(v.trim());
+        return n == null || n < 1 || n > quranPages ? 'Pages go from 1 to $quranPages.' : null;
+      },
+    ),
+  );
+  return int.tryParse(raw ?? '');
+}
+
 // ------------------------------------------------------------------ listening
 /// Repeat a range of ayahs and set a sleep timer, from the audio bar.
 Future<void> showListenOptions(BuildContext context) =>
@@ -631,4 +640,73 @@ class _EditTextDialogState extends State<_EditTextDialog> {
       FilledButton(onPressed: _save, child: Text(widget.saveLabel)),
     ],
   );
+}
+
+// ------------------------------------------------------------------ translation picker
+/// None, English, Urdu or Hindi under the Arabic. The default follows the
+/// person's country until they choose; a language not yet on the phone
+/// shows its download size.
+class TranslationPicker extends ConsumerStatefulWidget {
+  const TranslationPicker({super.key});
+
+  @override
+  ConsumerState<TranslationPicker> createState() => _TranslationPickerState();
+}
+
+class _TranslationPickerState extends ConsumerState<TranslationPicker> {
+  String? _busy;
+
+  Future<void> _pick(String id, bool have) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await ref.read(translationChoiceProvider.notifier).set(id);
+    if (have || id == noTranslation || !mounted) return;
+    setState(() => _busy = id);
+    try {
+      await downloadTranslation(ref, id);
+    } catch (e) {
+      showMessage(messenger, 'Could not download the translation. Connect to the internet and try again.');
+    }
+    if (mounted) setState(() => _busy = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final manifest = ref.watch(quranManifestProvider).value;
+    final have = ref.watch(downloadedTranslationsProvider).value ?? const <String>{};
+    final wanted = ref.watch(wantedTranslationProvider);
+    final chosen = ref.watch(translationChoiceProvider) != null;
+    final byLanguage = {for (final l in ContentLanguage.values) l: defaultTranslationFor[l]!};
+    final infos = {for (final t in manifest?.translations ?? const <TranslationInfo>[]) t.id: t};
+    Widget row(String key, String title, String? subtitle, String id) {
+      final on = wanted == id;
+      final has = id == noTranslation || have.contains(id);
+      final size = infos[id] == null ? 0 : manifest!.files[infos[id]!.file]?.bytes ?? 0;
+      return ListTile(
+        key: ValueKey(key),
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(on ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+        title: Text(title),
+        subtitle: subtitle == null && has
+            ? null
+            : Text([
+                ?subtitle,
+                if (!has) 'Download ${megabytes(size)}',
+              ].join(' · ')),
+        trailing: _busy == id ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+        onTap: () => _pick(id, has),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!chosen)
+        Text('Chosen for your country until you pick one.', style: Theme.of(context).textTheme.bodySmall),
+      row('translation-none', 'None', null, noTranslation),
+      for (final e in byLanguage.entries) ...[
+        row('translation-${e.key.code}', e.key.label, infos[e.value]?.by, e.value),
+        // The second Urdu translation, under the first.
+        if (e.key == ContentLanguage.urdu && infos['ur.maududi'] != null)
+          row('translation-ur-maududi', 'Urdu', infos['ur.maududi']!.by, 'ur.maududi'),
+      ],
+    ]);
+  }
 }

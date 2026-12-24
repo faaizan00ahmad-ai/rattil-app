@@ -7,6 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme.dart';
 import '../../data/companion/notes_repository.dart';
+import '../../data/quran_downloads.dart';
+import '../../data/quran_mushaf.dart';
+import '../../data/quran_translations.dart';
 import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
@@ -14,10 +17,10 @@ import '../companion/dial_ring.dart';
 import '../companion/quran_extras.dart';
 import 'quran_audio.dart';
 import 'quran_data.dart';
+import 'quran_mushaf_view.dart';
 
 // ------------------------------------------------------------------ settings
 const _fontKey = 'reader.fontSize';
-const _translationKey = 'reader.showTranslation';
 
 class ReaderFontSize extends Notifier<double> {
   static const min = 20.0, max = 44.0, initial = 28.0;
@@ -38,24 +41,6 @@ class ReaderFontSize extends Notifier<double> {
 }
 
 final readerFontSizeProvider = NotifierProvider<ReaderFontSize, double>(ReaderFontSize.new);
-
-class ShowTranslation extends Notifier<bool> {
-  @override
-  bool build() {
-    unawaited(SharedPreferences.getInstance().then((p) {
-      final v = p.getBool(_translationKey);
-      if (v != null && ref.mounted) state = v;
-    }));
-    return false;
-  }
-
-  Future<void> toggle() async {
-    state = !state;
-    await (await SharedPreferences.getInstance()).setBool(_translationKey, state);
-  }
-}
-
-final showTranslationProvider = NotifierProvider<ShowTranslation, bool>(ShowTranslation.new);
 
 const _basmalaKey = 'reader.basmalaHeader';
 
@@ -97,6 +82,19 @@ class ReadOffNotice extends StatelessWidget {
 Future<void> openSurah(BuildContext context, int surah, {int ayah = 1}) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => SurahReaderScreen(surah: surah, startAyah: ayah)));
 
+/// "Continue reading": the last page in page mode, else the last ayah.
+Future<void> continueReading(BuildContext context, WidgetRef ref, AyahRef place) {
+  if (ref.read(readingModeProvider) == ReadingMode.mushaf) {
+    return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafScreen(page: ref.read(mushafPlaceProvider))));
+  }
+  return openSurah(context, place.surah, ayah: place.ayah);
+}
+
+/// Room at the end of a scrolling page so the last row clears the bottom
+/// bar and the phone's own bar.
+EdgeInsets bottomRoom(BuildContext context, {double top = 0}) =>
+    EdgeInsets.only(top: top, bottom: 24 + MediaQuery.paddingOf(context).bottom);
+
 // ------------------------------------------------------------------ Quran tab
 /// Surahs and juz, search, "Continue reading" and bookmarks.
 class QuranTab extends ConsumerStatefulWidget {
@@ -128,21 +126,27 @@ class _QuranTabState extends ConsumerState<QuranTab> {
       onRetry: () => ref.invalidate(readSideProvider),
       builder: (side) => !side.quran
           ? const ReadOffNotice('Quran reading')
-          : AsyncView(
-              value: ref.watch(quranProvider),
-              onRetry: () => ref.invalidate(quranProvider),
-              builder: _list,
-            ),
+          : Column(children: [
+              const ReadingModePill(),
+              Expanded(
+                child: ref.watch(readingModeProvider) == ReadingMode.mushaf
+                    ? const ReadingThemeBox(child: MushafReader())
+                    : AsyncView(
+                        value: ref.watch(quranProvider),
+                        onRetry: () => ref.invalidate(quranProvider),
+                        builder: _list,
+                      ),
+              ),
+            ]),
     );
   }
 
   Widget _list(QuranText quran) {
     final place = ref.watch(readingPlaceProvider).value;
     final surahs = quran.search(_search.text);
-    final text = Theme.of(context).textTheme;
     return ListView(
       key: const PageStorageKey('quran-list'),
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: bottomRoom(context),
       children: [
         if (place != null && place.surah >= 1 && place.surah <= 114)
           Glass(
@@ -161,7 +165,7 @@ class _QuranTabState extends ConsumerState<QuranTab> {
               subtitle: Text('${quran.surah(place.surah).name} ${place.surah}:${place.ayah}'),
               trailing: Text(quran.surah(place.surah).arabicName,
                   style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20, color: RattilColors.ink)),
-              onTap: () => openSurah(context, place.surah, ayah: place.ayah),
+              onTap: () => continueReading(context, ref, place),
             ),
           ),
         Padding(
@@ -208,17 +212,27 @@ class _QuranTabState extends ConsumerState<QuranTab> {
             ListTile(
               key: ValueKey('surah-${s.number}'),
               leading: _NumberBadge(s.number),
-              title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle),
               subtitle: Text('${s.ayahCount} ayahs · ${s.place}'),
-              trailing: Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 20, color: RattilColors.ink)),
+              trailing: Text(s.arabicName, style: arabicNameStyle),
               onTap: () => openSurah(context, s.number),
+            ),
+          // B-207: surahs first, then the ayahs.
+          if (_search.text.trim().isNotEmpty)
+            ListTile(
+              key: const ValueKey('search-all-ayahs'),
+              leading: const Icon(Icons.manage_search),
+              title: Text('Search all ayahs for "${_search.text.trim()}"', maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => QuranSearchScreen(initial: _search.text.trim()))),
             ),
         ] else
           for (final j in quran.juzs)
             ListTile(
               key: ValueKey('juz-${j.number}'),
               leading: _NumberBadge(j.number),
-              title: Text('Juz ${j.number}', style: text.titleMedium),
+              title: Text('Juz ${j.number}', style: nameStyle),
+              trailing: Text(quran.surah(j.surah).arabicName, style: arabicNameStyle),
               subtitle: Text('Starts at ${quran.surah(j.surah).name} ${j.surah}:${j.ayah}'),
               onTap: () => openSurah(context, j.surah, ayah: j.ayah),
             ),
@@ -226,6 +240,10 @@ class _QuranTabState extends ConsumerState<QuranTab> {
     );
   }
 }
+
+/// Surah and juz names in the lists: card-title weight (600, 16).
+const nameStyle = TextStyle(fontSize: RattilType.cardTitle, fontWeight: FontWeight.w600, color: RattilColors.ink);
+const arabicNameStyle = TextStyle(fontFamily: quranFontFamily, fontSize: 20, fontWeight: FontWeight.w600, color: RattilColors.ink);
 
 // ------------------------------------------------------------------ reader
 /// One surah, from [startAyah] (with a button to show the start). Each ayah
@@ -242,6 +260,9 @@ class SurahReaderScreen extends ConsumerStatefulWidget {
 
 class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   late int _start = widget.startAyah;
+
+  /// The page shown in Mushaf mode (back to Text opens its first ayah).
+  int? _mushafPage;
   final _built = <int, BuildContext>{};
   final _scroll = ScrollController();
   AyahRef? _saved;
@@ -251,9 +272,18 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   Timer? _settle;
   ProviderContainer? _container;
 
+  /// B-207: the place is saved when the app goes to the background too.
+  late final _life = AppLifecycleListener(onHide: _saveTop, onPause: _saveTop);
+
+  void _saveTop() {
+    _settle?.cancel();
+    if (mounted) _onScrollEnd();
+  }
+
   @override
   void initState() {
     super.initState();
+    _life;
     WidgetsBinding.instance.addPostFrameCallback((_) => _savePlace(AyahRef(widget.surah, _start)));
   }
 
@@ -265,6 +295,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
 
   @override
   void dispose() {
+    _life.dispose();
     _settle?.cancel();
     // Leaving the surah keeps the place it was read to, even if the last
     // scroll had not settled yet.
@@ -326,8 +357,23 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     ref.listen(quranAudioProvider, _follow);
     final quran = ref.watch(quranProvider);
     final side = ref.watch(readSideProvider).value ?? ReadSide.off;
-    final translation = ref.watch(translationProvider).value;
-    final showTranslation = ref.watch(showTranslationProvider) && translation != null;
+    final translation = ref.watch(shownTranslationProvider).value;
+    final offer = ref.watch(translationToOfferProvider).value;
+    final soon = ref.watch(translationComingSoonProvider).value;
+    final mode = ref.watch(readingModeProvider);
+    ref.listen(readingModeProvider, (before, now) {
+      final page = _mushafPage, m = ref.read(quranManifestProvider).value;
+      if (now != ReadingMode.text || page == null || m == null) return;
+      final (s, a) = m.pageStarts[page - 1];
+      final ayah = s == widget.surah ? a : (s < widget.surah ? 1 : null);
+      if (ayah != null) {
+        setState(() {
+          _start = ayah;
+          _top = AyahRef(widget.surah, ayah);
+        });
+      }
+    });
+    final manifest = ref.watch(quranManifestProvider);
     final audio = ref.watch(quranAudioProvider);
     final marks = {...?ref.watch(bookmarksProvider).value};
     final notes = ref.watch(ayahNotesProvider).value ?? const <AyahRef, String>{};
@@ -344,17 +390,45 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
               icon: const Icon(Icons.headphones_outlined),
               onPressed: () => ref.read(quranAudioProvider.notifier).start(widget.surah, _start),
             ),
-          if (translation != null)
-            IconButton(
-              tooltip: showTranslation ? 'Hide translation' : 'Show translation',
-              icon: Icon(showTranslation ? Icons.translate : Icons.translate_outlined),
-              onPressed: () => ref.read(showTranslationProvider.notifier).toggle(),
-            ),
           // Text size, theme and translations (B-078).
           IconButton(tooltip: 'Reading options', icon: const Icon(Icons.format_size), onPressed: () => showReadingOptions(context)),
         ],
       ),
-      body: ReadingThemeBox(child: AsyncView(
+      body: Column(children: [
+        const ReadingModePill(textLabel: 'Text', mushafLabel: 'Mushaf'),
+        Expanded(
+          child: mode == ReadingMode.mushaf
+              ? ReadingThemeBox(
+                  child: AsyncView(
+                    value: manifest,
+                    onRetry: () => ref.invalidate(quranManifestProvider),
+                    // The page that holds the ayah being read.
+                    builder: (m) => MushafReader(
+                      initialPage: m.pageOf(widget.surah, _top?.surah == widget.surah ? _top!.ayah : _start),
+                      onPage: (p) => _mushafPage = p,
+                    ),
+                  ),
+                )
+              : _textView(quran, side, marks, notes, fontSize, basmalaHeader, translation, offer, soon, audio),
+        ),
+      ]),
+      bottomNavigationBar: audio.active && audio.surah == widget.surah ? AudioBar(surah: surah) : null,
+    );
+  }
+
+  Widget _textView(
+    AsyncValue<QuranText> quran,
+    ReadSide side,
+    Set<AyahRef> marks,
+    Map<AyahRef, String> notes,
+    double fontSize,
+    bool basmalaHeader,
+    QuranTranslation? translation,
+    ({TranslationInfo info, int bytes})? offer,
+    String? soon,
+    QuranAudioState audio,
+  ) =>
+      ReadingThemeBox(child: AsyncView(
         value: quran,
         onRetry: () => ref.invalidate(quranProvider),
         builder: (quran) {
@@ -368,10 +442,21 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
             },
             child: ListView.builder(
               controller: _scroll,
-              padding: const EdgeInsets.only(bottom: 24),
+              padding: bottomRoom(context),
               itemCount: ayahs.length + 1,
               itemBuilder: (context, i) {
-                if (i == 0) return _header(s, quran.ayah(s.number, 1).juz, split?.basmala);
+                if (i == 0) {
+                  return Column(children: [
+                    _header(s, quran.ayah(s.number, 1).juz, split?.basmala),
+                    if (soon != null)
+                      Padding(
+                        key: const ValueKey('translation-soon'),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(soon, style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                    if (offer != null) TranslationOffer(info: offer.info, bytes: offer.bytes),
+                  ]);
+                }
                 final a = ayahs[i - 1];
                 return _AyahTile(
                   key: ValueKey('ayah-${a.surah}-${a.number}'),
@@ -381,23 +466,21 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                   fontSize: fontSize,
                   bookmarked: marks.contains(AyahRef(a.surah, a.number)),
                   playing: audio.isPlaying(a.surah, a.number),
-                  translation: showTranslation ? translation.of(a.surah, a.number) : null,
+                  translation: translation?.of(a.surah, a.number),
+                  translationRtl: translation?.rtl ?? false,
                   note: notes[AyahRef(a.surah, a.number)],
                   onBuilt: (c) => _built[a.number] = c,
                   onGone: (c) {
                     if (_built[a.number] == c) _built.remove(a.number);
                   },
                   onBookmark: () => _toggleBookmark(a, marks),
-                  onTap: () => _ayahMenu(a, side, marks),
+                  onTap: () => _ayahMenu(a),
                 );
               },
             ),
           );
         },
-      )),
-      bottomNavigationBar: audio.active && audio.surah == widget.surah ? AudioBar(surah: surah) : null,
-    );
-  }
+      ));
 
   Widget _header(Surah s, int juz, String? basmala) => Container(
         key: const ValueKey('surah-header'),
@@ -433,26 +516,57 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
         ]),
       );
 
-  Future<void> _toggleBookmark(Ayah a, Set<AyahRef> marks) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _toggleBookmark(Ayah a, Set<AyahRef> marks) =>
+      toggleBookmark(context, ref, AyahRef(a.surah, a.number), on: !marks.contains(AyahRef(a.surah, a.number)));
+
+  Future<void> _ayahMenu(Ayah a) async {
     final key = AyahRef(a.surah, a.number);
-    final on = !marks.contains(key);
-    try {
-      await ref.read(readerRepositoryProvider).setBookmark(key, on);
-      ref.invalidate(bookmarksProvider);
-      showMessage(messenger, on ? 'Bookmarked ${a.surah}:${a.number}.' : 'Bookmark removed.');
-    } catch (e) {
-      showMessage(messenger, 'Could not save the bookmark. Check your connection and try again.');
+    final choice = await showAyahActions(context, ref, key);
+    if (choice == 'place') {
+      _saved = key;
+      _top = key;
     }
   }
+}
 
-  Future<void> _ayahMenu(Ayah a, ReadSide side, Set<AyahRef> marks) async {
-    final key = AyahRef(a.surah, a.number);
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (c) => SafeArea(
+/// Bookmarks an ayah or removes its bookmark, with a message.
+Future<void> toggleBookmark(BuildContext context, WidgetRef ref, AyahRef key, {required bool on}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(readerRepositoryProvider).setBookmark(key, on);
+    ref.invalidate(bookmarksProvider);
+    showMessage(messenger, on ? 'Bookmarked ${key.surah}:${key.ayah}.' : 'Bookmark removed.');
+  } catch (e) {
+    showMessage(messenger, 'Could not save the bookmark. Check your connection and try again.');
+  }
+}
+
+/// The actions on one ayah (from the text or the printed page): listen,
+/// bookmark, keep my place, note, and the translation if one is shown.
+/// Returns the action taken.
+Future<String?> showAyahActions(BuildContext context, WidgetRef ref, AyahRef key) async {
+  final side = ref.read(readSideProvider).value ?? ReadSide.off;
+  final marks = {...?ref.read(bookmarksProvider).value};
+  final translation = ref.read(shownTranslationProvider).value;
+  final quran = ref.read(quranProvider).value;
+  final meaning = translation?.of(key.surah, key.ayah);
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text('Ayah ${a.surah}:${a.number}', style: Theme.of(c).textTheme.titleMedium)),
+          ListTile(
+            key: const ValueKey('ayah-actions'),
+            title: Text(
+              quran == null ? 'Ayah ${key.surah}:${key.ayah}' : '${quran.surah(key.surah).name} ${key.surah}:${key.ayah}',
+              style: Theme.of(c).textTheme.titleMedium,
+            ),
+            subtitle: meaning == null
+                ? null
+                : Text(meaning, textDirection: translation!.rtl ? TextDirection.rtl : TextDirection.ltr, style: translationStyle(translation.language)),
+          ),
           if (side.audio)
             ListTile(leading: const Icon(Icons.play_arrow), title: const Text('Listen from here'), onTap: () => Navigator.pop(c, 'play')),
           ListTile(
@@ -464,22 +578,82 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
           ListTile(leading: const Icon(Icons.sticky_note_2_outlined), title: const Text('Add a note'), onTap: () => Navigator.pop(c, 'note')),
         ]),
       ),
-    );
-    if (!mounted) return;
-    switch (choice) {
-      case 'play':
-        await ref.read(quranAudioProvider.notifier).start(a.surah, a.number);
-      case 'bookmark':
-        await _toggleBookmark(a, marks);
-      case 'note':
-        await editAyahNote(context, ref, key);
-      case 'place':
-        _saved = null;
-        _top = key;
-        await _savePlace(key);
-        if (mounted) showMessage(ScaffoldMessenger.of(context), 'Your place is saved.');
-    }
+    ),
+  );
+  if (!context.mounted) return choice;
+  switch (choice) {
+    case 'play':
+      await ref.read(quranAudioProvider.notifier).start(key.surah, key.ayah);
+    case 'bookmark':
+      await toggleBookmark(context, ref, key, on: !marks.contains(key));
+    case 'note':
+      await editAyahNote(context, ref, key);
+    case 'place':
+      final messenger = ScaffoldMessenger.of(context);
+      await ref.read(readerRepositoryProvider).savePlace(key);
+      ref.invalidate(readingPlaceProvider);
+      showMessage(messenger, 'Your place is saved.');
   }
+  return choice;
+}
+
+/// Translation text: Urdu in Naskh, right to left; others in the body font.
+/// With [readerSize] (the Arabic size) it grows and shrinks with the reader's
+/// text size; the default Arabic size (28) gives 15 (16 for Urdu).
+TextStyle translationStyle(String language, {double? readerSize}) {
+  final k = readerSize == null ? 1.0 : (readerSize / 28).clamp(0.75, 1.6);
+  return language == 'ur'
+      ? TextStyle(fontFamily: 'NotoNaskhArabic', fontSize: 16 * k, height: 1.8)
+      : TextStyle(fontSize: RattilType.body * k, height: 1.45);
+}
+
+/// "Download Urdu translation (2.0 MB)", with Not now.
+class TranslationOffer extends ConsumerStatefulWidget {
+  const TranslationOffer({super.key, required this.info, required this.bytes});
+  final TranslationInfo info;
+  final int bytes;
+
+  @override
+  ConsumerState<TranslationOffer> createState() => _TranslationOfferState();
+}
+
+class _TranslationOfferState extends ConsumerState<TranslationOffer> {
+  bool _busy = false;
+
+  Future<void> _download() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await downloadTranslation(ref, widget.info.id);
+    } catch (e) {
+      showMessage(messenger, downloadProblem(e).replaceFirst('this page', 'the translation'));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Glass(
+        key: const ValueKey('translation-offer'),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${widget.info.name} translation by ${widget.info.by}', style: Theme.of(context).textTheme.bodySmall),
+          Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilledButton.icon(
+              key: const ValueKey('translation-download'),
+              onPressed: _busy ? null : _download,
+              icon: _busy
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.download),
+              label: Text('Download ${widget.info.name} translation (${megabytes(widget.bytes)})'),
+            ),
+            TextButton(
+              onPressed: () => ref.read(translationChoiceProvider.notifier).set(noTranslation),
+              child: const Text('Not now'),
+            ),
+          ]),
+        ]),
+      );
 }
 
 class _AyahTile extends StatefulWidget {
@@ -492,6 +666,7 @@ class _AyahTile extends StatefulWidget {
     required this.bookmarked,
     required this.playing,
     required this.translation,
+    this.translationRtl = false,
     this.note,
     required this.onBuilt,
     required this.onGone,
@@ -510,6 +685,7 @@ class _AyahTile extends StatefulWidget {
   final bool bookmarked;
   final bool playing;
   final String? translation;
+  final bool translationRtl;
   final String? note;
   final void Function(BuildContext) onBuilt;
   final void Function(BuildContext) onGone;
@@ -571,7 +747,12 @@ class _AyahTileState extends State<_AyahTile> {
             ),
             if (widget.translation != null) ...[
               const SizedBox(height: 4),
-              Text(widget.translation!),
+              Text(
+                widget.translation!,
+                key: ValueKey('translation-${a.surah}-${a.number}'),
+                textDirection: widget.translationRtl ? TextDirection.rtl : TextDirection.ltr,
+                style: translationStyle(widget.translationRtl ? 'ur' : 'en', readerSize: widget.fontSize),
+              ),
             ],
             if (widget.note != null) ...[
               const SizedBox(height: 4),
@@ -786,8 +967,24 @@ class AboutTextScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(quran.metadataNotice, style: text.bodySmall),
         ],
-        h('Translation'),
-        const Text('No English translation is included yet. One will be added only with a clear licence.'),
+        h('Printed pages (Page view)'),
+        const Text(
+          'The Page view shows the Madani mushaf with the King Fahd Glorious Quran Printing Complex (KFGQPC) '
+          'QCF version 2 page fonts, one font per page, and their line layout. Each page is downloaded once, '
+          'exactly as published, and checked against its recorded checksum.',
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Fonts: copyright King Fahd Glorious Quran Printing Complex, Madinah. The Complex grants free use, '
+          'copying and distribution, and does not allow the fonts to be sold, modified or altered. '
+          'Line layout: Quran.com page data, via the mushaf-layout project.',
+          key: const ValueKey('mushaf-credit'),
+          style: text.bodySmall,
+        ),
+        h('Translations'),
+        const Text('English: Mohammed Marmaduke Pickthall (1930). Urdu: Fateh Muhammad Jalandhry, or Abul A\'la '
+            'Maududi. Hindi: Suhel Farooq Khan and Saifur Rahman Nadwi. As published by the Tanzil Project '
+            '(tanzil.net), downloaded once and never changed. The translators and publishers keep their rights.'),
         h('Surah names'),
         const Text('English surah names: quran-meta (MIT licence).'),
         h('Font'),
