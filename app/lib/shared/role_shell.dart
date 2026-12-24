@@ -77,7 +77,7 @@ class ShellTab {
 /// Common frame for every role's app: title bar, sign-out, bottom tabs.
 ///
 /// Staff (Teacher, QC, Coordinator, Admin, Scholar) keep their work as the
-/// front; while the companion is on for them a "Quran & Dhikr" pill opens
+/// front; while the companion is on for them a "Quran · Prayer · Dhikr" pill opens
 /// the Quran and Dhikr spaces, with "‹ Back to work". For a Parent, Learner
 /// or Reader this is the Classes space inside [HomeFront] ([onHome] set).
 class RoleShell extends ConsumerStatefulWidget {
@@ -177,7 +177,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
     final team = staff ? ref.watch(staffTeamNameProvider).value : null;
     // B-105: staff see who they are: "Ustadha Amina · Team Amina".
     final title = staff ? [user.name, ?team].join(' · ') : widget.title;
-    // Staff with the companion on get the "Quran & Dhikr" pill.
+    // Staff with the companion on get the "Quran · Prayer · Dhikr" pill.
     final offer = _isStaff(user?.role) && widget.onHome == null
         ? (ref.watch(companionOfferProvider).value ?? CompanionOffer.none)
         : CompanionOffer.none;
@@ -222,7 +222,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                 alignment: Alignment.centerLeft,
                 child: GlassPill(
                   key: const ValueKey('staff-companion-pill'),
-                  label: 'Quran & Dhikr',
+                  label: 'Quran · Prayer · Dhikr',
                   icon: Icons.auto_stories_outlined,
                   onTap: () => setState(() {
                     _companion = true;
@@ -269,8 +269,8 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   }
 }
 
-/// Staff's Quran and Dhikr spaces, opened from the "Quran & Dhikr" pill:
-/// "‹ Back to work" on the left, Quran | Dhikr on the right.
+/// Staff's Quran, Prayer and Dhikr spaces, opened from the companion pill:
+/// "‹ Back to work" on the left, Quran | Prayer | Dhikr on the right.
 class StaffCompanion extends StatefulWidget {
   const StaffCompanion({super.key, required this.offer, required this.onBack});
   final CompanionOffer offer;
@@ -291,8 +291,8 @@ class StaffCompanionState extends State<StaffCompanion> {
   }
 
   List<CompanionSpaceKind> get _kinds => [
-        if (widget.offer.quran) CompanionSpaceKind.quran,
-        if (widget.offer.dhikr) CompanionSpaceKind.dhikr,
+        for (final k in CompanionSpaceKind.values)
+          if (widget.offer.has(k)) k,
       ];
 
   bool get canPopInner => _keys[_current]?.currentState?.canPopInner ?? false;
@@ -310,9 +310,16 @@ class StaffCompanionState extends State<StaffCompanion> {
               ? null
               : SegmentedButton<CompanionSpaceKind>(
                   key: const ValueKey('staff-space-switch'),
-                  segments: const [
-                    ButtonSegment(value: CompanionSpaceKind.quran, label: Text('Quran')),
-                    ButtonSegment(value: CompanionSpaceKind.dhikr, label: Text('Dhikr')),
+                  segments: [
+                    for (final k in kinds)
+                      ButtonSegment(
+                        value: k,
+                        label: Text(switch (k) {
+                          CompanionSpaceKind.quran => 'Quran',
+                          CompanionSpaceKind.prayer => 'Prayer',
+                          CompanionSpaceKind.dhikr => 'Dhikr',
+                        }),
+                      ),
                   ],
                   selected: {kind},
                   showSelectedIcon: false,

@@ -638,6 +638,34 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
 
+## Dhikr developer: Prayer and Dhikr spaces, Tasbeeh, voice counting, Adhkar library, 99 Names (2026-12-23)
+
+**What changed**
+- Spaces (B-252, with the Families developer): Prayer and Dhikr are separate spaces. Prayer: Times (with the Fajr alarm and the link to Adhan and reminders), Qibla, Alerts (the Prayer developer's Alerts and adhan screen), Hijri. Dhikr: Tasbeeh, Adhkar, 99 Names, Hadith, More (Zakat, 99 Names of Allah, About the content). Each tab follows its module; a space with one tab has no bar.
+- Home: six tiles in a 2 x 3 grid that fits above the bar at 360 x 780: My classes, Quran, Prayer ("Asr 14:04 · in 38 min"), Dhikr, Scholars ("Call Thu 10:00 AM" or "Ask a question or book a call"), Donate ("Sadaqah, water, feed the poor"). Scholars and Donate follow `scholarsOpenProvider` and `donationsEnabledProvider` and open the existing screens. The Qibla tile went into Prayer. Bar: Home, Quran, Prayer, Dhikr, Classes. The next prayer card is unchanged and now opens Prayer on Times.
+- Links: `?space=prayer&tab=Qibla`, `?space=dhikr&tab=Hadith`; older `?space=dhikr&tab=Prayer|Qibla|Hijri` links open the Prayer space.
+- Staff: the pill reads "Quran · Prayer · Dhikr" and the switch is Quran | Prayer | Dhikr.
+- Tasbeeh (B-218, B-258): a pill row of SubhanAllah, Alhamdulillah, Allahu Akbar, Astaghfirullah, La ilaha illallah, SubhanAllahi wa bihamdihi, Salawat and Custom, each in Amiri Quran Arabic with its transliteration. The Arabic is copied from the bundled sourced adhkar files (a test checks each one is found there). Each phrase keeps its own count and target. Customize: target 33, 99, 100, 1000 or custom; Tasbeeh Fatimah; vibrate on each tap; Change dhikr. Start again asks first. Today and This week, then earlier days. Counts and settings are kept on the phone per person.
+- Voice counting (B-259): the Voice button listens with the phone's Arabic recogniser (ar-SA first) and counts each match of the chosen phrase (Arabic or transliteration, spelling-tolerant). Without Arabic recognition it offers "Count each phrase I say" (a burst of voice and a pause is one). A pulsing mic and Stop show while on; it stops on Stop, when the page is left or the app is put away, and after 2 quiet minutes. Microphone refused: a message and Open settings. Nothing is recorded; the "i" says some phones use their speech service online. Hidden on the web. `speech_to_text` 7.5.0; iOS microphone and speech texts; Android `RecognitionService` query added to the manifest.
+- Adhkar (B-204, B-260, B-261): a random short dhikr card (Arabic, meaning, reference, Another, Share) on Adhkar and under the Tasbeeh history; search; Morning and Evening keep their per-day progress; categories After prayer, Sleeping and waking, Home and travel, Food, Distress and anxiety, Forgiveness, Prophetic duas, Quranic duas (Arabic from the Tanzil text by surah and ayah), Daily life; "By hadith book"; each item opens with Arabic, transliteration, meaning, reference and a dial counter. New data: Fitrahive "Dua & Dhikr" (MIT), see `assets/adhkar/SOURCE.md`. `share_plus` 13.3.1 for Share.
+- 99 Names (B-262): each name as a card (number, Arabic, transliteration, meaning), name of the day, search by transliteration or meaning, detail view with the reference line; from More and the 99 Names tab. Data: `MuhammadAhsan-Shafiq/99-Names-of-Allah-JSON` (MIT), see `assets/companion/SOURCE.md`.
+- Hadith: the Hadith tab and More follow the Hadith library from origin; the earlier stub screen was removed.
+- Space tabs are built when first opened and only the open tab animates (saves battery; a hidden tab's loading spinner no longer runs).
+
+**Files**
+- New: `features/reader/tasbeeh_phrases.dart`, `features/reader/voice_counter.dart`, `features/reader/adhkar_library.dart`, `assets/adhkar/library/*`, `assets/companion/names/*`, tests `tasbeeh_test.dart`, `adhkar_library_test.dart`, `names_test.dart`.
+- Changed: `features/companion/companion_spaces.dart`, `shared/home_front.dart`, `shared/role_shell.dart` (staff switch only), `features/reader/tasbeeh_screen.dart`, `features/reader/adhkar_screens.dart`, `features/companion/names_hadith_screens.dart`, `data/companion/content_formats.dart` (99 Names format), `pubspec.yaml`, `ios/Runner/Info.plist`, `android/app/src/main/AndroidManifest.xml`, both SOURCE.md files; tests `home_front_test`, `reader_flow_test`, `companion_flow_test`, `companion_logic_test`, `qa_r2_fixes_test`, `qa_verify_r2_test`.
+
+**See it in the demo**
+- Parent → Continue as Parent: six tiles. Prayer → Times, Qibla, Alerts, Hijri. Dhikr → Tasbeeh (pick a phrase, Customize, Voice on a phone), Adhkar (random card, search "rain", By hadith book), 99 Names, More.
+- Teacher: "Quran · Prayer · Dhikr" pill, then the three-way switch.
+
+**Left**
+- A complete Hisn al-Muslim with a reference on every item and a clear licence was not found (details in `assets/adhkar/SOURCE.md`); Illness and visiting the sick shows "Coming soon".
+- No sourced Urdu or Hindi adhkar or 99 Names meanings with a licence: English for everyone. The shared content-language helper was not on the branch; nothing switches language yet because there is nothing to switch to.
+- The 99 Names file keeps four spelling mistakes from its publisher; the academy's own meanings wait on Q-12.
+- B-217 (Morning and Evening hero cards, prayer-time highlight, Arabic size) is still todo.
+
 ## Fajr alarm with a wake-up photo check (B-255, B-256, B-257)
 
 **What changed**

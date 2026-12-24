@@ -19,9 +19,12 @@ Future<Map<String, dynamic>?> _json(AssetBundle bundle, String key) async {
 }
 
 // ------------------------------------------------------------------ 99 Names
-/// `assets/companion/names.json`:
-/// `{"source": "...", "licence": "...", "names": [[number, arabic, transliteration, meaning], ...]}` (99 rows).
-const namesAsset = 'assets/companion/names.json';
+/// `assets/companion/names/99NamesOfAllah.json`, shipped exactly as
+/// downloaded (see assets/companion/SOURCE.md): a list of
+/// `{"name": arabic, "transliteration": ..., "number": n, "en": {"meaning": ...}}`.
+const namesAsset = 'assets/companion/names/99NamesOfAllah.json';
+const namesSource = '"99 Names of Allah - JSON" by Muhammad Ahsan (MIT licence); the list of '
+    'Jami\' at-Tirmidhi 3507. English meanings only.';
 
 class DivineName {
   const DivineName(this.number, this.arabic, this.transliteration, this.meaning);
@@ -36,6 +39,17 @@ class NamesData {
   final String source;
   final List<DivineName> names;
 
+  /// The shipped file's list; null when it is missing or not 99 names.
+  static NamesData? fromList(Object? j) {
+    if (j is! List) return null;
+    final names = [
+      for (final r in j.cast<Map<String, dynamic>>())
+        DivineName((r['number'] as num).toInt(), '${r['name']}', '${r['transliteration']}', '${(r['en'] as Map?)?['meaning'] ?? ''}'),
+    ]..sort((a, b) => a.number.compareTo(b.number));
+    return names.length == 99 ? NamesData(source: namesSource, names: names) : null;
+  }
+
+  /// The earlier `{"source", "names": [[n, arabic, transliteration, meaning]]}` form.
   static NamesData? fromJson(Map<String, dynamic>? j) {
     if (j == null || j['names'] is! List) return null;
     final rows = (j['names'] as List).cast<List>();
@@ -44,9 +58,24 @@ class NamesData {
       names: [for (final r in rows) DivineName((r[0] as num).toInt(), '${r[1]}', '${r[2]}', '${r[3]}')],
     );
   }
+
+  /// Searches the transliteration (ignoring spaces and hyphens) and the meaning.
+  List<DivineName> search(String q) {
+    String flat(String s) => s.toLowerCase().replaceAll(RegExp(r"[\s'\-]"), '');
+    final t = flat(q);
+    if (t.isEmpty) return names;
+    return [for (final n in names) if (flat(n.transliteration).contains(t) || flat(n.meaning).contains(t) || '${n.number}' == q.trim()) n];
+  }
 }
 
-final namesDataProvider = FutureProvider<NamesData?>((ref) async => NamesData.fromJson(await _json(rootBundle, namesAsset)));
+final namesDataProvider = FutureProvider<NamesData?>((ref) async {
+  try {
+    final data = await rootBundle.load(namesAsset);
+    return NamesData.fromList(jsonDecode(utf8.decode(data.buffer.asUint8List())));
+  } catch (_) {
+    return null; // not bundled
+  }
+});
 
 // ------------------------------------------------------------------ Hadith
 /// `assets/companion/hadith/<collection>.json`:

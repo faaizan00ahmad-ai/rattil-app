@@ -58,6 +58,8 @@ dependencies:
   geomag: ^0.3.0
   sensors_plus: ^7.1.1
   geolocator: ^14.2.0
+  speech_to_text: ^7.5.0
+  share_plus: ^13.3.1
   # Fajr alarm: a true alarm on Android, the camera check with an on-phone
   # image model, and a time-sensitive notification on iPhone.
   alarm: ^5.15.0
@@ -103,6 +105,9 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    - assets/adhkar/library/
+    # The 99 Names (assets/companion/SOURCE.md).
+    - assets/companion/names/
     # Fajr alarm: the wake-up photo model and the alarm chime (assets/models/SOURCE.md).
     - assets/models/wake_object.tflite
     - assets/sounds/fajr_chime.wav

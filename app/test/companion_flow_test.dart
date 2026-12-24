@@ -144,7 +144,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await section(tester, '99 Names');
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-of-the-day')), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-meaning-1')), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await section(tester, 'Hadith');

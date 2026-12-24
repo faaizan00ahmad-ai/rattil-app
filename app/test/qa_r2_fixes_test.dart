@@ -61,21 +61,24 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     // Back at the top of the free side, where its "Sign in" is.
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('guest-sign-in')), -200,
-        scrollable: find.descendant(of: find.byKey(const ValueKey('space-home')), matching: find.byType(Scrollable)).first);
+    // Scroll right back to the top (Home is taller now with the Next class card).
+    await tester.drag(find.descendant(of: find.byKey(const ValueKey('space-home')), matching: find.byType(Scrollable)).first,
+        const Offset(0, 3000));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('guest-sign-in')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Email'), 'reader@rattil.demo');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), demoPassword);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
-    // The reader's Home: no next prayer; Dhikr has Qibla but not Prayer.
-    expect(find.byKey(const ValueKey('home-tile-qibla')), findsOneWidget, reason: 'Home opened');
+    // The reader's Home: no next prayer; the Prayer space has Qibla but not Times.
+    expect(find.byKey(const ValueKey('home-tile-prayer')), findsOneWidget, reason: 'Home opened');
     expect(find.byKey(const ValueKey('home-next-prayer')), findsNothing);
-    await enterSpace(tester, 'dhikr');
+    await enterSpace(tester, 'prayer');
     Finder bar(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t));
     expect(bar('Qibla'), findsOneWidget);
-    expect(bar('Prayer'), findsNothing);
+    expect(bar('Times'), findsNothing);
+    expect(bar('Alerts'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

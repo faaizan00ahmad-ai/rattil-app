@@ -33,8 +33,21 @@ Future<bool> profileMenuHas(WidgetTester tester, String label) async {
 /// Does nothing when the app opened straight on the classes (companion off).
 Future<void> enterSpace(WidgetTester tester, String space) async {
   final tile = find.byKey(ValueKey('home-tile-$space'));
+  // Lower tiles (past the Next class card) are built once scrolled to.
+  final list = find.byType(Scrollable);
+  if (tile.evaluate().isEmpty && list.evaluate().isNotEmpty && find.byKey(const ValueKey('home-tile-classes')).evaluate().isNotEmpty) {
+    try {
+      await tester.scrollUntilVisible(tile, 200, scrollable: list.first, maxScrolls: 15);
+    } on StateError {
+      // Not on this Home.
+    }
+  }
   if (tile.evaluate().isEmpty) return;
+  // To the middle of Home, clear of the floating pill bar.
   await tester.ensureVisible(tile);
+  await tester.pumpAndSettle();
+  await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+  await tester.pumpAndSettle();
   await tester.tap(tile);
   await tester.pumpAndSettle();
 }

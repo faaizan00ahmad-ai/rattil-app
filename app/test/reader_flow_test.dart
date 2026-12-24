@@ -198,13 +198,16 @@ void main() {
     expect(find.text('tanzil.net'), findsOneWidget);
   });
 
-  testWidgets('Adhkar: the counter counts to the target; other categories wait for review', (tester) async {
+  testWidgets('Adhkar: the counter counts to the target; the library has its categories', (tester) async {
     await open(tester);
     await signInReader(tester);
     await enterSpace(tester, 'dhikr');
     await tester.tap(tab('Adhkar'));
     await tester.pumpAndSettle();
-    expect(find.text('Content pending review'), findsNWidgets(5));
+    expect(find.byKey(const ValueKey('random-dhikr')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('library-books')), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const ValueKey('library-after_prayer')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('adhkar-morning')), -200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Morning'));
     await tester.pumpAndSettle();
     expect(find.text('Morning adhkar'), findsOneWidget);
@@ -273,31 +276,45 @@ void main() {
     expect(find.byIcon(Icons.volume_up), findsNothing);
   });
 
-  testWidgets('tasbeeh: the after-prayer sequence and today\'s total', (tester) async {
+  testWidgets('tasbeeh: Tasbeeh Fatimah and today\'s total', (tester) async {
     await open(tester);
     await signInReader(tester);
     await enterSpace(tester, 'dhikr');
     await tester.tap(tab('Tasbeeh'));
     await tester.pumpAndSettle();
-    expect(find.text('SubhanAllah'), findsOneWidget);
+    Finder label(String t) => find.byWidgetPredicate((w) => w is Text && w.key == const ValueKey('tasbeeh-label') && w.data == t);
+    expect(label('SubhanAllah'), findsOneWidget);
     expect(find.text('of 33'), findsOneWidget);
+    // Customize: Tasbeeh Fatimah moves on by itself after 33.
+    await tester.tap(find.byKey(const ValueKey('tasbeeh-customize')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('customize-fatimah')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     for (var i = 0; i < 33; i++) {
-      await tester.tap(find.byKey(const ValueKey('tasbeeh-tap')));
+      await tester.tap(find.byKey(const ValueKey('tasbeeh-count')));
     }
     await tester.pumpAndSettle();
-    expect(find.text('Alhamdulillah'), findsOneWidget);
-    expect(find.text('Step 2 of 3'), findsOneWidget);
-    expect(find.text('Today: 33'), findsOneWidget);
+    expect(label('Alhamdulillah'), findsOneWidget);
+    expect(find.text('Tasbeeh Fatimah · Step 2 of 3'), findsOneWidget);
+    expect(find.text('Today 33'), findsOneWidget);
 
-    // Their own dhikr with a target of 100.
-    await tester.tap(find.text('My own dhikr'));
+    // Their own pick with a target of 100.
+    await tester.ensureVisible(find.byKey(const ValueKey('phrase-astaghfirullah')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('100'));
+    await tester.tap(find.byKey(const ValueKey('phrase-astaghfirullah')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tasbeeh-customize')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('target-100')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.text('of 100'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('tasbeeh-tap')));
+    await tester.tap(find.byKey(const ValueKey('tasbeeh-count')));
     await tester.pumpAndSettle();
-    expect(find.text('Today: 34'), findsOneWidget);
+    expect(find.text('Today 34'), findsOneWidget);
   });
 
   testWidgets('Learn with a teacher: enrol myself, become a parent, keep bookmarks', (tester) async {
@@ -329,7 +346,7 @@ void main() {
     await enterSpace(tester, 'dhikr');
     await tester.tap(tab('Tasbeeh'));
     await tester.pumpAndSettle();
-    expect(find.text('SubhanAllah'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Text && w.key == const ValueKey('tasbeeh-label') && w.data == 'SubhanAllah'), findsOneWidget);
   });
 
   testWidgets('Admin turns listening off; review cleared turns reading off', (tester) async {

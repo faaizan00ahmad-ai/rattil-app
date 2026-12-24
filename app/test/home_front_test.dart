@@ -9,10 +9,16 @@ import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
 import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/companion/companion_repository.dart';
+import 'package:rattil/data/companion/hadith_library.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
+import 'package:rattil/data/donations_repository.dart';
 import 'package:rattil/data/reader_repository.dart';
+import 'package:rattil/data/scholars_repository.dart';
 import 'package:rattil/features/reader/adhkar_data.dart';
+import 'package:rattil/features/companion/fajr_alarm/fajr_alarm_screen.dart';
+import 'package:rattil/features/companion/hadith_library_screen.dart';
+import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/adhkar_screens.dart';
 import 'package:rattil/shared/home_front.dart';
 import 'package:rattil/shared/pill_nav_bar.dart';
@@ -21,8 +27,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shell_helpers.dart';
 
-/// The Home front (Parent, Learner, Reader), its Quran, Dhikr and Classes
-/// spaces, and the staff "Quran & Dhikr" pill. Runs on a 360 x 780 phone.
+/// The Home front (Parent, Learner, Reader), its Quran, Prayer, Dhikr and
+/// Classes spaces, the Scholars and Donate tiles, and the staff companion pill. Runs on a 360 x 780 phone.
 /// Times in the unit tests are built around a fixed local day, so nothing
 /// depends on when the tests run.
 void main() {
@@ -41,6 +47,9 @@ void main() {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         initialUserProvider.overrideWithValue(user),
+        // The Hadith tab stays built in the Dhikr space; a small index keeps
+        // the bundled one (read off the test clock) from loading forever.
+        hadithIndexProvider.overrideWith((ref) async => const HadithIndex(commit: 'test', books: [])),
         ...overrides,
       ],
       child: const RattilApp(),
@@ -99,23 +108,35 @@ void main() {
     });
   });
 
-  testWidgets('a parent opens on Home: greeting, next prayer and four tiles with lines', (tester) async {
+  testWidgets('a parent opens on Home: greeting, next prayer and six tiles with lines', (tester) async {
     await start(tester, parent);
     expect(find.text('Assalamu alaikum'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const ValueKey('home-name'))).data, 'Ahmed');
     expect(find.byKey(const ValueKey('home-next-prayer')), findsOneWidget);
     expect(find.textContaining('Next prayer'), findsOneWidget);
-    for (final t in ['classes', 'quran', 'dhikr', 'qibla']) {
+    // With no class coming up, the six tiles fit above the bar without
+    // scrolling; a Next class card pushes the lower row down.
+    if (find.byKey(const ValueKey('home-next-class')).evaluate().isEmpty) {
+      final barTop = tester.getTopLeft(find.byType(NavigationBar)).dy;
+      expect(tester.getBottomLeft(find.byKey(const ValueKey('home-tile-donate'))).dy, lessThanOrEqualTo(barTop));
+    } else {
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('home-tile-donate')), 200,
+          scrollable: find.byType(Scrollable).first);
+    }
+    for (final t in ['classes', 'quran', 'prayer', 'dhikr', 'scholars', 'donate']) {
       expect(find.byKey(ValueKey('home-tile-$t')), findsOneWidget, reason: t);
     }
+    expect(find.byKey(const ValueKey('home-tile-qibla')), findsNothing, reason: 'Qibla is inside Prayer');
     Finder line(String tile, Pattern text) =>
         find.descendant(of: find.byKey(ValueKey('home-tile-$tile')), matching: find.textContaining(text));
     expect(line('classes', 'My classes'), findsOneWidget);
     expect(line('quran', 'Start reading'), findsOneWidget);
     expect(line('dhikr', RegExp(r'^(Morning|Evening) · ')), findsOneWidget);
-    expect(line('qibla', RegExp(r'^\d+° from North$')), findsOneWidget);
-    // The Home bar: Home, Quran, Dhikr, Classes. No book icon in an app bar.
-    for (final t in ['Home', 'Quran', 'Dhikr', 'Classes']) {
+    expect(line('prayer', RegExp(r'^\S+ \d\d:\d\d · in ')), findsOneWidget);
+    expect(line('scholars', 'Ask a question or book a call'), findsOneWidget);
+    expect(line('donate', 'Sadaqah, water, feed the poor'), findsOneWidget);
+    // The Home bar: Home, Quran, Prayer, Dhikr, Classes. No book icon in an app bar.
+    for (final t in ['Home', 'Quran', 'Prayer', 'Dhikr', 'Classes']) {
       expect(bar(t), findsOneWidget);
     }
     expect(find.byTooltip('Read Quran'), findsNothing);
@@ -142,15 +163,37 @@ void main() {
     }
     await goHome(tester);
 
-    await enterSpace(tester, 'dhikr');
-    for (final t in ['Prayer', 'Adhkar', 'Tasbeeh', 'Qibla', 'More']) {
+    await enterSpace(tester, 'prayer');
+    for (final t in ['Times', 'Qibla', 'Alerts', 'Hijri']) {
       expect(bar(t), findsOneWidget, reason: t);
     }
+    // Times holds the Fajr alarm and the way to the adhan settings.
+    await tester.scrollUntilVisible(find.byType(FajrAlarmTile), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byType(FajrAlarmTile), findsOneWidget);
+    await tester.tap(bar('Alerts'));
+    await tester.pumpAndSettle();
+    // Alerts holds the adhan settings for each prayer.
+    expect(find.byKey(const ValueKey('adhan-modes')), findsOneWidget);
+    await goHome(tester);
+
+    await enterSpace(tester, 'dhikr');
+    for (final t in ['Tasbeeh', 'Adhkar', '99 Names', 'Hadith', 'More']) {
+      expect(bar(t), findsOneWidget, reason: t);
+    }
+    // A tab is built only once it is opened.
+    expect(find.byType(HadithLibraryScreen, skipOffstage: false), findsNothing);
     await tester.tap(bar('More'));
     await tester.pumpAndSettle();
-    for (final t in ['Hijri calendar', '99 Names', 'Hadith', 'Zakat']) {
+    for (final t in ['Zakat', '99 Names of Allah']) {
       expect(find.byKey(ValueKey('more-$t')), findsOneWidget, reason: t);
     }
+    // The 99 Names open from More, with their meanings.
+    await tester.tap(find.byKey(const ValueKey('more-99 Names of Allah')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('name-of-the-day')), findsOneWidget);
+    expect(find.byKey(const ValueKey('name-meaning-1')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     // The system back button goes Home from a space's first page.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -158,16 +201,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-name')), findsOneWidget);
 
-    // The Qibla tile opens Dhikr on its Qibla tab (lower on Home, past the
-    // Next class card).
-    final qibla = find.byKey(const ValueKey('home-tile-qibla'));
-    await tester.scrollUntilVisible(qibla, 200, scrollable: find.byType(Scrollable).first);
-    // Clear of the floating bar.
-    await Scrollable.ensureVisible(tester.element(qibla), alignment: 0.5);
+    // The next prayer card opens Prayer on its Times tab.
+    await tester.tap(find.byKey(const ValueKey('home-next-prayer')));
     await tester.pumpAndSettle();
-    await enterSpace(tester, 'qibla');
-    expect(bar('Qibla'), findsOneWidget);
-    expect(selected(), 3);
+    expect(bar('Times'), findsOneWidget);
+    expect(selected(), 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -181,7 +219,11 @@ void main() {
     await goHome(tester);
     expect(find.text('1. Al-Faatiha'), findsNothing);
     await enterSpace(tester, 'dhikr');
-    await tester.tap(bar('Tasbeeh'));
+    await tester.tap(bar('Adhkar'));
+    await tester.pumpAndSettle();
+    await goHome(tester);
+    await enterSpace(tester, 'prayer');
+    await tester.tap(bar('Hijri'));
     await tester.pumpAndSettle();
     await goHome(tester);
 
@@ -190,7 +232,43 @@ void main() {
     expect(find.text('1. Al-Faatiha'), findsOneWidget);
     await goHome(tester);
     await enterSpace(tester, 'dhikr');
-    expect(selected(), 2, reason: 'still on Tasbeeh');
+    expect(selected(), 1, reason: 'still on Adhkar');
+    await goHome(tester);
+    await enterSpace(tester, 'prayer');
+    expect(selected(), 3, reason: 'still on Hijri');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('the Scholars line names the next booked call of mine', () {
+    final day = DateTime(2026, 12, 23, 9);
+    ScholarCall call(DateTime start, {bool mine = true, String status = 'booked'}) => ScholarCall(
+        id: 'k$start', scholarId: 's', scholarName: 'Shaykh', bookerName: 'Me', startsAt: start,
+        endsAt: start.add(const Duration(minutes: 20)), mine: mine, status: status);
+    expect(nextCallLine([call(DateTime(2026, 12, 24, 10))], day), 'Call Thu 10:00 AM');
+    expect(nextCallLine([call(DateTime(2026, 12, 23, 15))], day), 'Call today 3:00 PM');
+    expect(nextCallLine([call(DateTime(2026, 12, 24, 10), status: 'cancelled'), call(DateTime(2026, 12, 25, 10), mine: false)], day), isNull);
+    expect(nextCallLine([call(DateTime(2026, 12, 22, 10))], day), isNull, reason: 'past');
+  });
+
+  testWidgets('the Scholars and Donate tiles go when their module is off', (tester) async {
+    await start(tester, parent, overrides: [
+      scholarsOpenProvider.overrideWithValue(false),
+      donationsEnabledProvider.overrideWithValue(false),
+    ]);
+    expect(find.byKey(const ValueKey('home-tile-classes')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-tile-scholars')), findsNothing);
+    expect(find.byKey(const ValueKey('home-tile-donate')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the Scholars and Donate tiles open their screens', (tester) async {
+    await start(tester, parent);
+    await enterSpace(tester, 'scholars');
+    expect(find.widgetWithText(AppBar, 'Scholars'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await enterSpace(tester, 'donate');
+    expect(find.widgetWithText(AppBar, 'Donate'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -213,21 +291,33 @@ void main() {
     ]);
     expect(find.byKey(const ValueKey('home-tile-quran')), findsNothing);
     expect(find.byKey(const ValueKey('home-next-prayer')), findsNothing);
-    expect(find.byKey(const ValueKey('home-tile-qibla')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-tile-dhikr')), findsNothing, reason: 'nothing of Dhikr is on');
+    expect(find.byKey(const ValueKey('home-tile-prayer')), findsOneWidget);
     expect(bar('Quran'), findsNothing);
-    await enterSpace(tester, 'dhikr');
-    expect(bar('Prayer'), findsNothing);
-    expect(bar('Adhkar'), findsNothing);
+    expect(bar('Dhikr'), findsNothing);
+    await enterSpace(tester, 'prayer');
+    // Qibla is the only tab: no bar of its own, the compass straight away.
+    expect(find.byType(QiblaScreen), findsOneWidget);
+    expect(bar('Times'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a link opens the right space and tab', (tester) async {
     await start(tester, parent);
-    GoRouter.of(tester.element(find.byType(HomeFront))).go('/parent?space=dhikr&tab=Qibla');
+    GoRouter.of(tester.element(find.byType(HomeFront))).go('/parent?space=prayer&tab=Qibla');
     await tester.pumpAndSettle();
     expect(bar('Qibla'), findsOneWidget);
-    expect(selected(), 3);
+    expect(selected(), 1);
     expect(find.byKey(const ValueKey('space-home')), findsOneWidget);
+    GoRouter.of(tester.element(find.byType(HomeFront))).go('/parent?space=dhikr&tab=Hadith');
+    await tester.pumpAndSettle();
+    expect(bar('Hadith'), findsOneWidget);
+    expect(selected(), 3);
+    // An older link to Dhikr's Prayer tab opens the Prayer space.
+    GoRouter.of(tester.element(find.byType(HomeFront))).go('/parent?space=dhikr&tab=Prayer');
+    await tester.pumpAndSettle();
+    expect(bar('Times'), findsOneWidget);
+    expect(selected(), 0);
 
     // A notification asks for a classes tab: the Classes space opens on it.
     ProviderScope.containerOf(tester.element(find.byType(HomeFront))).read(shellTabRequestProvider.notifier).open(['Reports']);
@@ -237,7 +327,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('staff keep their work in front, with a Quran & Dhikr pill', (tester) async {
+  testWidgets('staff keep their work in front, with a Quran | Prayer | Dhikr pill', (tester) async {
     await start(tester, teacher);
     expect(bar('Today'), findsOneWidget);
     final pill = find.byKey(const ValueKey('staff-companion-pill'));
@@ -247,10 +337,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('back-to-work')), findsOneWidget);
     expect(bar('Read'), findsOneWidget);
-    // Quran and Dhikr switch in place.
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('staff-space-switch')), matching: find.text('Dhikr')));
+    // Quran, Prayer and Dhikr switch in place.
+    Finder seg(String t) => find.descendant(of: find.byKey(const ValueKey('staff-space-switch')), matching: find.text(t));
+    await tester.tap(seg('Prayer'));
+    await tester.pumpAndSettle();
+    expect(bar('Times'), findsOneWidget);
+    await tester.tap(seg('Dhikr'));
     await tester.pumpAndSettle();
     expect(bar('Adhkar'), findsOneWidget);
+    await tester.tap(seg('Quran'));
+    await tester.pumpAndSettle();
+    expect(bar('Read'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('back-to-work')));
     await tester.pumpAndSettle();
     expect(bar('Today'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/clock.dart';
@@ -13,6 +14,7 @@ import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
 import '../companion/dial_ring.dart';
 import 'adhkar_data.dart';
+import 'adhkar_library.dart';
 import 'quran_data.dart';
 import 'quran_screens.dart';
 
@@ -85,72 +87,374 @@ class AdhkarProgressController extends Notifier<AdhkarProgress> {
 
 final adhkarProgressProvider = NotifierProvider<AdhkarProgressController, AdhkarProgress>(AdhkarProgressController.new);
 
-/// Adhkar categories. One with no reviewed dataset says "Content pending review".
-class AdhkarTab extends ConsumerWidget {
+/// Adhkar: a random dhikr, search, Morning and Evening (with today's
+/// progress), the library's categories and the hadith books.
+class AdhkarTab extends ConsumerStatefulWidget {
   const AdhkarTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
-    value: ref.watch(readSideProvider),
-    onRetry: () => ref.invalidate(readSideProvider),
-    builder: (side) => !side.adhkar
-        ? const ReadOffNotice('Adhkar')
-        : AsyncView(
-            value: ref.watch(adhkarProvider),
-            onRetry: () => ref.invalidate(adhkarProvider),
-            builder: (adhkar) {
-              final progress = ref.watch(adhkarProgressProvider);
-              final text = Theme.of(context).textTheme;
-              final ready = [for (final c in adhkar.categories) if (!c.pending) c];
-              final waiting = [for (final c in adhkar.categories) if (c.pending) c];
-              return ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  for (final c in ready)
-                    Card(
-                      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: ListTile(
-                        key: ValueKey('adhkar-${c.id}'),
-                        contentPadding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                        leading: DialRing(
-                          progress: c.items.isEmpty ? 0 : progress.doneIn(c) / c.items.length,
-                          size: 42,
-                          stroke: 2.5,
-                          child: Icon(c.id == 'evening' ? Icons.nights_stay_outlined : Icons.wb_twilight_outlined, size: 18),
+  ConsumerState<AdhkarTab> createState() => _AdhkarTabState();
+}
+
+class _AdhkarTabState extends ConsumerState<AdhkarTab> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  @override
+  Widget build(BuildContext context) => AsyncView(
+        value: ref.watch(readSideProvider),
+        onRetry: () => ref.invalidate(readSideProvider),
+        builder: (side) => !side.adhkar
+            ? const ReadOffNotice('Adhkar')
+            : AsyncView(
+                value: ref.watch(adhkarProvider),
+                onRetry: () => ref.invalidate(adhkarProvider),
+                builder: (adhkar) {
+                  final progress = ref.watch(adhkarProgressProvider);
+                  final library = ref.watch(duaLibraryProvider).value;
+                  final text = Theme.of(context).textTheme;
+                  final ready = [for (final c in adhkar.categories) if (!c.pending) c];
+                  final q = _search.text.trim();
+                  final results = q.isEmpty || library == null ? const <LibraryDua>[] : library.search(q);
+                  return ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    children: [
+                      const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: RandomDhikrCard()),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: TextField(
+                          key: const ValueKey('adhkar-search'),
+                          controller: _search,
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            hintText: 'Search adhkar and duas',
+                            suffixIcon: q.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => setState(_search.clear),
+                                  ),
+                          ),
+                          onChanged: (_) => setState(() {}),
                         ),
-                        title: Text(c.title, style: text.titleMedium),
-                        subtitle: Text('${c.subtitle} · ${progress.doneIn(c)} of ${c.items.length} done today'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(
-                          context,
-                        ).push(MaterialPageRoute<void>(builder: (_) => AdhkarCategoryScreen(category: c))),
                       ),
-                    ),
-                  if (waiting.isNotEmpty)
-                    Glass(
-                      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final c in waiting)
-                            ListTile(
+                      if (q.isNotEmpty) ...[
+                        if (results.isEmpty)
+                          const Padding(
+                            key: ValueKey('adhkar-no-results'),
+                            padding: EdgeInsets.all(16),
+                            child: Text('Nothing found. Try "sleep", "travel" or "Muslim".'),
+                          ),
+                        for (final d in results.take(60)) DuaRow(dua: d),
+                      ] else ...[
+                        for (final c in ready)
+                          Card(
+                            margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                            child: ListTile(
                               key: ValueKey('adhkar-${c.id}'),
-                              dense: true,
-                              enabled: false,
-                              leading: const Icon(Icons.hourglass_empty, size: 20),
-                              title: Text(c.title),
-                              subtitle: const Text('Content pending review'),
+                              contentPadding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                              leading: DialRing(
+                                progress: c.items.isEmpty ? 0 : progress.doneIn(c) / c.items.length,
+                                size: 42,
+                                stroke: 2.5,
+                                child: Icon(c.id == 'evening' ? Icons.nights_stay_outlined : Icons.wb_twilight_outlined, size: 18),
+                              ),
+                              title: Text(c.title, style: text.titleMedium),
+                              subtitle: Text('${c.subtitle} · ${progress.doneIn(c)} of ${c.items.length} done today'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _go(AdhkarCategoryScreen(category: c)),
+                            ),
+                          ),
+                        if (library != null) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                            child: Text('By category', style: text.titleSmall),
+                          ),
+                          Glass(
+                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Column(children: [
+                              for (final (i, c) in library.categories.indexed) ...[
+                                if (i > 0) const Divider(indent: 16, height: 1),
+                                ListTile(
+                                  key: ValueKey('library-${c.id}'),
+                                  title: Text(c.title),
+                                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    Text('${c.items.length}', style: text.bodySmall),
+                                    const Icon(Icons.chevron_right),
+                                  ]),
+                                  onTap: () => _go(DuaListScreen(title: c.title, items: c.items)),
+                                ),
+                              ],
+                              const Divider(indent: 16, height: 1),
+                              ListTile(
+                                key: const ValueKey('library-books'),
+                                leading: const Icon(Icons.menu_book_outlined),
+                                title: const Text('By hadith book'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => _go(const HadithBooksScreen()),
+                              ),
+                            ]),
+                          ),
+                          if (library.missing.isNotEmpty)
+                            Padding(
+                              key: const ValueKey('library-missing'),
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                              child: Text('Coming soon: ${library.missing.join(', ')}', style: text.bodySmall),
                             ),
                         ],
-                      ),
-                    ),
-                  const _AdhkarSourceNote(),
+                      ],
+                      const _AdhkarSourceNote(),
+                    ],
+                  );
+                },
+              ),
+      );
+}
+
+/// A dua in a list: its title, the start of its meaning and its reference.
+class DuaRow extends StatelessWidget {
+  const DuaRow({super.key, required this.dua});
+  final LibraryDua dua;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        key: ValueKey('dua-${dua.id}'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        title: Text(dua.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Text(dua.source, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DuaScreen(dua: dua))),
+      );
+}
+
+/// A category's (or a book's) duas.
+class DuaListScreen extends StatelessWidget {
+  const DuaListScreen({super.key, required this.title, required this.items});
+  final String title;
+  final List<LibraryDua> items;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+          for (final d in items) DuaRow(dua: d),
+          const _AdhkarSourceNote(),
+        ]),
+      );
+}
+
+/// The hadith books the library's duas come from, with how many each.
+class HadithBooksScreen extends ConsumerWidget {
+  const HadithBooksScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+        appBar: AppBar(title: const Text('By hadith book')),
+        body: AsyncView(
+          value: ref.watch(duaLibraryProvider),
+          onRetry: () => ref.invalidate(duaLibraryProvider),
+          builder: (library) => GutterList(children: [
+            Card(
+              child: Column(children: [
+                for (final (i, e) in library.byBook.entries.indexed) ...[
+                  if (i > 0) const Divider(indent: 16, height: 1),
+                  ListTile(
+                    key: ValueKey('book-${e.key}'),
+                    title: Text(e.key == 'Quran' ? 'The Quran' : e.key),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text('${e.value.length}', style: Theme.of(context).textTheme.bodySmall),
+                      const Icon(Icons.chevron_right),
+                    ]),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => DuaListScreen(title: e.key == 'Quran' ? 'The Quran' : e.key, items: e.value))),
+                  ),
                 ],
-              );
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// The Arabic of a dua: the Tanzil text for a Quranic one.
+class DuaArabic extends ConsumerWidget {
+  const DuaArabic({super.key, required this.dua, this.size = 24, this.maxLines});
+  final LibraryDua dua;
+  final double size;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    var arabic = dua.arabic;
+    final r = dua.ayahs;
+    if (r != null) {
+      final quran = ref.watch(quranProvider).value;
+      if (quran == null) return const SizedBox(height: 24);
+      final ayahs = quran.ayahsOf(r.surah).where((a) => a.number >= r.from && a.number <= r.to);
+      arabic = [for (final a in ayahs) '${a.text} \u06DD${arabicNumber(a.number)}'].join(' ');
+    }
+    return Text(
+      arabic,
+      key: const ValueKey('dua-arabic'),
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      style: TextStyle(fontFamily: quranFontFamily, fontSize: size, height: 1.8, color: RattilColors.ink),
+    );
+  }
+}
+
+/// "Quran 2:201" for an ayah dua, else the hadith reference.
+String duaReference(LibraryDua d) {
+  final r = d.ayahs;
+  if (r == null) return d.source;
+  return 'Quran ${r.surah}:${r.from}${r.to != r.from ? '-${r.to}' : ''}';
+}
+
+/// One dua: Arabic, transliteration, meaning, reference, and a counter.
+class DuaScreen extends StatefulWidget {
+  const DuaScreen({super.key, required this.dua});
+  final LibraryDua dua;
+
+  @override
+  State<DuaScreen> createState() => _DuaScreenState();
+}
+
+class _DuaScreenState extends State<DuaScreen> {
+  int _count = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.dua;
+    final text = Theme.of(context).textTheme;
+    final done = _count >= d.count;
+    return Scaffold(
+      appBar: AppBar(title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: GutterList(children: [
+        Glass(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            DuaArabic(dua: d, size: 26),
+            if (d.transliteration.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(d.transliteration, style: text.bodyMedium?.copyWith(fontStyle: FontStyle.italic, color: RattilColors.ink2)),
+            ],
+            if (d.translation.isNotEmpty) ...[const SizedBox(height: 10), Text(d.translation, key: const ValueKey('dua-translation'))],
+            const SizedBox(height: 10),
+            Text(duaReference(d), key: const ValueKey('dua-reference'), style: text.titleSmall),
+            if (d.quranic) Text('Arabic from the Tanzil Quran text. ${d.source}', style: text.bodySmall),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: GestureDetector(
+            key: const ValueKey('dua-counter'),
+            onTap: done ? null : () {
+              setState(() => _count++);
+              if (_count == d.count) unawaited(HapticFeedback.mediumImpact());
             },
+            child: DialRing(
+              progress: _count / d.count,
+              size: 150,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('$_count', style: text.displaySmall?.copyWith(fontWeight: FontWeight.w300)),
+                Text(done ? 'Done' : 'of ${d.count}', style: text.bodySmall),
+              ]),
+            ),
           ),
-  );
+        ),
+        if (d.countLabel.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(d.countLabel, textAlign: TextAlign.center, style: text.bodySmall)),
+        if (done) Center(child: TextButton(onPressed: () => setState(() => _count = 0), child: const Text('Again'))),
+        if (d.benefit.isNotEmpty)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: Text('Virtue', style: text.labelLarge),
+            children: [Text(d.benefit, style: text.bodySmall)],
+          ),
+      ]),
+    );
+  }
+}
+
+/// Shares a dua's text (tests count the calls).
+final shareTextProvider = Provider<Future<void> Function(String text)>(
+    (ref) => (text) async => SharePlus.instance.share(ShareParams(text: text)));
+
+/// A random short dhikr or dua with its reference, "Another" and Share.
+/// A new one each time the page opens.
+class RandomDhikrCard extends ConsumerStatefulWidget {
+  const RandomDhikrCard({super.key});
+
+  @override
+  ConsumerState<RandomDhikrCard> createState() => _RandomDhikrCardState();
+}
+
+class _RandomDhikrCardState extends ConsumerState<RandomDhikrCard> {
+  LibraryDua? _dua;
+
+  void _pick(DuaLibrary library) {
+    final r = ref.read(adhkarRandomProvider);
+    var next = library.random(r);
+    for (var i = 0; i < 5 && next.id == _dua?.id && library.short.length > 1; i++) {
+      next = library.random(r);
+    }
+    _dua = next;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final library = ref.watch(duaLibraryProvider).value;
+    if (library == null || library.short.isEmpty) return const SizedBox.shrink();
+    if (_dua == null) _pick(library);
+    final d = _dua!;
+    final text = Theme.of(context).textTheme;
+    return Glass(
+      key: const ValueKey('random-dhikr'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DuaScreen(dua: d))),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              DuaArabic(dua: d, size: 22, maxLines: 3),
+              const SizedBox(height: 4),
+              Text(d.translation, key: const ValueKey('random-translation'), style: text.bodyMedium, maxLines: 4, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(duaReference(d), key: const ValueKey('random-reference'), style: text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          TextButton.icon(
+            key: const ValueKey('random-another'),
+            onPressed: () => setState(() => _pick(library)),
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Another'),
+          ),
+          IconButton(
+            key: const ValueKey('random-share'),
+            tooltip: 'Share',
+            icon: const Icon(Icons.ios_share, size: 20),
+            onPressed: () => ref.read(shareTextProvider)(
+                [d.ayahs == null ? d.arabic : '', d.translation, '(${duaReference(d)})'].where((s) => s.isNotEmpty).join('\n\n')),
+          ),
+        ]),
+      ]),
+    );
+  }
 }
 
 /// Where the adhkar come from (always shown under the lists).
@@ -162,9 +466,9 @@ class _AdhkarSourceNote extends StatelessWidget {
     key: const ValueKey('adhkar-source'),
     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
     child: Text(
-      'Source: "Morning and Evening Adhkar DB" by Seen Arabic (MIT licence), from Hisn al-Muslim by '
-      'Sheikh Sa\'id bin Ali bin Wahf al-Qahtani. Each dhikr shows its hadith reference. '
-      'Other categories wait for a licensed, reviewed source.',
+      'Sources: "Morning and Evening Adhkar DB" by Seen Arabic, from Hisn al-Muslim by Sheikh Sa\'id '
+      'bin Ali bin Wahf al-Qahtani, and "Dua & Dhikr" by Fitrahive (both MIT licence). Each dua shows '
+      'its hadith or ayah reference; Quranic duas use the Tanzil Quran text.',
       style: Theme.of(context).textTheme.bodySmall,
     ),
   );

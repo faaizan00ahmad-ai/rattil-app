@@ -17,7 +17,11 @@ import '../data/notifications_repository.dart';
 import '../data/quran_mushaf.dart';
 import '../data/reader_repository.dart';
 import '../features/companion/companion_spaces.dart';
+import '../data/donations_repository.dart';
+import '../data/scholars_repository.dart';
 import '../features/companion/prayer_screen.dart' show hhmm;
+import '../features/donations/donate_screen.dart';
+import '../features/scholars/scholars_screen.dart';
 import '../features/reader/adhkar_data.dart';
 import '../features/reader/adhkar_screens.dart';
 import '../features/reader/quran_data.dart';
@@ -26,7 +30,7 @@ import 'pill_nav_bar.dart';
 import 'role_shell.dart';
 
 /// The spaces of a Parent's, Learner's or Reader's app.
-enum HomeSpace { home, classes, quran, dhikr }
+enum HomeSpace { home, classes, quran, prayer, dhikr }
 
 /// "Aisha · 7:30 PM tonight": the next class that has not ended, or null.
 /// [own]: the learner's own classes, so the course is named, not the learner.
@@ -47,6 +51,18 @@ String? nextClassLine(List<ClassItem> items, DateTime now, {bool own = false}) {
           ? 'tomorrow'
           : weekdayName(local, short: true);
   return '$who · ${localTime(c.startsAt)} $when';
+}
+
+/// "Call Thu 10:00 AM": the person's next booked scholar call, or null.
+String? nextCallLine(List<ScholarCall> calls, DateTime now) {
+  final coming = [for (final c in calls) if (c.mine && c.status == 'booked' && c.endsAt.isAfter(now)) c]
+    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  if (coming.isEmpty) return null;
+  final c = coming.first;
+  final local = c.startsAt.toLocal();
+  final today = now.toLocal();
+  final same = local.year == today.year && local.month == today.month && local.day == today.day;
+  return 'Call ${same ? 'today' : weekdayName(local, short: true)} ${localTime(c.startsAt)}';
 }
 
 /// "Evening · 8 left": the adhkar of this part of the day, or null.
@@ -72,7 +88,8 @@ class HomeTileSpec {
 
 /// A Parent's, Learner's or Reader's app: a calm Home (greeting, the next
 /// prayer, and a tile for each space) and the spaces it opens: Classes
-/// (the role's own tabs), Quran and Dhikr. Each space keeps its place while
+/// (the role's own tabs), Quran, Prayer and Dhikr; Scholars and Donate
+/// tiles open their screens. Each space keeps its place while
 /// the person is elsewhere. With the companion off, the classes open
 /// straight away, as before.
 class HomeFront extends ConsumerStatefulWidget {
@@ -121,7 +138,7 @@ class HomeFront extends ConsumerStatefulWidget {
   final String? exitLabel;
   final bool showNotifications;
 
-  /// A deep link's space ("classes", "quran", "dhikr") and tab.
+  /// A deep link's space ("classes", "quran", "prayer", "dhikr") and tab.
   final String? initialSpace;
   final String? initialTab;
 
@@ -145,8 +162,9 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
   HomeSpace _space = HomeSpace.home;
   final _built = <HomeSpace>{HomeSpace.home};
   final _quranKey = GlobalKey<CompanionSpaceState>();
+  final _prayerKey = GlobalKey<CompanionSpaceState>();
   final _dhikrKey = GlobalKey<CompanionSpaceState>();
-  String? _quranTab, _dhikrTab;
+  String? _quranTab, _prayerTab, _dhikrTab;
 
   @override
   void initState() {
@@ -167,6 +185,11 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
   }
 
   void _applyLink(String? space, String? tab) {
+    // Older links: Prayer, Qibla and Hijri were tabs of Dhikr.
+    if (space == 'dhikr' && const {'Prayer', 'Qibla', 'Hijri', 'Hijri calendar'}.contains(tab)) {
+      space = 'prayer';
+      tab = switch (tab) { 'Prayer' => 'Times', 'Hijri calendar' => 'Hijri', _ => tab };
+    }
     final s = HomeSpace.values.where((s) => s.name == space).firstOrNull;
     if (s == null) return;
     _go(s, tab: tab, rebuild: false);
@@ -177,6 +200,7 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
       _space = s;
       _built.add(s);
       if (tab != null && s == HomeSpace.quran) _quranTab = tab;
+      if (tab != null && s == HomeSpace.prayer) _prayerTab = tab;
       if (tab != null && s == HomeSpace.dhikr) _dhikrTab = tab;
     }
 
@@ -186,7 +210,12 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
       apply();
     }
     if (tab != null) {
-      final key = s == HomeSpace.quran ? _quranKey : (s == HomeSpace.dhikr ? _dhikrKey : null);
+      final key = switch (s) {
+        HomeSpace.quran => _quranKey,
+        HomeSpace.prayer => _prayerKey,
+        HomeSpace.dhikr => _dhikrKey,
+        _ => null,
+      };
       key?.currentState?.openTab(tab);
     }
   }
@@ -195,6 +224,7 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
 
   CompanionSpaceState? get _inner => switch (_space) {
         HomeSpace.quran => _quranKey.currentState,
+        HomeSpace.prayer => _prayerKey.currentState,
         HomeSpace.dhikr => _dhikrKey.currentState,
         _ => null,
       };
@@ -216,12 +246,14 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
       HomeSpace.home,
       if (widget.hasClasses) HomeSpace.classes,
       if (offer.quran) HomeSpace.quran,
+      if (offer.prayerSpace) HomeSpace.prayer,
       if (offer.dhikr) HomeSpace.dhikr,
     ];
     final space = spaces.contains(_space) ? _space : HomeSpace.home;
     final bar = [
       (HomeSpace.home, 'Home', Icons.home_outlined),
       if (offer.quran) (HomeSpace.quran, 'Quran', Icons.menu_book_outlined),
+      if (offer.prayerSpace) (HomeSpace.prayer, 'Prayer', Icons.access_time),
       if (offer.dhikr) (HomeSpace.dhikr, 'Dhikr', Icons.wb_twilight_outlined),
       if (widget.hasClasses) (HomeSpace.classes, 'Classes', widget.classesIcon),
     ];
@@ -240,6 +272,8 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
         HomeSpace.classes => widget.classes(_home),
         HomeSpace.quran =>
           CompanionSpace(key: _quranKey, kind: CompanionSpaceKind.quran, header: header(), initialTab: _quranTab),
+        HomeSpace.prayer =>
+          CompanionSpace(key: _prayerKey, kind: CompanionSpaceKind.prayer, header: header(), initialTab: _prayerTab),
         HomeSpace.dhikr =>
           CompanionSpace(key: _dhikrKey, kind: CompanionSpaceKind.dhikr, header: header(), initialTab: _dhikrTab),
       };
@@ -338,7 +372,23 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
         final line = adhkar == null ? null : adhkarLine(adhkar, ref.watch(adhkarProgressProvider), now);
         if (line != null) return line;
       }
-      return offer.prayer ? 'Prayer times and more' : 'Tasbeeh and more';
+      return offer.companion.readSide.tasbeeh ? 'Tasbeeh and more' : 'Names and more';
+    }
+
+    String prayerLine() {
+      if (offer.prayer) {
+        final place = prefs.place;
+        final next = nextPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: prefs.settings);
+        return '${prayerLabel(next.prayer, next.at.toLocal())} ${hhmm(next.at)} · in ${countdown(next.at.difference(now))}';
+      }
+      if (offer.qibla) return 'Qibla ${qiblaBearing(prefs.place.latitude, prefs.place.longitude).round()}° from North';
+      return 'Hijri calendar';
+    }
+
+    String scholarsLine() {
+      final calls = ref.watch(scholarCallsProvider).value ?? const <ScholarCall>[];
+      final line = nextCallLine(calls, now);
+      return line ?? 'Ask a question or book a call';
     }
 
     final tiles = <Widget>[
@@ -358,6 +408,14 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           line: quranLine(),
           onTap: () => widget.open(HomeSpace.quran),
         ),
+      if (offer.prayerSpace)
+        _Tile(
+          key: const ValueKey('home-tile-prayer'),
+          icon: Icons.access_time,
+          title: 'Prayer',
+          line: prayerLine(),
+          onTap: () => widget.open(HomeSpace.prayer),
+        ),
       if (offer.dhikr)
         _Tile(
           key: const ValueKey('home-tile-dhikr'),
@@ -366,13 +424,21 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           line: dhikrLine(),
           onTap: () => widget.open(HomeSpace.dhikr),
         ),
-      if (offer.qibla)
+      if (ref.watch(scholarsOpenProvider))
         _Tile(
-          key: const ValueKey('home-tile-qibla'),
-          icon: Icons.explore_outlined,
-          title: 'Qibla',
-          line: '${qiblaBearing(prefs.place.latitude, prefs.place.longitude).round()}° from North',
-          onTap: () => widget.open(HomeSpace.dhikr, tab: 'Qibla'),
+          key: const ValueKey('home-tile-scholars'),
+          icon: Icons.mosque_outlined,
+          title: 'Scholars',
+          line: scholarsLine(),
+          onTap: () => ScholarsScreen.open(context),
+        ),
+      if (ref.watch(donationsEnabledProvider))
+        _Tile(
+          key: const ValueKey('home-tile-donate'),
+          icon: Icons.volunteer_activism_outlined,
+          title: 'Donate',
+          line: 'Sadaqah, water, feed the poor',
+          onTap: () => DonateScreen.open(context),
         ),
       for (final t in w.extraTiles)
         _Tile(key: ValueKey('home-tile-${t.id}'), icon: t.icon, title: t.title, line: t.line, onTap: () => t.onTap(context)),
@@ -404,19 +470,19 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
         ],
         const SizedBox(height: 14),
         if (offer.prayer) ...[
-          _NextPrayerCard(now: now, prefs: prefs, onTap: () => widget.open(HomeSpace.dhikr, tab: 'Prayer')),
-          const SizedBox(height: 12),
+          _NextPrayerCard(now: now, prefs: prefs, onTap: () => widget.open(HomeSpace.prayer, tab: 'Times')),
+          const SizedBox(height: 10),
         ],
         if (w.hasClasses && w.classesLine == null) NextClassCard(own: w.ownClasses, onClasses: () => widget.open(HomeSpace.classes)),
         for (var i = 0; i < tiles.length; i += 2) ...[
           IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: tiles[i]),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
             ]),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
         ],
       ],
     );
@@ -522,10 +588,10 @@ class _Tile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, size: 26, color: RattilColors.ink),
-              const SizedBox(height: 22),
+              Icon(icon, size: 24, color: RattilColors.ink),
+              const SizedBox(height: 12),
               Text(title, style: text.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 2),
               Text(line, style: text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),

@@ -8,6 +8,7 @@ import '../reader/adhkar_screens.dart';
 import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
+import 'adhan_settings_screen.dart';
 import 'hijri_screen.dart';
 import 'hadith_library_screen.dart';
 import 'names_hadith_screens.dart';
@@ -16,9 +17,10 @@ import 'qibla_screen.dart';
 import 'quran_extras.dart';
 import 'zakat_screen.dart';
 
-/// The two companion spaces a signed-in person can enter: Quran (read,
-/// listen, saved, search) and Dhikr (prayer, adhkar, tasbeeh, qibla, more).
-enum CompanionSpaceKind { quran, dhikr }
+/// The companion spaces a signed-in person can enter: Quran (read, listen,
+/// saved, search), Prayer (times with the Fajr alarm, qibla, alerts and adhan, Hijri) and Dhikr (tasbeeh,
+/// adhkar, 99 Names, hadith, more).
+enum CompanionSpaceKind { quran, prayer, dhikr }
 
 /// One place in a space's bottom bar.
 class SpaceTab {
@@ -48,26 +50,42 @@ class CompanionOffer {
     ];
   }
 
-  bool get more => [CompanionSection.hijri, CompanionSection.names, CompanionSection.hadith, CompanionSection.zakat].any(companion.on);
+  /// More holds Zakat, the 99 Names (also a tab) and About the content.
+  bool get more => [CompanionSection.zakat, CompanionSection.names].any(companion.on);
+
+  List<SpaceTab> get prayerTabs => [
+        if (companion.on(CompanionSection.prayer)) const SpaceTab('Times', Icons.access_time, PrayerTimesScreen()),
+        if (companion.on(CompanionSection.qibla)) const SpaceTab('Qibla', Icons.explore_outlined, QiblaScreen()),
+        if (companion.on(CompanionSection.prayer))
+          const SpaceTab('Alerts', Icons.notifications_active_outlined, AdhanSettingsScreen()),
+        if (companion.on(CompanionSection.hijri)) const SpaceTab('Hijri', Icons.calendar_month_outlined, HijriCalendarScreen()),
+      ];
 
   List<SpaceTab> get dhikrTabs {
     final side = companion.readSide;
     return [
-      if (companion.on(CompanionSection.prayer)) const SpaceTab('Prayer', Icons.access_time, PrayerTimesScreen()),
+      if (side.tasbeeh) const SpaceTab('Tasbeeh', Icons.touch_app_outlined, _Titled('Tasbeeh', TasbeehTab(footer: RandomDhikrCard()))),
       if (side.adhkar) const SpaceTab('Adhkar', Icons.wb_twilight_outlined, _Titled('Adhkar', AdhkarTab())),
-      if (side.tasbeeh) const SpaceTab('Tasbeeh', Icons.touch_app_outlined, _Titled('Tasbeeh', TasbeehTab())),
-      if (companion.on(CompanionSection.qibla)) const SpaceTab('Qibla', Icons.explore_outlined, QiblaScreen()),
+      if (companion.on(CompanionSection.names)) const SpaceTab('99 Names', Icons.star_outline, NamesScreen()),
+      if (companion.on(CompanionSection.hadith)) const SpaceTab('Hadith', Icons.library_books_outlined, HadithLibraryScreen()),
       if (more) const SpaceTab('More', Icons.more_horiz, DhikrMoreScreen()),
     ];
   }
 
   bool get quran => quranTabs.isNotEmpty;
+  bool get prayerSpace => prayerTabs.isNotEmpty;
   bool get dhikr => dhikrTabs.isNotEmpty;
-  bool get any => quran || dhikr;
+  bool get any => quran || prayerSpace || dhikr;
   bool get prayer => companion.on(CompanionSection.prayer);
   bool get qibla => companion.on(CompanionSection.qibla);
 
-  List<SpaceTab> tabsOf(CompanionSpaceKind kind) => kind == CompanionSpaceKind.quran ? quranTabs : dhikrTabs;
+  bool has(CompanionSpaceKind kind) => tabsOf(kind).isNotEmpty;
+
+  List<SpaceTab> tabsOf(CompanionSpaceKind kind) => switch (kind) {
+        CompanionSpaceKind.quran => quranTabs,
+        CompanionSpaceKind.prayer => prayerTabs,
+        CompanionSpaceKind.dhikr => dhikrTabs,
+      };
 }
 
 /// What the companion offers the signed-in person; none while loading or
@@ -117,7 +135,7 @@ class _SavedScreenState extends State<SavedScreen> {
       );
 }
 
-/// Hijri calendar, 99 Names, Hadith and Zakat: whichever are on.
+/// Zakat and the 99 Names (whichever are on), and About the content.
 class DhikrMoreScreen extends ConsumerWidget {
   const DhikrMoreScreen({super.key});
 
@@ -126,14 +144,13 @@ class DhikrMoreScreen extends ConsumerWidget {
     final c = ref.watch(myCompanionProvider).value ?? Companion.off;
     void go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     final rows = [
-      if (c.on(CompanionSection.hijri)) ('Hijri calendar', Icons.calendar_month_outlined, const HijriCalendarScreen() as Widget),
-      if (c.on(CompanionSection.names)) ('99 Names', Icons.star_outline, const NamesScreen()),
-      if (c.on(CompanionSection.hadith)) ('Hadith', Icons.library_books_outlined, const HadithLibraryScreen()),
-      if (c.on(CompanionSection.zakat)) ('Zakat', Icons.calculate_outlined, const ZakatScreen()),
+      if (c.on(CompanionSection.zakat)) ('Zakat', Icons.calculate_outlined, const ZakatScreen() as Widget),
+      if (c.on(CompanionSection.names)) ('99 Names of Allah', Icons.star_outline, const NamesScreen()),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: GutterList(children: [
+        if (rows.isNotEmpty)
         Card(
           child: Column(children: [
             for (final (i, (label, icon, page)) in rows.indexed) ...[
@@ -158,7 +175,7 @@ class DhikrMoreScreen extends ConsumerWidget {
   }
 }
 
-/// A Quran or Dhikr space: a header row (the way back: "‹ Home" or
+/// A Quran, Prayer or Dhikr space: a header row (the way back: "‹ Home" or
 /// "‹ Back to work"), the tabs, each with its own pages, and the space's
 /// own pill bar. Each tab keeps its pages, so leaving the space and coming
 /// back finds the same surah and ayah.
@@ -166,7 +183,7 @@ class CompanionSpace extends ConsumerStatefulWidget {
   const CompanionSpace({super.key, required this.kind, required this.header, this.initialTab});
   final CompanionSpaceKind kind;
 
-  /// The row at the top: the way back, and for staff the Quran | Dhikr switch.
+  /// The row at the top: the way back, and for staff the Quran | Prayer | Dhikr switch.
   final Widget header;
   final String? initialTab;
 
@@ -176,6 +193,7 @@ class CompanionSpace extends ConsumerStatefulWidget {
 
 class CompanionSpaceState extends ConsumerState<CompanionSpace> {
   final _navs = <String, GlobalKey<NavigatorState>>{};
+  final _visited = <String>{};
   String? _tab;
   final _observers = <String, NavigatorObserver>{};
 
@@ -206,6 +224,7 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
     var index = tabs.indexWhere((t) => t.label == _tab);
     if (index < 0) index = 0;
     _tab = tabs[index].label;
+    _visited.add(_tab!);
     for (final t in tabs) {
       _navs.putIfAbsent(t.label, () => GlobalKey<NavigatorState>(debugLabel: '${widget.kind.name}-${t.label}'));
     }
@@ -226,16 +245,24 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
                 child: IndexedStack(
                   index: index,
                   children: [
+                    // A tab is built when first opened and then kept; only
+                    // the open one animates.
                     for (final t in tabs)
-                      Navigator(
-                        key: _navs[t.label],
-                        observers: [
-                          _observers.putIfAbsent(t.label, () => _TabObserver(() {
-                                if (mounted) setState(() {});
-                              })),
-                        ],
-                        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => t.root),
-                      ),
+                      if (!_visited.contains(t.label))
+                        const SizedBox.shrink()
+                      else
+                        TickerMode(
+                          enabled: t.label == _tab,
+                          child: Navigator(
+                            key: _navs[t.label],
+                            observers: [
+                              _observers.putIfAbsent(t.label, () => _TabObserver(() {
+                                    if (mounted) setState(() {});
+                                  })),
+                            ],
+                            onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => t.root),
+                          ),
+                        ),
                   ],
                 ),
               ),

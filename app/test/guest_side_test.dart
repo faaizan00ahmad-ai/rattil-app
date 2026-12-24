@@ -114,18 +114,21 @@ void main() {
   });
 
   group('the free side', () {
-    testWidgets('Quran, Dhikr, Qibla, Hadith, Scholars, Donate and More, with no sign-in', (tester) async {
+    testWidgets('Quran, Prayer, Dhikr, Hadith, Scholars, Donate and More, with no sign-in', (tester) async {
       await start(tester);
       await openFreeSide(tester);
-      for (final t in ['quran', 'dhikr', 'qibla', 'hadith', 'scholars', 'donate', 'more']) {
+      for (final t in ['quran', 'prayer', 'dhikr', 'hadith', 'scholars', 'donate', 'more']) {
         final tile = find.byKey(ValueKey('home-tile-$t'));
-        await tester.ensureVisible(tile);
+        await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
         expect(tile, findsOneWidget, reason: t);
       }
+      // Qibla is a tab inside Prayer.
+      expect(find.byKey(const ValueKey('home-tile-qibla')), findsNothing);
       expect(find.text('Classes'), findsNothing);
       expect(tester.takeException(), isNull);
 
       // Hadith opens without an account.
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('home-tile-hadith')), -200, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.byKey(const ValueKey('home-tile-hadith')));
       await tester.pumpAndSettle();
       expect(find.text('Hadith'), findsWidgets);

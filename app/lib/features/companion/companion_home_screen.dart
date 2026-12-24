@@ -78,7 +78,7 @@ class ExploreScreen extends ConsumerWidget {
             icon: Icons.library_books_outlined,
             title: 'Hadith',
             line: 'Sayings of the Prophet',
-            onTap: (ctx) => _push(ctx, const HadithScreen()),
+            onTap: (ctx) => _push(ctx, const HadithLibraryScreen()),
           ),
         if (scholars)
           HomeTileSpec(
