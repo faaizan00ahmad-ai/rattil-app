@@ -35,6 +35,17 @@ Future<void> _askOnPhone() async {
 
 final fajrPermissionsProvider = Provider<AskAlarmPermissions>((ref) => _askOnPhone);
 
+/// Whether Android lets the app set exact alarms (Alarms & reminders).
+/// Elsewhere there is nothing to allow.
+final exactAlarmsAllowedProvider = FutureProvider<bool>((ref) async {
+  if (kIsWeb || !Platform.isAndroid) return true;
+  try {
+    return await Permission.scheduleExactAlarm.isGranted;
+  } catch (_) {
+    return true;
+  }
+});
+
 const _iphoneNote = 'iPhone does not let apps ring like the Clock app. At the alarm time you get a '
     'time-sensitive notification with a short sound. Open it to stop the alarm with your photo. '
     'Keep Focus and silent mode in mind, or also set an alarm in the Clock app.';
@@ -132,6 +143,45 @@ class FajrAlarmScreen extends ConsumerWidget {
             Switch(key: const ValueKey('fajr-armed'), value: s.armed, onChanged: arm),
           ]),
         ),
+        if (ref.watch(exactAlarmsAllowedProvider).value == false)
+          Padding(
+            key: const ValueKey('exact-refused'),
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Row(children: [
+              const Icon(Icons.warning_amber_rounded, size: 18, color: RattilColors.warn),
+              const SizedBox(width: 6),
+              Expanded(child: Text('Alarms are not allowed for Rattil, so it may ring late.', style: text.bodySmall)),
+              TextButton(
+                onPressed: () async {
+                  await Permission.scheduleExactAlarm.request();
+                  ref.invalidate(exactAlarmsAllowedProvider);
+                },
+                child: const Text('Allow'),
+              ),
+            ]),
+          ),
+        if (a.photo.verified || a.lastStop != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  a.lastStop == null ? '' : '${a.lastStop!.how} · ${whenLabel(a.lastStop!.at)}',
+                  key: const ValueKey('fajr-last-stop'),
+                  style: text.bodySmall,
+                ),
+              ),
+              if (a.photo.verified)
+                TextButton(
+                  key: const ValueKey('fajr-test-ring'),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    if (await ctrl.testRing()) showMessage(messenger, 'The alarm rings in 10 seconds.');
+                  },
+                  child: const Text('Test alarm in 10 seconds'),
+                ),
+            ]),
+          ),
         if (!trueAlarm)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
@@ -298,11 +348,27 @@ class _PhotoCard extends ConsumerWidget {
               style: text.bodySmall,
             ),
             const SizedBox(height: 6),
-            FilledButton(
-              key: const ValueKey('wake-photo-set'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WakePhotoScreen())),
-              child: Text(photo.complete ? 'Retake or test' : 'Set my wake-up photo'),
-            ),
+            Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              FilledButton(
+                key: const ValueKey('wake-photo-set'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WakePhotoScreen())),
+                child: Text(photo.complete ? 'Retake or test' : 'Set my wake-up photo'),
+              ),
+              if (photo.refs.isNotEmpty)
+                TextButton(
+                  key: const ValueKey('wake-photo-remove'),
+                  onPressed: () async {
+                    final ok = await confirmAction(
+                      context,
+                      title: 'Remove the wake-up photo?',
+                      message: 'The alarm turns off until you set a new photo.',
+                      confirm: 'Remove',
+                    );
+                    if (ok) await ref.read(fajrAlarmProvider.notifier).forgetPhoto();
+                  },
+                  child: const Text('Remove'),
+                ),
+            ]),
           ]),
         ),
       ]),

@@ -638,7 +638,7 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
 
-## Fajr alarm with a wake-up photo check (FA-1)
+## Fajr alarm with a wake-up photo check (B-255, B-256, B-257)
 
 **What changed**
 - A Fajr alarm that stops only when the camera sees the object the person photographed at setup (their basin, for example). "Fajr alarm" is one line in the Prayer tab (`FajrAlarmTile`), shown on Android and iPhone, hidden on the web.
@@ -647,7 +647,8 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 - Matching: cosine similarity of live frames (about three a second) to the best of the three references; Easy 0.62 / 2 frames, Normal 0.70 / 3, Strict 0.78 / 4 in a row. Frames too dark or too plain are not counted. Thresholds were calibrated by running the model on CC0 / public-domain scikit-image photos with simulated torch, dim, angle and blur (same object: 0.64 to 0.95; other objects: under 0.5 apart from two near-identical grey textures).
 - Ringing: `FajrAlarmGate` (in `app.dart`) shows the ring screen over everything when an alarm rings, or when the app opens within 30 minutes of a due ring. "I'm up" opens the camera with the torch. After 3 failed tries of 20 s or 2 minutes, "Type this code instead" shows a random 12-character code (no 0/O/1/I/L) to type exactly. Afterwards: "Fajr at 5:32 AM · Pray now" with Prayer times (Parent, Learner and Reader go to their Dhikr space's Prayer tab; others open Prayer times on top).
 - Android: the `alarm` plugin: `setAlarmClock` exact alarms (Doze-exempt), full-screen intent over the lock screen, a foreground service playing on the alarm stream with the volume held, a boot receiver; the next 7 rings are scheduled each time, and the app reschedules after each dismissal. Swiping the app or the notification away does not stop it; there is no Stop button on the notification. A marked block in `android/app/build.gradle.kts` adds core library desugaring (for flutter_local_notifications) and leaves out the TensorFlow Lite GPU delegate; `proguard-fajr-alarm.pro` keeps R8 quiet about it. A marked block in `AndroidManifest.xml` lists the alarm permissions and removes the plugin's storage permission.
-- iPhone: `flutter_local_notifications` time-sensitive notifications for the next 7 rings (default sound); opening the app inside the 30-minute window shows the check, and the chime then plays in the app. Settings say so, with an "i".
+- iPhone: `flutter_local_notifications` time-sensitive notifications, one a minute for 10 minutes, for the next 3 mornings (iOS holds 64 at most); opening the app inside the 30-minute window shows the check, and the chime then plays in the app. Settings say so, with an "i".
+- Also from B-255 to B-257: "Test alarm in 10 seconds" (once the photo is tested); a warning with "Allow" when Android refuses exact alarms; "Remove" for the wake-up photo; the code is offered at once when the camera is refused or broken; after a failed try "Move closer and turn on the light"; the last stop shows as "Stopped with photo" or "Stopped with code".
 
 **Files**
 - New: `lib/data/companion/fajr_alarm.dart` (settings, ring times, matcher, safety code), `fajr_alarm_controller.dart`, `fajr_alarm_ring.dart`, `fajr_alarm_frames.dart`, `fajr_alarm_embedder*.dart`; `lib/features/companion/fajr_alarm/` (settings, photo setup, ring flow, camera); `assets/models/wake_object.tflite` + `SOURCE.md`, `assets/sounds/fajr_chime.wav` (made for Rattil); `test/fajr_alarm_test.dart`, `test/fixtures/wake_embeddings.json`.
@@ -667,6 +668,8 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 7. Check Settings → Apps → Rattil → Alarms & reminders is allowed, and on Samsung / Xiaomi that battery optimisation is off for Rattil.
 
 **Left**
+- For the lead: B-255 says no snooze and B-257 says the code after 60 s; the Fajr alarm brief said a snooze switch (off by default, once, 5 min) and the code after 3 tries or 2 minutes. Built to the brief; each is one constant or one switch to change.
+- iOS 26 system alarms (AlarmKit) are not used yet.
 - Not built here: there is no Android SDK in this environment, so the APK build runs only in CI. The added size is an estimate (model 4.1 MB, TensorFlow Lite CPU runtime about 1.5 MB per ABI, camera and alarm code about 1 MB): about +10 MB for the universal APK, about +6 MB per-ABI.
 - Play Store: USE_FULL_SCREEN_INTENT and USE_EXACT_ALARM are limited to alarm and calling apps; the listing must explain the Fajr alarm, or USE_EXACT_ALARM can be dropped (SCHEDULE_EXACT_ALARM then needs the user's switch). On Android 14+ without full-screen permission it rings as a heads-up notification; tapping opens the check.
 - iPhone: needs the time-sensitive entitlement in Xcode for the notification to break through Focus; a custom notification sound would need a file in the Runner bundle. When the prayer developer's notification setup lands, the two `initialize` calls should become one.

@@ -25,7 +25,7 @@ abstract class FajrRinger {
   Future<void> schedule(List<DateTime> rings, FajrAlarmSettings s);
   Future<void> cancel();
 
-  /// One extra ring at [at] (the single snooze).
+  /// One extra ring at [at] (the single snooze, or a test ring).
   Future<void> snooze(DateTime at, FajrAlarmSettings s);
 
   /// Stops the sound of a ringing alarm.
@@ -170,32 +170,53 @@ class IosRinger implements FajrRinger {
         body: _body,
       );
 
+  /// iOS keeps at most 64 waiting notifications: 3 mornings of 10
+  /// (one a minute for 10 minutes), plus 10 for a snooze or test ring.
+  static const _mornings = 3;
+  static const _repeats = 10;
+  static int _id(int ring, int k) => 7400 + ring * _repeats + k;
+
+  Future<void> _ring(int ring, DateTime at) async {
+    for (var k = 0; k < _repeats; k++) {
+      await _at(_id(ring, k), at.add(Duration(minutes: k)));
+    }
+  }
+
+  Future<void> _cancelRing(int ring) async {
+    for (var k = 0; k < _repeats; k++) {
+      await _plugin.cancel(id: _id(ring, k));
+    }
+  }
+
   @override
   Future<void> schedule(List<DateTime> rings, FajrAlarmSettings s) async {
     await _init();
-    for (var i = 0; i < ringsAhead; i++) {
-      await _plugin.cancel(id: firstRingId + i);
-      if (i < rings.length) await _at(firstRingId + i, rings[i]);
+    for (var i = 0; i < _mornings; i++) {
+      await _cancelRing(i);
+      if (i < rings.length) await _ring(i, rings[i]);
     }
   }
 
   @override
   Future<void> cancel() async {
     await _init();
-    for (var i = 0; i < ringsAhead; i++) {
-      await _plugin.cancel(id: firstRingId + i);
+    for (var i = 0; i <= _mornings; i++) {
+      await _cancelRing(i);
     }
-    await _plugin.cancel(id: snoozeRingId);
   }
 
   @override
   Future<void> snooze(DateTime at, FajrAlarmSettings s) async {
     await _init();
-    await _at(snoozeRingId, at);
+    await _cancelRing(_mornings);
+    await _ring(_mornings, at);
   }
 
+  /// Stopping the alarm clears the rest of this morning's reminders (only
+  /// the alarm's own; prayer alerts are left alone). The next mornings are
+  /// set again right after.
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => cancel();
 
   @override
   Stream<bool> get ringing => const Stream.empty();

@@ -156,7 +156,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
   Timer? _tick;
   String? _cameraError;
   final _code = TextEditingController();
-  late final InAppAlarmSound _sound = ref.read(inAppAlarmSoundProvider);
+  late final InAppAlarmSound _sound;
 
   RingStep get step => _step;
   SafetyExit? get safetyExit => _exit;
@@ -164,6 +164,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
   @override
   void initState() {
     super.initState();
+    _sound = ref.read(inAppAlarmSoundProvider);
     if (!ref.read(fajrRingerProvider).trueAlarm) unawaited(_sound.start(ref.read(fajrAlarmProvider).settings.sound.asset));
     if (_step == RingStep.camera) unawaited(_openCamera());
   }
@@ -215,10 +216,10 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
     if (m == null || _step != RingStep.camera || !mounted) return;
     final hit = m.feed(f.vector);
     setState(() {});
-    if (hit) unawaited(_finish());
+    if (hit) unawaited(_finish(byPhoto: true));
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({required bool byPhoto}) async {
     _tick?.cancel();
     // Called from inside a frame: let the camera close in the background.
     unawaited(_sub?.cancel());
@@ -226,7 +227,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
     unawaited(_vision?.dispose());
     _vision = null;
     unawaited(_sound.stop());
-    await ref.read(fajrAlarmProvider.notifier).dismiss();
+    await ref.read(fajrAlarmProvider.notifier).dismiss(byPhoto: byPhoto);
     if (mounted) setState(() => _step = RingStep.done);
   }
 
@@ -311,7 +312,8 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
     final m = _matcher;
     final exit = _exit;
     final now = clock.now();
-    final offered = exit != null && exit.offered(now);
+    // No camera (refused or broken): the code at once.
+    final offered = _cameraError != null || (exit != null && exit.offered(now));
     final tries = exit?.failedTries ?? 0;
     return Scaffold(
       backgroundColor: Colors.black,
@@ -326,7 +328,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_cameraError ?? 'Show the camera your wake-up photo', key: const ValueKey('camera-status'), style: text.titleMedium),
                   Text(
-                    tries == 0 ? 'Fill the frame and hold still.' : 'Not yet (${plural(tries, 'try', 'tries')}). Stand where you took the photos.',
+                    tries == 0 ? 'Fill the frame and hold still.' : 'Not yet (${plural(tries, 'try', 'tries')}). Move closer and turn on the light.',
                     style: text.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -394,7 +396,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
           const SizedBox(height: 12),
           FilledButton(
             key: const ValueKey('safety-stop'),
-            onPressed: ok ? _finish : null,
+            onPressed: ok ? () => _finish(byPhoto: false) : null,
             child: const Text('Stop the alarm'),
           ),
         ]),

@@ -14,6 +14,15 @@ import 'fajr_alarm_ring.dart';
 /// wake-up check (how the iPhone notification leads to it).
 const ringWindow = Duration(minutes: 30);
 
+/// How the last alarm was stopped, for the history line.
+class AlarmStop {
+  const AlarmStop(this.at, {required this.byPhoto});
+  final DateTime at;
+  final bool byPhoto;
+
+  String get how => byPhoto ? 'Stopped with photo' : 'Stopped with code';
+}
+
 class FajrAlarmState {
   const FajrAlarmState({
     this.settings = const FajrAlarmSettings(),
@@ -21,6 +30,7 @@ class FajrAlarmState {
     this.scheduled = const [],
     this.handledUntil,
     this.snoozeAt,
+    this.lastStop,
     this.loaded = false,
   });
   final FajrAlarmSettings settings;
@@ -32,8 +42,9 @@ class FajrAlarmState {
   /// Rings at or before this were dismissed (or snoozed).
   final DateTime? handledUntil;
 
-  /// The one snooze ring, when taken.
+  /// The one extra ring: the snooze, or "Test alarm in 10 seconds".
   final DateTime? snoozeAt;
+  final AlarmStop? lastStop;
   final bool loaded;
 
   FajrAlarmState copyWith({
@@ -42,6 +53,7 @@ class FajrAlarmState {
     List<DateTime>? scheduled,
     DateTime? handledUntil,
     DateTime? Function()? snoozeAt,
+    AlarmStop? lastStop,
   }) =>
       FajrAlarmState(
         settings: settings ?? this.settings,
@@ -49,6 +61,7 @@ class FajrAlarmState {
         scheduled: scheduled ?? this.scheduled,
         handledUntil: handledUntil ?? this.handledUntil,
         snoozeAt: snoozeAt == null ? this.snoozeAt : snoozeAt(),
+        lastStop: lastStop ?? this.lastStop,
         loaded: true,
       );
 
@@ -106,6 +119,7 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
     var photo = WakePhoto.empty;
     var scheduled = <DateTime>[];
     DateTime? handled, snooze;
+    AlarmStop? stop;
     try {
       final rs = p.getString(_settingsKey);
       if (rs != null) s = FajrAlarmSettings.fromJson((jsonDecode(rs) as Map).cast<String, Object?>());
@@ -117,12 +131,14 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
         scheduled = [for (final x in (j['at'] as List?) ?? const []) ?DateTime.tryParse('$x')];
         handled = DateTime.tryParse('${j['handled']}');
         snooze = DateTime.tryParse('${j['snooze']}');
+        final stopAt = DateTime.tryParse('${j['stopAt']}');
+        if (stopAt != null) stop = AlarmStop(stopAt, byPhoto: j['stopPhoto'] == true);
       }
     } catch (_) {}
     if (!ref.mounted) return;
     // Never armed without a checked photo.
     if (s.armed && !photo.verified) s = s.copyWith(armed: false);
-    state = FajrAlarmState(settings: s, photo: photo, scheduled: scheduled, handledUntil: handled, snoozeAt: snooze, loaded: true);
+    state = FajrAlarmState(settings: s, photo: photo, scheduled: scheduled, handledUntil: handled, snoozeAt: snooze, lastStop: stop, loaded: true);
     await _reschedule();
   }
 
@@ -134,6 +150,8 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
       'at': [for (final r in state.scheduled) r.toIso8601String()],
       if (state.handledUntil != null) 'handled': state.handledUntil!.toIso8601String(),
       if (state.snoozeAt != null) 'snooze': state.snoozeAt!.toIso8601String(),
+      if (state.lastStop != null) 'stopAt': state.lastStop!.at.toIso8601String(),
+      if (state.lastStop != null) 'stopPhoto': state.lastStop!.byPhoto,
     }));
   }
 
@@ -200,13 +218,27 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
   }
 
   /// The photo matched (or the code was typed): silence it and set the next.
-  Future<void> dismiss() async {
+  Future<void> dismiss({bool byPhoto = true}) async {
     await ready();
     try {
       await _ringer.stop();
     } catch (_) {}
-    state = state.copyWith(handledUntil: clock.now().toUtc(), snoozeAt: () => null);
+    final now = clock.now().toUtc();
+    state = state.copyWith(handledUntil: now, snoozeAt: () => null, lastStop: AlarmStop(now, byPhoto: byPhoto));
     await _reschedule();
+  }
+
+  /// "Test alarm in 10 seconds": a real ring, stopped the same way.
+  Future<bool> testRing() async {
+    await ready();
+    if (!state.photo.verified) return false;
+    final at = clock.now().toUtc().add(const Duration(seconds: 10));
+    state = state.copyWith(snoozeAt: () => at);
+    try {
+      await _ringer.snooze(at, state.settings);
+    } catch (_) {}
+    await _save();
+    return true;
   }
 
   /// The one snooze: rings again in 5 minutes.

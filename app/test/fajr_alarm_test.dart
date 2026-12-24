@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/theme.dart';
 import 'package:rattil/core/time_zones.dart';
 import 'package:rattil/data/companion/fajr_alarm.dart';
@@ -71,6 +72,11 @@ class FakeVision implements WakeVision {
   WakeFrame? get latest => _latest;
   @override
   Future<void> dispose() async => disposed = true;
+}
+
+class NoCamera extends FakeVision {
+  @override
+  Future<String?> start({bool torch = true}) async => 'Allow the camera for Rattil in the phone settings.';
 }
 
 class AlarmRinger extends SilentRinger {
@@ -164,7 +170,7 @@ void main() {
       expect(m.feed(hit), isTrue);
     });
 
-    test('black and flat frames are not used', () {
+    test('a dark frame and a blank wall are never counted', () {
       expect(usableFrame(Uint8List(300)), isFalse);
       expect(usableFrame(Uint8List(300)..fillRange(0, 300, 200)), isFalse);
       final r = Random(1);
@@ -255,6 +261,7 @@ void main() {
       expect(find.textContaining('· Pray now'), findsOneWidget);
       expect(ringer.stops, 1);
       expect(vision.disposed, isTrue);
+      expect(c.read(fajrAlarmProvider).lastStop!.how, 'Stopped with code');
       await t.tap(find.text('Close'));
       expect(closed, isTrue);
     });
@@ -274,6 +281,17 @@ void main() {
       }
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('done-fajr')), findsOneWidget);
+      expect(c.read(fajrAlarmProvider).lastStop!.how, 'Stopped with photo');
+    });
+
+    testWidgets('no camera: the code is offered at once', (t) async {
+      await phone(t);
+      final c = container(vision: NoCamera());
+      await verifiedPhoto(c, 'brick');
+      await t.pumpWidget(app(c, FajrRingFlow(onClosed: () {}, initialStep: RingStep.camera)));
+      await t.pump();
+      expect(find.text('Allow the camera for Rattil in the phone settings.'), findsOneWidget);
+      expect(find.text('Type this code instead'), findsOneWidget);
     });
   });
 
@@ -383,6 +401,23 @@ void main() {
       expect(c.read(fajrAlarmProvider).settings.armed, isFalse);
       expect(c.read(fajrAlarmProvider).photo.verified, isFalse);
       expect(ringer.scheduled, isEmpty);
+    });
+
+    test('"Test alarm in 10 seconds" needs the tested photo, then rings once', () async {
+      final ringer = AlarmRinger();
+      final c = container(ringer: ringer);
+      final ctrl = c.read(fajrAlarmProvider.notifier);
+      await ctrl.ready();
+      expect(await ctrl.testRing(), isFalse);
+      expect(ringer.snoozedTo, isNull);
+      await verifiedPhoto(c, 'camera');
+      final before = clock.now().toUtc();
+      expect(await ctrl.testRing(), isTrue);
+      final at = ringer.snoozedTo!;
+      expect(at.difference(before).inSeconds, inInclusiveRange(9, 11));
+      final a = c.read(fajrAlarmProvider);
+      expect(a.dueRing(at.add(const Duration(seconds: 1))), at);
+      expect(a.canSnooze(at.add(const Duration(seconds: 1))), isFalse);
     });
 
     test('one snooze of 5 minutes, only when switched on', () async {

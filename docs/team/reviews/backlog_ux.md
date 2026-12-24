@@ -1374,30 +1374,32 @@ Rules for every item here:
 
 ### Fajr alarm
 
-### B-255 · P2 · M · in progress (Fajr alarm developer) — Fajr alarm that rings until stopped
+### B-255 · P2 · M · done (two open points for the lead) — Fajr alarm that rings until stopped
 - Source: owner instruction 2026-12-23. Roles: anyone (no sign-in). Lives in the Prayer space.
+- Files: `data/companion/fajr_alarm*.dart`, `features/companion/fajr_alarm/*`; one line in `prayer_screen.dart` (`FajrAlarmTile`, a `ListTile` that pushes `FajrAlarmScreen`; move it into the new Prayer space when B-249 lands); `FajrAlarmGate` in `app.dart`.
 - Acceptance:
-  - [ ] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change).
-  - [ ] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
-  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms.
-  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257.
-  - [ ] Demo: "Test alarm in 10 seconds".
+  - [x] Set "At Fajr" or "N minutes before Fajr" (from the app's prayer times) or a fixed time; on or off per day of the week; follows the next day's Fajr automatically (test with a fixed clock across a date change). Also "after Fajr", up to 60 min; tests cross the UK clock change both ways.
+  - [x] Android: an exact alarm with a full-screen alarm page that rings and vibrates until stopped, and is re-set after a restart of the phone; if exact alarms are refused, the page says so and offers the setting.
+  - [ ] iOS: uses the system alarm service where the phone's iOS has it; on older iOS, repeated time-sensitive notifications every minute for 10 minutes, and the screen says that iOS limits app alarms. Done: the 10 notifications and the note (behind "i"). Not done: the iOS 26 system alarm service (AlarmKit) — no maintained Flutter plugin was taken in this pass.
+  - [ ] Snooze is not offered (the point is to get up); the stop is B-256 or B-257. Open: the Fajr alarm brief from the lead (agreed with the owner) asks for a snooze switch, off by default, at most once for 5 minutes. Built that way; lead to confirm or remove (one switch in `fajr_alarm_screen.dart`).
+  - [x] Demo: "Test alarm in 10 seconds" (shown once the photo is tested).
 
-### B-256 · P2 · M · in progress (Fajr alarm developer) — Stop the alarm by matching a saved photo
+### B-256 · P2 · M · done — Stop the alarm by matching a saved photo
 - Source: owner instruction 2026-12-23 (owner chose photo match over OCR).
 - Acceptance:
-  - [ ] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted).
-  - [ ] When ringing, "Stop" opens the camera; the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface).
-  - [ ] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not.
-  - [ ] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
-  - [ ] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone").
+  - [x] Set-up: "Take a photo of something fixed away from your bed, like the basin"; the app keeps the photo on the phone only (app storage, never uploaded; removed when the alarm is deleted). Three photos (light on, light off, another angle) are kept only as embeddings and one small picture; "Remove" deletes them.
+  - [x] When ringing, "Stop" opens the camera ("I'm up"); the alarm stops only when the new photo matches the saved one, compared on the phone (behind a matcher interface: `WakeVision`, `WakeEmbedder`, `WakeMatcher`).
+  - [x] Matcher test with fixture photos: the same object from a slightly different angle and light matches; a different object, a blank wall and a dark frame do not (embeddings of CC0 sample images from the bundled model, `test/fixtures/wake_embeddings.json`).
+  - [x] Three failed tries say "Move closer and turn on the light"; the sound keeps going.
+  - [x] iOS and Android camera permission text says why ("to stop your Fajr alarm; the photo stays on this phone"). Android has no permission text; the iOS string is updated.
+  - [x] "Test it now" must match before the alarm can be turned on (test).
 
-### B-257 · P2 · S · in progress (Fajr alarm developer) — Typed-code safety exit
+### B-257 · P2 · S · done (one open point for the lead) — Typed-code safety exit
 - Source: owner instruction 2026-12-23.
 - Acceptance:
-  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm.
-  - [ ] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
-  - [ ] The alarm's history shows "Stopped with photo" or "Stopped with code".
+  - [ ] After 60 seconds of ringing, or at once if the camera is not allowed or not working, "Can't take the photo?" shows a random 12-character code to type exactly; typing it stops the alarm. Done: at once with no camera (test). Open: the lead's brief says after 3 failed tries or 2 minutes of the camera, labelled "Type this code instead"; built that way (`SafetyExit.waitAllowed`), lead to pick 60 s or 2 min.
+  - [x] The code changes each time; copy and paste are off for that field (widget test: wrong code keeps ringing, right code stops).
+  - [x] The alarm's history shows "Stopped with photo" or "Stopped with code".
 
 ### Dhikr, Tasbeeh, Adhkar and 99 Names
 
