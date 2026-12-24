@@ -76,10 +76,11 @@ class GeolocatorLocationService implements LocationService {
 
   @override
   Future<({double latitude, double longitude})> currentPosition(Duration timeLimit) async {
-    // Medium accuracy uses Wi-Fi and cell towers as well as GPS, so it
-    // answers indoors; a few hundred metres is plenty for prayer times.
+    // Low accuracy answers from Wi-Fi and cell towers in a second or two,
+    // indoors too, without waiting for GPS; the city is all prayer times
+    // and the Qibla need.
     final p = await Geolocator.getCurrentPosition(
-      locationSettings: LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: timeLimit),
+      locationSettings: LocationSettings(accuracy: LocationAccuracy.low, timeLimit: timeLimit),
     ).timeout(timeLimit + const Duration(seconds: 2));
     return (latitude: p.latitude, longitude: p.longitude);
   }
@@ -112,7 +113,7 @@ Future<String?> phoneTimeZone() async {
 
 /// Asks for permission when needed, reads a fresh fix (falling back to the
 /// last known one), and turns it into a place with the phone's time zone.
-Future<LocateResult> locateWith(LocationService s, {Duration timeLimit = const Duration(seconds: 15)}) async {
+Future<LocateResult> locateWith(LocationService s, {Duration timeLimit = const Duration(seconds: 10)}) async {
   try {
     if (!await s.servicesEnabled()) return const LocateResult.failed(LocateFailure.servicesOff);
     var perm = await s.checkPermission();

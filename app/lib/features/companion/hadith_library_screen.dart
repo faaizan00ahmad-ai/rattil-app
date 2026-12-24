@@ -26,7 +26,7 @@ const _sourceHelp =
 
 void _push(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-TextStyle _arabicStyle(double size) => TextStyle(fontFamily: quranFontFamily, fontSize: size, height: 1.9, color: RattilColors.ink);
+TextStyle _arabicStyle(double size) => arabicStyle(size, color: RattilColors.ink);
 
 /// Hadith: Hadith of the day, the books with their size and download state,
 /// and bookmarks. Link it from Dhikr, More, Hadith.
@@ -605,7 +605,7 @@ class _HadithBody extends ConsumerWidget {
               key: const ValueKey('hadith-translation'),
               textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
               textAlign: rtl ? TextAlign.right : TextAlign.left,
-              style: TextStyle(fontSize: rtl ? 18 : RattilType.body, height: rtl ? 1.9 : 1.5, color: RattilColors.ink),
+              style: TextStyle(fontSize: rtl ? 18 : RattilType.body, height: rtl ? 2.1 : 1.5, color: RattilColors.ink),
             ),
             const SizedBox(height: 8),
             Text(

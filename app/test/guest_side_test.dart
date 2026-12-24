@@ -24,6 +24,10 @@ import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:rattil/shared/next_class_card.dart';
 
+import 'package:go_router/go_router.dart';
+import 'package:rattil/features/companion/hadith_library_screen.dart';
+import 'package:rattil/features/reader/quran_screens.dart';
+
 import 'shell_helpers.dart';
 
 class _Launcher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
@@ -388,5 +392,24 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+  // Last in the file: it opens Hadith, whose download keeps running.
+  group('welcome: Option 1', () {
+    testWidgets('Read the Quran and the four tiles open their section straight away', (tester) async {
+      await start(tester);
+      expect(tester.takeException(), isNull, reason: 'fits a 360 x 780 phone');
+      await tester.tap(find.byKey(const ValueKey('welcome-quran')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('space-home')), findsWidgets, reason: 'inside the Quran space');
+      expect(find.byType(QuranTab), findsOneWidget);
+      GoRouter.of(tester.element(find.byType(QuranTab))).go('/');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('welcome-hadith')));
+      // The library may still be loading: wait a little, not for it to settle.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byType(HadithLibraryScreen), findsOneWidget);
+    });
   });
 }

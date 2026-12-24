@@ -294,6 +294,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a swipe up turns to the next page and a swipe down goes back', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpApp(tester, const Scaffold(body: MushafReader(initialPage: 1)));
+    await tester.fling(find.byKey(const ValueKey('mushaf-pages')), const Offset(0, -300), 1500);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('mushaf-page-2')), findsOneWidget);
+    await tester.fling(find.byKey(const ValueKey('mushaf-pages')), const Offset(0, 300), 1500);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('mushaf-page-1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('swipe to page 2 (the book turns right to left); page 3 offline asks to connect, with Retry',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -422,6 +434,8 @@ void main() {
     await tester.runAsync(() => cache.write(en, _fixtures[en]!));
     await pumpApp(tester, const SurahReaderScreen(surah: 1), phone: 'PK', cache: cache);
     expect(find.byKey(const ValueKey('translation-offer')), findsOneWidget);
+    // The Arabic has room for its marks, so ayah 2 may sit below the fold.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('translation-1-2')), 200, scrollable: find.byType(Scrollable).last);
     expect(tester.widget<Text>(find.byKey(const ValueKey('translation-1-2'))).textDirection, TextDirection.ltr);
   });
 

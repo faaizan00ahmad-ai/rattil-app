@@ -78,7 +78,7 @@ class PluginRecognizer implements DhikrRecognizer {
         listenMode: ListenMode.dictation,
         cancelOnError: true,
         listenFor: const Duration(minutes: 1),
-        pauseFor: const Duration(seconds: 4),
+        pauseFor: const Duration(seconds: 8),
       ),
     );
   }
@@ -219,7 +219,8 @@ class VoiceCounter extends Notifier<VoiceState> {
           return;
         }
         _matcher?.restart();
-        Timer(const Duration(milliseconds: 250), () {
+        // Straight back to listening, so little is missed between sessions.
+        Timer(const Duration(milliseconds: 40), () {
           if (session == _session && ref.mounted && state.on) unawaited(_listen());
         });
       },

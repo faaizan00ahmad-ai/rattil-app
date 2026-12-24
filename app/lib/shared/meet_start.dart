@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'dart:io';
 import 'package:rattil/core/clock.dart';
 import 'dart:convert';
 
@@ -93,13 +96,36 @@ Future<bool> openFirstThatWorks(Uri url, List<LaunchMode> modes, {UrlOpener open
   return false;
 }
 
+/// Starts an installed app by package name (Android); false if none is.
+typedef PackageLauncher = Future<bool> Function(List<String> packages);
+
+const _apps = MethodChannel('rattil/apps');
+
+Future<bool> _defaultPackageLauncher(List<String> packages) async {
+  if (kIsWeb || !Platform.isAndroid) return false;
+  try {
+    return await _apps.invokeMethod<bool>('launchPackage', {'packages': packages}) ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The Google Meet app's packages: today's app, then the older one.
+const meetPackages = ['com.google.android.apps.tachyon', 'com.google.android.apps.meetings'];
+
 /// Opens the Google Meet app (the QC's own Google account is already signed
-/// in there), or the browser if the app is not installed.
-Future<bool> openMeetApp({UrlOpener opener = _defaultOpener}) => openFirstThatWorks(
-      Uri.parse('https://meet.google.com/'),
-      const [LaunchMode.externalNonBrowserApplication, LaunchMode.externalApplication, LaunchMode.platformDefault],
-      opener: opener,
-    );
+/// in there). On Android the app is started by its package, because some
+/// phones show an empty "Open with" list for a plain meet.google.com
+/// address. Without the app, Meet opens in Chrome to make a meeting.
+Future<bool> openMeetApp({UrlOpener opener = _defaultOpener, PackageLauncher launchPackage = _defaultPackageLauncher}) async {
+  if (await launchPackage(meetPackages)) return true;
+  if (!kIsWeb && Platform.isIOS) {
+    if (await openFirstThatWorks(Uri.parse('https://meet.google.com/'), const [LaunchMode.externalNonBrowserApplication], opener: opener)) {
+      return true;
+    }
+  }
+  return openMeetInBrowser(opener: opener);
+}
 
 /// Opens meet.google.com/new in Chrome on top of the app (a Custom Tab),
 /// falling back to the browser app.

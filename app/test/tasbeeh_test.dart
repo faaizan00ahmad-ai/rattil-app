@@ -72,6 +72,8 @@ void main() {
       ].join('\n');
       for (final p in tasbeehPhrases) {
         expect(sources.contains(p.arabic), isTrue, reason: '${p.label} is not in the sourced files');
+        expect(p.meaning, isNotEmpty, reason: '${p.label} has no English meaning');
+        expect(sources.contains(p.meaning), isTrue, reason: 'the meaning of ${p.label} is not in the sourced files');
       }
       expect([for (final p in tasbeehPhrases) p.label], [
         'SubhanAllah',
@@ -111,6 +113,34 @@ void main() {
       expect(m.heard('الحمد لله الحمد لله'), 1);
       expect(m.heard('الحمد لله الحمد لله', done: true), 0);
       expect(m.heard('الحمد لله'), 1, reason: 'a new session starts from zero');
+    });
+
+    test('a misheard letter still counts, other phrases do not', () {
+      final h = phraseById('alhamdulillah')!.keys;
+      expect(countPhrase('الحمد الله', h), 1, reason: 'one letter wrong');
+      expect(countPhrase('الحمد لله الحمد الله الحمدلله', h), 3, reason: 'fast, run together');
+      expect(countPhrase('سبحان الله', h), 0);
+      expect(countPhrase('الحمد', h), 0, reason: 'half a phrase');
+      final a = phraseById('astaghfirullah')!.keys;
+      expect(countPhrase('استغفر اله', a), 1);
+      expect(countPhrase('الله اكبر', a), 0);
+    });
+
+    test('fast phrases with short gaps each count; long talk in the room does not', () {
+      final t0 = DateTime(2027, 1, 1);
+      int run(List<double> levels) {
+        final b = BurstCounter();
+        var n = 0;
+        for (final (i, l) in levels.indexed) {
+          if (b.add(l, t0.add(Duration(milliseconds: 20 * i)))) n++;
+        }
+        return n;
+      }
+
+      // 5 quick phrases: 400 ms of voice, 300 ms gap.
+      expect(run([...List.filled(10, 0), for (var k = 0; k < 5; k++) ...[...List.filled(20, 9), ...List.filled(15, 0)]]), 5);
+      // 10 s of steady chatter, then quiet: nothing counted.
+      expect(run([...List.filled(10, 0), ...List.filled(500, 9), ...List.filled(30, 0)]), 0);
     });
 
     test('the burst counter counts a phrase and a pause as one', () {
@@ -246,6 +276,7 @@ void main() {
       final arabic = tester.widget<Text>(find.byKey(const ValueKey('tasbeeh-arabic')));
       expect(arabic.data, phraseById('subhanallah')!.arabic);
       expect(arabic.style!.fontFamily, 'AmiriQuran');
+      expect(find.text('Glory be to Allah'), findsOneWidget, reason: 'the meaning is shown');
       // Tapping the Arabic counts too (the whole area counts).
       await tester.tap(find.byKey(const ValueKey('tasbeeh-arabic')));
       await tester.tap(find.byKey(const ValueKey('tasbeeh-count')));

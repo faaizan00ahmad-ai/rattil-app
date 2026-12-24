@@ -104,7 +104,9 @@ void main() {
     expect(find.textContaining('Aisha · '), findsOneWidget);
     await tester.tap(find.text('Meet app'));
     await tester.pumpAndSettle();
-    expect(launcher.opened.single, ('https://meet.google.com/', PreferredLaunchMode.externalNonBrowserApplication));
+    // Not an Android phone here, so no Meet app to start by package: Meet
+    // opens in Chrome on top of Rattil to make the meeting.
+    expect(launcher.opened.single, ('https://meet.google.com/new', PreferredLaunchMode.inAppBrowserView));
     expect(find.textContaining('Waiting for your link'), findsOneWidget);
     await tester.tap(find.text('Chrome'));
     await tester.pumpAndSettle();

@@ -21,8 +21,17 @@ void main() {
       return mode == LaunchMode.platformDefault;
     }
 
-    expect(await openMeetApp(opener: phone), isTrue);
-    expect(tried, [LaunchMode.externalNonBrowserApplication, LaunchMode.externalApplication, LaunchMode.platformDefault]);
+    // The Meet app is started by its package first (an empty "Open with"
+    // list on some phones otherwise); without it, Meet opens in Chrome.
+    final asked = <List<String>>[];
+    expect(await openMeetApp(opener: phone, launchPackage: (p) async {
+      asked.add(p);
+      return true;
+    }), isTrue);
+    expect(asked.single, meetPackages);
+    expect(tried, isEmpty);
+    expect(await openMeetApp(opener: phone, launchPackage: (p) async => false), isTrue);
+    expect(tried, [LaunchMode.inAppBrowserView, LaunchMode.externalApplication, LaunchMode.platformDefault]);
 
     tried.clear();
     expect(await openMeetInBrowser(opener: (u, m) async => false), isFalse);

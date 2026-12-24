@@ -492,7 +492,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
           color: const Color(0x59FFFFFF),
         ),
         child: Column(children: [
-          Text(s.arabicName, style: const TextStyle(fontFamily: quranFontFamily, fontSize: 32)),
+          Text(s.arabicName, style: arabicStyle(32)),
           Text('${s.name} · ${s.meaning}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
           Text('${s.ayahCount} ayahs · ${s.place} · Juz $juz', textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall),
@@ -504,7 +504,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                 key: const ValueKey('basmala-header'),
                 textDirection: TextDirection.rtl,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontFamily: quranFontFamily, fontSize: 26, height: 1.8),
+                style: arabicStyle(26),
               ),
             ),
           if (_start > 1)
@@ -743,7 +743,7 @@ class _AyahTileState extends State<_AyahTile> {
               '${widget.text} \u06DD${arabicNumber(a.number)}',
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
-              style: TextStyle(fontFamily: quranFontFamily, fontSize: widget.fontSize, height: 1.9),
+              style: arabicStyle(widget.fontSize),
             ),
             if (widget.translation != null) ...[
               const SizedBox(height: 4),

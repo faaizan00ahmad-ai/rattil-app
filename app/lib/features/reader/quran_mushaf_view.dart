@@ -64,6 +64,8 @@ class MushafReader extends ConsumerStatefulWidget {
 class MushafReaderState extends ConsumerState<MushafReader> {
   late int _page = (widget.initialPage ?? mushafStartPage(ref)).clamp(1, quranPages);
   late final _pages = PageController(initialPage: _page - 1);
+  Offset? _swipeStart;
+  int _pointers = 0;
   bool _zoomed = false;
 
   int get page => _page;
@@ -159,7 +161,30 @@ class MushafReaderState extends ConsumerState<MushafReader> {
       ),
       Expanded(
         // Pages turn with a mouse or trackpad drag too (web, desktop).
-        child: ScrollConfiguration(
+        // A swipe up or down turns the page too (up: next, down: back), as a
+        // left or right swipe does. Raw pointers, so the zoom and the page
+        // drag keep their own gestures.
+        child: Listener(
+          onPointerDown: (e) {
+            _swipeStart = e.position;
+            _pointers++;
+          },
+          onPointerCancel: (_) => _pointers = 0,
+          onPointerUp: (e) {
+            final start = _swipeStart;
+            final single = _pointers == 1;
+            _pointers = 0;
+            if (start == null || !single || _zoomed) return;
+            final d = e.position - start;
+            if (d.dy.abs() < 70 || d.dy.abs() < d.dx.abs() * 1.5) return;
+            const dur = Duration(milliseconds: 280);
+            if (d.dy < 0 && _page < quranPages) {
+              unawaited(_pages.nextPage(duration: dur, curve: Curves.easeOut));
+            } else if (d.dy > 0 && _page > 1) {
+              unawaited(_pages.previousPage(duration: dur, curve: Curves.easeOut));
+            }
+          },
+          child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
           child: PageView.builder(
           key: const ValueKey('mushaf-pages'),
@@ -177,6 +202,7 @@ class MushafReaderState extends ConsumerState<MushafReader> {
               if (z != _zoomed) setState(() => _zoomed = z);
             },
           ),
+        ),
         ),
         ),
       ),

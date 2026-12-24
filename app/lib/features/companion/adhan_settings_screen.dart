@@ -13,6 +13,8 @@ import '../../data/companion/prayer_adhan.dart';
 import '../../data/companion/prayer_alerts.dart';
 import '../../shared/info_button.dart';
 import '../../shared/text_dialog.dart';
+import 'fajr_alarm/fajr_alarm_screen.dart';
+import 'fajr_alarm/wake_vision.dart';
 import 'prayer_alert_host.dart';
 
 /// Whether this phone allows alerts, refreshed after asking.
@@ -47,6 +49,13 @@ class AdhanSettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           const AlertsCheck(),
+          // The Fajr alarm (photo check) is easy to miss under Times; it is here too.
+          if (ref.watch(fajrAlarmSupportedProvider))
+            const Glass(
+              margin: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: FajrAlarmTile(),
+            ),
           _Section('At each prayer'),
           Glass(
             key: const ValueKey('adhan-modes'),

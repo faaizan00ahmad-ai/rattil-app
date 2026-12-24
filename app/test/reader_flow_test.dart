@@ -314,6 +314,9 @@ void main() {
     expect(find.text('of 100'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tasbeeh-count')));
     await tester.pumpAndSettle();
+    // With the meaning under the phrase, the totals may sit below the fold.
+    await tester.scrollUntilVisible(find.textContaining('Today '), 150,
+        scrollable: find.ancestor(of: find.byKey(const ValueKey('tasbeeh-count')), matching: find.byType(Scrollable)).first);
     expect(find.text('Today 34'), findsOneWidget);
   });
 

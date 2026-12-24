@@ -91,7 +91,7 @@ class _NamesScreenState extends ConsumerState<NamesScreen> {
 void _openName(BuildContext context, DivineName n) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NameDetailScreen(name: n)));
 
-const _nameArabic = TextStyle(fontFamily: quranFontFamily, fontSize: 30, height: 1.6, color: RattilColors.ink);
+final _nameArabic = arabicStyle(30, color: RattilColors.ink);
 
 class _NameOfTheDay extends StatelessWidget {
   const _NameOfTheDay({required this.name});

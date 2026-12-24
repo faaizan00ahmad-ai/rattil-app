@@ -554,9 +554,12 @@ void main() {
       expect(await container.read(readerRepositoryProvider).place(), const AyahRef(2, 1));
       // The Basmala option is off: ayah 2:1 shows as in the file.
       expect(find.byKey(const ValueKey('basmala-header')), findsNothing);
-      await tester.drag(find.byType(ListView), const Offset(0, -900));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
+      // Arabic lines have room for their marks, so ayahs are taller: scroll twice.
+      for (var i = 0; i < 2; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -900));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+      }
       final after = await container.read(readerRepositoryProvider).place();
       expect(after!.surah, 2);
       expect(after.ayah, greaterThan(2));

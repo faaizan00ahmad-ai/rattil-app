@@ -14,7 +14,7 @@ import '../../shared/info_button.dart';
 import '../../shared/text_dialog.dart';
 import '../companion/dial_ring.dart' show PillChoice;
 import '../companion/hijri_screen.dart' show weekdayDate;
-import 'quran_data.dart' show quranFontFamily;
+import 'quran_data.dart' show arabicStyle;
 import 'tasbeeh_phrases.dart';
 import 'voice_counter.dart';
 
@@ -385,10 +385,21 @@ class _TasbeehCounterState extends ConsumerState<TasbeehCounter> {
                 key: const ValueKey('tasbeeh-arabic'),
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.rtl,
-                style: const TextStyle(fontFamily: quranFontFamily, fontSize: 30, height: 1.6, color: RattilColors.ink),
+                style: arabicStyle(30, color: RattilColors.ink),
               ),
+            if (phrase != null) const SizedBox(height: 8),
             Text(s.currentLabel,
                 key: const ValueKey('tasbeeh-label'), textAlign: TextAlign.center, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (phrase != null && phrase.meaning.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 2, 24, 0),
+                child: Text(phrase.meaning,
+                    key: const ValueKey('tasbeeh-meaning'),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyMedium?.copyWith(color: RattilColors.ink2)),
+              ),
             if (s.fatimah)
               Text('Tasbeeh Fatimah · Step ${s.step + 1} of ${fatimahSteps.length}', textAlign: TextAlign.center, style: text.bodySmall),
             const SizedBox(height: 10),

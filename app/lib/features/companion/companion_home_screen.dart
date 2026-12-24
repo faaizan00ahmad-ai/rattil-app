@@ -40,16 +40,36 @@ import 'zakat_screen.dart';
 /// Scholars, Donate and the whole companion ("More") open on top. Reading,
 /// bookmarks, notes and counts stay on this phone; nothing asks for a
 /// sign-in except sending a question or booking a scholar's call.
-class ExploreScreen extends ConsumerWidget {
-  const ExploreScreen({super.key});
+class ExploreScreen extends ConsumerStatefulWidget {
+  const ExploreScreen({super.key, this.open});
+
+  /// The section the welcome screen asked for: "quran", "prayer", "dhikr"
+  /// (spaces) or "hadith" (opened over the home).
+  final String? open;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.open == 'hadith') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _push(context, const HadithLibraryScreen());
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = ref.watch(companionProvider).value ?? Companion.off;
     final scholars = ref.watch(guestScholarsOpenProvider);
     final donate = c.donations;
     return HomeFront(
       name: '',
+      initialSpace: widget.open == 'hadith' ? null : widget.open,
       hasClasses: false,
       showNotifications: false,
       showProfile: false,

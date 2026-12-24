@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +16,19 @@ Future<String> _text(AssetBundle bundle, String key) async =>
     utf8.decode((await bundle.load(key)).buffer.asUint8List());
 
 const quranFontFamily = 'AmiriQuran';
+
+/// Arabic text with room for its marks. Amiri Quran's vowel marks reach about
+/// 1.86 em above and 0.84 em below the baseline, more than a tight line gives
+/// them, so a smaller height let them run into the next line or the text
+/// under the block. The extra space is shared evenly above and below.
+TextStyle arabicStyle(double size, {Color? color, FontWeight? weight}) => TextStyle(
+      fontFamily: quranFontFamily,
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      height: 2.5,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
 
 class Surah {
   const Surah({

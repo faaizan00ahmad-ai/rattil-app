@@ -153,7 +153,7 @@ class _AdhkarTabState extends ConsumerState<AdhkarTab> {
                             padding: EdgeInsets.all(16),
                             child: Text('Nothing found. Try "sleep", "travel" or "Muslim".'),
                           ),
-                        for (final d in results.take(60)) DuaRow(dua: d),
+                        for (final d in results.take(60)) DuaRow(dua: d, siblings: results.take(60).toList()),
                       ] else ...[
                         for (final c in ready)
                           Card(
@@ -222,8 +222,11 @@ class _AdhkarTabState extends ConsumerState<AdhkarTab> {
 
 /// A dua in a list: its title, the start of its meaning and its reference.
 class DuaRow extends StatelessWidget {
-  const DuaRow({super.key, required this.dua});
+  const DuaRow({super.key, required this.dua, this.siblings = const []});
   final LibraryDua dua;
+
+  /// The list the row is in: the dua page swipes left and right through it.
+  final List<LibraryDua> siblings;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -232,7 +235,7 @@ class DuaRow extends StatelessWidget {
         title: Text(dua.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: Text(dua.source, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DuaScreen(dua: dua))),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DuaScreen(dua: dua, siblings: siblings))),
       );
 }
 
@@ -246,7 +249,7 @@ class DuaListScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
         body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-          for (final d in items) DuaRow(dua: d),
+          for (final d in items) DuaRow(dua: d, siblings: items),
           const _AdhkarSourceNote(),
         ]),
       );
@@ -309,7 +312,7 @@ class DuaArabic extends ConsumerWidget {
       textAlign: TextAlign.center,
       maxLines: maxLines,
       overflow: maxLines == null ? null : TextOverflow.ellipsis,
-      style: TextStyle(fontFamily: quranFontFamily, fontSize: size, height: 1.8, color: RattilColors.ink),
+      style: arabicStyle(size, color: RattilColors.ink),
     );
   }
 }
@@ -322,15 +325,64 @@ String duaReference(LibraryDua d) {
 }
 
 /// One dua: Arabic, transliteration, meaning, reference, and a counter.
+/// Opened from a list, a swipe left or right goes to the next or the
+/// previous dua in that list.
 class DuaScreen extends StatefulWidget {
-  const DuaScreen({super.key, required this.dua});
+  const DuaScreen({super.key, required this.dua, this.siblings = const []});
   final LibraryDua dua;
+  final List<LibraryDua> siblings;
 
   @override
   State<DuaScreen> createState() => _DuaScreenState();
 }
 
 class _DuaScreenState extends State<DuaScreen> {
+  late final List<LibraryDua> _items = widget.siblings.any((d) => d.id == widget.dua.id) ? widget.siblings : [widget.dua];
+  late int _index = _items.indexWhere((d) => d.id == widget.dua.id);
+  late final _pages = PageController(initialPage: _index);
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _items[_index];
+    final many = _items.length > 1;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (many)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(child: Text('${_index + 1} of ${_items.length}', key: const ValueKey('dua-position'))),
+            ),
+        ],
+      ),
+      body: PageView.builder(
+        key: const ValueKey('dua-pages'),
+        controller: _pages,
+        itemCount: _items.length,
+        onPageChanged: (i) => setState(() => _index = i),
+        itemBuilder: (context, i) => _DuaPage(key: ValueKey('dua-page-${_items[i].id}'), dua: _items[i], swipeHint: many),
+      ),
+    );
+  }
+}
+
+class _DuaPage extends StatefulWidget {
+  const _DuaPage({super.key, required this.dua, required this.swipeHint});
+  final LibraryDua dua;
+  final bool swipeHint;
+
+  @override
+  State<_DuaPage> createState() => _DuaPageState();
+}
+
+class _DuaPageState extends State<_DuaPage> {
   int _count = 0;
 
   @override
@@ -338,9 +390,7 @@ class _DuaScreenState extends State<DuaScreen> {
     final d = widget.dua;
     final text = Theme.of(context).textTheme;
     final done = _count >= d.count;
-    return Scaffold(
-      appBar: AppBar(title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: GutterList(children: [
+    return GutterList(children: [
         Glass(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -383,8 +433,12 @@ class _DuaScreenState extends State<DuaScreen> {
             title: Text('Virtue', style: text.labelLarge),
             children: [Text(d.benefit, style: text.bodySmall)],
           ),
-      ]),
-    );
+        if (widget.swipeHint)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Swipe left or right for the next dua', textAlign: TextAlign.center, style: text.bodySmall),
+          ),
+    ]);
   }
 }
 
@@ -563,7 +617,7 @@ class DhikrCard extends StatelessWidget {
               d.arabic,
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontFamily: quranFontFamily, fontSize: 22, height: 1.8, color: RattilColors.ink),
+              style: arabicStyle(22, color: RattilColors.ink),
             ),
             if (d.transliteration.isNotEmpty) ...[
               const SizedBox(height: 8),

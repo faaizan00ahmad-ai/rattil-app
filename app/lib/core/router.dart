@@ -58,7 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       // The Islamic companion without an account (B-078).
-      GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
+      GoRoute(path: '/explore', builder: (_, state) => ExploreScreen(open: state.uri.queryParameters['open'])),
       // "Enrol your child or yourself": who is learning, then the sign-up.
       GoRoute(path: '/enrol', builder: (_, _) => const EnrolWhoScreen()),
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),

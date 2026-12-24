@@ -21,16 +21,6 @@ class RolePickerScreen extends StatelessWidget {
     return Scaffold(
       body: Stack(
         children: [
-          // The big faint word behind the glass, as in the design.
-          Positioned.fill(
-            child: Align(
-              alignment: const Alignment(0, -0.35),
-              child: FittedBox(
-                child: Text('RATTIL',
-                    style: TextStyle(fontSize: 120, fontWeight: FontWeight.w800, letterSpacing: 6, color: Colors.white.withValues(alpha: .6))),
-              ),
-            ),
-          ),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, box) => SingleChildScrollView(
@@ -43,45 +33,45 @@ class RolePickerScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const Align(alignment: Alignment.centerRight, child: StaffSignInButton()),
-                          const Spacer(),
                           const Text('رتّل',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 56, color: RattilColors.ink, height: 2.1)),
-                          const SizedBox(height: 4),
+                              style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 48, color: RattilColors.ink, height: 2.1)),
                           Text('Rattil', textAlign: TextAlign.center, style: text.headlineMedium),
-                          const SizedBox(height: 6),
-                          Text('Live 1-on-1 Quran classes',
+                          const SizedBox(height: 4),
+                          Text('Quran, prayer and live classes',
                               textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: RattilColors.ink2)),
+                          const SizedBox(height: 20),
+                          // The free side first: the Quran, then its other sections.
+                          const WelcomeQuranCard(),
+                          const SizedBox(height: 10),
+                          const WelcomeFreeTiles(),
                           const Spacer(),
                           const SizedBox(height: 16),
                           Glass(
                             padding: const EdgeInsets.all(14),
-                            radius: 30,
+                            radius: 28,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // New families: who is learning, sign-up,
-                                // learners, price and payment.
+                                Text('Live 1-on-1 classes with a teacher', textAlign: TextAlign.center, style: text.bodySmall),
+                                const SizedBox(height: 8),
                                 FilledButton(
                                   key: const ValueKey('welcome-enrol'),
                                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(RattilType.buttonHeight + 4)),
                                   onPressed: () => context.push('/enrol'),
                                   child: const Text('Enrol your child or yourself'),
                                 ),
-                                const SizedBox(height: 4),
-                                Text('New to Rattil? Book live 1-on-1 Quran classes',
-                                    textAlign: TextAlign.center, style: text.bodySmall),
                                 const SizedBox(height: 12),
                                 Text('Already enrolled? Sign in', textAlign: TextAlign.center, style: text.bodySmall),
                                 const SizedBox(height: 6),
-                                _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent),
-                                const SizedBox(height: 10),
-                                _EntryButton(label: 'I am a Learner', entry: LoginEntry.learner),
+                                const Row(children: [
+                                  Expanded(child: _EntryButton(label: 'I am a Parent', entry: LoginEntry.parent)),
+                                  SizedBox(width: 10),
+                                  Expanded(child: _EntryButton(label: 'I am a Learner', entry: LoginEntry.learner)),
+                                ]),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          const FreeSideCard(),
                           const _DonatePill(),
                         ],
                       ),
@@ -165,6 +155,101 @@ class StaffSignInSheet extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// Opens the free side at [space] ("quran", "prayer", "dhikr", "hadith",
+/// or null for its home). With the Admin's guest switch off, it opens the
+/// free reading account's sign-in instead.
+Future<void> openFreeSide(BuildContext context, WidgetRef ref, {String? space}) async {
+  final c = ref.read(companionProvider);
+  final open = c.hasValue ? c.value!.guest : (await ref.read(companionProvider.future).catchError((_) => Companion.off)).guest;
+  if (!context.mounted) return;
+  context.push(open ? (space == null ? '/explore' : '/explore?open=$space') : '/login/${LoginEntry.reader.name}');
+}
+
+/// The big black "Read the Quran" card on the welcome screen.
+class WelcomeQuranCard extends ConsumerWidget {
+  const WelcomeQuranCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final companion = ref.watch(companionProvider);
+    final guest = companion.value?.guest ?? companion.isLoading;
+    return Semantics(
+      button: true,
+      label: 'Read the Quran. ${guest ? 'Free, no account needed' : 'Free reading account'}',
+      excludeSemantics: true,
+      child: Material(
+        color: RattilColors.ink,
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('welcome-quran'),
+          onTap: () => openFreeSide(context, ref, space: 'quran'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.menu_book_outlined, color: Colors.white, size: 30),
+                  const SizedBox(height: 10),
+                  Text('Read the Quran', style: text.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(guest ? 'Free · no account needed' : 'Free reading account',
+                      style: text.bodySmall?.copyWith(color: Colors.white.withValues(alpha: .75))),
+                ]),
+              ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: const Icon(Icons.chevron_right, color: RattilColors.ink),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Prayer, Dhikr, Hadith and More: the free side's other sections.
+class WelcomeFreeTiles extends ConsumerWidget {
+  const WelcomeFreeTiles({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    Widget tile(String id, IconData icon, String label, String? space, {Key? key}) => Expanded(
+          child: Glass(
+            padding: EdgeInsets.zero,
+            radius: 20,
+            child: InkWell(
+              key: key ?? ValueKey('welcome-$id'),
+              onTap: () => openFreeSide(context, ref, space: space),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(children: [
+                  Icon(icon, size: 24, color: RattilColors.ink),
+                  const SizedBox(height: 4),
+                  Text(label, style: text.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Row(children: [
+      tile('prayer', Icons.access_time, 'Prayer', 'prayer'),
+      const SizedBox(width: 8),
+      tile('dhikr', Icons.wb_twilight_outlined, 'Dhikr', 'dhikr'),
+      const SizedBox(width: 8),
+      tile('hadith', Icons.library_books_outlined, 'Hadith', 'hadith'),
+      const SizedBox(width: 8),
+      // "More": the free side's home with every section (Scholars, Donate...).
+      tile('more', Icons.more_horiz, 'More', null, key: const ValueKey('free-side')),
+    ]);
   }
 }
 
@@ -255,8 +340,12 @@ class _EntryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(RattilType.buttonHeight)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(RattilType.buttonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+        ),
         onPressed: () => context.push('/login/${entry.name}'),
-        child: Text(label),
+        // One line in a half-width pill, smaller if the text size is large.
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
       );
 }

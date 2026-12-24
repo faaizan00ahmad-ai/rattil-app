@@ -153,6 +153,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('dua-counter')));
       await tester.pumpAndSettle();
       expect(find.text('Done'), findsOneWidget);
+      // A swipe left shows the next dua in the list, a swipe right goes back.
+      final before = tester.widget<Text>(find.byKey(const ValueKey('dua-position'))).data!;
+      final title = tester.widget<Text>(find.descendant(of: find.byType(AppBar), matching: find.byType(Text)).first).data;
+      final atEnd = before.startsWith(before.split(' of ').last);
+      await tester.fling(find.byKey(const ValueKey('dua-pages')), Offset(atEnd ? 400 : -400, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(const ValueKey('dua-position'))).data, isNot(before));
+      expect(tester.widget<Text>(find.descendant(of: find.byType(AppBar), matching: find.byType(Text)).first).data, isNot(title));
+      await tester.fling(find.byKey(const ValueKey('dua-pages')), Offset(atEnd ? -400 : 400, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.byKey(const ValueKey('dua-position'))).data, before);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();

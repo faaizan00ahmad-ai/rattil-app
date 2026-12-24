@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,27 +25,51 @@ final compassHeadingProvider = StreamProvider.autoDispose.family<CompassReading?
   final out = StreamController<CompassReading?>();
   final smoother = HeadingSmoother();
   final fields = <double>[];
-  AccelerometerEvent? acc;
-  final subs = <StreamSubscription<Object>>[];
+  // Low-pass filtered sensor vectors: a shaking hand no longer swings the arrow.
+  List<double>? acc, mag;
+  List<double> lowPass(List<double>? old, double x, double y, double z) =>
+      old == null ? [x, y, z] : [old[0] + 0.2 * (x - old[0]), old[1] + 0.2 * (y - old[1]), old[2] + 0.2 * (z - old[2])];
+  // Android: the rotation vector (gyroscope fused in) gives the heading
+  // when the phone has one; the magnetometer still gives field and accuracy.
+  var fused = false;
+  final subs = <StreamSubscription<Object?>>[];
   try {
-    subs.add(accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((e) => acc = e, onError: (_) {}));
+    subs.add(accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((e) => acc = lowPass(acc, e.x, e.y, e.z), onError: (_) {}));
     subs.add(
       magnetometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((m) {
-        final a = acc;
-        if (a == null) return;
         final field = math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
         fields.add(field);
         if (fields.length > 25) fields.removeAt(0);
-        final h = compassHeading(ax: a.x, ay: a.y, az: a.z, mx: m.x, my: m.y, mz: m.z);
+        mag = lowPass(mag, m.x, m.y, m.z);
+        final a = acc, g = mag!;
+        if (a == null || fused) return;
+        final h = compassHeading(ax: a[0], ay: a[1], az: a[2], mx: g[0], my: g[1], mz: g[2]);
         if (h == null) return;
         out.add(CompassReading(
           heading: smoother.add((h + declination + 360) % 360),
           field: field,
-          tilt: tiltFromFlat(a.x, a.y, a.z),
+          tilt: tiltFromFlat(a[0], a[1], a[2]),
           accuracy: compassAccuracy(fields),
         ));
       }, onError: (_) => out.add(null)),
     );
+    if (!kIsWeb && Platform.isAndroid) {
+      subs.add(const EventChannel('rattil/heading').receiveBroadcastStream().listen((e) {
+        final v = e as List<Object?>;
+        fused = true;
+        final a = acc;
+        final sensorAccuracy = (v[1] as num).toInt();
+        final fromField = compassAccuracy(fields);
+        out.add(CompassReading(
+          heading: smoother.add(((v[0] as num).toDouble() + declination + 360) % 360),
+          field: fields.isEmpty ? 45 : fields.last,
+          tilt: a == null ? 0 : tiltFromFlat(a[0], a[1], a[2]),
+          accuracy: sensorAccuracy <= 1 || fromField == CompassAccuracy.low
+              ? CompassAccuracy.low
+              : (sensorAccuracy == 2 || fromField == CompassAccuracy.medium ? CompassAccuracy.medium : CompassAccuracy.high),
+        ));
+      }, onError: (_) => fused = false, onDone: () => fused = false));
+    }
   } catch (_) {
     out.add(null);
   }
