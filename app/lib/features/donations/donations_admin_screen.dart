@@ -29,7 +29,11 @@ class DonationsAdminScreen extends ConsumerWidget {
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Donations'),
-            bottom: const TabBar(tabs: [Tab(text: 'Funds'), Tab(text: 'Gifts'), Tab(text: 'Monthly'), Tab(text: 'Settings')]),
+            bottom: const TabBar(
+              // Four short labels fit a 360 px phone with tighter padding.
+              labelPadding: EdgeInsets.symmetric(horizontal: 4),
+              tabs: [Tab(text: 'Funds'), Tab(text: 'Gifts'), Tab(text: 'Monthly'), Tab(text: 'Settings')],
+            ),
           ),
           body: const TabBarView(children: [_FundsTab(), _GiftsTab(), _MonthlyTab(), _SettingsTab()]),
         ),
