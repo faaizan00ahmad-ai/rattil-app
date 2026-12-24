@@ -146,7 +146,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await section(tester, 'Hadith');
-    expect(find.text('Coming soon'), findsNWidgets(6));
+    expect(find.text('Hadith of the day'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
