@@ -27,6 +27,7 @@ import 'about_content_screen.dart';
 import 'dial_ring.dart';
 import 'hijri_screen.dart';
 import 'learn_banner.dart';
+import 'hadith_library_screen.dart';
 import 'names_hadith_screens.dart';
 import 'prayer_screen.dart';
 import 'qibla_screen.dart';
@@ -164,7 +165,7 @@ class CompanionHub extends ConsumerWidget {
         if (side.adhkar) _Tile('Adhkar', Icons.wb_twilight_outlined, () => _push(context, _titled('Adhkar', const AdhkarTab()))),
         if (side.tasbeeh) _Tile('Tasbeeh', Icons.touch_app_outlined, () => _push(context, _titled('Tasbeeh', const TasbeehTab()))),
         if (c.on(CompanionSection.names)) _Tile('99 Names', Icons.star_outline, () => _push(context, const NamesScreen())),
-        if (c.on(CompanionSection.hadith)) _Tile('Hadith', Icons.library_books_outlined, () => _push(context, const HadithScreen())),
+        if (c.on(CompanionSection.hadith)) _Tile('Hadith', Icons.library_books_outlined, () => _push(context, const HadithLibraryScreen())),
         if (c.on(CompanionSection.zakat)) _Tile('Zakat', Icons.calculate_outlined, () => _push(context, const ZakatScreen())),
         if (side.quran) _Tile('My notes', Icons.sticky_note_2_outlined, () => _push(context, const NotesScreen())),
       ];

@@ -9,6 +9,7 @@ import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
 import 'hijri_screen.dart';
+import 'hadith_library_screen.dart';
 import 'names_hadith_screens.dart';
 import 'prayer_screen.dart';
 import 'qibla_screen.dart';
@@ -127,7 +128,7 @@ class DhikrMoreScreen extends ConsumerWidget {
     final rows = [
       if (c.on(CompanionSection.hijri)) ('Hijri calendar', Icons.calendar_month_outlined, const HijriCalendarScreen() as Widget),
       if (c.on(CompanionSection.names)) ('99 Names', Icons.star_outline, const NamesScreen()),
-      if (c.on(CompanionSection.hadith)) ('Hadith', Icons.library_books_outlined, const HadithScreen()),
+      if (c.on(CompanionSection.hadith)) ('Hadith', Icons.library_books_outlined, const HadithLibraryScreen()),
       if (c.on(CompanionSection.zakat)) ('Zakat', Icons.calculate_outlined, const ZakatScreen()),
     ];
     return Scaffold(

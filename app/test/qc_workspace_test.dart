@@ -215,6 +215,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
+    // Last week always has classes to report on, whatever day the test runs.
+    await tester.tap(find.text('Last week'));
+    await tester.pumpAndSettle();
     await openAndBack(find.text('Write').first, 'weekly report');
     await tester.tap(tab('Inbox'));
     await tester.pumpAndSettle();

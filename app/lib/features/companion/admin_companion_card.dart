@@ -1,3 +1,4 @@
+import 'hadith_library_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,6 +82,7 @@ class CompanionSettingsCard extends ConsumerWidget {
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () => _prices(context, ref, c),
               ),
+              const HadithSourceAdminTile(),
             ],
           ),
         );
