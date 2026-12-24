@@ -668,6 +668,8 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 
 **See it in the demo** Parent → Home: the Next prayer card ticks and says "Set your location". Dhikr → Prayer: Change → search "lah" → Lahore; scroll to "Alerts on this phone" → Send a test alert (banner); Adhan and reminders → modes, 10 min before. Qibla: no compass in a browser, so the static dial.
 
+**Checks** flutter analyze clean; full flutter test passes with RATTIL_TEST_CLOCK 2027-03-28T00:59:00Z, 2026-12-22T22:07:00Z and 2027-01-12T19:30:00Z. Without a clock (24 Dec 2026) one test fails, `qc_workspace_test.dart` "every QC screen fits a phone" (no complaint card with "Aisha" in the inbox). It fails the same way on the base branch without any Prayer change and passes with a clock, so it depends on the date and is not part of this work. DB checks OK (no DB change). The web build compiles.
+
 **Left**
 - The owner's phone test (below), licensed adhan recordings, full-length adhan with the app closed (foreground service), a custom iOS sound (.caf in the bundle).
 - Bearings: Lahore is 260.4° by the great-circle formula (the adhan library agrees to 0.05°), not 258–259°; Dublin is 114.1°.
