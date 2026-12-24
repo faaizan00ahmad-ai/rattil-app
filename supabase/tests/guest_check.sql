@@ -70,6 +70,12 @@ do $$ declare v uuid; begin
   assert (select count(*) from public.donations) = 1, 'sees their own gift';
   assert (select guest_id from public.donations where id = v) = auth.uid(), 'kept under the anonymous login';
   perform set_config('test.guest_gift', v::text, true);
+  -- QA-R4-03: a guest gives once only (only an account can stop a monthly gift).
+  begin
+    perform public.start_donation('fd000000-0000-4000-8000-000000000005', 1500, 'GBP', true, p_email => 'guest@example.com');
+    raise exception 'FAIL: a guest started a monthly gift';
+  exception when invalid_parameter_value then null;
+  end;
   -- No role change, no enrolling.
   begin
     perform public.become_parent();

@@ -145,6 +145,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/guest_check.sql
       - name: Check safeguarding concerns go only to the named lead (B-026)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/r3_safeguarding_check.sql
+      - name: Check QA round 4 probes (an ended safeguarding lead reads nothing; concerns still reach an Admin)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_verify_r4_probe.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

@@ -25,6 +25,7 @@ import '../features/scholars/scholars_screen.dart';
 import '../features/reader/adhkar_data.dart';
 import '../features/reader/adhkar_screens.dart';
 import '../features/reader/quran_data.dart';
+import '../features/scholars/guest_scholars.dart';
 import 'next_class_card.dart';
 import 'pill_nav_bar.dart';
 import 'role_shell.dart';
@@ -290,15 +291,20 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
           _home();
         }
       },
-      child: IndexedStack(
-        index: spaces.indexOf(space),
-        // Every space shows the app's messages; heroes (a message's own)
-        // fly only in the space on screen.
-        children: [
-          for (final s in spaces)
-            HeroMode(key: ValueKey('space-${s.name}'), enabled: s == space, child: page(s)),
-        ],
-      ),
+      child: Stack(children: [
+        IndexedStack(
+          index: spaces.indexOf(space),
+          // Every space shows the app's messages; heroes (a message's own)
+          // fly only in the space on screen.
+          children: [
+            for (final s in spaces)
+              HeroMode(key: ValueKey('space-${s.name}'), enabled: s == space, child: page(s)),
+          ],
+        ),
+        // QA-R4-05: a question or call written on the free side is sent once
+        // a Parent or reader is signed in (nothing for a guest).
+        const ScholarDraftSender(),
+      ]),
     );
   }
 }

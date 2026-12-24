@@ -375,7 +375,13 @@ do $$ begin
 end $$;
 select public.mark_attendance('00000000-0000-0000-0000-0000000000a5', 'student', 'late');
 select public.mark_attendance('00000000-0000-0000-0000-0000000000a5', 'teacher', 'present');
--- B-134: the report goes out only after the class, so the class has ended.
+-- B-134: the report goes out only after the class. Put the class well in the
+-- future first, so this holds whatever the date the check runs.
+reset role;
+update public.class_sessions set starts_at = '2099-01-05 16:00Z', ends_at = '2099-01-05 16:30Z'
+ where id = '00000000-0000-0000-0000-0000000000a5';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
 do $$ begin
   begin
     perform public.send_daily_report('00000000-0000-0000-0000-0000000000a5', 'Too early', 28);
@@ -660,6 +666,13 @@ reset role;
 select set_config('request.jwt.claim.sub', '', true);
 update public.app_settings set value = case key when 'video_default' then '"livekit"'::jsonb else 'true'::jsonb end
  where key in ('video_livekit_enabled', 'video_default');   -- in-app video first (B-067 settings)
+-- Clear Zara's team's other classes from that half hour (one class at a time per team),
+-- whatever the time of day the check runs; the check's own fixed classes stay.
+delete from public.class_sessions o
+ using public.enrollments e join public.students s on s.id = e.student_id
+ where s.full_name = 'Zara' and o.team_id = e.team_id
+   and o.id::text not like '00000000-0000-0000-0000-%'
+   and tstzrange(o.starts_at, o.ends_at) && tstzrange(now() + interval '-20 minutes', now() + interval '10 minutes');
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at)
 select '00000000-0000-0000-0000-0000000000d5', e.id, e.team_id, now() - interval '20 minutes', now() + interval '10 minutes'
 from public.enrollments e join public.students s on s.id = e.student_id where s.full_name = 'Zara';
@@ -806,6 +819,13 @@ end $$;
 -- Class time comes; the QC starts it with the same link.
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
+-- Clear Zara's team's other classes from that half hour (one class at a time per team),
+-- whatever the time of day the check runs; the check's own fixed classes stay.
+delete from public.class_sessions o
+ using public.enrollments e join public.students s on s.id = e.student_id
+ where s.full_name = 'Zara' and o.team_id = e.team_id
+   and o.id::text not like '00000000-0000-0000-0000-%'
+   and tstzrange(o.starts_at, o.ends_at) && tstzrange(now() + interval '10 minutes', now() + interval '40 minutes');
 update public.class_sessions set starts_at = now() + interval '10 minutes', ends_at = now() + interval '40 minutes'
  where id = '00000000-0000-0000-0000-0000000000d7';
 set local role authenticated;

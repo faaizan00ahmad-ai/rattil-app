@@ -294,14 +294,19 @@ class _GiveTabState extends ConsumerState<GiveTab> {
           showSelectedIcon: false,
           segments: [
             const ButtonSegment(value: false, label: Text('One-off')),
-            ButtonSegment(value: true, label: const Text('Monthly'), enabled: !pkr),
+            ButtonSegment(value: true, label: const Text('Monthly'), enabled: !pkr && !_guest),
           ],
-          selected: {_monthly && !pkr},
+          selected: {_monthly && !pkr && !_guest},
           onSelectionChanged: (v) => setState(() => _monthly = v.first),
         ),
         if (pkr) ...[
           const SizedBox(height: 4),
           Text('Monthly gifts in PKR are not available yet.', style: text.bodySmall),
+        ],
+        // QA-R4-03: a monthly gift needs an account, so the giver can stop it.
+        if (_guest && !pkr) ...[
+          const SizedBox(height: 4),
+          Text('Monthly gifts need a free account, so you can stop them any time.', style: text.bodySmall),
         ],
         const SizedBox(height: 12),
         Row(children: [
@@ -443,7 +448,7 @@ class _GiveTabState extends ConsumerState<GiveTab> {
     final text = Theme.of(context).textTheme;
     final currency = _currency!;
     final amount = _amount!;
-    final monthly = _monthly && currency != 'PKR';
+    final monthly = _monthly && currency != 'PKR' && !_guest;
     final demo = ref.read(donationsRepositoryProvider) is DemoDonationsRepository;
     final where = gatewayForCurrency(currency) == pkGateway ? "Safepay's secure page" : "Stripe's secure page";
     final rows = <(String, String)>[

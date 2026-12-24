@@ -60,10 +60,24 @@ class _ScholarSignInSheetState extends ConsumerState<ScholarSignInSheet> {
     try {
       // Signed in: the app moves to the reading account's Home, which sends
       // the draft (ScholarDraftSender).
-      if (!AppConfig.hasBackend) {
-        ref.read(sessionProvider.notifier).signInDemoLogin(_email.text.trim(), _password.text.trim(), LoginEntry.reader);
-      } else {
-        await ref.read(sessionProvider.notifier).signIn(_email.text.trim(), _password.text, LoginEntry.reader);
+      // QA-R4-05: a Parent's account works here too (their Home sends it).
+      Future<void> as(LoginEntry entry) async {
+        if (!AppConfig.hasBackend) {
+          ref.read(sessionProvider.notifier).signInDemoLogin(_email.text.trim(), _password.text.trim(), entry);
+        } else {
+          await ref.read(sessionProvider.notifier).signIn(_email.text.trim(), _password.text, entry);
+        }
+      }
+      try {
+        await as(LoginEntry.reader);
+      } on StateError catch (e) {
+        if (!e.message.startsWith('This account cannot sign in as')) rethrow;
+        try {
+          await as(LoginEntry.parent);
+        } on StateError catch (e2) {
+          if (!e2.message.startsWith('This account cannot sign in as')) rethrow;
+          throw StateError('Sign in with a parent or reading account. Staff and learners ask through their own app.');
+        }
       }
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
