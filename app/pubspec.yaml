@@ -58,6 +58,13 @@ dependencies:
   geomag: ^0.3.0
   sensors_plus: ^7.1.1
   geolocator: ^14.2.0
+  # Fajr alarm: a true alarm on Android, the camera check with an on-phone
+  # image model, and a time-sensitive notification on iPhone.
+  alarm: ^5.15.0
+  camera: ^0.12.2
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.0
+  tflite_flutter: ^0.12.1
 
 dev_dependencies:
   flutter_test:
@@ -93,6 +100,9 @@ flutter:
   assets:
     - assets/quran/
     - assets/adhkar/
+    # Fajr alarm: the wake-up photo model and the alarm chime (assets/models/SOURCE.md).
+    - assets/models/wake_object.tflite
+    - assets/sounds/fajr_chime.wav
     # B-113: PDF fonts, bundled so PDFs work offline (assets/fonts/Noto-OFL.txt).
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf

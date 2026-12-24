@@ -13,6 +13,7 @@ import 'core/theme.dart';
 import 'data/companion/guest_carry.dart';
 import 'data/companion/notes_repository.dart';
 import 'data/reader_repository.dart';
+import 'features/companion/fajr_alarm/fajr_ring_screen.dart';
 
 class RattilApp extends ConsumerStatefulWidget {
   const RattilApp({super.key});
@@ -81,7 +82,8 @@ class _RattilAppState extends ConsumerState<RattilApp> {
       supportedLocales: const [appLocale],
       localizationsDelegates: appLocalizationsDelegates,
       // The blurred room behind every page (see RattilBackdrop).
-      builder: (context, child) => RattilBackdrop(child: child ?? const SizedBox.shrink()),
+      // A ringing Fajr alarm shows its wake-up check over everything.
+      builder: (context, child) => RattilBackdrop(child: FajrAlarmGate(child: child ?? const SizedBox.shrink())),
       routerConfig: router,
     );
   }

@@ -25,6 +25,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Fajr alarm: flutter_local_notifications (the iPhone ring) needs
+        // core library desugaring on Android to build.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -59,6 +62,8 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Fajr alarm: R8 rules for TensorFlow Lite without its GPU delegate.
+            proguardFiles("proguard-fajr-alarm.pro")
         }
     }
 }
@@ -72,3 +77,15 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// ---- Fajr alarm (begin) ----
+// - desugar_jdk_libs: needed by flutter_local_notifications.
+// - The wake-up photo model runs on the CPU only, so the TensorFlow Lite GPU
+//   delegate (several MB of native code per ABI) is left out of the APK.
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+configurations.configureEach {
+    exclude(group = "com.google.ai.edge.litert", module = "litert-gpu")
+}
+// ---- Fajr alarm (end) ----

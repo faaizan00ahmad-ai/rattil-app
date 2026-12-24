@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Class reminders (Android 13+ asks the user) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -13,6 +14,23 @@
     <!-- Prayer times and Qibla (B-078): approximate location, used on the phone only. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- ==== Fajr alarm (begin) ====
+         A true alarm from the `alarm` plugin: an exact alarm-clock entry (Doze
+         lets it through), a full-screen screen over the lock screen, a
+         foreground service playing on the alarm stream, and rings set again
+         after a restart. The plugin's own manifest adds its receivers and
+         service; these lines only make the needs plain. CAMERA (above) is for
+         the wake-up photo check. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The alarm sound is bundled, so the plugin's storage permission is not needed. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- ==== Fajr alarm (end) ==== -->
     <application
         android:label="Rattil"
         android:name="${applicationName}"

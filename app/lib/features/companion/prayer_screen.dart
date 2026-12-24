@@ -12,6 +12,7 @@ import '../../data/companion/prayer.dart';
 import '../../data/companion/prayer_alerts.dart';
 import '../../shared/text_dialog.dart';
 import 'dial_ring.dart';
+import 'fajr_alarm/fajr_alarm_screen.dart';
 import 'hijri_screen.dart';
 import 'place_picker.dart';
 
@@ -133,6 +134,7 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
             PrayerView.week => [_WeekView(prefs: prefs, today: today)],
             PrayerView.ramadan => [_RamadanView(prefs: prefs, today: today, adjust: adjust)],
           },
+          const FajrAlarmTile(),
           const PlaceCard(),
           if (place.latitude.abs() >= 45) _NightRuleCard(prefs: prefs),
           ListTile(

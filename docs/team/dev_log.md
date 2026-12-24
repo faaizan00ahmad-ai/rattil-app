@@ -637,3 +637,37 @@ One migration, `supabase/migrations/20261254000100_qa_r3_fixes.sql`. QA's probe 
 **Left**
 - Longer explanations remain on sign-up, onboarding, billing and enrol pages, where they are the content people need before agreeing or paying.
 - The Admin's Modules screen keeps compact Inherit / On / Off segments (a dense settings list), and the place picker keeps its small inline "Change" link.
+
+## Fajr alarm with a wake-up photo check (FA-1)
+
+**What changed**
+- A Fajr alarm that stops only when the camera sees the object the person photographed at setup (their basin, for example). "Fajr alarm" is one line in the Prayer tab (`FajrAlarmTile`), shown on Android and iPhone, hidden on the web.
+- Settings: follow Fajr (at Fajr, or 5-minute steps up to 60 min before or after, recomputed every day from the app's prayer times and the chosen place and method) or a fixed clock time; days of the week; Soft chime or the phone's alarm sound; volume ramp (full at once, 30 s, 60 s); vibrate; snooze (off by default; once, 5 minutes); strictness Easy / Normal / Strict.
+- Setup: three photos (light on, light off, another angle) taken from the live camera with the torch on; each becomes a 1024-number embedding from a bundled MobileNetV3-small model (Apache 2.0, 4.1 MB, `assets/models/SOURCE.md`). Only the embeddings and a 112 px picture are kept, in shared preferences on the phone. "Test it now" must match before the switch turns on; retaking a photo turns the alarm off until it is tested again.
+- Matching: cosine similarity of live frames (about three a second) to the best of the three references; Easy 0.62 / 2 frames, Normal 0.70 / 3, Strict 0.78 / 4 in a row. Frames too dark or too plain are not counted. Thresholds were calibrated by running the model on CC0 / public-domain scikit-image photos with simulated torch, dim, angle and blur (same object: 0.64 to 0.95; other objects: under 0.5 apart from two near-identical grey textures).
+- Ringing: `FajrAlarmGate` (in `app.dart`) shows the ring screen over everything when an alarm rings, or when the app opens within 30 minutes of a due ring. "I'm up" opens the camera with the torch. After 3 failed tries of 20 s or 2 minutes, "Type this code instead" shows a random 12-character code (no 0/O/1/I/L) to type exactly. Afterwards: "Fajr at 5:32 AM · Pray now" with Prayer times (Parent, Learner and Reader go to their Dhikr space's Prayer tab; others open Prayer times on top).
+- Android: the `alarm` plugin: `setAlarmClock` exact alarms (Doze-exempt), full-screen intent over the lock screen, a foreground service playing on the alarm stream with the volume held, a boot receiver; the next 7 rings are scheduled each time, and the app reschedules after each dismissal. Swiping the app or the notification away does not stop it; there is no Stop button on the notification. A marked block in `android/app/build.gradle.kts` adds core library desugaring (for flutter_local_notifications) and leaves out the TensorFlow Lite GPU delegate; `proguard-fajr-alarm.pro` keeps R8 quiet about it. A marked block in `AndroidManifest.xml` lists the alarm permissions and removes the plugin's storage permission.
+- iPhone: `flutter_local_notifications` time-sensitive notifications for the next 7 rings (default sound); opening the app inside the 30-minute window shows the check, and the chime then plays in the app. Settings say so, with an "i".
+
+**Files**
+- New: `lib/data/companion/fajr_alarm.dart` (settings, ring times, matcher, safety code), `fajr_alarm_controller.dart`, `fajr_alarm_ring.dart`, `fajr_alarm_frames.dart`, `fajr_alarm_embedder*.dart`; `lib/features/companion/fajr_alarm/` (settings, photo setup, ring flow, camera); `assets/models/wake_object.tflite` + `SOURCE.md`, `assets/sounds/fajr_chime.wav` (made for Rattil); `test/fajr_alarm_test.dart`, `test/fixtures/wake_embeddings.json`.
+- Changed: `pubspec.yaml` (alarm, camera, tflite_flutter, flutter_local_notifications, timezone), `app.dart` (the gate), `prayer_screen.dart` (one line), `android/app/build.gradle.kts`, `AndroidManifest.xml`, `ios/Runner/Info.plist` (camera text).
+
+**See it**
+- Demo on an Android phone: any account with the Prayer tab (or Explore) → Prayer → Fajr alarm. Set my wake-up photo (3 photos) → Test it now → Done → switch on. To try it without waiting for Fajr, choose Fixed time a few minutes ahead.
+- Not visible in the web preview (hidden there by design).
+
+**Owner test at Fajr (real Android phone)**
+1. Install the APK; Prayer → Fajr alarm; allow notifications, alarms and the camera when asked.
+2. Photograph the basin: light on, light off, a step to the side. Test it now must say Matched. Turn the alarm on; note "Rings …".
+3. Lock the phone, leave it on the charger overnight (also try once with the app swiped away, and once after a restart).
+4. At the time: the screen lights over the lock screen and the chime grows louder. Volume buttons should not quieten it.
+5. Tap I'm up, walk to the basin; it should stop within a second or two of pointing at it. Then "Fajr at … · Pray now".
+6. Another morning: point at something else for 2 minutes; Type this code instead appears; type it; it stops.
+7. Check Settings → Apps → Rattil → Alarms & reminders is allowed, and on Samsung / Xiaomi that battery optimisation is off for Rattil.
+
+**Left**
+- Not built here: there is no Android SDK in this environment, so the APK build runs only in CI. The added size is an estimate (model 4.1 MB, TensorFlow Lite CPU runtime about 1.5 MB per ABI, camera and alarm code about 1 MB): about +10 MB for the universal APK, about +6 MB per-ABI.
+- Play Store: USE_FULL_SCREEN_INTENT and USE_EXACT_ALARM are limited to alarm and calling apps; the listing must explain the Fajr alarm, or USE_EXACT_ALARM can be dropped (SCHEDULE_EXACT_ALARM then needs the user's switch). On Android 14+ without full-screen permission it rings as a heads-up notification; tapping opens the check.
+- iPhone: needs the time-sensitive entitlement in Xcode for the notification to break through Focus; a custom notification sound would need a file in the Runner bundle. When the prayer developer's notification setup lands, the two `initialize` calls should become one.
+- tflite_flutter is marked discontinued on pub.dev in favour of flutter_litert; flutter_litert builds native code with CMake and downloads at build time, so it was not taken while the CI build cannot be tried here. Worth moving later.
