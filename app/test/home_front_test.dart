@@ -16,6 +16,7 @@ import 'package:rattil/data/donations_repository.dart';
 import 'package:rattil/data/reader_repository.dart';
 import 'package:rattil/data/scholars_repository.dart';
 import 'package:rattil/features/reader/adhkar_data.dart';
+import 'package:rattil/features/companion/hadith_library_screen.dart';
 import 'package:rattil/features/companion/qibla_screen.dart';
 import 'package:rattil/features/reader/adhkar_screens.dart';
 import 'package:rattil/shared/home_front.dart';
@@ -164,6 +165,8 @@ void main() {
     for (final t in ['Tasbeeh', 'Adhkar', '99 Names', 'Hadith', 'More']) {
       expect(bar(t), findsOneWidget, reason: t);
     }
+    // A tab is built only once it is opened.
+    expect(find.byType(HadithLibraryScreen, skipOffstage: false), findsNothing);
     await tester.tap(bar('More'));
     await tester.pumpAndSettle();
     for (final t in ['Zakat', '99 Names of Allah']) {

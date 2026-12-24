@@ -195,6 +195,7 @@ class CompanionSpace extends ConsumerStatefulWidget {
 
 class CompanionSpaceState extends ConsumerState<CompanionSpace> {
   final _navs = <String, GlobalKey<NavigatorState>>{};
+  final _visited = <String>{};
   String? _tab;
   final _observers = <String, NavigatorObserver>{};
 
@@ -225,6 +226,7 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
     var index = tabs.indexWhere((t) => t.label == _tab);
     if (index < 0) index = 0;
     _tab = tabs[index].label;
+    _visited.add(_tab!);
     for (final t in tabs) {
       _navs.putIfAbsent(t.label, () => GlobalKey<NavigatorState>(debugLabel: '${widget.kind.name}-${t.label}'));
     }
@@ -245,16 +247,24 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
                 child: IndexedStack(
                   index: index,
                   children: [
+                    // A tab is built when first opened and then kept; only
+                    // the open one animates.
                     for (final t in tabs)
-                      Navigator(
-                        key: _navs[t.label],
-                        observers: [
-                          _observers.putIfAbsent(t.label, () => _TabObserver(() {
-                                if (mounted) setState(() {});
-                              })),
-                        ],
-                        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => t.root),
-                      ),
+                      if (!_visited.contains(t.label))
+                        const SizedBox.shrink()
+                      else
+                        TickerMode(
+                          enabled: t.label == _tab,
+                          child: Navigator(
+                            key: _navs[t.label],
+                            observers: [
+                              _observers.putIfAbsent(t.label, () => _TabObserver(() {
+                                    if (mounted) setState(() {});
+                                  })),
+                            ],
+                            onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => t.root),
+                          ),
+                        ),
                   ],
                 ),
               ),
