@@ -120,9 +120,12 @@ class _LearnerCard extends ConsumerWidget {
                   ? 'No own login yet. ${l.fullName} can use this phone through Learner view.'
                   : 'Learner login: $username'),
             ),
-            if (access.on('parent_learner_logins'))
-              TextButton(onPressed: () => _setPin(context, ref, username), child: Text(username == null ? 'Set up login' : 'Change PIN')),
           ]),
+          if (access.on('parent_learner_logins'))
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: () => _setPin(context, ref, username), child: Text(username == null ? 'Set up login' : 'Change PIN')),
+            ),
         ]),
       ),
     );

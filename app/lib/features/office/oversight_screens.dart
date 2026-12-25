@@ -398,9 +398,10 @@ class MonitorCard extends ConsumerWidget {
           Text(time ?? _hm(c.startsAt), maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             // B-177: the name is never cut for "Assessment": that is its own pill.
-            Expanded(child: Text(c.studentName, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleMedium)),
+            Expanded(flex: 3, child: Text(c.studentName, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleMedium)),
             const SizedBox(width: 8),
-            Flexible(flex: 0, child: MonitorChip(stage, lateMinutes: lateMinutes)),
+            // Shrinks (its label ellipsises) on a small phone with large text.
+            Flexible(flex: 2, child: Align(alignment: Alignment.centerRight, child: MonitorChip(stage, lateMinutes: lateMinutes))),
             const SizedBox(width: 8),
           ]),
           if (c.isAssessment) ...[

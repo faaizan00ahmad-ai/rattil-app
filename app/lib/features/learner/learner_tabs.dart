@@ -158,7 +158,11 @@ class LearnerHomeTab extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [const Icon(Icons.menu_book_outlined), const SizedBox(width: 8), Text('My homework', style: text.titleMedium)]),
+              Row(children: [
+                const Icon(Icons.menu_book_outlined),
+                const SizedBox(width: 8),
+                Flexible(child: Text('My homework', style: text.titleMedium, overflow: TextOverflow.ellipsis)),
+              ]),
               const SizedBox(height: 6),
               Text(withHomework.homework!, style: text.bodyLarge),
               Text('From ${dayFormat.format(withHomework.startsAt.toLocal())}', style: text.bodySmall),
@@ -220,7 +224,7 @@ class StarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('$label '),
+        Flexible(child: Text('$label ', maxLines: 2)),
         for (var i = 1; i <= 5; i++) Icon(i <= stars ? Icons.star : Icons.star_border, size: 16, color: RattilColors.ink),
       ]);
 }

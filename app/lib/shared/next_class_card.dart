@@ -133,10 +133,12 @@ class NextClassCard extends ConsumerWidget {
                             key: const ValueKey('next-class-opens'), style: text.bodyMedium?.copyWith(color: RattilColors.ink2)),
                   ),
                   if (v.more > 0)
-                    TextButton(
-                      key: const ValueKey('next-class-more'),
-                      onPressed: onClasses,
-                      child: Text('+${v.more} more today'),
+                    Flexible(
+                      child: TextButton(
+                        key: const ValueKey('next-class-more'),
+                        onPressed: onClasses,
+                        child: Text('+${v.more} more today', maxLines: 2, textAlign: TextAlign.center),
+                      ),
                     ),
                 ]),
               ],
