@@ -1,21 +1,29 @@
 # Rattil product team: how we work
 
-Four agents build Rattil together. They talk through the files in this folder;
-the lead (the main Claude Code session) runs each round, commits and pushes.
+Agents build Rattil together. They talk through the files in this folder.
+The lead (the main Claude Code session) runs each round, commits and pushes.
 
 | Role | Agent | Writes |
 |---|---|---|
+| UI/UX designer | `ui-ux-designer` | `reviews/round<N>/ui_ux.md` |
+| Code reviewer | `code-reviewer` | `reviews/round<N>/code.md` |
+| Tech-stack reviewer | `tech-stack-reviewer` | `reviews/round<N>/tech_stack.md` |
+| Product manager | `product-manager` | `reviews/round<N>/product.md` |
 | Business software consultant | `business-consultant` | `business_review.md` |
-| Project manager | `project-manager` | `backlog.md` (the single source of what to build next) |
-| Software developer | `software-developer` | code, tests, `dev_log.md` |
 | QA engineer | `qa-engineer` | `qa_report.md` |
+| Project manager | `project-manager` | `backlog.md`, `dev_prompts/R<N>-<n>.md`, `reviews/round<N>/plan.md` |
+| Software developer | `software-developer` | code, tests, `dev_log.md` |
 
 ## A round
-1. **Consultant** reads `docs/` (the spec, business rules, critique) and the app, and lists gaps against the business: what a real Quran academy with Parents, Learners, Teachers, QCs, Coordinators and Admins in the UK, Ireland, US and Canada needs that the app does not do yet, or does wrong.
-2. **QA** runs every check, reads the code and lists bugs, missing tests and rough edges, each with steps to reproduce.
-3. **Project manager** merges both into `backlog.md`: small items, each with an id (R<round>-<n>), priority (P0 broken, P1 business-critical, P2 important, P3 nice), owner, acceptance criteria and status (todo / doing / done / verified / rejected).
-4. **Developer** builds the P0 and P1 items in order, with tests, and updates their status and `dev_log.md`.
-5. **QA** verifies each done item against its acceptance criteria, marks it verified or reopens it with the reason.
+1. **Review.** The four reviewers work at the same time, each on its own area. Each goes screen by screen and section by section through the screen map in `review_kit.md`, and writes its own report:
+   - UI/UX designer: how each screen looks and feels to use;
+   - code reviewer: the code behind each screen;
+   - tech-stack reviewer: the stack, build, performance and release;
+   - product manager: whether each screen does the user's job and the business's.
+2. **Plan.** The project manager merges the reports into `backlog.md` and writes one complete prompt per developer task in `dev_prompts/`. It also groups the tasks into batches that touch different files.
+3. **Build.** The lead starts one developer agent per prompt file, batch by batch. Each developer gets exactly its prompt file.
+4. **Verify.** QA checks each done item against its acceptance criteria, and marks it verified or reopens it with the reason.
+5. **Ship.** The lead runs every check, commits, pushes and sends the APK.
 
 ## Rules for everyone
 - The app is Flutter 3.50 / Dart 3.14 in `app/`; Material comes from `package:material_ui/material_ui.dart`. State: Riverpod 3; routing: go_router; offline: drift.
