@@ -308,10 +308,11 @@ begin
             and sl.shift_id = (select shift_id from public.slots where id = v_slot) order by start_time limit 1))) = v_team2,
          'same team suggested at another time (sibling first)';
 
-  -- Next month's classes: created once, the second run adds nothing.
-  v_n := public.generate_sessions((date_trunc('month', now()) + interval '1 month')::date);
-  assert v_n > 0, 'monthly job creates next month';
-  assert public.generate_sessions((date_trunc('month', now()) + interval '1 month')::date) = 0, 'monthly job is safe to rerun';
+  -- A later month's classes: created once, the second run adds nothing.
+  -- (The month after next: from the 25th allotment already books next month.)
+  v_n := public.generate_sessions((date_trunc('month', now()) + interval '2 months')::date);
+  assert v_n > 0, 'monthly job creates a new month';
+  assert public.generate_sessions((date_trunc('month', now()) + interval '2 months')::date) = 0, 'monthly job is safe to rerun';
 end $$;
 
 -- Daylight saving: a London 18:00 class is 17:00 UTC in summer, 18:00 UTC in winter.
