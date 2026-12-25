@@ -271,7 +271,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] `pricing_test.dart` covers the app preview with the setting off and on, matching the SQL.
 
 ### B-009 (R1-9) A Meet room belongs to one family
-- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **done** (QA-R3 fixes). Round: R1. Awaiting QA re-verify (R3).
+- Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **verified** (QA verify r4 UK gate). Round: R1.
+- QA verify r4 UK gate: verified; QA-R3-01 repro passes. P3 QA-R4-UK-03 (an INSERT with another family's room is not checked) and QA-R4-UK-04 (Meet codes without dashes, check on a phone) for the PM. See docs/team/qa_verify_r4.md.
 - QA verify r3: reopened (todo). The room check compares the link text, so `?pli=1` or capitals give the same Meet room to another family (QA-R3-01, probe HOLE 1; demo too). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): links are stored as the room (`https://meet.google.com/<code>`, lower case, no query) and the trigger compares meeting codes (`private.meet_room_code`); the app's `cleanMeetLink` does the same. Probe HOLE 1 and QA's app test pass.
 - Files: new migration (`last_class_link` only returns links used by the same family; `set_class_link` refuses a URL set on another family's class in the last 60 days), `app/lib/features/qc/start_class_sheet.dart`, `app/lib/features/qc/meeting_links_screen.dart`, `app/lib/data/class_link_repository.dart` (demo version applies the same rule), `test/meet_start_test.dart`, `test/meeting_links_test.dart`, a new SQL check in `rls_check.sql` (or a new `supabase/tests/meet_links_check.sql` added to `db_checks.sh`).
@@ -345,7 +346,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Existing payroll tests pass.
 
 ### B-016 (R1-16) Cancel subscription at the end of the paid month
-- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done** (QA-R3 fixes). Round: R2 candidate. Awaiting QA re-verify (R3).
+- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **todo** (reopened, QA verify r4 UK gate). Round: R2 candidate.
+- QA verify r4 UK gate: reopened (todo). QA-R4-UK-01 (P1): a cancellation or Keep re-read from Stripe is answered `stale` when an invoice event with a later time was stored first, so cancel_at is lost or never cleared (probe HOLE 1, supabase/tests/qa_verify_r4_uk_probe.sql). QA-R3-07 is fixed. See docs/team/qa_verify_r4.md.
 - QA verify r3: reopened (todo), partial. A stale or retried Stripe event (invoice.paid, subscription.updated) restores a cancelled subscription or clears cancel_at (QA-R3-06, HOLE 12); Coordinator/Admin can update subscriptions directly (QA-R3-07, HOLE 5). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): events older than the stored one (Stripe `event.created`) are ignored, a cancelled subscription is never reopened, `subscription.updated` re-reads Stripe; nobody writes `subscriptions` or `payments` directly (policy dropped, grants revoked; no Admin RPC was needed, the app never wrote them).
 - Files: new edge function (or extend `billing-portal`) calling Stripe `cancel_at_period_end`, `stripe-webhook` (store `cancel_at`), `account_screen.dart`, `billing_repository.dart`, `subscriptions` column `cancel_at`, `cancel_subscription` request type.
@@ -357,7 +359,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] An optional reason picker (price, time, teacher, moving, other) creates a `cancel_subscription` request for the Coordinator.
 
 ### B-017 (R1-17) Pre-contract summary before payment
-- Source: G5 (part 4). Priority P1 (law). Size S. Status: **done** (QA-R3 fixes; QA-R3-14, P3, is now B-087). Round: R2 candidate. Awaiting QA re-verify (R3).
+- Source: G5 (part 4). Priority P1 (law). Size S. Status: **verified** (QA verify r4 UK gate; QA-R3-14, P3, is now B-087). Round: R2 candidate.
+- QA verify r4 UK gate: verified; QA-R3-08 repro passes.
 - QA verify r3: reopened (todo). agree_to_pay after payment overwrites the stored agreement (given_at, policy_version) (QA-R3-08, HOLE 3); the charged first payment can differ from the summary agreed just before midnight (QA-R3-14). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): QA-R3-08 fixed (under contract the stored agreement is never changed; before a new contract a used agreement is kept, marked replaced, and a new row added). QA-R3-14 (P3) is not done.
 - Files: `onboarding_screen.dart` (summary step before checkout), `test/onboarding_flow_test.dart`.
@@ -367,7 +370,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Fits 360 x 780.
 
 ### B-018 (R1-18) In-app notices for renewal, price change, cancellation and failed payment
-- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **done** (QA-R3 fixes). Round: R2 or R3. Awaiting QA re-verify (R3).
+- Source: G5 (part 3), Decision D5. Priority P1. Size M. Status: **verified** (QA verify r4 UK gate). Round: R2 or R3.
+- QA verify r4 UK gate: verified; QA-R3-10 and QA-R3-11 repros pass.
 - QA verify r3: reopened (todo). A price that comes back (80→85→80→85) gives no notice the second time: dedupe key is md5 of the prices (QA-R3-10, HOLE 13); only the 5 newest notices can be opened (QA-R3-11). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): a new notice key for every price change; Account → Notices → See all notices (pages of 20, Show older notices); Copy my data includes notices and refunds.
 - Files: new migration (a `notices` record per family, kept, readable by the family), a daily job (renewal in 7 days), `stripe-webhook` (payment failed, cancellation confirmed), Admin price change (30 days' notice; new price applies only from the first renewal 30+ days later), `account_screen.dart` (Notices list with download as PDF).
@@ -381,7 +385,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 - Source: G5 (part 3). Priority P1. Size M. Status: **todo (reopened 2026-12-23: Q-06 decided: Resend, EU region, `mail.` subdomain)**. Batch 4. Build and test against the provider's API with a test key; live sending waits on the account and DNS (go-live checklist). Until then B-018 stores the notices. Was rejected for want of a provider (Decision D5).
 
 ### B-020 (R1-20) Cooling-off: express start choice for GB and IE
-- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **done** (QA-R3 fixes). Round: R2 candidate. Awaiting QA re-verify (R3).
+- Source: G6 (part 1). Priority P1 (law, money). Size S. Depends on B-010. Status: **verified** (QA verify r4 UK gate). Round: R2 candidate.
+- QA verify r4 UK gate: verified; QA-R3-12 and QA-R3-13 repros pass; US/CA hiding now tested (app/test/qa_verify_r4_uk_test.dart).
 - QA verify r3: reopened (todo). The express_start record can be withdrawn after classes ran (QA-R3-12, HOLE 2); the parent can change families.country, which decides the cooling-off right (QA-R3-13, HOLE 4). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): express start cannot be withdrawn while the family is under contract or once classes ran under it (the app shows no Withdraw for it); a parent cannot change the country once billing started, the office can (audited).
 - Files: `onboarding_screen.dart`, `submit_onboarding` (stores `express_start` consent), test.
@@ -391,7 +396,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Families in US and CA do not see the choice.
 
 ### B-021 (R1-21) Cooling-off refund amount and Admin Refunds screen
-- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **done** (QA-R3 fixes). Awaiting QA re-verify (R3).
+- Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **verified** (QA verify r4 UK gate).
+- QA verify r4 UK gate: verified; QA-R3-02, -03, -05, -17 repros pass. New P2 for the PM, QA-R4-UK-02: a refund asked in time that Stripe fails cannot be asked again after day 14 (probe HOLE 2). See docs/team/qa_verify_r4.md.
 - QA verify r3: reopened (todo). P1: after the subscription ends the refund ignores classes taken and a second refund can be asked (QA-R3-02, HOLES 10-11); a refund can be issued twice when the Stripe cancel fails after the refund (QA-R3-03); the renewal on the 1st ends the 14 days early and only the first payment is refundable (QA-R3-05, HOLE 8). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): QA-R3-02, -03, -05, -17 fixed: 14 days from the first payment of the current Stripe subscription, covering every payment in them; classes held only (done or marked present/late), at the price paid, whatever the status; one refund per payment period (unique index; a failed one can be asked again); amount fixed at the request; refund split into parts with idempotency keys, steps stored, Try again never refunds twice.
 - Files: SQL function for the refund amount, new edge function to refund through Stripe, `stripe-webhook` (`charge.refunded`), Admin Refunds screen, payments list.
@@ -975,25 +981,25 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 ### Scheduled this round
 
 ### B-274 (R4-1) "Cancel this class" and "Join class" work from the class sheet
-- Source: CODE F-01, F-02 (code #213, #788, #880). Priority **P0** (raised from the reviewer's P1: both buttons are broken today, in demo and live). Size S. Status: **todo**. Round: R4, Batch 1, Developer B. Prompt: `dev_prompts/R4-1.md`.
+- Source: CODE F-01, F-02 (code #213, #788, #880). Priority **P0** (raised from the reviewer's P1: both buttons are broken today, in demo and live). Size S. Status: **done**. Round: R4, Batch 1, Developer B. Prompt: `dev_prompts/R4-1.md`.
 - Files: `app/lib/shared/class_actions.dart` (`ClassActionsSheet.build`, `cancelOneClass`); `app/test/zz_review_code_class_sheet_test.dart` renamed to `app/test/class_sheet_actions_test.dart`.
 - Acceptance:
-  - [ ] Demo, Parent › Classes › Timetable › a class 12+ hours away › **Cancel this class** › **Cancel class**: the class shows "Cancelled · makeup pending" and the message "Class cancelled. A coordinator will book a makeup class." appears. No text starting "Using "ref"" appears anywhere.
-  - [ ] **Join class** in the class sheet still opens the class (Meet, the class room, or the "Please wait" dialog) when the server answers after 800 ms (the slow fake server in the test).
-  - [ ] **Start class** and **Attendance** (QC) and **Write remarks** (Teacher) in the same sheet open from the page under the sheet, not from the closed sheet's context.
-  - [ ] `app/test/class_sheet_actions_test.dart` passes (2 tests); `app/test/zz_review_code_class_sheet_test.dart` no longer exists.
-  - [ ] `flutter analyze` is clean; `ux_batch2_test.dart`, `batch1_class_flow_test.dart`, `learner_flow_test.dart` and `teacher_workspace_test.dart` pass.
+  - [x] Demo, Parent › Classes › Timetable › a class 12+ hours away › **Cancel this class** › **Cancel class**: the class shows "Cancelled · makeup pending" and the message "Class cancelled. A coordinator will book a makeup class." appears. No text starting "Using "ref"" appears anywhere.
+  - [x] **Join class** in the class sheet still opens the class (Meet, the class room, or the "Please wait" dialog) when the server answers after 800 ms (the slow fake server in the test).
+  - [x] **Start class** and **Attendance** (QC) and **Write remarks** (Teacher) in the same sheet open from the page under the sheet, not from the closed sheet's context.
+  - [x] `app/test/class_sheet_actions_test.dart` passes (2 tests); `app/test/zz_review_code_class_sheet_test.dart` no longer exists.
+  - [x] `flutter analyze` is clean; `ux_batch2_test.dart`, `batch1_class_flow_test.dart`, `learner_flow_test.dart` and `teacher_workspace_test.dart` pass.
 
 ### B-275 (R4-2) A family's time zone is always one the server knows
-- Source: CODE F-07 (code #36, #380, #407; probe hole 4); PM PM4-04 (part: the guard a zone change will need). Priority P1 (an unknown zone stops payment, the Stripe webhooks, allotment and makeups for that family; UK payments start 1 Jan). Size S. Status: **todo**. Round: R4, Batch 1, Developer A. Prompt: `dev_prompts/R4-2.md`.
+- Source: CODE F-07 (code #36, #380, #407; probe hole 4); PM PM4-04 (part: the guard a zone change will need). Priority P1 (an unknown zone stops payment, the Stripe webhooks, allotment and makeups for that family; UK payments start 1 Jan). Size S. Status: **done**. Round: R4, Batch 1, Developer A. Prompt: `dev_prompts/R4-2.md`.
 - Files: new migration `supabase/migrations/20261270000100_family_timezone_guard.sql`; `supabase/tests/zz_review_code_learning.sql` (hole 4 moves out); new `supabase/tests/family_timezone_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`.
 - Acceptance:
-  - [ ] SQL: `private.valid_tz(text)` is true for `Europe/London`, `Europe/Dublin`, `America/New_York`, `America/Toronto`, `Asia/Karachi`, and false for `Not/AZone` and `''`.
-  - [ ] SQL: as Parent Ahmed, `update public.profiles set timezone = 'Not/AZone'` raises SQLSTATE 22023 with the message "Unknown time zone."; a known zone is saved (the column stays `not null`, default `Europe/London`).
-  - [ ] SQL: `submit_onboarding_checked` with an unknown zone saves the country's zone instead: GB `Europe/London`, IE `Europe/Dublin`, US `America/New_York`, CA `America/Toronto`; it does not fail.
-  - [ ] SQL: `private.family_timezone` returns the same country zone when the stored value is unknown, and the migration replaces any unknown value already stored with that zone; `checkout_plan` then works for that family.
-  - [ ] `supabase/tests/family_timezone_check.sql` (hole 4 of the code review probe, plus the checks above) prints `FAMILY TIMEZONE CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`. The hole 4 block is gone from `zz_review_code_learning.sql`.
-  - [ ] `bash docs/team/db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
+  - [x] SQL: `private.valid_tz(text)` is true for `Europe/London`, `Europe/Dublin`, `America/New_York`, `America/Toronto`, `Asia/Karachi`, and false for `Not/AZone` and `''`.
+  - [x] SQL: as Parent Ahmed, `update public.profiles set timezone = 'Not/AZone'` raises SQLSTATE 22023 with the message "Unknown time zone."; a known zone is saved (the column stays `not null`, default `Europe/London`).
+  - [x] SQL: `submit_onboarding_checked` with an unknown zone saves the country's zone instead: GB `Europe/London`, IE `Europe/Dublin`, US `America/New_York`, CA `America/Toronto`; it does not fail.
+  - [x] SQL: `private.family_timezone` returns the same country zone when the stored value is unknown, and the migration replaces any unknown value already stored with that zone; `checkout_plan` then works for that family.
+  - [x] `supabase/tests/family_timezone_check.sql` (hole 4 of the code review probe, plus the checks above) prints `FAMILY TIMEZONE CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`. The hole 4 block is gone from `zz_review_code_learning.sql`.
+  - [x] `bash docs/team/db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
 
 ### B-276 (R4-3) No amber: the "needs you" pill and marks turn ink
 - Source: UI X-1 (design #76, #77, #84); owner rule (Style A: no yellow, amber or gold). Priority P1. Size S. Status: **todo**. Round: R4, Batch 2, Developer B. Prompt: `dev_prompts/R4-3.md`.

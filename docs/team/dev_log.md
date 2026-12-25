@@ -999,3 +999,73 @@ Owner asked for a proper Donate page linked to the Admin side, a Pakistani payme
 
 **Left**
 - B-027 (case handling: statuses, log, 24-hour alert) is next.
+
+## 2026-12-25 · R4-1 (B-274) Class sheet Cancel and Join
+
+**What changed**
+- The class sheet's actions close the sheet and then run from the page under it. `ClassActionsSheet.build` takes the provider container (`ProviderScope.containerOf(context, listen: false)`) and the navigator's context (`Navigator.of(context).context`) before building the actions.
+- Join class, Write remarks, Start class, Attendance and See report open with that host context. Join no longer stops at `context.mounted` after a slow server.
+- `cancelOneClass` now takes a `ProviderContainer` instead of the sheet's `WidgetRef`. It reads `accountRepositoryProvider` and invalidates the upcoming, today and week class providers through it, so the "Using "ref"" error is gone and the class is cancelled.
+- No words on screen changed. `cancelNoticeHours` and `join_class.dart` are unchanged.
+
+**Files**
+- `app/lib/shared/class_actions.dart`
+- `app/test/zz_review_code_class_sheet_test.dart` moved to `app/test/class_sheet_actions_test.dart` (header and one comment now describe the behaviour; both tests kept).
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/class_sheet_actions_test.dart test/ux_batch2_test.dart test/batch1_class_flow_test.dart test/learner_flow_test.dart test/teacher_workspace_test.dart test/qc_workspace_test.dart test/learning_walk_test.dart`: All tests passed (78).
+- No database change, so `db_checks.sh` was not run.
+
+**See it in the demo**
+- Parent › Classes › Timetable › a class 12+ hours away › Cancel this class › Cancel class: "Class cancelled. A coordinator will book a makeup class." and the class shows "Cancelled · makeup pending".
+- Parent or Learner › Classes › Timetable › a class starting within 10 minutes › Join class: Meet, the class room, or "Please wait".
+- QC › Classes › Timetable › a class › Start class or Attendance; Teacher › a started class › Write remarks.
+
+**Left**
+- The proof test checks the cancel and the message, not the "Cancelled · makeup pending" pill on the Timetable (that pill comes from `ClassItem.notRunningLabel` after the providers refresh).
+- R4-31 (Waiting for the QC button) and R4-54 (cancel notice from Settings) are later items.
+
+## 2026-12-25 · R4-2 (B-275) Family time zone guard
+
+**What changed**
+- New `private.valid_tz(text)` (true only for a name in `pg_timezone_names`; false for null and `''`) and `private.country_timezone(text)` (GB Europe/London, IE Europe/Dublin, US America/New_York, CA America/Toronto, else Europe/London).
+- A `before insert or update of timezone` trigger on `public.profiles` (`profiles_guard_timezone`) raises "Unknown time zone." (22023) for an unknown zone.
+- `private.submit_onboarding_checked`: the installed body copied exactly; it now saves `p_timezone` when known, else the country's zone (also for `''`, which used to keep the old zone). It stays security invoker, as it was, so RLS still applies.
+- `private.family_timezone`: the stored zone when known, else the family's country zone.
+- Data fix: profiles with an unknown zone get their family's country zone (the parent's family, else the learner's family, else the profile's country; Europe/London when none).
+- Grants as before: revoked from public and anon, granted to authenticated and service_role.
+- Hole 4 moved out of the code review probe into its own check.
+
+**Files**
+- `supabase/migrations/20261270000100_family_timezone_guard.sql` (new)
+- `supabase/tests/family_timezone_check.sql` (new)
+- `supabase/tests/zz_review_code_learning.sql` (hole 4 block removed; nothing else)
+- `docs/team/db_checks.sh`, `.github/workflows/ci.yml` (new step after the QA round 4 probes)
+- `dist/rattil_database.sql` (rebuilt)
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: ends `FAMILY TIMEZONE CHECK PASSED`, `ONE-FILE INSTALL PASSED (66 tables)`, `DB CHECKS OK`.
+- `psql ... -d ci_dev_a -f supabase/tests/zz_review_code_learning.sql`: lists holes 1 to 3 only (by design, R4-5); hole 4 gone.
+- `flutter analyze`: No issues found (no app change).
+
+**See it**
+- `select private.valid_tz('Europe/London'), private.valid_tz('Not/AZone');` gives `t | f`.
+- As Parent Ahmed (`d0000000-0000-4000-8000-0000000000a0`): `update public.profiles set timezone = 'Not/AZone' where id = auth.uid();` fails with "Unknown time zone."
+- `select private.family_timezone('d0000000-0000-4000-8000-0000000000fa');` gives `Europe/London`.
+
+**Left**
+- The phone still sends its own zone; a Settings screen to change the zone (PM4-04) can rely on this guard.
+- The first comment line of `zz_review_code_learning.sql` still mentions the family time zone; R4-5 renames that file next batch.
+
+## QA: UK payment gate (round 4)
+
+QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `docs/team/qa_verify_r4.md`, section "UK payment gate (round 4)".
+- **B-016: reopened (todo).** QA-R4-UK-01 (P1): a cancellation or Keep re-read from Stripe is answered `stale` when an invoice event with a later time was stored first; `cancel_at` is lost, or stays set after Keep while Stripe charges. UK payments stay blocked until this is fixed.
+- **B-009: verified.** P3 QA-R4-UK-03 (insert not checked) and QA-R4-UK-04 (Meet codes without dashes, check on a phone) for the PM.
+- **B-017: verified.**
+- **B-018: verified.**
+- **B-020: verified** (new test for US/CA: no start choice).
+- **B-021: verified.** New P2 QA-R4-UK-02: a refund asked in time that Stripe fails cannot be asked again after day 14.
+- New files (tests only): `supabase/tests/qa_verify_r4_uk_probe.sql` (fails by design, holes 1 to 3, not in `db_checks.sh`), `app/test/qa_verify_r4_uk_test.dart` (2 passing).
+- Checks: `flutter analyze` clean; the 6 billing/Meet test files 31 passed; `RATTIL_CI_DB=ci_qa bash docs/team/db_checks.sh` ends `DB CHECKS OK`.

@@ -142,3 +142,55 @@ None found.
 - **Guest RPCs:** `guest_scholars` and `guest_scholar_slots` expose no email, bookings or availability rows.
 - **Learner and Parent next-class card:** uses the phone's zone for "today" and "Tonight", which is correct for families in the UK, IE, US and CA. Staff screens use the noon-to-noon Pakistan shift.
 - **Fajr alarm:** uses the device offset per day, including the change day, and Fajr from the place.
+
+## UK payment gate (round 4)
+
+QA engineer, 2026-12-25, worktree `/home/user/rattil-ui`. Nothing committed. Re-verify of the six items that decide whether we may take UK payments from 1 Jan 2027, against their acceptance criteria and the QA-R3 findings they fixed.
+
+**Result: 4 verified (B-009, B-017, B-018, B-020), 1 verified with a new P2 finding (B-021), 1 reopened (B-016). B-016 blocks UK payments until QA-R4-UK-01 is fixed.**
+
+### Verdicts
+
+| Item | Verdict | Reason / repro |
+|---|---|---|
+| B-009 Meet room per family | **verified** | Every criterion holds (SQL and demo). QA-R3-01 repro: `?pli=1`, `QA-KHAN-ROOM`, leading/trailing spaces are all refused with "This room belongs to another family. Make a new meeting."; `last_class_link` gives Ibrahim nothing and Yusuf (same family) the room; 61+ days old is accepted; `use_room_for_classes` goes through `set_class_link`. New P3 QA-R4-UK-03 and an open question QA-R4-UK-04 below. |
+| B-016 Cancel at period end | **reopened (todo)** | QA-R4-UK-01 (P1): the QA-R3-06 fix drops a cancellation or a Keep when an invoice event with a later time was stored first. Probe HOLE 1. QA-R3-07 (staff write subscriptions) is fixed: Coordinator and Admin updates, inserts and deletes are refused. |
+| B-017 Summary before payment | **verified** | Summary content, required start choice, Agree and pay, 360 x 780 (`r2_billing_test.dart`). QA-R3-08 repro: `agree_to_pay(true)` and `agree_to_pay(false)` while paying leave `given_at` and `app_version` of the contract and start-choice rows unchanged; withdrawing the contract row and direct writes to `consents` are refused. QA-R3-14 (P3) is B-087, not part of this item. |
+| B-018 In-app notices | **verified** | Renewal notice once (no duplicate on rerun), price change 30+ days ahead on a renewal date, cancellation and failed payment notices (`r2_billing_check.sql`). QA-R3-10 repro: 80 to 85 to 80 to 85 gives 3 notices. QA-R3-11: See all notices, pages of 20, Show older notices, oldest opens and saves as PDF (`r3_fixes_test.dart`); Supabase reads pages with `range`; Copy my data has notices and refunds. |
+| B-020 Express start (GB, IE) | **verified** | QA-R3-12 repro: withdrawing the express-start row is refused while paying and also after the subscription was cancelled once a class ran; `agree_to_pay(false)` does not withdraw it. QA-R3-13 repro: a parent cannot change `families.country` after billing started, even with the subscription cancelled; submitting onboarding again as US leaves the family GB; the office can change it and it is audited. New `app/test/qa_verify_r4_uk_test.dart`: a US/CA plan (cooling_off false) shows no start choice and no 14-day terms and Agree and pay is enabled; GB must choose first. |
+| B-021 Cooling-off refund | **verified** (new P2 QA-R4-UK-02 for the PM) | 3 of 20 at £80 gives £68. QA-R3-02: classes still counted after the enrollment and subscription end, second refund refused ("You have already had a refund for this payment"). QA-R3-03: refund parts with idempotency keys, `refund_not_sent` never resets once Stripe was asked, Try again only ends the subscription. QA-R3-05: a renewal on the 1st inside the 14 days keeps the right and both payments are covered. QA-R3-17: missed and unmarked classes not charged, amount fixed at the request. Demo: refund shown before confirm, Admin Refunds issues it, dashboard revenue net of it. |
+
+### Findings
+
+**QA-R4-UK-01 (P1, money and law; reopens B-016). A cancellation or a Keep is lost when events arrive out of order.**
+- Where: `supabase/migrations/20261254000100_qa_r3_fixes.sql:418-419` (`p_event_at < v_old.stripe_event_at` returns `stale`), with `stripe_event_at` also moved forward by `stripe_invoice_paid` (`:524`) and `stripe_invoice_failed` (`:567`). `supabase/functions/stripe-webhook/index.ts:175-196` re-reads the subscription, so that call carries the current state, but passes the old `event.created`.
+- Repro (probe HOLE 1, `supabase/tests/qa_verify_r4_uk_probe.sql`):
+  1. A past-due Khan family. The parent taps Cancel; `customer.subscription.updated` is made at T1 but its delivery fails and is retried later.
+  2. Stripe retries the past-due invoice at T2 > T1; `invoice.payment_failed` (or `invoice.paid`) is delivered first and stores `stripe_event_at = T2`.
+  3. The retried update arrives: `stripe_subscription_changed(..., cancel_at, T1)` returns `stale`.
+  4. Same with Keep my subscription after a stored cancellation, then Stripe renews: `invoice.paid` makes it active but `cancel_at` stays set.
+- Expected: the cancellation is stored (Ends on, Cancellation confirmed notice); after Keep, `cancel_at` is cleared and classes are made again.
+- Actual: cancel: no `cancel_at`, no notice, the app shows no "Ends on". Keep: Stripe charges the next month while the app still says "Ends on {date}", no classes are generated after that date, and the family gets no price-change notices (they skip families with `cancel_at`).
+- Fix idea: keep a separate time for subscription events, or skip the stale check for `customer.subscription.updated` (the state was re-read from Stripe).
+
+**QA-R4-UK-02 (P2, money and law; B-021). A refund asked in time, which Stripe then fails, cannot be asked again after day 14.**
+- Where: `20261254000100_qa_r3_fixes.sql:750` (`paid_at <= p_now - 14 days` makes it not eligible) is checked before the earlier failed refund; `request_cooling_off_refund` (`:808`) then refuses.
+- Repro (probe HOLE 2): GB family paid 13 days ago and asks for the refund (in time). The Admin issues it two days later and Stripe fails the refund (for example a closed card). The parent asks again, as the app allows after a failed refund.
+- Expected: allowed (the right was used in time), for the amount fixed at the first request.
+- Actual: "The 14 days to cancel with a refund have passed". Also, a re-ask inside the 14 days recounts classes up to now, so it is smaller than the amount first confirmed.
+- Related P3: if one refund part succeeds and another fails, the refund stays `pending` with both steps done; Try again is refused and the family cannot ask again (code read: `refund_to_issue` and `stripe_refund_changed` in the same migration). The Admin has to refund the rest in Stripe by hand.
+
+**QA-R4-UK-03 (P3, B-009). The room rule does not cover a new class written with a room.** The trigger is `before update of meet_url` only (`20261252000200_meet_room_family.sql:46`). As the Coordinator, `insert into class_sessions (..., meet_url)` with the Khan room on a Rahman class succeeds (probe HOLE 3). No app path does this today.
+
+**QA-R4-UK-04 (P2 if confirmed, B-009). Meet codes without dashes.** Google Meet is believed to open `meet.google.com/abcdefghij` as the same room as `abc-defg-hij`. `private.meet_room_code` and `cleanMeetLink` keep the dashes, so they treat these as two rooms. I could not reach meet.google.com from here; check on a phone. If it is the same room, drop dashes when comparing and B-009 reopens.
+
+### Commands and results
+
+| Command | Result |
+|---|---|
+| `export PATH=/opt/flutter/bin:$PATH; cd app && flutter analyze` | No issues found |
+| `flutter test -j 1 test/qa_verify_r3_test.dart test/r2_billing_test.dart test/onboarding_flow_test.dart test/meet_start_test.dart test/meeting_links_test.dart test/r3_fixes_test.dart` | 31 passed |
+| `flutter test -j 1 test/qa_verify_r4_uk_test.dart` (new) | 2 passed |
+| `RATTIL_CI_DB=ci_qa bash docs/team/db_checks.sh` (the lead gave `ci_qa` for this run, not `ci_qa_uk`) | every check PASSED, including `QA VERIFY R3 PROBES PASSED` and `R3 FIXES CHECKS PASSED`; `ONE-FILE INSTALL PASSED (66 tables)`; `DB CHECKS OK` |
+| `psql -h /var/tmp/rattilpg -p 54329 -U postgres -d ci_qa -v ON_ERROR_STOP=1 -f supabase/tests/qa_verify_r4_uk_probe.sql` (new, not in `db_checks.sh`) | **fails by design**: HOLE 1 (x2), HOLE 2, HOLE 3; no other error |
+| Extra SQL repros (B-009 spellings, `last_class_link`, 61 days; B-017/B-020 records and country) on `ci_qa`, rolled back | all as expected, except the office INSERT (QA-R4-UK-03) |

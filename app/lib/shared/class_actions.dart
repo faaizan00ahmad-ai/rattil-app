@@ -54,6 +54,10 @@ class ClassActionsSheet extends ConsumerWidget {
     final canCancel = role == AppRole.parent && off == null && item.status != 'assessment' && item.startsAt.isAfter(now) && access.on('parent_cancel_class');
     final hoursAway = item.startsAt.difference(now).inMinutes / 60;
     void close() => Navigator.of(context).pop();
+    // The actions run after the sheet closes, so they use what outlives it:
+    // the provider container and the navigator's context under the sheet.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final host = Navigator.of(context).context;
 
     final actions = <Widget>[
       if (off == null && (role == AppRole.parent || role == AppRole.learner || role == AppRole.teacher) && !ended)
@@ -61,7 +65,7 @@ class ClassActionsSheet extends ConsumerWidget {
           onPressed: joinOpen
               ? () {
                   close();
-                  joinClass(context, item);
+                  joinClass(host, item);
                 }
               : null,
           icon: const Icon(Icons.video_call),
@@ -71,7 +75,7 @@ class ClassActionsSheet extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () {
             close();
-            LessonLogScreen.open(context, item);
+            LessonLogScreen.open(host, item);
           },
           icon: const Icon(Icons.edit_note),
           label: Text((report?.lesson ?? '').isEmpty ? 'Write remarks' : 'Edit remarks'),
@@ -80,7 +84,7 @@ class ClassActionsSheet extends ConsumerWidget {
         FilledButton.icon(
           onPressed: () {
             close();
-            StartClassSheet.open(context, item);
+            StartClassSheet.open(host, item);
           },
           icon: const Icon(Icons.video_call),
           label: const Text('Start class'),
@@ -89,7 +93,7 @@ class ClassActionsSheet extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () {
             close();
-            AttendanceSheet.open(context, item.id, item.studentName);
+            AttendanceSheet.open(host, item.id, item.studentName);
           },
           icon: const Icon(Icons.how_to_reg),
           label: const Text('Attendance'),
@@ -98,7 +102,7 @@ class ClassActionsSheet extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () {
             close();
-            Navigator.of(context).push(MaterialPageRoute<void>(
+            Navigator.of(host).push(MaterialPageRoute<void>(
                 builder: (_) => ReportDetailScreen(sessionId: item.id, forParent: role == AppRole.parent)));
           },
           icon: const Icon(Icons.description_outlined),
@@ -108,7 +112,7 @@ class ClassActionsSheet extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: () async {
             close();
-            await cancelOneClass(context, ref, item);
+            await cancelOneClass(host, container, item);
           },
           icon: const Icon(Icons.event_busy),
           label: const Text('Cancel this class'),
@@ -144,8 +148,9 @@ class ClassActionsSheet extends ConsumerWidget {
 }
 
 /// Cancels one class for a parent, saying first what happens (the 12-hour
-/// rule), then what did happen.
-Future<void> cancelOneClass(BuildContext context, WidgetRef ref, ClassItem item) async {
+/// rule), then what did happen. [context] and [container] must outlive the
+/// class sheet (the navigator under it), as the sheet is closed by then.
+Future<void> cancelOneClass(BuildContext context, ProviderContainer container, ClassItem item) async {
   final messenger = ScaffoldMessenger.of(context);
   final makeup = item.startsAt.difference(clock.now()) >= const Duration(hours: cancelNoticeHours);
   final sure = await confirmAction(
@@ -159,10 +164,10 @@ Future<void> cancelOneClass(BuildContext context, WidgetRef ref, ClassItem item)
   );
   if (!sure) return;
   try {
-    final result = await ref.read(accountRepositoryProvider).cancelClass(item.id, '');
-    ref.invalidate(upcomingClassesProvider);
-    ref.invalidate(todayClassesProvider);
-    ref.invalidate(weekClassesProvider);
+    final result = await container.read(accountRepositoryProvider).cancelClass(item.id, '');
+    container.invalidate(upcomingClassesProvider);
+    container.invalidate(todayClassesProvider);
+    container.invalidate(weekClassesProvider);
     showMessage(
         messenger,
         result == 'makeup_credit'
