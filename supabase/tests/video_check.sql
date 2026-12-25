@@ -217,8 +217,9 @@ begin
          'monitor: Ibrahim''s in-app class has started';
   select * into m from public.class_monitor(now() - interval '1 day', now() + interval '2 days') where session_id = (select aisha from vc);
   assert m.provider = 'google_meet' and m.started and m.started_at = m.meet_url_set_at, 'monitor: Aisha''s Meet class has started';
-  select * into m from public.class_monitor(now() - interval '1 day', now() + interval '2 days') where session_id = (select maryam from vc);
-  assert not m.started and m.started_at is null, 'monitor: Maryam''s class not started';
+  -- A week ahead: on a Friday evening Maryam's next class is on Monday.
+  select * into m from public.class_monitor(now() - interval '1 day', now() + interval '8 days') where session_id = (select maryam from vc);
+  assert m.session_id is not null and not m.started and m.started_at is null, 'monitor: Maryam''s class not started';
 end $$;
 -- Nobody but the office reads the in-app start time directly.
 do $$ begin
