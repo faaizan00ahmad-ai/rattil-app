@@ -54,8 +54,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
           Text('  Read side (free Quran, Adhkar, Tasbeeh)', style: text.titleMedium),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('Anyone can sign up free to read. A qualified Teacher must check the Quran and Adhkar text '
-                'before reading and listening can be turned on.'),
+            child: Text('Anyone can sign up free to read. A qualified Teacher checks the Quran and Adhkar text before reading and listening open.'),
           ),
           ListTile(
             title: const Text('Text reviewed by'),
@@ -68,7 +67,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
               key: ValueKey('switch-$k'),
               title: Text(_labels[k]!),
               subtitle: k == audioPermissionKey
-                  ? const Text('Tick once the recitation site (everyayah.com) has allowed streaming in the app. Listening stays off until then.')
+                  ? const Text('Tick once everyayah.com allows streaming in the app. Listening stays off until then.')
                   : null,
               value: values[k]!,
               onChanged: (v) => _run(context, ref, () => ref.read(readerRepositoryProvider).setSwitch(k, v)),

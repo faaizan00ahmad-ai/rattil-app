@@ -44,12 +44,12 @@ class MetalHolding {
 /// The money fields of the form, in order.
 enum ZakatField {
   cash('Cash at home and in the bank', 'All cash you hold: at home, in current and savings accounts, and in wallets or apps.'),
-  business('Business stock', 'Goods you hold to sell, at the price you would sell them for today. Not the shop, tools or equipment.'),
-  owed('Money owed to you', 'Loans and payments you expect to get back. Leave out money you do not expect to be repaid.'),
-  investments('Investments and shares', 'The zakatable part of shares and funds. Scholars differ on how to work this out (for example the whole value for shares held to trade, or the company\'s zakatable assets for long-term holdings): ask a scholar and enter that part.'),
-  pension('Pension and savings you can withdraw', 'Pensions and savings plans you can take money out of now, after any penalty or tax. Leave out pensions you cannot reach yet, or ask a scholar.'),
+  business('Business stock', 'Goods you hold to sell, at today\'s selling price. Not the shop, tools or equipment.'),
+  owed('Money owed to you', 'Money owed to you that you expect to get back.'),
+  investments('Investments and shares', 'The zakatable part of shares and funds. Scholars differ on how to work it out: ask a scholar and enter that part.'),
+  pension('Pension and savings you can withdraw', 'Pensions and savings you can take out now, after penalties or tax. Leave out pensions you cannot reach yet.'),
   other('Other', 'Any other zakatable wealth, such as rental income you have kept.'),
-  debts('Debts due now', 'Loan repayments and money you owe that is due now (for long loans, scholars often deduct only the amount due this year).'),
+  debts('Debts due now', 'Debts due now (for long loans, scholars often deduct only this year\'s amount).'),
   bills('Bills due now', 'Bills you must pay now: rent, utilities, tax, and similar.');
 
   const ZakatField(this.label, this.help);

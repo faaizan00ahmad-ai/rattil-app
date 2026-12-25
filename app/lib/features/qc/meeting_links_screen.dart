@@ -172,8 +172,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
             Expanded(child: Text('My saved links', style: text.titleMedium)),
             TextButton.icon(onPressed: _addRoom, icon: const Icon(Icons.add), label: const Text('Add')),
           ]),
-          Text('In Google Meet, "Create a meeting for later" gives a link you can use again and again. '
-              'Mark one as the Team room: Start class offers it first.', style: text.bodySmall),
+          Text('In Meet, "Create a meeting for later" gives a reusable link. Mark one as Team room and Start class offers it first.', style: text.bodySmall),
           rooms.when(
             loading: () => const LinearProgressIndicator(),
             error: (e, _) => Text('Could not load: ${_err(e)}'),
@@ -195,8 +194,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
               shape: const Border(),
               collapsedShape: const Border(),
               children: [
-                const Text('Make a meeting any time to check Google Meet works on this phone. '
-                    'No class or family is affected.'),
+                const Text('Check Google Meet works on this phone. No class or family is affected.'),
                 const SizedBox(height: 10),
                 Row(children: [
                   Expanded(

@@ -587,7 +587,7 @@ void main() {
       expect(find.text('58.5° from true north'), findsOneWidget);
       expect(find.byKey(const ValueKey('qibla-status')), findsOneWidget);
       expect(find.text('No compass'), findsOneWidget);
-      expect(find.textContaining('No compass reading. Face 58°'), findsOneWidget);
+      expect(find.textContaining('No compass on this phone. Face 58°'), findsOneWidget);
       await tester.scrollUntilVisible(find.byKey(const ValueKey('qibla-help')), 100, scrollable: find.byType(Scrollable).first);
       expect(find.text('Finding the Qibla without a compass'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -46,9 +46,7 @@ final exactAlarmsAllowedProvider = FutureProvider<bool>((ref) async {
   }
 });
 
-const _iphoneNote = 'iPhone does not let apps ring like the Clock app. At the alarm time you get a '
-    'time-sensitive notification with a short sound. Open it to stop the alarm with your photo. '
-    'Keep Focus and silent mode in mind, or also set an alarm in the Clock app.';
+const _iphoneNote = 'On iPhone the alarm is a notification with a short sound (apps cannot ring like the Clock app). Open it to stop with your photo. To be safe, also set a Clock alarm.';
 
 const _howItWorks = 'At the alarm time the phone rings until you show the camera the object you '
     'photographed (your basin, for example), so you have to get up. The photos stay on this phone: only '

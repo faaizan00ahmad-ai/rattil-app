@@ -292,7 +292,7 @@ class _ZakatScreenState extends ConsumerState<ZakatScreen> {
           text: gold
               ? 'Enter each piece or group by weight (grams or tola; 1 tola = 11.664 g) with its karat, or by its value. '
                     'Only the pure gold counts: 22 karat is 22/24 gold. Scholars differ on jewellery that is worn; ask a scholar.'
-              : 'Enter silver by weight (grams or tola) with its fineness (sterling is 925), or by its value. Only the pure silver counts.',
+              : 'Silver by weight (grams or tola) and fineness (sterling is 925), or by value. Only pure silver counts.',
         ),
       ]),
       for (final (i, h) in list.indexed)

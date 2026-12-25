@@ -614,7 +614,7 @@ class DemoBillingRepository implements BillingRepository {
     final end = DemoBillingStore.periodEnd(family);
     DemoBillingStore.cancelAt[family] = end;
     DemoBillingStore.addNotice(family, 'cancellation', 'Cancellation confirmed',
-        'Your subscription ends on ${DemoBillingStore._day(end)}. Classes continue until then. No more payments will be taken.');
+        'Ends on ${DemoBillingStore._day(end)}. Classes continue until then, with no more payments.');
   }
 
   @override

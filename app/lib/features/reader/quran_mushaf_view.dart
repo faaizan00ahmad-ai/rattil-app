@@ -490,8 +490,7 @@ class _DownloadAllSheetState extends ConsumerState<_DownloadAllSheet> {
                     ? 'Checking what is on this phone...'
                     : m.paths.isEmpty
                         ? 'All 604 pages are on this phone. They work without the internet.'
-                        : 'Download all 604 pages once (${megabytes(m.bytes)} still to download). '
-                            'Use Wi-Fi if you can. Pages you have opened are already kept.',
+                        : 'Download all 604 pages once (${megabytes(m.bytes)} left). Wi-Fi is best. Pages you opened are already saved.',
               ),
               const SizedBox(height: 14),
               if (s.running) ...[

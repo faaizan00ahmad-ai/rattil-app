@@ -123,8 +123,7 @@ class _ComingSoonCard extends StatelessWidget {
         const Text('Coming soon', style: TextStyle(fontSize: RattilType.cardTitle, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Text(
-          'Sahih al-Bukhari, Sahih Muslim, Abu Dawud, Tirmidhi, Nasa\'i, Ibn Majah, Muwatta Malik, Riyad as-Salihin '
-          'and the 40 Hadith of an-Nawawi.',
+          'Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa\'i, Ibn Majah, Malik and the 40 of an-Nawawi.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       ]),

@@ -198,7 +198,7 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
                 if (teams.isEmpty) {
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('No team with the right teacher and QC is free at this time. Try another time, or hire for this slot.'),
+                    child: Text('No team with the right Teacher and QC is free then. Try another time, or hire for this slot.'),
                   );
                 }
                 return Column(children: [

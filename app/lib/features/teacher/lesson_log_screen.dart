@@ -273,7 +273,7 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
               ),
               _field(_homework, 'Homework', lines: 2),
               _field(_notes, 'Your remarks on today\'s class', hint: 'How the learner did, what to work on', lines: 3),
-              Text('The QC reads these for the daily report, and the family sees your remarks as "From the Teacher".',
+              Text('The QC uses these for the daily report; the family sees them as "From the Teacher".',
                   style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 8),
               if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

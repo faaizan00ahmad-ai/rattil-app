@@ -50,10 +50,9 @@ class AboutContentScreen extends StatelessWidget {
           item('Zakat calculator', 'Arithmetic only, with gold and silver prices set by the academy.'),
           item(
             'Translations, 99 Names and Hadith',
-            'Not included yet: each is added only from a source we are licensed to '
-                'share, checked by a qualified teacher.',
+            'Not included yet: added only from a licensed source, checked by a qualified teacher.',
           ),
-          item('Your location', 'Used on this phone only to work out prayer times and the Qibla. It is never sent to Rattil.'),
+          item('Your location', 'Used only on this phone, for prayer times and the Qibla. Never sent to Rattil.'),
         ],
       ),
     );

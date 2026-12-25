@@ -95,8 +95,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
               secondary: const Icon(Icons.link),
               title: const Text('Google Meet'),
               subtitle: const Text(
-                'The QC starts a Google Meet and pastes the link; everyone taps Join class. '
-                'The QC marks attendance by hand.',
+                'The QC starts a Google Meet and pastes the link. Attendance is marked by hand.',
               ),
               value: o.meetEnabled,
               onChanged: _saving
@@ -118,7 +117,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
               key: const Key('video-inapp-switch'),
               secondary: const Icon(Icons.videocam_outlined),
               title: const Text('In-app video'),
-              subtitle: const Text('Classes run inside Rattil. Attendance is recorded automatically from who joins and leaves.'),
+              subtitle: const Text('Classes run inside Rattil. Attendance is recorded automatically.'),
               value: o.inAppEnabled,
               onChanged: _saving ? null : (v) => _save(o, inApp: v),
             ),

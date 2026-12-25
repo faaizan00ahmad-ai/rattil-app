@@ -108,10 +108,8 @@ class _ReportConcernScreenState extends ConsumerState<ReportConcernScreen> {
       appBar: AppBar(title: Text(learner ? 'Tell someone you trust' : 'Report a concern')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(learner
-            ? 'If something is worrying you, or someone has hurt or upset you, tell us here. '
-                'Only the person who keeps children safe at the academy reads it.'
-            : 'For worries about a child\'s or adult\'s safety. It goes only to the academy\'s safeguarding lead '
-                'and deputy. You will not be able to open it again after sending.'),
+            ? 'Worried, hurt or upset? Tell us here. Only the person who keeps children safe at the academy reads it.'
+            : 'For worries about someone\'s safety. Only the safeguarding lead and deputy read it. You cannot open it again after sending.'),
         const SizedBox(height: 8),
         Text('If someone is in danger now, call 999 (UK), 112 (Ireland) or 911 (US and Canada).',
             style: TextStyle(color: Theme.of(context).colorScheme.error)),

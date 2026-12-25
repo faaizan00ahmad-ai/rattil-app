@@ -128,8 +128,8 @@ class ClassActionsSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
                 hoursAway >= cancelNoticeHours
-                    ? 'Cancel $cancelNoticeHours or more hours before and a makeup class is booked (up to 2 a month).'
-                    : 'This class is less than $cancelNoticeHours hours away: cancelling now counts as taken, with no makeup.',
+                    ? 'Cancel $cancelNoticeHours+ hours before for a makeup class (up to 2 a month).'
+                    : 'Less than $cancelNoticeHours hours away: cancelling counts as taken, no makeup.',
                 style: text.bodySmall),
           ],
           const SizedBox(height: 12),
@@ -152,8 +152,8 @@ Future<void> cancelOneClass(BuildContext context, WidgetRef ref, ClassItem item)
     context,
     title: 'Cancel ${item.studentName}\'s class on ${dateTime(item.startsAt)}?',
     message: makeup
-        ? 'With $cancelNoticeHours or more hours\' notice a coordinator books a makeup class (up to 2 a month).'
-        : 'This class is less than $cancelNoticeHours hours away, so it counts as taken and there is no makeup.',
+        ? 'With $cancelNoticeHours+ hours\' notice a coordinator books a makeup (up to 2 a month).'
+        : 'Less than $cancelNoticeHours hours away: it counts as taken, no makeup.',
     confirm: 'Cancel class',
     cancel: 'Keep the class',
   );

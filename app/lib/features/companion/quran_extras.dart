@@ -120,7 +120,7 @@ Future<void> showReadingOptions(BuildContext context) => showModalBottomSheet<vo
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Basmala as a line above ayah 1'),
                 subtitle: const Text(
-                  'Display only: the text is not changed. Off until the academy\'s checking teacher confirms it.',
+                  'Display only; the text is not changed. Off until the academy\'s teacher confirms it.',
                 ),
                 value: ref.watch(basmalaHeaderProvider),
                 onChanged: (on) => ref.read(basmalaHeaderProvider.notifier).set(on),

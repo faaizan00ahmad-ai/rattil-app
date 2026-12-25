@@ -120,7 +120,7 @@ class MyQuestionsTab extends ConsumerWidget {
       return const _GuestStart(
         button: 'Ask a question',
         icon: Icons.edit_outlined,
-        line: 'Ask about the Quran, prayer, fasting, Zakat or family life. Write it first; you sign in only to send it.',
+        line: 'Ask about the Quran, prayer, fasting, Zakat or family. Write first; sign in only to send.',
         call: false,
       );
     }
@@ -431,7 +431,7 @@ class MyCallsTab extends ConsumerWidget {
       return const _GuestStart(
         button: 'Book a call',
         icon: Icons.event_available_outlined,
-        line: 'Book a short call with a scholar. Calls are free and are not recorded. Pick a time first; you sign in only to book it.',
+        line: 'Book a short, free call with a scholar (not recorded). Pick a time; sign in only to book.',
         call: true,
       );
     }
@@ -623,7 +623,7 @@ Future<void> joinScholarCall(BuildContext context, ScholarCall call) async {
         : inWindow
             // B-235: inside the window but no link yet.
             ? 'Your scholar is adding the link. Try Join call again in a moment.'
-            : 'The scholar shares the Google Meet link before the call. Join call opens it from 10 minutes before.');
+            : 'The scholar shares the Meet link before the call. Join call works from 10 minutes before.');
     return;
   }
   if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {

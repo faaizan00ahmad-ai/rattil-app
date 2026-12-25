@@ -74,7 +74,7 @@ class _SettingsTab extends ConsumerWidget {
           final paid = s.prices.entries.where((e) => e.value > 0).map((e) => '${e.key} ${(e.value / 100).toStringAsFixed(2)}').toList();
           return ListView(padding: const EdgeInsets.all(12), children: [
             Text(
-              'These are the switches for everyone. Modules & permissions can turn each one off for a role or one person.',
+              'Switches for everyone. Modules & permissions can turn each off for a role or a person.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             SwitchListTile(
@@ -215,7 +215,7 @@ class _ApprovalsTab extends ConsumerWidget {
         builder: (all) {
           final asks = all.where((q) => q.answered && q.allowPublish && q.publishStatus == 'none').toList();
           return ListView(padding: const EdgeInsets.all(12), children: [
-            const Text('The asker allowed these in the library. Take out anything that could identify them, then approve.'),
+            const Text('The asker allowed these in the library. Remove anything that could identify them, then approve.'),
             if (asks.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Nothing to approve.')),
             for (final q in asks)
               Card(

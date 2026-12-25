@@ -65,8 +65,7 @@ class _ReaderSignUpScreenState extends ConsumerState<ReaderSignUpScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Text('Read the Quran, the morning and evening adhkar and keep a tasbeeh count. Free, no payment. '
-                'You can enrol for classes with a teacher later.'),
+            const Text('Read the Quran and adhkar, and keep a tasbeeh count. Free. Enrol for classes any time later.'),
             const SizedBox(height: 16),
             TextFormField(
               controller: _name,

@@ -164,8 +164,7 @@ class _LearnerCard extends ConsumerWidget {
       builder: (context) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
           Text('New time for ${learner.fullName}', style: Theme.of(context).textTheme.titleMedium),
-          Text('Applies to all remaining classes this month and next month. '
-              'Times are in your time zone (${clock.now().timeZoneName}).'),
+          Text('For the rest of this month and next. Times in your zone (${clock.now().timeZoneName}).'),
           const SizedBox(height: 8),
           if (slots.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No other times are free right now.')),
           for (final s in slots)
@@ -218,7 +217,7 @@ class _LearnerCard extends ConsumerWidget {
       builder: (context) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
           Text('Cancel a class for ${learner.fullName}', style: Theme.of(context).textTheme.titleMedium),
-          const Text('12 or more hours\' notice gives a makeup class (up to 2 a month). Later cancellations count as taken.'),
+          const Text('12+ hours\' notice gives a makeup class (up to 2 a month). Later counts as taken.'),
           const SizedBox(height: 8),
           if (upcoming.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No upcoming classes.')),
           for (final c in upcoming)

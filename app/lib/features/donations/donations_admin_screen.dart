@@ -822,7 +822,7 @@ class _SettingsCardState extends ConsumerState<_SettingsCard> {
               controller: _charity,
               decoration: const InputDecoration(
                 labelText: 'Registered charity number (optional)',
-                helperText: 'Leave empty if the academy is not a charity: receipts then say "Not tax deductible" and Gift Aid is hidden.',
+                helperText: 'Leave empty if not a charity: receipts say "Not tax deductible" and Gift Aid is hidden.',
                 helperMaxLines: 3,
               ),
             ),

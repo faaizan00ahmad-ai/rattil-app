@@ -125,8 +125,7 @@ class MakeupSlotsSheet extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('The team\'s free times before ${shortDate(credit.expiresAt)}, '
-                'Monday to Friday in the family\'s time. Tap one to book.'),
+            child: Text('Free times before ${shortDate(credit.expiresAt)} (Mon–Fri, family\'s time). Tap one to book.'),
           ),
           Flexible(
             child: AsyncView(

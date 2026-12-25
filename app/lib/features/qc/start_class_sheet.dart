@@ -414,8 +414,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                     ],
                     if (!options.meetEnabled && !inAppLive) ...[
                       const Text(
-                        'Classes run in the app. Start the class room and everyone in the class can join. '
-                        'Attendance is recorded automatically.',
+                        'Classes run in the app. Start the room and everyone can join. Attendance is automatic.',
                       ),
                       const SizedBox(height: 12),
                       _startInAppButton(),
@@ -467,7 +466,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                       const SizedBox(height: 8),
                     ] else if (showMeet) ...[
                       Text('1. Make a Google Meet', style: text.titleSmall),
-                      const Text('In Meet tap New meeting, then "Get a meeting link to share" (or Create), and Copy the link.'),
+                      Text('In Meet: New meeting → Copy link.', style: text.bodySmall),
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -496,19 +495,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                             color: Theme.of(context).colorScheme.secondaryContainer,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text(
-                            'Waiting for your link. Copy it in Meet and come back to Rattil: '
-                            'it is pasted here for you. Rattil remembers this class even if the phone closes it.',
-                          ),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            'Nothing opens? Open the Google Meet app from your home screen, make a meeting, '
-                            'copy the link and come back here.',
-                            style: text.bodySmall,
-                          ),
+                          child: const Text('Waiting for your link. Copy it in Meet and come back: it is pasted for you.'),
                         ),
                       const SizedBox(height: 16),
                       Text('2. Paste the link here', style: text.titleSmall),
@@ -529,7 +516,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                       if (_fromClipboard)
                         const Padding(
                           padding: EdgeInsets.only(top: 4),
-                          child: Text('Link found from what you copied. Check it and start the class.'),
+                          child: Text('Link found from what you copied.'),
                         ),
                       const SizedBox(height: 8),
                       FilledButton(
@@ -546,7 +533,7 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
                       ],
                       if (_current == null && _last != null) ...[
                         const SizedBox(height: 8),
-                        TextButton(onPressed: _saving ? null : () => _save(_last!), child: Text('Use the last meeting again ($_last)')),
+                        TextButton(onPressed: _saving ? null : () => _save(_last!), child: Text('Use the last meeting again (${_last!.replaceFirst('https://', '')})', maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ],
                       if (options.inAppEnabled && !inAppLive && !meetStarted)
                         TextButton.icon(

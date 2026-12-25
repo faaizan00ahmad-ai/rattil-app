@@ -96,7 +96,7 @@ class ReaderAccountTab extends ConsumerWidget {
       ListTile(
         leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.error),
         title: Text('Delete my account', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        subtitle: const Text('Erases your bookmarks and reading place. Gifts are kept for the accounts, without your name.'),
+        subtitle: const Text('Erases bookmarks and reading place. Gifts stay in the accounts, without your name.'),
         onTap: () => _delete(context, ref),
       ),
     ]);

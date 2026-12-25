@@ -106,8 +106,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Dates follow the Umm al-Qura calendar. Months start on the sighting of the moon, so '
-              'your local mosque may be a day apart; the academy can adjust the date.',
+              'Umm al-Qura calendar. With the moon sighting, your mosque may differ by a day.',
             ),
           ),
         ],

@@ -302,7 +302,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.check_circle),
                   title: Text('Sent ${whenLabel(r.sentAt!)}'),
-                  subtitle: const Text('Change anything below and tap Edit and resend. The family sees the new report; the earlier one is kept.'),
+                  subtitle: const Text('Change anything and tap Edit and resend. The family sees the new report; the old one is kept.'),
                 ),
               ),
             if (_fromDraft && _dirty == false)

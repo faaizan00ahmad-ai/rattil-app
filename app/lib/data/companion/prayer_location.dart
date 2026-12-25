@@ -37,7 +37,7 @@ class LocateResult {
   LocateFailure.servicesOff => (text: 'Location is off on this phone. Turn it on, or choose a city.', fix: LocateFix.locationSettings),
   LocateFailure.denied => (text: 'Rattil was not allowed to use your location. Try again, or choose a city.', fix: LocateFix.none),
   LocateFailure.deniedForever => (text: 'Location is blocked for Rattil. Allow it in the app settings, or choose a city.', fix: LocateFix.appSettings),
-  LocateFailure.timeout => (text: 'Could not find your location in time. Try again outside or near a window, or choose a city.', fix: LocateFix.none),
+  LocateFailure.timeout => (text: 'Location took too long. Try near a window, or choose a city.', fix: LocateFix.none),
   LocateFailure.unavailable => (text: 'Could not get your location on this device. Choose a city.', fix: LocateFix.none),
 };
 

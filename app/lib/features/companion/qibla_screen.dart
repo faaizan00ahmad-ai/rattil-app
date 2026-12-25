@@ -176,7 +176,7 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
                 const SizedBox(height: 10),
                 Text(
                   turn == null
-                      ? 'No compass reading. Face ${bearing.round()}° clockwise from north (use a map or a compass).'
+                      ? 'No compass on this phone. Face ${bearing.round()}° clockwise from north (use a map).'
                       : _turn(turn),
                   key: const ValueKey('qibla-turn'),
                   textAlign: TextAlign.center,
@@ -238,8 +238,8 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
 
   static const _calibrate = [
     'Hold the phone flat, screen up, away from metal, magnets and other phones.',
-    'If the arrow jumps or seems wrong, calibrate: move the phone slowly in a figure of eight a few times.',
-    'Phone cases with magnets (wallets, car mounts) can turn the reading. Take it out of the case to check.',
+    'Arrow jumping? Move the phone slowly in a figure of eight a few times.',
+    'Magnetic cases and car mounts upset the reading. Take the phone out to check.',
   ];
 
   static List<String> _noCompass(double bearing) => [

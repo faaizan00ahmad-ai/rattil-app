@@ -98,7 +98,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('https://meet.google.com/abc-defg-hij'), findsWidgets);
-    expect(find.text('Link found from what you copied. Check it and start the class.'), findsOneWidget);
+    expect(find.text('Link found from what you copied.'), findsOneWidget);
 
     await tester.tap(find.text('Start class with this link'));
     await tester.pumpAndSettle();

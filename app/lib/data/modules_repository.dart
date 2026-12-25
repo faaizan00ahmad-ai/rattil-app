@@ -133,7 +133,7 @@ const moduleCatalog = <AppModule>[
       gate: 'video_livekit_enabled'),
   // B-008 (20261252000100_recordings_off.sql): off until recordings exist.
   AppModule('class_recordings', 'Video', 'Class recordings',
-      'The "Record classes" add-on (coming soon). Off: not offered and not charged. The switch for everyone is in Settings.',
+      'The "Record classes" add-on (coming soon). Off: not offered or charged.',
       ['parent'], gate: 'recordings_enabled'),
   AppModule('notifications_push', 'Notifications', 'Push notifications', "Notices on the phone's lock screen.",
       ['parent', 'learner', 'teacher', 'qc', 'coordinator', 'admin', 'scholar']),

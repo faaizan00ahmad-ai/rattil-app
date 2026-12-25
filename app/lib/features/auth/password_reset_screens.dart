@@ -73,8 +73,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             const SizedBox(height: 12),
             Text(
               AppConfig.hasBackend
-                  ? 'Open the link on this phone to set a new password. It works for one hour. '
-                      'Check your spam folder if it has not arrived in a few minutes.'
+                  ? 'Open the link on this phone within an hour. Not there? Check spam.'
                   : 'Demo: nothing is sent and passwords are not changed. Sign in with a demo account.',
               textAlign: TextAlign.center,
             ),

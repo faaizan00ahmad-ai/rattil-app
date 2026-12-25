@@ -287,8 +287,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
       children: [
         Text('Monthly price', style: text.titleLarge),
         const SizedBox(height: 4),
-        const Text('You pay nothing now. A coordinator finds a Teacher and QC and holds them for you; then you pay to start. '
-            'Paid in advance each month, from the day classes start. The first class is an assessment class.'),
+        const Text('Nothing to pay now. A coordinator holds a Teacher and QC for you, then you pay to start: monthly in advance. The first class is an assessment.'),
         const SizedBox(height: 16),
         for (final line in quote.lines)
           Card(

@@ -127,7 +127,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
     final premium = _premium;
     return [
       _label('Teacher and QC'),
-      const Text('For girls aged 10 and over and for women, we recommend a female Teacher and QC. Please choose.'),
+      const Text('For girls 10 and over and for women, we recommend a female Teacher and QC.'),
       const SizedBox(height: 8),
       _option('Female team (recommended)${premium > 0 ? ' · +${_money(premium)} a month' : ''}', 'Female Teacher and female QC',
           !_separate && t == Gender.female && q == Gender.female, () {
@@ -251,7 +251,7 @@ class _LearnerFormScreenState extends State<LearnerFormScreen> {
                 child: Text('Pick a class time', style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
             const SizedBox(height: 4),
-            const Text('Classes run Monday to Friday at the same time. A coordinator confirms the time after you pay.'),
+            const Text('Classes run Monday to Friday at one time. A coordinator confirms it after you pay.'),
             const SizedBox(height: 12),
             // B-008: offered only while the Admin has Class recordings on.
             if (widget.catalog.recordingsEnabled)

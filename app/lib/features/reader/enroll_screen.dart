@@ -28,8 +28,7 @@ class LearnWithTeacherTab extends ConsumerWidget {
       builder: (catalog) => ListView(padding: const EdgeInsets.all(16), children: [
         Text('Live 1-on-1 Quran classes', style: text.titleLarge),
         const SizedBox(height: 8),
-        const Text('A qualified teacher teaches each learner on video, five days a week, at a time that suits your family. '
-            'A QC checks every class and sends you a short report.'),
+        const Text('A qualified Teacher teaches live on video, 5 days a week, at your family\'s time. A QC checks every class and sends a report.'),
         const SizedBox(height: 16),
         Text('Courses', style: text.titleMedium),
         for (final c in Course.values) ListTile(dense: true, leading: const Icon(Icons.check_circle_outline), title: Text(c.label)),
@@ -58,8 +57,7 @@ class LearnWithTeacherTab extends ConsumerWidget {
           label: const Text('Enroll myself (adult)'),
         ),
         const SizedBox(height: 8),
-        const Text('Your account becomes a parent account when you send your family details. '
-            'Your bookmarks and reading place stay.'),
+        const Text('Sending your family details makes this a parent account. Bookmarks and reading place stay.'),
       ]),
     );
   }

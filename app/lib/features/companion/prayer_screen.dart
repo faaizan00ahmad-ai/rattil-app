@@ -492,8 +492,7 @@ class _RamadanView extends StatelessWidget {
               children: [
                 Text('Ramadan ${r.year} AH', style: text.titleMedium),
                 Text(
-                  'From ${weekdayDate(r.days.first)} ${r.days.first.year} by the Umm al-Qura calendar. '
-                  'Where you live the moon sighting can move it by a day.',
+                  'From ${weekdayDate(r.days.first)} ${r.days.first.year} (Umm al-Qura). The moon sighting may move it a day.',
                   style: text.bodySmall,
                 ),
                 const SizedBox(height: 8),
@@ -539,8 +538,7 @@ class _RamadanView extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
             child: Text(
-              'Suhoor ends at the start of Fajr and Iftar is at Maghrib. Many mosques publish a Ramadan timetable; '
-              'follow yours where you have one.',
+              'Suhoor ends at Fajr; Iftar is at Maghrib. Follow your mosque\'s Ramadan timetable if it has one.',
               style: text.bodySmall,
             ),
           ),
@@ -593,8 +591,7 @@ class PrayerSettingsSheet extends ConsumerWidget {
               (v) => s.copyWith(highLatitude: v),
             ),
             const Text(
-              'Far north, the sky may not get dark enough in summer for Fajr and Isha by angle. '
-              'The high-latitude rule sets them from the length of the night instead.',
+              'Far north, summer nights can be too light for Fajr and Isha, so they are set from the night\'s length.',
             ),
             const SizedBox(height: 8),
             Align(

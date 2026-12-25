@@ -117,7 +117,7 @@ void main() {
     // Qibla from Karachi, without a compass.
     await section(tester, 'Qibla');
     expect(find.text('267.7° from true north'), findsOneWidget);
-    expect(find.textContaining('No compass reading'), findsOneWidget);
+    expect(find.textContaining('No compass on this phone'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 

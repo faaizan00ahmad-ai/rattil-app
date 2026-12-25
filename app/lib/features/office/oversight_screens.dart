@@ -79,7 +79,7 @@ String? _suggestion(MonitorClass c, MonitorStage s) => switch (s) {
       MonitorStage.lateStart => c.inApp
           ? '${c.studentName}\'s class started at ${localTime(c.startsAt)}. Please start it in the app now.'
           : '${c.studentName}\'s class started at ${localTime(c.startsAt)}. Please start the Meet and paste the link now.',
-      MonitorStage.notStarted => '${c.studentName}\'s class at ${localTime(c.startsAt)} was not started. Please mark attendance and tell us what happened.',
+      MonitorStage.notStarted => '${c.studentName}\'s class at ${localTime(c.startsAt)} was not started. Please mark attendance and tell us why.',
       MonitorStage.reportDue || MonitorStage.reportOverdue =>
         'Please send ${c.studentName}\'s ${c.isAssessment ? 'assessment result' : 'daily report'} for ${dayDate(c.startsAt)}.',
       _ => null,

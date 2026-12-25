@@ -122,8 +122,8 @@ class AdhanSettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text(
               Theme.of(context).platform == TargetPlatform.iOS
-                  ? 'On iPhone the alert sound lasts at most 30 seconds; the full adhan plays while Rattil is open.'
-                  : 'With Rattil closed the phone plays the adhan sound of the alert; a downloaded voice plays in full while Rattil is open.',
+                  ? 'iPhone alerts play up to 30 seconds; the full adhan plays while Rattil is open.'
+                  : 'App closed: the alert\'s adhan sound. App open: the full downloaded voice.',
               style: text.bodySmall,
             ),
           ),

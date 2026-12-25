@@ -532,7 +532,7 @@ void main() {
       await pump(tester, const QiblaScreen(), saved: {'companion.place': jsonEncode(city('New York').toJson())});
       expect(find.text('No compass'), findsOneWidget);
       expect(find.text('58.5° from true north'), findsOneWidget);
-      expect(find.textContaining('No compass reading. Face 58°'), findsOneWidget);
+      expect(find.textContaining('No compass on this phone. Face 58°'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

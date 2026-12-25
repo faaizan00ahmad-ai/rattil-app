@@ -107,8 +107,7 @@ class ParentTodayEmpty extends ConsumerWidget {
               Expanded(child: Text('Waiting for a team', style: text.titleMedium)),
             ]),
             const SizedBox(height: 8),
-            Text('A coordinator is choosing a Teacher and a QC for $names. We will tell you when your team is ready. '
-                'Nothing to pay until then.'),
+            Text('A coordinator is choosing a Teacher and QC for $names. Nothing to pay until your team is ready.'),
           ]),
         ),
       ),

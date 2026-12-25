@@ -31,8 +31,7 @@ const scholarTopics = {
 const maxQuestionLength = 2000;
 
 /// Shown under every answer.
-const answerDisclaimer = 'General guidance from the scholar, not a formal fatwa. '
-    'For a complex personal matter, book a call or speak to a scholar you trust.';
+const answerDisclaimer = 'General guidance, not a formal fatwa. For a personal matter, book a call or ask a scholar you trust.';
 
 class ScholarSettings {
   const ScholarSettings({

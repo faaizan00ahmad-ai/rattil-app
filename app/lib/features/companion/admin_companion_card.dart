@@ -37,8 +37,7 @@ class CompanionSettingsCard extends ConsumerWidget {
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  'Prayer times, Qibla, Hijri calendar and more, open to anyone. Quran, Listen, Adhkar and '
-                  'Tasbeeh follow the Read side switches above.',
+                  'Prayer times, Qibla, Hijri and more, open to anyone. Quran, Listen, Adhkar and Tasbeeh follow the Read switches above.',
                 ),
               ),
               SwitchListTile(
