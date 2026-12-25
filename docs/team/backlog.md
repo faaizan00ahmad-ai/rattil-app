@@ -1,7 +1,7 @@
 # Rattil backlog
 
 Owner: project-manager. This is the single source of what to build next.
-Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the docs/03 table) and `qa_report.md` (R1-QA-01 to R1-QA-18). Round 3 adds QA verify r1 to r3 (`qa_verify_r1.md`, `qa_verify_r2.md`, `qa_verify_r3.md`) and `dev_log.md`; its new items are B-083 to B-098 (R3-1 to R3-16) at the end, and the plan is in "This round (R3)" below.
+Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the docs/03 table) and `qa_report.md` (R1-QA-01 to R1-QA-18). Round 3 adds QA verify r1 to r3 (`qa_verify_r1.md`, `qa_verify_r2.md`, `qa_verify_r3.md`) and `dev_log.md`; its new items are B-083 to B-098 (R3-1 to R3-16), and its plan is kept as "Round 3 plan" below. Round 4 adds the four reviews in `reviews/round4/` (UI/UX, code, tech stack, product, each with a checklist audit); its items are B-274 to B-395 (R4-1 to R4-124) in "Round 4 items" near the end, and its plan is "This round (R4)" just below.
 
 **Ids.** Each item has a backlog id `B-nnn`, and the charter's round id `R1-n` (the order the item was added in round 1). Later rounds keep both: new items get the next `B-nnn` and `R<round>-n`.
 
@@ -17,6 +17,44 @@ Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the do
 - Demo mode: the app run with no Supabase config, signed in as the demo people (`lib/core/demo_people.dart`).
 - Every new migration is a new file dated after the newest one in `supabase/migrations` (`20261254000100` at the start of R3), then `scripts/build_database_file.sh` is run. Applied migrations are never edited.
 - Every changed screen fits 360 x 780 with no overflow (`app/test/qa_phone_fit_test.dart` or the screen's own test).
+
+---
+
+## This round (R4)
+
+Updated by the project manager on 2026-12-25. Inputs: the four round 4 reviews of the learning side (`reviews/round4/ui_ux.md` X-1 to X-14 and G-1 to G-16, `code.md` F-01 to F-43, `tech_stack.md` sections 1 to 8 and A1 to A11, `product.md` PM4-01 to PM4-35), each with its "Checklist audit" against the owner's two 1000-item checklists, plus `qa_verify_r4.md` and `dev_log.md`. The new items are B-274 to B-395 (R4-1 to R4-124; R4-11 and R4-12 are the earlier B-037 and B-028), in "Round 4 items" near the end. The plan is in `reviews/round4/plan.md`; one prompt per item is in `dev_prompts/R4-<n>.md`.
+
+**Deadline: the UK subscription rules start on 1 Jan 2027 (7 days away).** So, before any developer batch:
+- **Batch 0 (QA, not a developer item):** QA re-verifies B-009, B-016, B-017, B-018, B-020 and B-021 (fixed after QA verify r3, never re-verified), using `dev_prompts/R4-0-qa-uk-gate.md`. Each is marked verified or reopened with the reason by 29 Dec.
+- R4-2 (an unknown time zone breaks `checkout_plan` and the Stripe webhooks for that family) is in Batch 1.
+- **No real UK payment** until Batch 0 passes and the owner's Stripe test-mode runs (O8) are done. The live Stripe keys are the gate; no switch is built for it (see Rejected).
+
+**Already done by the lead this round** (not scheduled; listed as done in "Round 4 items"): R4-13 the demo chat crash after an empty thread (`.lastOrNull` in `chat_repository.dart`); R4-14 the iPhone `NSAppleMusicUsageDescription`; R4-15 CI `cancel-in-progress` and the docs-only skip (part of tech A2); R4-16 the small-phone overflows found by `app/test/learning_walk_test.dart`.
+
+**Order and batches.** Two developers work at once: Developer A takes the item that changes the database (or the workflows), Developer B takes the app-only item. In each batch the two items touch different files. Only Developer A edits `docs/team/db_checks.sh`, `.github/workflows/ci.yml` and `dist/rattil_database.sql`, and at most one migration is written per batch. Every developer adds a line to `docs/team/dev_log.md` (append only, at the end).
+
+| Order | Id | Title | Priority | Size | Batch | Developer | Source |
+|---|---|---|---|---|---|---|---|
+| 1 | R4-1 (B-274) | "Cancel this class" and "Join class" work from the class sheet | P0 | S | 1 | B | code F-01, F-02 (#213, #788, #880) |
+| 2 | R4-2 (B-275) | A family's time zone is always one the server knows | P1 | S | 1 | A | code F-07 (#36, #380, #407); product PM4-04 (part) |
+| 3 | R4-5 (B-278) | Attendance month rules on the server: no early submit, no marks before class, QC change mid-month | P1 | M | 2 | A | code F-04, F-05, F-06 (#36, #529, #541, #756) |
+| 4 | R4-3 (B-276) | No amber: the "needs you" pill and marks turn ink | P1 | S | 2 | B | ui_ux X-1 (design #76, #77, #84); owner rule |
+| 5 | R4-9 (B-282) | Release workflow level with CI; DST test step; go-live checklist fixes | P1 | S | 3 | A | tech 7.2, 5.6, 6.1, 6.2, A1 (#623, #867, #960); code F-03 CI step (#793) |
+| 6 | R4-4 (B-277) | Timetable weeks move by calendar days across clock changes | P1 | S | 3 | B | code F-03 (#62, #793) |
+| 7 | R4-11 (B-037, extended) | A class the academy misses gives a makeup credit and tells the family | P1 | M | 4 | A | product PM4-02 (part), PM4-05; backlog B-037, B-169 (Q-27) |
+| 8 | R4-8 (B-281) | QC Today cards: the main button is never cut, and the counts include "Still to do" | P1 | S | 4 | B | ui_ux QC Today (design #66, #205, #206, #341, #371), X-9 (QC part); product PM4-26 (part); B-245 copy |
+| 9 | R4-12 (B-028) | Staff vetting checks on record | P1 | M | 5 | A | product PM4-07; backlog B-028 (G9) |
+| 10 | R4-7 (B-280) | Bottom bar and staff header fit at large text | P1 | M | 5 | B | ui_ux X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686) |
+| 11 | R4-6 (B-279) | Attendance sheets: one per team for the Admin, no Submit before the month ends, a table that fits | P1 | M | 6 | A | code F-19, F-04 (app part), #342; ui_ux Admin › Attendance sheets, QC › Team (design #10, #134, #367) |
+| 12 | R4-10 (B-283) | Teacher Today: one main action per card | P1 | S | 6 | B | ui_ux Teacher › Today (design #253, #254, #255), X-9 (Teacher part); code #214 |
+
+In Batch 6 neither item changes the database; R4-6 is called Developer A only so the two lanes stay the same.
+
+About 9 developer-days. If time runs short, R4-10 moves to R5 first, then R4-7.
+
+**Checklist P1 gaps covered this round:** design #76/#77/#84 (R4-3), #65/#75/#551/#686 and #162/#272 (R4-7), #66/#371 and #205/#341 (R4-8), #253 (R4-10), #134/#367 (R4-6); code #213 (R4-1), #36/#380/#407 (R4-2, R4-5), #793 (R4-4, R4-9), tech #623 and #867 (R4-9). The remaining checklist P1 gaps are first in line for R5 (below) or need the owner (#611, #873, #974, #994, #429/#841, #717/#718/#869: see "For the owner" in `plan.md`).
+
+**First in line for R5** (in this order): R4-17 QC attendance hints (P1), R4-18 Coordinator QC detail dates (P1), R4-19 Admin Payroll actions (P1, with B-167), B-199 learner homework this week first (raised to P1), B-023 then B-024 add a learner (PM4-01), B-029 placement gate (after R4-12), B-027 safeguarding case handling (PM4-13), R4-25 parent "Report a concern" in Account (PM4-08), R4-26 one-adult flag (PM4-10), R4-24 the team is told when classes pause or stop (PM4-06), R4-28 office MFA (#764, #765, F-37), R4-29 Play alarm permission (tech 7.1), R4-30 failure alerts (tech 8.2), B-035 and B-036 leave and cover (PM4-02, PM4-11). B-041 and B-042 (holidays, Ramadan) must land before 1 Feb 2027 and wait only for the owner's answer to Q4-2.
 
 ---
 
@@ -60,7 +98,7 @@ What changed in this file: B-076 and B-094 are unblocked; B-019 is reopened (bui
 
 ---
 
-## This round (R3)
+## Round 3 plan (kept for the record)
 
 Updated by the project manager on 2026-12-22, at HEAD 04da5d4. Inputs: `business_review.md` (G1 to G22, R1 to R8), `qa_verify_r1.md`, `qa_verify_r2.md`, `qa_verify_r3.md` and `dev_log.md` (up to "QA verify round 3 fixes").
 
@@ -417,7 +455,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] The DSL screen lists concerns by status (demo and database).
 
 ### B-028 (R1-28) Staff vetting checks on record
-- Source: G9 (part 1). Priority P1 (safeguarding). Size M. Status: **todo**. Round: R3 (2).
+- Source: G9 (part 1). Priority P1 (safeguarding). Size M. Status: **todo**. Round: R3 (2), not built; **scheduled in R4 as R4-12** (Batch 5; see "Round 4 items").
 - Files: new migration (`staff_checks`: ID seen, reference 1, reference 2, teaching test, police certificate issue date and expiry, safeguarding training date and expiry, each with who recorded it and when; probation end = start + 3 months; the old `staff_profiles.vetting_checked_at` and `vetting_notes` moved in, so there is one place), `admin_save_staff_checks` RPC, Admin → Staff → person → **Checks**, `demo_people.sql`, demo people.
 - Acceptance:
   - [ ] Admin can record each check and sees the probation end date (demo and database).
@@ -487,7 +525,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] SQL: the cover person can see and run that class only; payroll credits them for it (with B-015).
 
 ### B-037 (R1-37) Academy-side cancellation gives a makeup credit
-- Source: G10 (part 3), docs/03 table. Priority P1 (money, trust). Size S. Status: **todo**. Round: R3 (8).
+- Source: G10 (part 3), docs/03 table. Priority P1 (money, trust). Size S. Status: **todo**. Round: R3 (8), not built; **scheduled in R4 as R4-11** (Batch 4), size M, with new criteria in "Round 4 items" that replace the ones below.
 - Acceptance:
   - [ ] SQL: office **Cancel by academy** on a class creates a `makeup_credits` row with reason `academy`, expiring in 7 days, and a notice to the family. Teachers, QCs and parents can't call it.
   - [ ] SQL: a class still not started 20 minutes after its start (no Meet link and not started in the app) is marked missed by the academy with the same credit (job, SQL check). A class that started is not touched.
@@ -928,6 +966,776 @@ README merge break and scholar visibility text; cancel notices in each person's 
   - [ ] Future classes move to the replacement and past classes stay with the leaver (B-015); each affected family gets a notice "Your Teacher has changed" (or QC).
   - [ ] Demo: deactivate a demo Teacher on a team, pick a replacement; the family's timetable shows the new Teacher.
 
+## Round 4 items (added 2026-12-25 from the round 4 reviews of the learning side)
+
+Sources: `reviews/round4/ui_ux.md` (UI), `code.md` (CODE), `tech_stack.md` (TECH), `product.md` (PM). "#n" is the owner's checklist item: "design #n" from `checklists/design_1000.txt`, "code #n" or a bare "#n" from a code or tech finding from `checklists/code_1000.txt`. Questions "Q4-n" are in `reviews/round4/plan.md`.
+
+Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlier items, scheduled now with their criteria extended here). R4-13 to R4-16 are B-284 to B-287. From R4-17 on, R4-n is B-(n+271).
+
+### Scheduled this round
+
+### B-274 (R4-1) "Cancel this class" and "Join class" work from the class sheet
+- Source: CODE F-01, F-02 (code #213, #788, #880). Priority **P0** (raised from the reviewer's P1: both buttons are broken today, in demo and live). Size S. Status: **todo**. Round: R4, Batch 1, Developer B. Prompt: `dev_prompts/R4-1.md`.
+- Files: `app/lib/shared/class_actions.dart` (`ClassActionsSheet.build`, `cancelOneClass`); `app/test/zz_review_code_class_sheet_test.dart` renamed to `app/test/class_sheet_actions_test.dart`.
+- Acceptance:
+  - [ ] Demo, Parent › Classes › Timetable › a class 12+ hours away › **Cancel this class** › **Cancel class**: the class shows "Cancelled · makeup pending" and the message "Class cancelled. A coordinator will book a makeup class." appears. No text starting "Using "ref"" appears anywhere.
+  - [ ] **Join class** in the class sheet still opens the class (Meet, the class room, or the "Please wait" dialog) when the server answers after 800 ms (the slow fake server in the test).
+  - [ ] **Start class** and **Attendance** (QC) and **Write remarks** (Teacher) in the same sheet open from the page under the sheet, not from the closed sheet's context.
+  - [ ] `app/test/class_sheet_actions_test.dart` passes (2 tests); `app/test/zz_review_code_class_sheet_test.dart` no longer exists.
+  - [ ] `flutter analyze` is clean; `ux_batch2_test.dart`, `batch1_class_flow_test.dart`, `learner_flow_test.dart` and `teacher_workspace_test.dart` pass.
+
+### B-275 (R4-2) A family's time zone is always one the server knows
+- Source: CODE F-07 (code #36, #380, #407; probe hole 4); PM PM4-04 (part: the guard a zone change will need). Priority P1 (an unknown zone stops payment, the Stripe webhooks, allotment and makeups for that family; UK payments start 1 Jan). Size S. Status: **todo**. Round: R4, Batch 1, Developer A. Prompt: `dev_prompts/R4-2.md`.
+- Files: new migration `supabase/migrations/20261270000100_family_timezone_guard.sql`; `supabase/tests/zz_review_code_learning.sql` (hole 4 moves out); new `supabase/tests/family_timezone_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`.
+- Acceptance:
+  - [ ] SQL: `private.valid_tz(text)` is true for `Europe/London`, `Europe/Dublin`, `America/New_York`, `America/Toronto`, `Asia/Karachi`, and false for `Not/AZone` and `''`.
+  - [ ] SQL: as Parent Ahmed, `update public.profiles set timezone = 'Not/AZone'` raises SQLSTATE 22023 with the message "Unknown time zone."; a known zone is saved (the column stays `not null`, default `Europe/London`).
+  - [ ] SQL: `submit_onboarding_checked` with an unknown zone saves the country's zone instead: GB `Europe/London`, IE `Europe/Dublin`, US `America/New_York`, CA `America/Toronto`; it does not fail.
+  - [ ] SQL: `private.family_timezone` returns the same country zone when the stored value is unknown, and the migration replaces any unknown value already stored with that zone; `checkout_plan` then works for that family.
+  - [ ] `supabase/tests/family_timezone_check.sql` (hole 4 of the code review probe, plus the checks above) prints `FAMILY TIMEZONE CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`. The hole 4 block is gone from `zz_review_code_learning.sql`.
+  - [ ] `bash docs/team/db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
+
+### B-276 (R4-3) No amber: the "needs you" pill and marks turn ink
+- Source: UI X-1 (design #76, #77, #84); owner rule (Style A: no yellow, amber or gold). Priority P1. Size S. Status: **todo**. Round: R4, Batch 2, Developer B. Prompt: `dev_prompts/R4-3.md`.
+- Files: `app/lib/core/theme.dart` (`RattilColors.warn`, `StatusPill`); `app/test/ux_batch2_test.dart` (the pill colour test); new `app/test/no_amber_test.dart`.
+- Acceptance:
+  - [ ] `RattilColors.warn` is `RattilColors.ink2` (#5C5C61); `0xFFB0531F` is nowhere in `app/lib`.
+  - [ ] A `PillTone.warn` pill has ink text (`RattilColors.ink`), fill `0x14000000`, a 1.2 px border `0x8C000000`, w700 text and a leading 7 px ink dot (`Icons.circle`); a pill given its own icon shows that icon in ink instead of the dot.
+  - [ ] Neutral, bad (red) and good (green) pills look as before.
+  - [ ] Demo: QC Today "Start now", Teacher "To accept" and "Remarks due", Admin Payroll "Not submitted", the QC card stripe, the office bars and the Parent "Waiting for the QC to start" line show in ink or charcoal, never orange (check with `SHOTS=1` on `learning_walk_test.dart`).
+  - [ ] `no_amber_test.dart` (warn equals ink2; every pill tone except bad and good has no orange hue; the warn pill's text is ink with 4.5:1 on white), `ux_batch2_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
+
+### B-277 (R4-4) Timetable weeks move by calendar days across clock changes
+- Source: CODE F-03 (code #62, #793). Priority P1 (UK, IE, US and CA families meet it twice a year; next on 14 and 28 Mar 2027). Size S. Status: **todo**. Round: R4, Batch 3, Developer B. Prompt: `dev_prompts/R4-4.md`.
+- Files: `app/lib/shared/timetable_list.dart` (Previous week, Next week, the seven day pills); `app/lib/data/classes_repository.dart` (`weekClassesProvider`, `staffWeekClassesProvider`, `upcomingClassesProvider`); `app/test/zz_review_code_timetable_dst_test.dart` renamed to `app/test/timetable_week_dst_test.dart`. The CI step is added by R4-9 in the same batch.
+- Acceptance:
+  - [ ] Under `TZ=Europe/London`, Next week across the autumn change lands on the next Monday, and Previous week across the spring change lands on the Monday one week back (the two tests of the renamed file pass).
+  - [ ] The week's classes include a class on Sunday from 23:00 to 24:00 local time in the week of a clock change (a third test).
+  - [ ] All three tests pass with and without `TZ=Europe/London`; `zz_review_code_timetable_dst_test.dart` no longer exists.
+  - [ ] No `add(const Duration(days: 7))` or `add(Duration(days: i))` on a local-midnight date is left in the two files; a calendar-day helper is used.
+  - [ ] `any_time_of_day_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass; `flutter analyze` is clean.
+
+### B-278 (R4-5) Attendance month rules on the server
+- Source: CODE F-04, F-05, F-06 (code #36, #529, #541, #756; probe holes 1, 2, 2b, 3). Priority P1 (payroll; a QC can lock December before it ends). Size M. Status: **todo**. Round: R4, Batch 2, Developer A. Prompt: `dev_prompts/R4-5.md`.
+- Files: new migration `supabase/migrations/20261270000200_attendance_month_rules.sql`; `supabase/tests/zz_review_code_learning.sql` renamed to `supabase/tests/attendance_month_check.sql`; existing checks that mark future classes; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; the demo rules in `app/lib/data/reports_repository.dart` (demo `recordAttendance`) and `app/lib/data/qc_repository.dart` (demo `submitMonth`).
+- Acceptance:
+  - [ ] SQL: `record_attendance` and `mark_attendance` more than 15 minutes before the class starts raise 22023 "Mark attendance once the class starts."; from 15 minutes before they work as today.
+  - [ ] SQL: `submit_attendance_month` for the current or a later month raises 22023 "This month can be submitted from 1 January." (the first day of the next month, written as "1 {Month}"); a past month with every class marked still submits.
+  - [ ] SQL: after the Admin moves a team to a new QC mid-month, the team's past classes in months not yet submitted that have no learner mark move to the new QC (`class_sessions.qc_id`), so the new QC can mark them and submit the month once it ends; classes with a learner mark stay with the old QC.
+  - [ ] `supabase/tests/attendance_month_check.sql` (holes 1 to 3 of the code review probe) prints `ATTENDANCE MONTH CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `zz_review_code_learning.sql` no longer exists.
+  - [ ] Every existing check still passes; where one marked a future class, the class is moved into the past first (the rule is not loosened). `db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
+  - [ ] Demo: the demo repositories refuse the same two things with the same messages (test in `attendance_rules_test.dart`).
+
+### B-279 (R4-6) Attendance sheets: one per team for the Admin, no early Submit, a table that fits
+- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **todo**. Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
+- Files: `app/lib/features/qc/team_attendance_screen.dart`; `app/lib/data/reports_repository.dart` (`month()` with a team, `ClassReport.teamId`); `app/lib/data/qc_repository.dart` (`monthSheetProvider` key); new `app/test/attendance_sheets_test.dart`; `qc_workspace_test.dart`, `admin_flow_test.dart` and `office_batch1_test.dart` if their texts change.
+- Acceptance:
+  - [ ] Admin › Overview › Attendance sheets lists one card per team; tapping a card opens that team's sheet with the heading "Team Amina · December 2026"; its Learners table and Every class list hold only that team's classes (demo, and `month(month, teamId:)` filters on `team_id` against Supabase).
+  - [ ] QC › Team in the current month shows no Submit; the card says "Submit opens on 1 January." (the next month's name). "Mark 7 classes" still shows while classes are unmarked. Past months submit as today.
+  - [ ] Learners table columns: Learner, Classes, Present, Late, Absent; "Excused 1 · Not marked 2" on a second line under each name; nothing is cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
+  - [ ] Class rows read "Learner: Present · Teacher: not marked" (never a lone "-").
+  - [ ] "Every class" is built lazily (a builder), not all at once.
+  - [ ] `attendance_sheets_test.dart`, `qc_workspace_test.dart`, `admin_flow_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
+
+### B-280 (R4-7) Bottom bar and staff header fit at large text
+- Source: UI X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686). Priority P1. Size M. Status: **todo**. Round: R4, Batch 5, Developer B. Prompt: `dev_prompts/R4-7.md`.
+- Files: `app/lib/shared/pill_nav_bar.dart` (`fit()`, the `NavigationBar`); `app/lib/shared/role_shell.dart` (the companion pill row, app-bar actions, `DemoBanner`); `app/test/home_front_test.dart`; new `app/test/nav_large_text_test.dart`.
+- Acceptance:
+  - [ ] At 320 x 640 with 1.3x text, every role's bottom-bar labels show whole words on one line (no "Timetab/le", "Messag/es", "Allotmen/t"); the test checks each label of each role.
+  - [ ] `fit()` measures with the phone's text scale; the bar clamps text scale at 1.15; if labels still do not fit at 11 px, only the selected label shows.
+  - [ ] Teacher, QC, Coordinator and Admin have no "Quran · Prayer · Dhikr" pill row. An app-bar icon button (`Icons.menu_book_outlined`, tooltip "Quran, Prayer and Dhikr") before the bell opens the same space, shown under the same rule as the pill.
+  - [ ] The demo banner is one line: "Demo: sample data, nothing is saved" (`maxLines: 1`, ellipsis).
+  - [ ] `nav_large_text_test.dart`, `home_front_test.dart`, `qa_phone_fit_test.dart` and `learning_walk_test.dart` pass.
+
+### B-281 (R4-8) QC Today cards: the main button is never cut, and the counts include "Still to do"
+- Source: UI QC › Today (design #66, #205, #206, #341, #371, P2 and P3 rows), X-9 (QC part: design #254, #255); PM PM4-26 (part); B-245 (Q-26 copy). Priority P1. Size S. Status: **todo**. Round: R4, Batch 4, Developer B. Prompt: `dev_prompts/R4-8.md`.
+- Files: `app/lib/features/qc/qc_today_screen.dart`; new `app/test/qc_today_cards_test.dart`; `qc_workspace_test.dart` if its texts change.
+- Acceptance:
+  - [ ] Each class card's main button ("Start class", "Write report", "Class link", "Class room", "Assessment") is on its own full-width row and its label is never cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
+  - [ ] Under it, one left-aligned row of icon buttons (Attendance, Report, Message family, Report a concern), each at least 44 x 44.
+  - [ ] The "Reports" tile (was "Due") and the "Report due" chip count tonight's classes with a report due plus the "Still to do" classes whose report is not sent; the chip shows those cards. An empty filter says "No classes in this list right now."
+  - [ ] Tile labels are "Classes", "Live", "Reports", "Complaints", all at 12 px.
+  - [ ] A "Still to do" card shows "Attendance marked" or "Attendance not marked" in place of the Teacher and learner join line.
+  - [ ] When tonight is done: "Send last week's weekly reports by Monday evening." (was "Remember the weekly reports on Friday.").
+  - [ ] `qc_today_cards_test.dart`, `qc_workspace_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass.
+
+### B-282 (R4-9) Release workflow level with CI; DST test step; go-live checklist fixes
+- Source: TECH 7.2, 5.6, 6.1 (dev part), 6.2 (checklist part), A1 (checklist part) (code #623, #867, #849, #960); CODE F-03 CI step (#793). Priority P1 (consents in Play builds store the wrong version; the checklist's CAPTCHA line would stop every sign-in). Size S. Status: **todo**. Round: R4, Batch 3, Developer A. Prompt: `dev_prompts/R4-9.md`.
+- Files: `.github/workflows/release.yml`; `.github/workflows/ci.yml`; `docs/team/go_live_checklist.md`.
+- Acceptance:
+  - [ ] `release.yml` frees disk space as `ci.yml` does, runs `flutter analyze` before `flutter test`, and passes `RATTIL_APP_VERSION` (`<version>+<run number>`), `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `LEARNER_EMAIL_DOMAIN` from repository variables; it stops early with "Set the repository variable <NAME> before a Play build." when one is empty. It has `permissions: contents: read`.
+  - [ ] `ci.yml` passes `LEARNER_EMAIL_DOMAIN` to the APK build only when the variable is set, and runs `TZ=Europe/London flutter test test/timetable_week_dst_test.dart test/any_time_of_day_test.dart` after `flutter test`; it has `permissions: contents: read`. The database steps are unchanged.
+  - [ ] `go_live_checklist.md`: the CAPTCHA line says to keep CAPTCHA off until the app sends CAPTCHA tokens; a line forbids running `supabase/demo_people.sql` on the live project, with the check query that must return 0; the deploy list has `deactivate-staff`, `payment-status` and `pk-webhook`; a line sets the learner login domain (an academy-owned subdomain with a null MX) in the `learner-login` secret and the `LEARNER_EMAIL_DOMAIN` variable.
+  - [ ] Both workflow files parse as YAML (`python3 -I -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" <file>`), and job and step names that exist today are unchanged.
+
+### B-283 (R4-10) Teacher Today: one main action per card
+- Source: UI Teacher › Today (design #253, P1, P2 and P3 rows), X-9 (Teacher part: design #254, #255); CODE code #214 (`_acceptAll`). Keeps B-130 (joining accepts). Priority P1. Size S. Status: **todo**. Round: R4, Batch 6, Developer B. Prompt: `dev_prompts/R4-10.md`.
+- Files: `app/lib/features/teacher/teacher_today_screen.dart`; new `app/test/teacher_card_actions_test.dart`; `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` if their texts change.
+- Acceptance:
+  - [ ] Each class card has one filled main button: "Accept" (not accepted, and the class is more than 30 minutes away or the QC has not started it); "Accept and join" (not accepted and the QC has started it; it accepts, then joins, as B-130); a disabled "Waiting for Sana" (accepted, the QC has not started), with a "Remind Sana" text button from the start time; "Join class" (accepted and started); "Remarks" or "Edit remarks" (after the class). During the class the outlined "Remarks" button stays beside the main one (B-136).
+  - [ ] The pill agrees with the button: "To accept" shows only with "Accept" or "Accept and join".
+  - [ ] Every "Remind QC" label reads "Remind {QC's name}".
+  - [ ] The card's icon buttons (Report a concern, Message) are at least 44 x 44.
+  - [ ] "Accept all N" accepts each class even if one fails, then says "Accepted 4 of 5. Aisha's class could not be accepted." (or "Accepted 5 classes.").
+  - [ ] `teacher_card_actions_test.dart`, `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` and `learning_walk_test.dart` pass.
+
+### B-037 (R4-11) A class the academy misses gives a makeup credit and tells the family
+- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **todo**. Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
+- Files: new migration `supabase/migrations/20261270000300_academy_missed_class.sql`; new `supabase/tests/academy_missed_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `app/lib/data/oversight_repository.dart`; `app/lib/features/office/oversight_screens.dart`; `app/lib/data/class_item.dart`; `app/lib/data/classes_repository.dart` (`classStatusOf`, `DemoClassChanges`); `app/lib/features/parent/account_screen.dart`; `app/lib/data/account_repository.dart`; demo data in `app/lib/data/sample_data.dart` if needed; new `app/test/academy_missed_test.dart`.
+- Acceptance:
+  - [ ] SQL: `cancel_by_academy(p_session_id uuid, p_reason text)` (Coordinator and Admin only; 42501 for Teacher, QC, parent and learner) sets a scheduled or live class to cancelled (no new enum value: the one-file install runs in one transaction) and marks it as the academy's in `class_cancel_outcomes`, adds one `makeup_credits` row with reason `academy_cancelled` that expires 7 days later, and notifies the family and the team.
+  - [ ] SQL: a job marks a class that reached its end with no start (no Meet link, not started in the app, still `scheduled`) as missed by the academy (the same way), with the same credit and notices, once; a class that started is never touched; a second run adds nothing.
+  - [ ] SQL: when the QC marks the Teacher Excused or Absent, the family gets the same credit and notice once (Q-27). Teacher pay rules are unchanged.
+  - [ ] SQL: classes cancelled or missed by the academy are not paid in payroll and not counted as taken in a cooling-off refund (B-021).
+  - [ ] App: Coordinator and Admin › Classes › a card that is late, not started or without the Teacher shows **Cancel by academy**; the confirm and messages use the words in the prompt.
+  - [ ] App: such a class shows "Cancelled by the academy · free makeup" on every role's Today and Timetable.
+  - [ ] Parent › Account › learner card shows "Free makeup classes to book: 1" while an academy credit is unused (demo and database).
+  - [ ] The late alert (`alert_late_classes`) no longer says "Send a cover QC"; it says "Remind the QC, or cancel by the academy."
+  - [ ] `academy_missed_check.sql` prints `ACADEMY MISSED CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `academy_missed_test.dart`, `oversight_test.dart` and `learning_walk_test.dart` pass; fits 360 x 780.
+
+### B-028 (R4-12) Staff vetting checks on record
+- See B-028 above; scheduled now with the criteria below (unchanged, plus the screen words). Source: B-028 (G9); PM PM4-07. Priority P1 (safeguarding). Size M. Status: **todo**. Round: R4, Batch 5, Developer A. Prompt: `dev_prompts/R4-12.md`. B-029 (the placement gate) follows in R5.
+- Files: new migration `supabase/migrations/20261270000400_staff_checks.sql`; new `supabase/tests/staff_checks_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `supabase/demo_people.sql`; `supabase/tests/demo_people_check.sql`; `app/lib/data/admin_repository.dart`; `app/lib/features/admin/staff_person_screen.dart`; new `app/lib/features/admin/staff_checks_screen.dart`; `app/lib/core/demo_people.dart`; new `app/test/staff_checks_test.dart`.
+- Acceptance:
+  - [ ] Admin › Staff › a person › **Checks** records each check (ID seen, reference 1, reference 2, teaching test, police certificate with issue and expiry dates, safeguarding training with date and expiry), each with who recorded it and when, and shows "Probation ends {date}" (start + 3 months) (demo and database).
+  - [ ] SQL: only the Admin writes, through `admin_save_staff_checks`. Direct writes are refused for everyone; a Coordinator, Teacher or QC calling the RPC is refused (42501). A staff member reads only their own checks; the Coordinator reads all; parents, learners and readers read none.
+  - [ ] SQL: the old `staff_profiles.vetting_checked_at` and `vetting_notes` values are moved into the new table, so there is one place.
+  - [ ] Demo and `demo_people.sql`: every demo Teacher and QC has complete checks except one demo Teacher with no safeguarding training, chosen so the demo teams keep working. `demo_people_check.sql` passes.
+  - [ ] The Checks screen fits 360 x 780; `staff_checks_check.sql` prints `STAFF CHECKS CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `staff_checks_test.dart` and `admin_flow_test.dart` pass.
+
+### Done by the lead this round
+
+### B-284 (R4-13) Demo Messages works after opening an empty chat
+- Source: UI X-12 (design #312, #661). Priority P0. Size S. Status: **done** (lead: `.lastOrNull` in `DemoChatRepository.inbox()`, `app/lib/data/chat_repository.dart`).
+- Acceptance:
+  - [x] Demo, Parent › Messages › Maryam (no messages) › Back: the list still shows; no "No element".
+
+### B-285 (R4-14) iPhone music library usage text
+- Source: TECH 7.4 (part). Priority P1 (iPhone). Size S. Status: **done** (lead, commit 9a8899b: `NSAppleMusicUsageDescription` in `app/ios/Runner/Info.plist`).
+- Acceptance:
+  - [x] `Info.plist` has `NSAppleMusicUsageDescription` in plain English.
+
+### B-286 (R4-15) CI cancels superseded runs and skips docs-only pushes
+- Source: TECH A2 (part) (#674). Priority P1 (GitHub minutes). Size S. Status: **done** (lead: `concurrency` with `cancel-in-progress: true`, `paths-ignore` for docs, `*.md` and `.claude`). The rest of A2 is R4-114 and the owner's budget alerts.
+- Acceptance:
+  - [x] `ci.yml` has `concurrency` with `cancel-in-progress: true` and `paths-ignore: ['docs/**', '**/*.md', '.claude/**']`.
+
+### B-287 (R4-16) Small-phone overflows on the learning tabs
+- Source: lead's walk (`app/test/learning_walk_test.dart`, 320 x 640 at 1.3x). Priority P1. Size S. Status: **done** (lead).
+- Acceptance:
+  - [x] `learning_walk_test.dart` passes on every tab of every learning role at 360 x 780 and at 320 x 640 with 1.3x text.
+
+### Later rounds: P1
+
+### B-288 (R4-17) The QC attendance sheet hints match what was recorded
+- Source: UI QC › Attendance (design #304, #396; P1, plus the P3 "In/Out" labels); CODE F-25 (attendance sheet part). Priority P1 (pay comes from these marks). Size S. Status: **todo** (first in line for R5).
+- Files: `app/lib/features/qc/attendance_sheet.dart`.
+- Acceptance:
+  - [ ] When join or leave times exist, the sheet shows "Joined 4:47 PM · left 5:15 PM" and not "Has not tapped Join class in the app"; that hint shows only when no time is recorded.
+  - [ ] The Teacher hint reads "Suggested: Absent (not joined 20 min after start)" and shows only while no mark is chosen.
+  - [ ] Time buttons read "In 4:47 PM" and "Out 5:15 PM" and do not wrap at 360 px; `if (!mounted) return;` before each `setState` after an `await`.
+
+### B-289 (R4-18) Coordinator QC detail: class rows show the day
+- Source: UI Coordinator › QCs (design #393, P1; P3 score label and Remind). Priority P1. Size S. Status: **todo**.
+- Files: `app/lib/features/office/oversight_screens.dart`.
+- Acceptance:
+  - [ ] Each class row on the QC detail page reads "Wed 23 Dec · 3:15 PM · Ibrahim".
+  - [ ] The score circle has a small "score" label under the number; only the app-bar "Remind {QC}" remains on that page.
+
+### B-290 (R4-19) Admin Payroll: Build is the main button; "Approve anyway" asks why
+- Source: UI Admin › Payroll (design #101, #260; P1); B-167 (Q-20 decided: approval is allowed with a reason). Priority P1. Size S. Status: **todo**. Closes B-167.
+- Files: `app/lib/features/admin/admin_screens.dart` (Payroll), the B-167 RPC change.
+- Acceptance:
+  - [ ] "Build payroll" is a black filled button.
+  - [ ] After building, while any sheet is not submitted, the main button is "Approve anyway", with the line "Approve after both QCs submit their sheets, or give a reason." It asks for a reason, which is stored (B-167 criteria).
+
+### B-291 (R4-20) Families: search and a family page (read only)
+- Source: PM PM4-03 (part 1; reviewer's P0, judged P1: a new screen, not a broken one). Priority P1. Size M. Status: **todo**. Depends on Q4-13 for contact details (until then none are shown).
+- Files: new `app/lib/features/office/families_screen.dart`, a new RPC `office_family(p_family_id)` and `office_family_search(p_query)`, office repositories, demo data, a check file.
+- Acceptance:
+  - [ ] Coordinator and Admin: **Families** (profile menu or a Requests tile) searches by parent or learner name and opens a family page.
+  - [ ] The family page shows each learner's team, class times (family time and PKT), status, makeup credits and time changes left; billing state (paid, overdue with the grace date, held, cancelling with the end date); notices, open requests and complaints; consents; and "Open chat" per learner. No phone or email.
+  - [ ] SQL: only office roles can call the RPCs (access probe). Demo works; fits 360 x 780.
+
+### B-292 (R4-21) Family page actions: book a makeup, message the family
+- Source: PM PM4-03 (part 2). Priority P1. Size S. Depends on R4-20. Status: **todo**.
+- Acceptance:
+  - [ ] On the family page, **Book makeup** opens the existing makeup booking for that learner; **Message** opens the learner's chat. Both work in demo and against Supabase.
+
+### B-293 (R4-22) A family can change its home time zone
+- Source: PM PM4-04 (extends B-056, B-119); needs R4-2. Priority P1. Size M. Status: **todo**. The currency question is Q4-7.
+- Acceptance:
+  - [ ] Parent › Account › Your details › **Home time zone**: a change asks "Keep classes at {local time} in {new zone}?" and shows the new PKT time; if the team has no free slot at that time it becomes a request to the Coordinator.
+  - [ ] SQL: patterns store the family's zone, not the shift's (B-056); clock changes keep the local time.
+  - [ ] When the phone's zone differs from home, Today shows "Home time: 6:00 PM London (you are in Lahore: 11:00 PM)".
+
+### B-294 (R4-23) Credits and goodwill refunds from the family page
+- Source: PM PM4-12. Priority P1. Size M. Status: **todo, needs the owner (Q4-12)**. Depends on R4-20.
+- Acceptance:
+  - [ ] Family page: **Give a credit** (classes, or an amount off the next invoice) and **Refund** (up to the last payment, with a reason), within the limits the owner sets; both stored, shown in payments and on the parent's Billing card, and audited with who and why.
+
+### B-295 (R4-24) The team is told when a learner's classes pause, resume or end
+- Source: PM PM4-06. Priority P1. Size S. Status: **todo**. The seat-release rule is Q4-4.
+- Acceptance:
+  - [ ] SQL: `pause_family`, `resume_family` and the end of a cancelled subscription notify the learner's Teacher and QC: "Aisha's classes are paused from {date}.", "… resume on {date}.", "… end on {date}." No payment detail.
+  - [ ] Parent › Today while paused for non-payment: "Classes are paused: the payment failed. Update your card." in place of "No classes today".
+
+### B-296 (R4-25) A parent can report a concern from Account
+- Source: PM PM4-08 (extends B-026). Priority P1 (safeguarding). Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Parent › Account has a "Report a concern" card that opens the B-026 form with no learner chosen and a picker of the family's learners; sending says "Sent to the safeguarding lead". Fits 360 x 780.
+
+### B-297 (R4-26) One adult only: flag and alert
+- Source: PM PM4-10. Priority P1 (safeguarding). Size S. Status: **todo**. What happens next is Q4-1.
+- Acceptance:
+  - [ ] When a class has been live 5 minutes with only one of the Teacher or QC checked in, the QC card, the Teacher card and the monitor show "One adult only"; the Coordinator gets one alert; the case is logged for the safeguarding lead.
+
+### B-298 (R4-27) Consent withdrawn: what stops
+- Source: PM PM4-14. Priority P1. Size S. Status: **todo, needs the owner (Q4-5)**.
+- Acceptance:
+  - [ ] Withdrawing "Terms, privacy and use of details" for a learner does what the owner decides (classes stop at once, at month end, or after the Admin's call), and the team is told in neutral words.
+
+### B-299 (R4-28) Office accounts sign in with two factors
+- Source: CODE F-37 (code #507); PM checklist design #764, #765. Priority P1. Size M. Status: **todo** (Supabase TOTP has no cost).
+- Acceptance:
+  - [ ] Admin and Coordinator must set up an authenticator app at their next sign-in and enter a code at each sign-in; recovery codes are shown once.
+  - [ ] SQL: `private.is_office()` also needs `aal2` once the switch `office_mfa_required` is on (default on in live, off in demo).
+
+### B-300 (R4-29) Play alarm permission policy
+- Source: TECH 7.1. Priority P1 (Play review). Size S. Status: **todo**. The Play Console declarations are the owner's.
+- Acceptance:
+  - [ ] `USE_EXACT_ALARM` is removed; `SCHEDULE_EXACT_ALARM` stays; an "Allow alarms" step opens the system page when exact alarms are not allowed, and alarms fall back to inexact timing with a note.
+
+### B-301 (R4-30) Failure alerts
+- Source: TECH 8.2, A1 (check part) (#614, #615, #701 to #703, #714, #715, #721). Priority P1. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] Each webhook and push catch logs one JSON line `{fn, event_id, status, error}`.
+  - [ ] A job every 15 minutes notifies Admins once per problem about failed cron runs, push calls with status 400 or more in the last hour, notifications unpushed for over 10 minutes, more than 20 failed sign-ins in 15 minutes, and any `@rattil.demo` account (SQL check).
+
+### Later rounds: P2
+
+### B-302 (R4-31) Waiting for the QC: Join shows the real state on Home and Today
+- Source: PM PM4-16 (extends B-129); UI Parent › Today (design #260, P2 rows), Learner › Today (design #387). Priority P2. Size M. Status: **todo**. Pairs with B-129.
+- Files: `app/lib/shared/join_class.dart`, `app/lib/shared/today_classes_list.dart`, `app/lib/shared/next_class_card.dart`, `app/lib/shared/home_front.dart`.
+- Acceptance:
+  - [ ] While waiting for the QC: a disabled button "Waiting for the QC" with "Opens when the QC starts the class." under it; it turns into a black "Join class" by itself when the class starts. Home and Today show the same state (a test compares them).
+  - [ ] Only the live or next class has the black button; later ones are tonal.
+  - [ ] The learner's waiting dialog says "Not started yet" / "Your class starts soon. The Join class button works as soon as your QC opens the class."
+
+### B-303 (R4-32) Per-child progress and monthly reports for parents
+- Source: PM PM4-17 (extends B-149). Priority P2. Size M. Status: **todo**. Timing is Q4-9.
+- Acceptance:
+  - [ ] Parent › Reports › a child opens the same Progress page the learner sees (journey, level, "Up to", stars, last weekly, assessment).
+  - [ ] A **Monthly** switch lists the built monthly reports with a PDF.
+
+### B-304 (R4-33) Reports load in pages; homework checks are scoped
+- Source: CODE F-16 (code #158, #160, #431, #449); UI Parent › Reports (paging, month headings). Priority P2. Size M. Status: **todo**. The child chips are B-149.
+- Acceptance:
+  - [ ] `recent()` pages by `starts_at` with "Show older"; the list has month headings ("December 2026").
+  - [ ] `checks()` asks only for the classes on screen; the QC's "last homework" has its own one-row query.
+
+### B-305 (R4-34) Parent Account is shorter
+- Source: UI Parent › Account (design #132, #133, #143, #604; P2 and P3 rows). Priority P2. Size M. Status: **todo**. Removing Donate and Scholars from Account waits for Q4-22.
+- Acceptance:
+  - [ ] Order: Billing, Learners, Complaints, Notices, then one "Privacy and data" card that opens Consents, Copy my data and Delete account.
+  - [ ] Learner actions are list rows with icons: "Change class time" (subtitle "2 changes left this month"), "Cancel a class", "Raise a complaint".
+  - [ ] "Withdraw" is a small red text button; the "Login for Aisha" dialog uses the UI review's copy.
+
+### B-306 (R4-35) Complaint page: one main action; family words
+- Source: UI QC › Inbox, Parent › Account, Coordinator › Complaints, Admin › Overview (design #253, #261, #384). Priority P2. Size S. Status: **todo**.
+- Files: `app/lib/shared/complaints_screen.dart`.
+- Acceptance:
+  - [ ] One black main button for the next step ("Acknowledge" when new, then "Reply"); under it one left-aligned row of text buttons "Note", "Escalate", "Resolve"; for the Coordinator "Escalate to Admin".
+  - [ ] Parents see "With a senior team member" in place of "Escalated", and no "With …" owner or "Due in …" pill. Admin's first tab is "Escalated".
+
+### B-307 (R4-36) Chat header names who is in it; learner titles
+- Source: UI Parent › Messages (design #796), Learner › Timetable, Learner › Messages. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Chat app bar subtitle: "With Ustadha Amina (Teacher) and Sana (QC)".
+  - [ ] Learner Timetable card and sheet title "Noorani Qaida", subtitle "with Ustadha Amina"; the learner's only chat row is "My Teacher and QC", and with one chat it opens straight away.
+
+### B-308 (R4-37) Safeguarding band on Admin Overview only
+- Source: UI X-5 (design #3, #25). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The band shows only on Admin › Overview, as the first glass card row "Safeguarding: no open concerns" (or "Safeguarding: 2 open concerns" with the number in red), with a chevron; it is gone from other tabs.
+
+### B-309 (R4-38) One card gutter and named spacing
+- Source: UI X-6, G-10 (design #1, #3, #27, #40, #565, #979). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] `RattilSpace { xs 4, s 8, m 12, l 16, xl 24 }` in `theme.dart`; the eight screens listed in X-6 line their cards up with the 16 px headings (`GutterList` or no extra margin).
+
+### B-310 (R4-39) One empty-state widget
+- Source: UI X-7 (design #20, #334, #894). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `EmptyState(icon, title, hint)` in `shared/async_view.dart` is used by every empty list, with the X-7 table's copy.
+
+### B-311 (R4-40) One destructive button style
+- Source: UI X-8 (design #37, #84). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `confirmDialog`/`showTextDialog` take `destructive: true` (red filled confirm), used for Delete account, Withdraw consent, End employment and Cancel a class; Delete stays disabled until "DELETE" is typed.
+
+### B-312 (R4-41) Dates in lists use one format
+- Source: UI X-11 (design #393, #394). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] QC and Admin report rows always read "Thu 24 Dec, 4:00 PM"; "Today" and "Yesterday" appear only as section headings.
+
+### B-313 (R4-42) Plain error messages, chosen by error code
+- Source: UI X-13 (design #304, #314, #324); CODE F-40 (code #38, #84, #155). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] One `userMessage(Object e)` maps `42501`, `23505`/`23P01` and `22023`, and otherwise returns `friendlyError`; it never shows "No element", "Bad state" or a Postgres internal; `LoadError` adds "If this keeps happening, tell the academy."; `requests_screen.dart` matches `e.code`, not text.
+
+### B-314 (R4-43) Teacher remarks name the class; "Remarks due" counts every missing remark
+- Source: UI Teacher › Today › Remarks and Teacher › Today (P2 rows). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The Remarks page title is "Remarks · Yusuf" with "Thu 24 Dec, 4:45 PM · Nazra" under it; the note about the family moves under "Last time".
+  - [ ] "Remarks due N" and "Still to do" count every class without remarks, newest first.
+
+### B-315 (R4-44) QC Reports: one "Write" pill; weekly heading fits
+- Source: UI QC › Reports (P2, P3). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Daily and Weekly use one small black "Write" pill; the Last week / This week switch sits on its own line under "Week of …".
+
+### B-316 (R4-45) Coordinator class card opens a class sheet
+- Source: UI Coordinator › Classes (design #262). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] Tapping a monitor card opens a sheet with times, people and facts, plus "Message Sana (QC)" and, while live, "Observe".
+
+### B-317 (R4-46) Coordinator times say whose time; tiles fit at large text
+- Source: UI Coordinator › Classes (P2 rows). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The first time on a card names its place ("8:05 PM your time · 1:05 AM PKT") to match the time menu; tile labels "Classes", "Live", "Late", "Done" break only between words at 1.3x.
+
+### B-318 (R4-47) Admin Staff small fixes
+- Source: UI Admin › Staff (P2, P3 rows), G-11 (design #247); Q-17 (US dollars). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] New team: when no Teacher is free, the message "Every Teacher is already in a team. Invite a Teacher first, or move one out of their team." shows first and Create is disabled.
+  - [ ] Staff rows show "US$250.00 a month" only; the selected Teacher shows the name only; the Invite salary field has the prefix "US$"; above "Send invite": "They get an email with a link to set their password."
+
+### B-319 (R4-48) Number keyboard and checks in text dialogs
+- Source: UI G-1 (design #288, #303). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `showTextDialog` takes `keyboardType` and `validator`; the learner PIN uses the number keyboard and shows "Use 6 to 12 digits." (or the R4-57 rule) under the field; Save is disabled until it matches.
+
+### B-320 (R4-49) Drafts and a leave check for QC reports and complaint replies
+- Source: UI G-2 (design #285, #322, #611, #664). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] Daily report, Weekly report, complaint Reply and Note keep a draft (the `RemarksDrafts` pattern); Back with changes asks "Leave this report?" / "Your changes are kept on this phone until you send." / "Keep writing" / "Leave".
+
+### B-321 (R4-50) Offline is said, and only real offline uses the phone's copy
+- Source: UI G-3 (design #336, #652, #654); CODE F-14 (code #76, #141, #182, #789); TECH 2.1 (#452). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] `ClassesRepository.between` falls back to the SQLite copy only on no connection or a timeout, and rethrows other errors; it returns whether the list came from the copy.
+  - [ ] Today and Timetable then show "Offline · last updated 10:42 PM"; every role tab shows "Offline. Showing what was saved on this phone." until the next good refresh (test with a server that throws `SocketException`).
+
+### B-322 (R4-51) Stars are read as one sentence
+- Source: UI G-4 (design #541, #550). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Each star row is announced as one label, e.g. "Reading: 4 of 5, Good" (semantics test).
+
+### B-323 (R4-52) The QC's report calls them the Teacher's remarks
+- Source: UI G-6 (design #382). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] QC daily report: heading "Teacher's remarks"; empty "The Teacher has not written remarks for this class yet."; dialog "The family sees the Teacher's remarks in the report. Ask for them, or send without them."
+
+### B-324 (R4-53) Accessibility checks in the walk test
+- Source: UI G-15 (design #547, #972, #989, #990); TECH #786. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `learning_walk_test.dart` checks `androidTapTargetGuideline`, `labeledTapTargetGuideline` and `textContrastGuideline` on every tab of every role at 360 px, with a skip list of known failures recorded in the test.
+
+### B-325 (R4-54) The cancel rule comes from Settings; the demo follows it
+- Source: CODE F-08, F-09 (code #8, #177). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `cancelRulesProvider` reads `cancel_notice_hours` and `makeup_credits_per_month`; the class sheet, Account and `cancelOneClass` use it; the `cancelNoticeHours` constant is gone.
+  - [ ] The demo gives a makeup only with enough notice and under the monthly cap per learner (test).
+
+### B-326 (R4-55) Sign-out always clears the phone; an expired session signs out
+- Source: CODE F-11, F-43 (code #76, #187, #517). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Sign-out clears the local database, report drafts and the session even when the server call fails offline (test with a throwing auth client).
+  - [ ] A `signedOut` auth event for a live session returns to the Welcome screen.
+
+### B-327 (R4-56) Global error handlers, ready for crash reports
+- Source: CODE F-13 (code #88, #89, #337, #895, #896); TECH 8.1 (handlers part). Priority P2. Size S. Status: **todo**. The crash tool is Q4-26.
+- Acceptance:
+  - [ ] `FlutterError.onError` and `PlatformDispatcher.instance.onError` call one `reportError(e, st)` (a stub that logs in debug), set in `main()`.
+
+### B-328 (R4-57) Learner PIN: 8 digits for new PINs and a lockout
+- Source: CODE F-29 (code #506, #509); TECH 6.3; PM design #763, #769. Priority P2 (children's accounts). Size M. Status: **todo**.
+- Acceptance:
+  - [ ] New PINs need 8 to 12 digits (form and `learner-login` function).
+  - [ ] After 5 wrong PINs a learner username is locked for 15 minutes (server counter) and the parent is told; existing 6-digit PINs still work.
+
+### B-329 (R4-58) Learner view filters by learner id
+- Source: CODE F-15. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `LearnerFocus` holds the learner id and name; classes, reports, chat and QC lists filter on the id (test with two learners of the same name).
+
+### B-330 (R4-59) Polling pauses in the background
+- Source: TECH 2.2; CODE F-17 (part). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The Today, JoinClass and live-tick timers stop on `AppLifecycleState.paused` and refetch on `resumed` (test).
+
+### B-331 (R4-60) One shift-board request for Teacher and QC Today
+- Source: CODE F-17 (code #428, #207); TECH #643. Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] RPC `my_shift_board(p_from, p_to)` returns each class with accepted time, check-ins, link state and the remarks and report flags; Teacher and QC Today use one provider keyed by shift (one request per refresh).
+
+### B-332 (R4-61) Realtime ticks are coalesced
+- Source: CODE F-18; TECH 3.3 (#644). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Ticks within 3 seconds become one refresh; one Realtime channel per table is shared (test).
+
+### B-333 (R4-62) Homework done notices once a day
+- Source: CODE F-20 (code #575). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: toggling "I've done it" / "Undo" ten times sends the notices once in 24 hours, and the first `done_at` is kept.
+
+### B-334 (R4-63) Former staff lose the family chat
+- Source: CODE F-21 (code #541). Priority P2 (safeguarding). Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: after a learner moves team, the old Teacher and QC cannot read or post in the learner's chat; the new team can; reports keep the wider rule.
+
+### B-335 (R4-64) The Requests inbox follows the complaint rules and logs events
+- Source: CODE F-22 (code #23, #484). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Escalate and Resolve in the Requests inbox go through `request_action` with a required note; `handle_request` refuses complaints and writes a `request_events` row for other types; an empty reply is refused.
+
+### B-336 (R4-65) The monitor and the scorecard credit the people who ran each class
+- Source: CODE F-28. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: `class_monitor` and `qc_scorecard` use the per-class Teacher and QC; after a staff change, last week's late starts stay with the old QC.
+
+### B-337 (R4-66) Reading a safeguarding concern is logged
+- Source: CODE F-36 (code #500). Priority P2. Size S. Status: **todo**. Pairs with B-027.
+- Acceptance:
+  - [ ] SQL: concerns are read only through RPCs that write an `audit_log` row (`action = 'read'`); the direct select policy is gone.
+
+### B-338 (R4-67) Old app versions are asked to update
+- Source: CODE F-38; TECH A5 (#861, #866, #899). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `app_settings.min_app_version`; an older app shows a blocking "Please update Rattil" page with the store link (test).
+
+### B-339 (R4-68) Database housekeeping
+- Source: CODE F-42 (code #414, #416); TECH 5.2, 5.3, 5.4. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Migration: drop `class_sessions_enrollment_id_starts_at_idx`; add a partial index on `class_sessions (starts_at) where status in ('scheduled','live')`; daily jobs delete `cron.job_run_details` older than 7 days, read notifications older than 90 days, and anonymous users with no gifts after 30 days (SQL check).
+
+### B-340 (R4-69) Every server call has a deadline
+- Source: CODE code #90; TECH A6 (#681, #788). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `Supabase.initialize` gets an HTTP client with a 20 s timeout; loading states always end with an error and Retry (test with a server that never answers).
+
+### B-341 (R4-70) Chat loads the last 100 messages
+- Source: TECH 2.3 (#461, #639). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] The chat stream is limited to 100 messages with "Load older"; only new rows are written to the phone's copy.
+
+### B-342 (R4-71) The APK size is measured in CI
+- Source: TECH 4 (#231). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] CI runs `--analyze-size` and keeps the JSON as an artifact; the size is recorded in `docs/RELEASE.md` (target under 22 MB arm64).
+
+### B-343 (R4-72) Auth settings and function versions as code
+- Source: TECH 5.5, 1.3 (#226, #227, #853, #855). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `supabase/config.toml` holds the auth settings (password length, rate limits, redirect URLs, SMTP placeholders, CAPTCHA off); `supabase/functions` has a `deno.json` and lock; CI pins Deno and Postgres versions.
+
+### B-344 (R4-73) Supply-chain checks in CI
+- Source: TECH A7 (#233, #235, #603, #606, #613, #830, #838). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `.github/dependabot.yml` (pub, actions, gradle; weekly, grouped; `stripe` held at 17.7.0); an `osv-scanner` step on `app/pubspec.lock`; actions pinned to commit SHAs with the tag as a comment.
+
+### B-345 (R4-74) Incident runbook
+- Source: TECH A8. Priority P2. Size M. Status: **todo** (the owner fills in names and contacts).
+- Acceptance:
+  - [ ] `docs/team/runbook.md`: who leads, severity levels, pausing payments and modules, rotating each secret, restoring a backup, the 72-hour breach report, vendor contacts.
+
+### B-346 (R4-75) End-to-end test against the local backend
+- Source: TECH A10 (#776). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] One `integration_test` run against the local Postgres with the demo people: Parent signs in → Today → Join; QC → Start class → report; the Parent sees the report.
+
+### B-347 (R4-76) Threat model
+- Source: TECH A11 (document part) (#601). Priority P2. Size S. Status: **todo**. The external test is the owner's.
+- Acceptance:
+  - [ ] `docs/team/threat_model.md` covers learner logins, guest sign-ins, webhooks, service-role functions and safeguarding data, on one page.
+
+### B-348 (R4-77) iPhone readiness without an Apple account
+- Source: TECH 7.4 (rest). Priority P2. Size M. Status: **todo**. B-273 is the URL scheme.
+- Acceptance:
+  - [ ] `Info.plist`: `UIBackgroundModes` (`remote-notification`, `audio`), portrait only; `FirebaseOptions` has iOS values (`iosBundleId`, its own app id) from defines.
+
+### B-349 (R4-78) Payment failed shows on Home and Today
+- Source: PM PM4-18; design #840. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] While overdue, Home and Today show "Payment failed. Update your card by {date} to keep classes."; the Billing card puts **Update card** first and gives the reason in plain words.
+
+### B-350 (R4-79) "Your data" says only what is true
+- Source: PM PM4-19; design #783 (part). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The recordings line shows only when recordings are on (B-008 setting), not when the module is on.
+
+### B-351 (R4-80) A third time change goes to the Coordinator
+- Source: PM PM4-20. Priority P2. Size S. Status: **todo, needs the owner (Q4-6)**.
+- Acceptance:
+  - [ ] With 0 changes left, "Ask the Coordinator" sends a request with the wanted slot; the Coordinator approves or declines.
+
+### B-352 (R4-81) "I'm on it" for late-class alerts
+- Source: PM PM4-21. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] A Coordinator can take a late-class alert; the others see "Nadia is on it" and get no second alert for that class.
+
+### B-353 (R4-82) Coordinators on payroll
+- Source: PM PM4-23 (Q-18 decided). Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] Coordinators have a monthly salary, a payroll line and My pay, like Teachers and QCs.
+
+### B-354 (R4-83) Complaint and Change time from the class
+- Source: PM PM4-24. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Parent › Timetable class sheet and Today card offer "Raise a complaint" and "Change class time" for that learner.
+
+### B-355 (R4-84) Weekly reports that stop are seen
+- Source: PM PM4-26 (part). Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The monitor and the QC's Reports tab list learners with no weekly report for over 8 days.
+
+### B-356 (R4-85) "Your first steps" for new families
+- Source: PM design #233. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Until the first report is sent, Parent Today shows ticks for Details sent, Team chosen, Pay to start, Assessment class {date}, First report.
+
+### B-357 (R4-86) Ask for notifications at a useful moment
+- Source: PM design #238, #427. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Parents are asked after "Save and send to a coordinator", with "Allow notifications so we can tell you when your team is ready"; staff at the first sign-in; a refused person sees "Turn on notifications" in the bell screen.
+
+### B-358 (R4-87) Onboarding draft kept on the phone
+- Source: PM design #241. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The onboarding step, country and learners are saved after each change and restored on reopen; cleared on submit or sign-out.
+
+### B-359 (R4-88) Help pages for families and staff
+- Source: PM design #402, #403, #422, #243. Priority P2. Size M. Status: **todo** (we draft, Q-42; no religious text).
+- Acceptance:
+  - [ ] Account › Help (families) and profile › Help (staff) with search and the task articles listed in the product review; "Questions?" on each onboarding step.
+
+### B-360 (R4-89) "Contact the academy"
+- Source: PM design #407. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Parent › Account › Contact the academy (Billing, Classes, Something else) creates a request routed per Q-30, with the reply time.
+
+### B-361 (R4-90) Parents rate a class
+- Source: PM design #420. Priority P2. Size M. Status: **todo** (for the QC's follow-up only until Q4-17).
+- Acceptance:
+  - [ ] After a sent report: "How was today's class?" (1 to 5, optional note); 1 or 2 opens a request to the QC.
+
+### B-362 (R4-91) Notification settings per type
+- Source: PM design #428, #430. Priority P2. Size M. Status: **todo**.
+- Acceptance:
+  - [ ] profile › Notifications: on/off per type; billing, legal notices and safeguarding are "Always on"; `private.notify` skips pushes that are off and keeps the in-app row.
+
+### B-363 (R4-92) Quiet hours for staff pushes
+- Source: PM design #431. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Default 9 AM to 5 PM PKT, changeable; non-urgent pushes wait; class-now alerts never wait.
+
+### B-364 (R4-93) Chat pushes carry no message text
+- Source: PM design #437. Priority P2 (child privacy on lock screens). Size S. Status: **todo**.
+- Acceptance:
+  - [ ] SQL: a chat push body is "New message about {learner}", with no message text.
+
+### B-365 (R4-94) Re-check the password before destructive actions
+- Source: PM design #787. Priority P2. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Delete account, End employment, Change role and Save prices ask for the account password first.
+
+### B-366 (R4-95) Change plan as a request
+- Source: PM design #857. Priority P2. Size S. Status: **todo, needs the owner (Q4-10)**.
+- Acceptance:
+  - [ ] Account › learner › Change plan (class length, teacher gender) shows the new monthly price and sends a request to the Coordinator.
+
+### B-367 (R4-96) Admin sees "Not sent" on QC reports
+- Source: UI Admin › Reports (P2). Priority P2. Size S. Status: **todo, needs the owner (Q4-15)**.
+- Acceptance:
+  - [ ] For the Admin, unsent reports show a neutral "Not sent" pill and no Write action (if the owner says the Admin may not write them).
+
+### B-368 (R4-97) One name for the first star
+- Source: UI X-10 (design #382). Priority P2. Size S. Status: **todo, needs the owner (Q4-20)**.
+- Acceptance:
+  - [ ] The owner's word is used in reports, PDFs, the QC form, Learner Today and Progress.
+
+### Later rounds: P3
+
+### B-369 (R4-98) Small copy fixes on the family side
+- Source: UI G-14, G-16, Parent › Home, Today, Timetable and Reports P3 rows, Learner › Today, Homework, Progress P3 rows. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] "Classes" tile title; "+2 more today" is a button to Classes › Today; Join labels do not wrap at 1.3x; "Times are UK time."; no "Lesson: Lesson…"; no own name in the learner's report rows; "marked by the family"; the QC explained once ("The QC starts each class and writes the daily report."); the Timetable sheet's Cancel is red text; the Reports switch label scales down rather than wrap.
+
+### B-370 (R4-99) Theme polish: drag handles, motion, high contrast, number columns
+- Source: UI G-5, G-7, G-8 (design #61, #98, #353, #357, #553, #554, #877, #891, #893). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Sheets show a drag handle from the theme; motion is 200 ms and none with "Remove animations"; glass is solid with high contrast; number cells use tabular figures.
+
+### B-371 (R4-100) Loading placeholders
+- Source: UI G-12 (design #328). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] List screens show three grey placeholder cards while loading instead of a centred spinner.
+
+### B-372 (R4-101) QC Start class sheet copy
+- Source: UI G-9 (design #297), QC › Today P3. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The link field has the helper "Like meet.google.com/abc-defg-hij"; buttons read "Open Meet app" and "Open in Chrome".
+
+### B-373 (R4-102) Teacher Students and timetable sheet polish
+- Source: UI Teacher › Students, header and Timetable P3 rows; PM PM4-32 (part). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Student names in `titleMedium`; a live class shows "Now: Fri 8:05 PM"; the title is "Ustadha Amina" (team in the menu); the class sheet adds "Remarks" and "Message family".
+
+### B-374 (R4-103) Notification rows in glass
+- Source: UI Parent › Notifications (P3). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Glass rows with the time under the body.
+
+### B-375 (R4-104) Coordinator polish
+- Source: UI Coordinator › Allotment and Requests (P3). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] "Hold team" with its line above it; chevrons on the Requests tiles; no gap in the makeup card.
+
+### B-376 (R4-105) Code tidy: deep links, mounted checks, split the admin file
+- Source: CODE F-31, F-25 (rest), F-39 (code #47, #107, #108, #890); PM design #761. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] A bad `/login/<x>` link opens the Parent sign-in; a signed-out deep link returns to its target after sign-in; `mounted` checks after awaits; `admin_screens.dart` split into four files with no behaviour change.
+
+### B-377 (R4-106) Daily report minutes and local time
+- Source: CODE F-23, F-24 (code #72, #84, #407). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Empty minutes are sent as null; the form allows 1 to 180; the column checks 0 to 300; "Send after" uses the QC's time.
+
+### B-378 (R4-107) Attendance marks in one call
+- Source: CODE F-26 (code #96, #436). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] RPC `record_class_attendance` saves the learner's and the Teacher's marks in one transaction.
+
+### B-379 (R4-108) Onboarding is sent once; the phone number is checked
+- Source: CODE F-27, F-33 (code #486, #946). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] A retried submit with the same request id adds no learners; the phone matches `^\+?[0-9 ()-]{7,20}$` and is stored with the country code.
+
+### B-380 (R4-109) Remarks saves don't overwrite each other
+- Source: CODE F-32 (code #206). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] A save with an old `updated_at` is refused with "Someone changed these remarks. Reload." and the form reloads.
+
+### B-381 (R4-110) Small server fixes
+- Source: CODE F-34, F-35, F-41, code #543. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Makeup slots skip academy holidays and use the shift's weekday; Admin "Classes today" is the PKT shift; free text has length limits; permission denials are logged.
+
+### B-382 (R4-111) Chat survives offline
+- Source: CODE F-30 (code #87). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] `markRead` errors are caught; a participants error keeps the cached thread with the name "Academy".
+
+### B-383 (R4-112) Secure storage for the session
+- Source: CODE F-12 (code #883); TECH 2.5 judged it acceptable, so P3. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The Supabase session is kept with `flutter_secure_storage` (package approved by tech-stack).
+
+### B-384 (R4-113) Phone cache housekeeping
+- Source: TECH 2.4 (#453, #462, #470, #475). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] drift has an upgrade step (drop and recreate); the three unused tables are gone; cached classes and messages older than 60 days are deleted at start.
+
+### B-385 (R4-114) Faster start and CI tidy
+- Source: TECH 3.2, 7.5, 7.6, 1.2, A2 (rest) (#832 to #834). Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Firebase starts after the first frame; `cupertino_icons` is gone; CI test and build jobs run in parallel with a Gradle cache; the APK builds only on `main`, `workflow_dispatch` or app changes; the duplicate `pull_request` trigger and the duplicate desugaring line are gone.
+
+### B-386 (R4-115) Docs and setup catch-up
+- Source: TECH #236, #240, #245, #250, #651, #825, #848, #857, #954, #956, #965, #997, #819. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] README "Checks" and "Build settings"; `.env.example` and `dart_defines.example.json`; `scripts/setup.sh`; a definition of done in `CHARTER.md`; `CHANGELOG.md`; staged rollout in `docs/RELEASE.md`; a flaky-tests list in `qa_report.md`.
+
+### B-387 (R4-116) Version on screen, disk-full message, load and smoke scripts
+- Source: TECH #868, #695, #652, #794. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] The profile sheet shows the app version; a full disk during a Quran download says "Not enough space on this phone"; `supabase/tests/load_check.sql` and `scripts/smoke_live.sh` exist and are run by hand.
+
+### B-388 (R4-117) Admin notice banner and "What's new"
+- Source: PM design #414, #418. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Admin › Settings › Notice banner (on/off, text) shows on Home and Today for every role; a one-time "What's new" sheet of up to 3 lines after an update.
+
+### B-389 (R4-118) Report a problem; card expiring notice
+- Source: PM design #412, #423, #860. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] profile › Report a problem (text, optional screenshot and app details) reaches the Admin as a request; a card expiring in 14 days gets a notice and a push with "Update card".
+
+### B-390 (R4-119) Signed-in devices
+- Source: PM design #766 to #768. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] profile › Signed-in devices lists them, with "Sign out other devices".
+
+### B-391 (R4-120) Admin numbers: renewals, cancellations, complaints by category
+- Source: PM PM4-34, design #425. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Admin Overview shows renewals due and their amount, families cancelling this month, learners lost this month, and complaints this month by category.
+
+### B-392 (R4-121) Breach notice template
+- Source: PM design #800. Priority P3. Size S. Status: **todo** (the wording is the owner's and the lawyer's).
+- Acceptance:
+  - [ ] An Admin legal-notice template with four headings that can be sent to chosen families (B-018 notices).
+
+### B-393 (R4-122) Reminders in 12-hour time; one reminder for siblings
+- Source: PM design #432, #433. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Reminder titles use "6:00 PM" (Q-16); siblings in back-to-back slots get one reminder naming all of them.
+
+### B-394 (R4-123) Old Meet links are offered as a new meeting
+- Source: PM design #795 (extends B-009). Priority P3. Size S. Status: **todo** (after QA re-verifies B-009).
+- Acceptance:
+  - [ ] A saved link older than the Admin setting `meet_link_max_days` (default 30) is offered only as "Make a new meeting".
+
+### B-395 (R4-124) Golden screenshots of five key screens
+- Source: TECH #785. Priority P3. Size S. Status: **todo**.
+- Acceptance:
+  - [ ] Goldens for Parent Home, Teacher Today, QC Start class, Billing and Chat, run on Linux only.
+
+### Round 4 changes to earlier items
+
+| Item | Change in R4 | Source |
+|---|---|---|
+| B-023, B-024 | Still todo; first in line for R5 (Developer A), B-023 then B-024. The reviewer's P0 is kept at P1 (a missing feature, not a broken one). Add to B-024: the Billing card says "You pay {amount} now for the rest of {month}, then {monthly} from {date}" (design #858). | PM PM4-01; design #857, #858 |
+| B-027 | Still todo; first in line for R5. Pairs with R4-66 (reads are logged). | PM PM4-13 |
+| B-028 | Scheduled as R4-12 (Batch 5). | PM PM4-07 |
+| B-029 | Still todo; follows R4-12 in R5. | PM PM4-07 |
+| B-035 | Raised to "next"; add a same-night form: profile › **I can't make it** (tonight or dates, reason) goes to every Coordinator and marks the person's classes "Needs cover" on the monitor. Approved-leave pay waits for Q4-3. | PM PM4-11, PM4-02 |
+| B-036 | Raised to "next"; the monitor's late card gets **Assign cover** (same gender rule, B-005; same checks, B-029). | PM PM4-02 |
+| B-037 | Scheduled as R4-11 (Batch 4); the R4-11 criteria replace the old ones. | PM PM4-02, PM4-05 |
+| B-039 | Add CODE F-10: a credit from a late-month cancel lasts at least `makeup_min_days` (default 14) days, in the family's month. | CODE F-10; PM PM4-28 |
+| B-041, B-042 | Raised to P1: must be built and verified before 1 Feb 2027 (Ramadan about 8 Feb, Eid ul-Fitr about 9 Mar). The credit rule and the 2027 dates wait for Q4-2. | PM PM4-09 |
+| B-043 | Must land before 28 Feb 2027 (14 days before the US change on 14 Mar). | PM PM4-31 |
+| B-044 | Carried (P2). | PM PM4-29 |
+| B-050 | Raised from P3 to P2; who marks a course complete is Q4-8. | PM PM4-27 |
+| B-019 | Add to its criteria: one-click unsubscribe for non-legal mail, narrow-screen layout, a plain-text part, a dark-mode check, one action per email, sender name "Rattil Academy". | PM design #429, #440, #442 to #446, #841 |
+| B-033 | Carried at P1 (design #782). | PM checklist |
+| B-058 | Carried (design #798). | PM checklist |
+| B-115, B-119 | B-119 also lets a parent edit a learner's name and level, and an email change is confirmed from the new address. | PM design #246, #760, #774 |
+| B-129 | Its "Live now / Starts at" copy is done together with R4-31. | PM PM4-16 |
+| B-148 | Carried (P1, Q-25 decided). | PM PM4-30 |
+| B-149 | Child chips "All · Aisha · Yusuf · Maryam" stay here; paging is R4-33; per-child progress is R4-32. | UI Parent › Reports; PM PM4-17 |
+| B-151 | Course-aware ratings too: no "Tajweed" stars for Noorani Qaida learners. | PM PM4-33 |
+| B-167 | Closed by R4-19 when it is built. | UI Admin › Payroll |
+| B-169 | The family credit for an Excused or Absent Teacher is in R4-11; the pay part stays here. | PM PM4-05 |
+| B-189 | Carried (design #862). | PM checklist |
+| B-194 | Today also shows what to have ready (page and homework from the last report). | PM PM4-35 |
+| B-195 | Carried (design #781). | PM checklist |
+| B-199 | Raised from P2 to P1; first in line for R5. Display only: older homework is read-only under "Earlier homework (32)"; "This week: 1 of 5 done". Closing old homework on the server waits for Q4-11. | UI Learner › Homework; PM PM4-25 |
+| B-242 | Add the UI X-14 and PM PM4-32 contradictions (Aisha's class time, Yusuf "No lessons logged", 38 vs 37 classes, Lesson 7 going backwards). | UI X-14; PM PM4-32 |
+| B-245 | The QC Today copy is done in R4-8; any other copy stays here. | Q-26 |
+| B-273 | Carried (P1 for iPhone); the rest of the iPhone work is R4-77. | TECH 7.4 |
+
 ---
 
 ## Rejected
@@ -948,3 +1756,18 @@ README merge break and scholar visibility text; cancel notices in each person's 
 | Recording feature itself (README next step 1) | Not in the review as a gap to build now; out of scope until the business decides to build recordings. |
 | Gift Aid claims to HMRC (B-070) | Needs a registered charity number and an HMRC charities account (O10). Reopen when provided. |
 | Paid scholar calls (B-071) | Not asked for this round; booking is refused while a price is set, so nothing is charged wrongly. Reopen when the owner wants paid calls. |
+| PM4-15 "Take UK payments" switch, off by default (round 4) | Not needed: no live payment can happen before the owner sets the live Stripe keys, and the owner sets them only after QA's Batch 0 gate and the O8 test runs. Recorded under "For the owner" in `reviews/round4/plan.md`. |
+| UI Q1 (colours), Q2 (approve payroll before the sheets), Q7 (staff pay currency) as owner questions (round 4) | Already decided: the charter's Style A rule (no amber), Q-20 (approve anyway with a reason, B-167 / R4-19) and Q-17 (US dollars, R4-47). |
+| UI X-4 (too much header) as its own item | Duplicate: fixed by R4-7 (pill and banner) and R4-37 (safeguarding band). |
+| UI X-9 (40 px icon buttons) as its own item | Merged into R4-8 (QC) and R4-10 (Teacher). |
+| UI G-13 (target tick on the QC bars) | Waits for the owner's target (Q4-16); becomes an item when it is given. |
+| UI language items (design #576 to #586) and PM #424 | Not applicable while the UI is English only by the owner's rule; asked as Q4-23. |
+| TECH 1.1 / 4.1 remove LiveKit from the launch build | Not scheduled: in-app video is the owner's request B-067 (verified). Asked as Q4-24. |
+| TECH 6.2 CAPTCHA tokens in the app | Needs a CAPTCHA provider account and the owner's choice (Q4-25). The checklist part is in R4-9. |
+| TECH 8.1 Crashlytics wiring | Needs the owner's tool choice and a privacy-notice line (Q4-26). The handlers are R4-56. |
+| TECH 5.1, 6.1 (domain), 6.4, 6.6, A3, A4 (branch protection), A9, A11 (pen test), #610, #619, #697, #719, #783 (phone pass), 7.3 (tester note) | Need the owner's accounts, money, a device or a decision. Listed under "For the owner" in `reviews/round4/plan.md`. |
+| TECH A4 merging to `main` and tagging releases | The lead's job (commits and pushes), not a developer task. Listed for the lead in `plan.md`. |
+| TECH 1.4, 5.7 | No action needed (the reviewer's own conclusion: keep as is). |
+| TECH 8.3 usage analytics | Not needed at launch (reviewer's P3); any usage counting waits for Q4-27. |
+| PM Q-O16 (Stripe payment methods and receipts), #799 (security address) | Owner settings, not code. Listed under "For the owner". |
+| PM4-31 as its own item | Duplicate of B-043; the date is added there. |
