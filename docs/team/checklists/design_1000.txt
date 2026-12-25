@@ -1,0 +1,1256 @@
+1000 design improvements for websites,
+software and apps
+Use this as a checklist: 40 areas with 25 improvements each. Not every item fits every
+product, so fix what blocks your users first.
+
+
+Foundations (1–125)
+
+Layout and grid
+ 1. Use a consistent column grid
+ 2. Set a maximum content width
+ 3. Align elements to shared edges
+ 4. Group related items by proximity
+ 5. Separate unrelated groups with space
+ 6. Put the primary content first
+ 7. Keep one focal point per screen
+ 8. Use container-based responsive layouts
+ 9. Define sensible breakpoints
+10. Prevent horizontal scrolling
+11. Reflow sidebars below content on phones
+12. Reserve space for loading content
+13. Respect device safe areas
+14. Keep key actions above the keyboard
+15. Match layout to reading direction
+16. Use asymmetry only with purpose
+17. Balance dense and open regions
+18. Keep repeated modules equal in structure
+19. Handle very long content gracefully
+20. Handle nearly empty pages gracefully
+21. Test layouts at odd window sizes
+22. Support landscape orientation
+23. Design for ultrawide screens
+24. Avoid nested scrolling areas
+25. Remove boxes that add no meaning
+
+
+
+
+                                                                                         1 / 32
+Spacing
+26. Adopt a 4 or 8 point spacing scale
+27. Name spacing tokens
+28. Give headings more space above than below
+29. Keep padding equal inside cards
+30. Increase space between major sections
+31. Tighten space between labels and fields
+32. Keep list row heights consistent
+33. Offer compact density for power users
+34. Offer comfortable density for casual users
+35. Scale spacing down on small screens
+36. Add breathing room around primary buttons
+37. Separate destructive actions from safe ones
+38. Keep icon-to-text gaps consistent
+39. Use whitespace before adding dividers
+40. Fix doubled margins between components
+41. Align baselines across columns
+42. Pad text away from image edges
+43. Keep gutters proportional to columns
+44. Leave margin for thumbs at screen edges
+45. Avoid large gaps that hide content below
+46. Space table columns by content type
+47. Keep modal padding consistent
+48. Standardize form group spacing
+49. Balance button padding horizontally and vertically
+50. Audit spacing against tokens regularly
+
+
+Typography
+51. Limit the product to two font families
+52. Define a clear type scale
+53. Use at least 16px body text on web
+54. Set line height near 1.5 for body
+55. Tighten line height on large headings
+56. Keep lines 45 to 75 characters
+57. Left-align long left-to-right text
+
+
+                                                         2 / 32
+58. Avoid all caps for long text
+59. Use weight to show hierarchy
+60. Avoid very thin font weights
+61. Use tabular figures for number columns
+62. Choose fonts with distinct I, l and 1
+63. Load only the weights you use
+64. Provide good fallback fonts
+65. Let text resize to 200 percent
+66. Truncate only when full text is reachable
+67. Prevent single-word last lines in headings
+68. Check script support for every language
+69. Increase line height for Urdu and Arabic
+70. Use real quotation marks and apostrophes
+71. Keep letter spacing normal in body text
+72. Widen spacing slightly on small caps
+73. Underline links in body copy
+74. Style code in a monospace font
+75. Respect the user’s system font size
+
+
+Color
+76. Define a small, named palette
+77. Assign each color a role
+78. Reserve one accent for primary actions
+79. Meet 4.5:1 contrast for body text
+80. Meet 3:1 contrast for large text
+81. Meet 3:1 contrast for control borders
+82. Never rely on color alone
+83. Test with color blindness simulators
+84. Use consistent success, warning and error colors
+85. Soften pure black on pure white
+86. Design dark mode deliberately
+87. Desaturate accents for dark backgrounds
+88. Show depth with lighter surfaces in dark mode
+89. Follow the system theme by default
+90. Let users override the theme
+
+
+
+                                                       3 / 32
+ 91. Check contrast on hover states
+ 92. Check contrast over photos and gradients
+ 93. Keep disabled states readable
+ 94. Limit decorative gradients
+ 95. Use neutral backgrounds for data
+ 96. Keep chart colors distinct
+ 97. Use brand color sparingly
+ 98. Support high contrast mode
+ 99. Store colors as design tokens
+100. Remove near-duplicate shades
+
+
+ Visual hierarchy and style
+101. Make the main action most prominent
+102. Style secondary actions more quietly
+103. Size headings by importance
+104. Reduce competing bold elements
+105. Use one consistent corner radius system
+106. Define a few shadow levels
+107. Use borders consistently
+108. Keep one icon style
+109. Match illustration style across screens
+110. Crop images to consistent ratios
+111. Use real product imagery over stock
+112. Remove purely decorative clutter
+113. Make clickable things look clickable
+114. Keep static things from looking clickable
+115. Show selected states unmistakably
+116. Emphasize numbers people came to see
+117. De-emphasize metadata
+118. Use badges only for meaningful status
+119. Limit attention-grabbing animation
+120. Squint-test each screen for hierarchy
+121. Show the brand without crowding tasks
+122. Keep decoration from competing with content
+123. Use layering to show what is temporary
+
+
+
+                                                   4 / 32
+124. Keep elevation order predictable
+125. Review screens side by side for consistency
+
+
+ Navigation and structure (126–250)
+
+ Information architecture
+126. Organize around user tasks
+127. Group content using card sorting
+128. Validate the structure with tree tests
+129. Keep menus shallow
+130. Name categories in users’ words
+131. Avoid overlapping categories
+132. Remove pages nobody needs
+133. Merge duplicate content
+134. Give every page one clear purpose
+135. Surface popular tasks early
+136. Hide advanced options until needed
+137. Keep settings logically grouped
+138. Place actions near the things they affect
+139. Use predictable URL structure
+140. Keep one home for each item
+141. Cross-link related content
+142. Plan for content growth
+143. Separate account areas from product areas
+144. Order lists by user priority
+145. Avoid vague catch-all sections
+146. Map the main user journeys
+147. Cut unnecessary steps from each journey
+148. Provide a route back from dead ends
+149. Document the sitemap
+150. Revisit structure using analytics
+
+
+ Menus and navigation
+151. Keep primary navigation in one place
+
+
+
+
+                                                   5 / 32
+152. Highlight the current location
+153. Label icons with text
+154. Use three to five bottom tabs on phones
+155. Avoid hiding key destinations in menus
+156. Show breadcrumbs on deep sites
+157. Make the logo return home
+158. Keep the back button working
+159. Preserve scroll position on return
+160. Keep tab state when switching
+161. Make headers compact on scroll
+162. Keep sticky bars small
+163. Add a skip-to-content link
+164. Open dropdowns without fragile hovering
+165. Close menus with Escape
+166. Close menus on outside tap
+167. Offer a command palette
+168. Show recently visited items
+169. Allow pinning favorites
+170. Support deep links to any screen
+171. Avoid opening new tabs unexpectedly
+172. Order footer links by need
+173. Provide next and previous controls
+174. Keep navigation labels stable between releases
+175. Make gestures optional with visible alternatives
+
+
+ Search
+176. Make search easy to find
+177. Give the search box enough width
+178. Suggest queries while typing
+179. Tolerate spelling mistakes
+180. Recognize synonyms
+181. Show recent searches
+182. Let users clear search history
+183. Keep the query visible on results
+184. Show the number of results
+
+
+
+                                                        6 / 32
+185. Highlight matching words
+186. Rank exact matches first
+187. Allow searching within a section
+188. Offer useful empty-result suggestions
+189. Add a one-tap clear button
+190. Focus the field when search opens
+191. Support keyboard navigation of suggestions
+192. Show result type and location
+193. Include thumbnails where they help
+194. Return results quickly
+195. Debounce requests while typing
+196. Keep results after visiting one
+197. Support voice input on mobile
+198. Log searches that find nothing
+199. Search transliterated spellings
+200. Allow saved searches
+
+
+ Filtering, sorting and lists
+201. Show the most used filters first
+202. Display active filters as chips
+203. Remove a filter with one tap
+204. Offer a clear-all control
+205. Show counts beside filter options
+206. Prevent filter combinations with zero results
+207. Apply filters without full reloads
+208. Keep filters after navigating back
+209. Label the current sort order
+210. Choose a helpful default sort
+211. Allow ascending and descending order
+212. Paginate long result sets
+213. Offer load more over endless scroll
+214. Keep footers reachable
+215. Show position within long lists
+216. Virtualize very long lists
+217. Allow bulk selection
+
+
+
+                                                     7 / 32
+218. Offer select all matching items
+219. Show the number selected
+220. Allow list and grid views
+221. Remember the chosen view
+222. Let users save filter sets
+223. Make filters shareable by link
+224. Use a bottom sheet for phone filters
+225. Keep list items easy to scan
+
+
+ Onboarding and first use
+226. Let people try before signing up
+227. State the product’s value immediately
+228. Keep intro screens very short
+229. Allow skipping the tour
+230. Teach features at the moment of need
+231. Start with sample data
+232. Offer templates
+233. Show a short setup checklist
+234. Mark setup progress
+235. Ask only essential questions
+236. Explain why each question matters
+237. Choose smart defaults
+238. Request permissions in context
+239. Guide users to a first success quickly
+240. Celebrate meaningful milestones briefly
+241. Let people resume interrupted setup
+242. Offer data import from other tools
+243. Make help visible during setup
+244. Avoid stacked popups on first launch
+245. Tailor setup to the user’s role
+246. Allow changing answers later
+247. Show what an invited user can do
+248. Welcome returning users differently
+249. Replay tutorials on request
+250. Measure where new users drop off
+
+
+
+                                               8 / 32
+ Components and input (251–375)
+
+ Buttons and controls
+251. Label buttons with verbs
+252. Make labels describe the outcome
+253. Use one primary button per view
+254. Make touch targets at least 44 points
+255. Space adjacent targets apart
+256. Show hover, focus, pressed and disabled states
+257. Show a spinner inside busy buttons
+258. Prevent double submission
+259. Keep button width stable while loading
+260. Explain why a button is disabled
+261. Keep button order consistent
+262. Make the whole card tappable where expected
+263. Use switches for immediate settings
+264. Use checkboxes for multiple choices
+265. Use radio buttons for single choices
+266. Make control labels clickable
+267. Use segmented controls for few options
+268. Pair sliders with exact input
+269. Add steppers for small quantities
+270. Put frequent actions within thumb reach
+271. Avoid icon-only destructive buttons
+272. Keep floating buttons off content
+273. Give instant press feedback
+274. Use links for navigation, buttons for actions
+275. Keep control sizes consistent
+
+
+ Forms
+276. Remove every unnecessary field
+277. Use one column
+278. Place labels above fields
+279. Never use placeholders as labels
+280. Mark optional fields clearly
+
+
+                                                      9 / 32
+281. Size fields to expected input
+282. Group related fields under headings
+283. Split long forms into steps
+284. Show step progress
+285. Save drafts automatically
+286. Enable browser autofill
+287. Use correct input types
+288. Show the matching mobile keyboard
+289. Accept spaces in phone and card numbers
+290. Trim stray spaces
+291. Accept names with any characters
+292. Allow pasting into all fields
+293. Offer show password
+294. State password rules before typing
+295. Look up addresses as users type
+296. Use pickers suited to the date range
+297. Show format examples below fields
+298. Keep entries after an error
+299. Summarize answers before final submit
+300. Confirm successful submission clearly
+
+
+ Errors and validation
+301. Prevent errors with constraints
+302. Validate after the user leaves a field
+303. Show errors beside their fields
+304. Say what went wrong plainly
+305. Say how to fix it
+306. Never blame the user
+307. Add an icon to error color
+308. Summarize multiple errors at the top
+309. Move focus to the first error
+310. Clear errors as soon as fixed
+311. Suggest corrections for email typos
+312. Offer retry after failures
+313. Distinguish network errors from input errors
+
+
+
+                                                    10 / 32
+314. Keep error codes secondary
+315. Design a helpful 404 page
+316. Design a calm server error page
+317. Offer undo after mistakes
+318. Confirm only high-risk actions
+319. Name the item in delete confirmations
+320. Require typing to delete whole accounts
+321. Recover unsaved work after crashes
+322. Warn before leaving with unsaved changes
+323. Show partial failures item by item
+324. Provide a support path from errors
+325. Log errors to fix common causes
+
+
+ Feedback and states
+326. Acknowledge every action
+327. Design loading states
+328. Use skeletons for page loads
+329. Show percent for long tasks
+330. Estimate time for very long tasks
+331. Let users cancel long operations
+332. Run long jobs in the background
+333. Notify when background jobs finish
+334. Design empty states with a next step
+335. Distinguish no data from no results
+336. Show offline status
+337. Show saving and saved status
+338. Time toasts long enough to read
+339. Keep important messages until dismissed
+340. Avoid toasts covering controls
+341. Update counts immediately
+342. Use optimistic updates with rollback
+343. Indicate new or unread items
+344. Show when data was last refreshed
+345. Design permission-denied states
+346. Design expired session states
+
+
+
+                                                11 / 32
+347. Design maintenance states
+348. Animate changes so they are noticed
+349. Use haptics sparingly
+350. Make sounds optional
+
+
+ Modals, sheets, tables and cards
+351. Use modals only for focused tasks
+352. Never stack modals
+353. Provide a visible close button
+354. Trap keyboard focus inside dialogs
+355. Return focus after closing
+356. Use sheets for phone actions
+357. Let sheets be swiped away safely
+358. Keep tooltips short
+359. Keep essential info out of tooltips
+360. Make popovers stay on screen
+361. Keep table headers sticky
+362. Freeze the identifying column
+363. Right-align numeric columns
+364. Show units in headers
+365. Allow column resizing
+366. Let users hide columns
+367. Convert wide tables to cards on phones
+368. Allow inline editing
+369. Export table data
+370. Highlight the row under focus
+371. Give cards one clear action
+372. Keep card content order consistent
+373. Use accordions for optional detail
+374. Use tabs for peer content only
+375. Make carousels manually controllable
+
+
+
+
+                                              12 / 32
+ Content and communication (376–500)
+
+ Writing and microcopy
+376. Use plain language
+377. Keep sentences short
+378. Front-load important words
+379. Write headings that summarize
+380. Break text into short paragraphs
+381. Use lists for parallel items
+382. Keep one term per concept
+383. Cut filler words
+384. Avoid internal jargon
+385. Define unavoidable technical terms
+386. Write in active voice
+387. Address the reader as you
+388. Keep a consistent tone
+389. Drop jokes from serious moments
+390. Write meaningful link text
+391. Use sentence case consistently
+392. Format numbers for the locale
+393. Show dates unambiguously
+394. Use relative time with exact time available
+395. Handle singular and plural correctly
+396. Proofread every state
+397. Replace lorem ipsum before testing
+398. Keep a content style guide
+399. Review outdated content regularly
+400. Test whether users understand key phrases
+
+
+ Help and support
+401. Offer contextual help
+402. Build a searchable help center
+403. Write task-based articles
+404. Add annotated screenshots
+405. Keep screenshots current
+
+
+                                                   13 / 32
+406. Offer short captioned videos
+407. Make contact options easy to find
+408. State expected response times
+409. Provide human support escalation
+410. Keep chat widgets unobtrusive
+411. Carry context into support requests
+412. Attach diagnostics with consent
+413. Show support ticket status
+414. Publish a service status page
+415. Ask whether an article helped
+416. Link errors to relevant articles
+417. Provide keyboard shortcut help
+418. Publish clear release notes
+419. Announce major changes in advance
+420. Offer a feedback button
+421. Reply when reported issues are fixed
+422. Maintain an answered-questions page
+423. Let users share a screenshot
+424. Offer help in users’ languages
+425. Turn repeated tickets into design fixes
+
+
+ Notifications and email
+426. Notify only when useful
+427. Ask permission after showing value
+428. Let users choose notification types
+429. Let users choose channels
+430. Offer digest options
+431. Respect quiet hours
+432. Respect time zones
+433. Group related notifications
+434. Deep-link to the relevant item
+435. Sync read status across devices
+436. Keep an in-app notification history
+437. Avoid private details on lock screens
+438. Cap promotional frequency
+
+
+
+                                               14 / 32
+439. Separate marketing from transactional messages
+440. Offer one-click unsubscribe
+441. Write specific subject lines
+442. Design emails for narrow screens
+443. Include plain text versions
+444. Check emails in dark mode
+445. Keep one main action per email
+446. Use a recognizable sender name
+447. Cancel reminders already acted on
+448. Make badge counts accurate
+449. Allow snoozing
+450. Review opt-out rates
+
+
+ Images, video and media
+451. Serve appropriately sized images
+452. Use modern image formats
+453. Lazy-load below the fold
+454. Set image dimensions
+455. Write useful alt text
+456. Mark decorative images as decorative
+457. Offer zoom for product photos
+458. Keep subjects visible when cropped
+459. Provide image fallbacks
+460. Use vector icons
+461. Do not autoplay sound
+462. Provide playback controls
+463. Add captions
+464. Add transcripts
+465. Offer playback speed
+466. Remember volume and caption choices
+467. Adapt video quality to connection
+468. Show video length
+469. Use informative poster frames
+470. Pause offscreen video
+471. Avoid text baked into images
+
+
+
+                                                      15 / 32
+472. Compress uploads on the device
+473. Show upload previews
+474. Allow cropping and rotating
+475. Allow removing uploads before submitting
+
+
+ Data visualization and dashboards
+476. Start with the user’s question
+477. Show key metrics first
+478. Choose charts to fit the data
+479. Start bar charts at zero
+480. Label axes and units
+481. Label series directly
+482. Avoid 3D charts
+483. Limit pie slices
+484. Compare values against targets
+485. Show change over a stated period
+486. Offer date range controls
+487. Allow drill-down
+488. Show exact values on tap
+489. Provide a table alternative
+490. Explain metric definitions
+491. Flag missing data
+492. Flag incomplete periods
+493. Use consistent scales across panels
+494. Annotate important events
+495. Let users customize widgets
+496. Offer scheduled reports
+497. Make dashboards readable on phones
+498. Round numbers sensibly
+499. Highlight exceptions needing action
+500. Remove charts nobody uses
+
+
+
+
+                                                16 / 32
+ Accessibility and inclusion (501–625)
+
+ Keyboard and focus
+501. Make every function keyboard accessible
+502. Show a strong focus indicator
+503. Follow a logical tab order
+504. Avoid keyboard traps
+505. Support Enter and Space on controls
+506. Use arrow keys within composite widgets
+507. Keep hidden elements unfocusable
+508. Keep focused items clear of sticky bars
+509. Move focus to new views
+510. Document shortcuts
+511. Let users disable single-key shortcuts
+512. Avoid overriding browser shortcuts
+513. Offer keyboard alternatives to drag and drop
+514. Support switch control devices
+515. Preserve focus after list updates
+516. Never move focus without reason
+517. Make hover content reachable by focus
+518. Let users dismiss hover content
+519. Group toolbar controls sensibly
+520. Test without a mouse
+521. Support TV remote navigation where relevant
+522. Make custom sliders keyboard adjustable
+523. Provide skip links past repeated blocks
+524. Keep autofocus limited
+525. Trigger actions on release, not press
+
+
+ Screen readers and semantics
+526. Use native HTML elements
+527. Keep heading levels in order
+528. Define page landmarks
+529. Give every page a unique title
+530. Declare the page language
+
+
+                                                    17 / 32
+531. Associate labels with inputs
+532. Name icon buttons
+533. Expose expanded and selected states
+534. Announce dynamic status messages
+535. Associate error text with fields
+536. Use table header markup
+537. Use real list markup
+538. Use ARIA only where needed
+539. Match visible labels to spoken names
+540. Hide decorative icons from readers
+541. Describe charts in text
+542. Order code to match visual order
+543. Announce route changes
+544. Label repeated links distinctly
+545. Keep PDFs tagged
+546. Test with VoiceOver
+547. Test with TalkBack
+548. Test with NVDA
+549. Label frames and embeds
+550. Expose progress values
+
+
+ Vision, hearing, motion and cognition
+551. Support zoom without breaking layout
+552. Never disable pinch zoom
+553. Honor reduced motion settings
+554. Honor reduced transparency settings
+555. Avoid flashing content
+556. Let users pause moving content
+557. Pair audio alerts with visuals
+558. Offer sign language for key videos
+559. Extend or remove time limits
+560. Warn before timeouts
+561. Keep instructions visible during tasks
+562. Reduce memory load across steps
+563. Avoid re-entering known information
+
+
+
+                                              18 / 32
+564. Allow login without puzzles
+565. Use consistent layouts for predictability
+566. Offer simple and detailed explanations
+567. Break complex tasks into small steps
+568. Avoid relying on shape or position alone
+569. Provide audio descriptions
+570. Allow larger pointer targets
+571. Offer single-tap alternatives to gestures
+572. Avoid requiring shake or tilt
+573. Keep help in the same place
+574. Offer a distraction-free reading mode
+575. Include disabled people in testing
+
+
+ Languages and localization
+576. Separate text from code
+577. Allow 40 percent text expansion
+578. Support right-to-left layouts
+579. Mirror directional icons
+580. Keep universal icons unmirrored
+581. Translate error messages too
+582. Translate emails and notifications
+583. Avoid building sentences from fragments
+584. Let users pick a language
+585. Show language names in their own script
+586. Avoid flags to represent languages
+587. Support local currencies
+588. Support local date and calendar formats
+589. Support local number grouping
+590. Support local address formats
+591. Allow single-name users
+592. Support international phone numbers
+593. Choose culturally appropriate imagery
+594. Check color meanings by market
+595. Respect local weekends and holidays
+596. Handle mixed-direction text
+
+
+
+                                                 19 / 32
+597. Test with native speakers
+598. Sort by locale rules
+599. Offer local units of measure
+600. Detect locale but allow override
+
+
+ Inclusive and ethical design
+601. Ask for gender only if necessary
+602. Offer inclusive options when asking
+603. Use diverse representation
+604. Design for low digital literacy
+605. Support older devices
+606. Support users sharing one phone
+607. Design for one-handed use
+608. Consider left-handed users
+609. Consider outdoor glare
+610. Consider noisy environments
+611. Consider interrupted attention
+612. Offer data-saving options
+613. Provide age-appropriate protections
+614. Avoid assumptions about family structure
+615. Allow preferred names
+616. Handle bereaved account situations gently
+617. Avoid shaming opt-out wording
+618. Make harmful content easy to report
+619. Let users block others
+620. Protect privacy of new profiles by default
+621. Offer break reminders in feeds
+622. Avoid exploiting urgency
+623. Make choices equally easy to decline
+624. Review features for misuse
+625. Publish an accessibility statement
+
+
+
+
+                                                  20 / 32
+ Performance and platforms (626–750)
+
+ Speed
+626. Set a performance budget
+627. Load main content within 2.5 seconds
+628. Respond to input within 200 milliseconds
+629. Keep layout shift near zero
+630. Minify code and styles
+631. Split code by route
+632. Remove unused code
+633. Defer noncritical scripts
+634. Audit third-party scripts
+635. Cache static assets
+636. Use a content delivery network
+637. Compress responses
+638. Preload critical fonts
+639. Show text while fonts load
+640. Inline critical styles
+641. Prefetch likely next screens
+642. Reduce network requests
+643. Index slow database queries
+644. Fetch only needed fields
+645. Shorten app launch time
+646. Keep animations on the compositor
+647. Move heavy work off the main thread
+648. Reduce app download size
+649. Test on low-end phones
+650. Monitor real user speed
+
+
+ Reliability and offline
+651. Cache recently viewed content
+652. Queue actions while offline
+653. Sync automatically on reconnect
+654. Show which changes are pending
+655. Resolve sync conflicts visibly
+
+
+                                                21 / 32
+656. Resume interrupted uploads
+657. Resume interrupted downloads
+658. Retry failed requests with backoff
+659. Make repeated requests safe
+660. Set request timeouts
+661. Degrade gracefully when services fail
+662. Keep core content working without extras
+663. Restore state after app restarts
+664. Autosave long writing
+665. Keep version history
+666. Back up user data
+667. Test on slow networks
+668. Test on unstable networks
+669. Handle low storage
+670. Handle low battery
+671. Handle permission changes
+672. Track crash rates
+673. Roll out releases gradually
+674. Keep a fast rollback path
+675. Force updates only when necessary
+
+
+ Mobile apps
+676. Follow platform design guidelines
+677. Use native navigation patterns
+678. Support the Android back gesture
+679. Support iOS swipe back
+680. Keep fields visible above the keyboard
+681. Dismiss the keyboard predictably
+682. Offer biometric login
+683. Use the system share sheet
+684. Use camera scanning to avoid typing
+685. Support pull to refresh
+686. Support dynamic text size
+687. Design adaptive app icons
+688. Keep the launch screen simple
+
+
+
+                                                22 / 32
+689. Add useful home screen shortcuts
+690. Add widgets for glanceable information
+691. Support split screen
+692. Adapt layouts for tablets
+693. Adapt layouts for foldables
+694. Handle calls interrupting tasks
+695. Minimize background battery use
+696. Request minimal permissions
+697. Work when permissions are denied
+698. Open links directly in the app
+699. Support password managers
+700. Ask for ratings at natural moments
+
+
+ Desktop software and web apps
+701. Offer standard keyboard shortcuts
+702. Provide deep undo and redo
+703. Support right-click menus
+704. Support drag and drop files
+705. Remember window size and position
+706. Support multiple windows
+707. Support multiple monitors
+708. Offer resizable panels
+709. Let users arrange toolbars
+710. Show tooltips with shortcuts
+711. Support multi-select with Shift and Ctrl
+712. Offer recent files
+713. Keep the menu bar conventional
+714. Make installers simple
+715. Update without interrupting work
+716. Uninstall cleanly
+717. Support high-density displays
+718. Offer interface scaling
+719. Offer portable data formats
+720. Make web apps installable
+721. Support major browsers
+
+
+
+                                                23 / 32
+722. Use meaningful browser tab titles
+723. Provide clear favicons
+724. Provide print styles
+725. Handle multiple open tabs safely
+
+
+ Discoverability and marketing pages
+726. State what you offer in the first screen
+727. Show one clear call to action
+728. Show the product in use
+729. Answer common objections
+730. Show pricing openly
+731. Use genuine testimonials
+732. Name real customers with permission
+733. Keep landing pages focused
+734. Match ads to landing content
+735. Avoid entry popups
+736. Write unique page titles for search
+737. Write useful meta descriptions
+738. Use descriptive URLs
+739. Add structured data
+740. Publish an XML sitemap
+741. Fix broken links
+742. Redirect moved pages
+743. Set social sharing previews
+744. Use canonical URLs
+745. Make content crawlable
+746. Show company contact details
+747. Show current information dates
+748. Keep forms short on lead pages
+749. Compare plans side by side
+750. Make app store screenshots explain benefits
+
+
+
+
+                                                   24 / 32
+ Trust, accounts and commerce (751–875)
+
+ Sign-up and login
+751. Ask minimal details at sign-up
+752. Offer social login
+753. Offer passkeys
+754. Offer email sign-in links
+755. Support phone number login where common
+756. Autofill one-time codes
+757. Allow code resending
+758. Show which login method was used
+759. Keep users signed in safely
+760. Make password reset quick
+761. Return users to their task after login
+762. Allow long passphrases
+763. Check for breached passwords
+764. Offer two-factor authentication
+765. Provide recovery codes
+766. Alert users to new device logins
+767. List active sessions
+768. Allow remote sign-out
+769. Rate-limit login attempts
+770. Avoid revealing whether accounts exist
+771. Make logout easy to find
+772. Support account switching
+773. Merge duplicate accounts safely
+774. Verify email changes
+775. Make account deletion self-service
+
+
+ Privacy and security
+776. Collect only needed data
+777. Explain data use in plain words
+778. Make rejecting cookies easy
+779. Leave optional consent unticked
+780. Provide a privacy settings page
+
+
+                                               25 / 32
+781. Allow data download
+782. Allow data deletion
+783. State retention periods
+784. Encrypt data in transit
+785. Encrypt sensitive data at rest
+786. Mask sensitive values on screen
+787. Reauthenticate before risky changes
+788. Check permissions on the server
+789. Sanitize all input
+790. Protect against forged requests
+791. Keep secrets out of client code
+792. Keep dependencies patched
+793. Keep personal data out of URLs
+794. Keep personal data out of logs
+795. Expire shared links when appropriate
+796. Show who can see each item
+797. Default sharing to private
+798. Keep audit logs for admins
+799. Publish a vulnerability reporting route
+800. Prepare clear breach notices
+
+
+ Ecommerce and product pages
+801. Show clear product photos from angles
+802. Show price prominently
+803. Show stock status
+804. Show delivery cost early
+805. Show delivery date estimates
+806. State the return policy nearby
+807. Offer a size guide
+808. Show product dimensions
+809. Make variants easy to compare
+810. Disable unavailable variants visibly
+811. Show verified reviews
+812. Let shoppers filter reviews
+813. Include critical reviews
+
+
+
+                                               26 / 32
+814. Show customer photos
+815. Suggest relevant related items
+816. Offer product comparison
+817. Keep add to cart visible
+818. Confirm additions without leaving the page
+819. Offer a wishlist
+820. Offer back-in-stock alerts
+821. Persist the cart across sessions
+822. Sync the cart across devices
+823. Edit quantities inside the cart
+824. Show cart totals clearly
+825. Keep discounts easy to understand
+
+
+ Checkout and payments
+826. Allow guest checkout
+827. Minimize checkout steps
+828. Remove distracting links from checkout
+829. Show the order summary throughout
+830. Reveal all fees before payment
+831. Offer popular local payment methods
+832. Offer cash on delivery where expected
+833. Offer digital wallets
+834. Default billing address to shipping
+835. Detect card type automatically
+836. Use trusted payment providers
+837. Show the final amount on the pay button
+838. Prevent duplicate charges
+839. Preserve the cart after payment failure
+840. Explain declined payments helpfully
+841. Send an immediate receipt
+842. Provide order tracking
+843. Allow order changes within a window
+844. Make cancellations simple
+845. Make returns self-service
+846. Show refund status
+
+
+
+                                                  27 / 32
+847. Save addresses with consent
+848. Offer one-tap reordering
+849. Keep promo fields unobtrusive
+850. Apply eligible discounts automatically
+
+
+ Subscriptions and honest patterns
+851. State billing frequency clearly
+852. State trial end dates
+853. Remind users before trials charge
+854. Show the next charge date
+855. Make cancellation as easy as signup
+856. Allow pausing plans
+857. Allow plan changes online
+858. Explain proration
+859. Provide downloadable invoices
+860. Warn before expiring cards fail
+861. Show usage against limits
+862. Warn before limits are reached
+863. Never preselect paid extras
+864. Never add items to carts silently
+865. Avoid fake countdown timers
+866. Avoid false scarcity messages
+867. Avoid disguised advertisements
+868. Label sponsored content
+869. Avoid confusing double negatives
+870. Keep free and paid features clear
+871. Show annual totals beside monthly prices
+872. Give notice of price increases
+873. Keep terms readable
+874. Provide a clear complaint route
+875. Let cancelled users export their work
+
+
+
+
+                                                28 / 32
+ Engagement, data and process (876–1000)
+
+ Motion and delight
+876. Give every animation a purpose
+877. Keep transitions around 150 to 300 milliseconds
+878. Use natural easing
+879. Animate from the triggering element
+880. Keep motion directions consistent
+881. Let users interrupt animations
+882. Never delay tasks for animation
+883. Stagger lists very lightly
+884. Smooth expand and collapse changes
+885. Show drag positions live
+886. Add subtle success animations
+887. Skip repeated intro animations
+888. Avoid scroll hijacking
+889. Limit parallax
+890. Keep looping motion out of reading areas
+891. Define motion tokens
+892. Test frame rates on modest devices
+893. Give reduced-motion alternatives
+894. Add character to empty states
+895. Reward mastery with shortcuts
+896. Make achievements optional
+897. Forgive broken streaks
+898. Personalize greetings modestly
+899. Offer seasonal themes as opt-in
+900. Remove delight that becomes annoying
+
+
+ Personalization and collaboration
+901. Remember user preferences
+902. Sync preferences across devices
+903. Let users reorder home content
+904. Explain why items are recommended
+905. Let users correct recommendations
+
+
+                                                       29 / 32
+906. Offer a way to reset personalization
+907. Resume where the user left off
+908. Offer custom views
+909. Show who else is present
+910. Show live collaborator cursors
+911. Support comments on specific items
+912. Support mentions
+913. Allow resolving comment threads
+914. Show change history with authors
+915. Allow restoring earlier versions
+916. Define clear roles
+917. Preview what each role sees
+918. Make invitations simple
+919. Allow access requests
+920. Transfer ownership safely
+921. Prevent overwriting others’ edits
+922. Offer shared templates
+923. Link directly to selected content
+924. Show activity feeds with filters
+925. Keep private drafts private
+
+
+ AI and automation features
+926. Label AI-generated content
+927. State what the AI can do
+928. State its known limits
+929. Offer example prompts
+930. Stream long responses
+931. Allow stopping generation
+932. Allow regenerating results
+933. Let users edit outputs
+934. Cite sources where possible
+935. Show uncertainty honestly
+936. Preview changes before applying
+937. Require approval for risky actions
+938. Make automated actions reversible
+
+
+
+                                            30 / 32
+939. Keep a log of automated actions
+940. Offer a manual alternative
+941. Offer a route to a human
+942. Collect feedback on responses
+943. Ask before using data for training
+944. Protect sensitive data in prompts
+945. Keep conversation history manageable
+946. Explain why automation failed
+947. Avoid implying the AI is human
+948. Test for biased outputs
+949. Show usage costs before large jobs
+950. Add AI only where it solves problems
+
+
+ Research, testing and analytics
+951. Interview real users
+952. Observe people in their context
+953. Define the problem before designing
+954. Write measurable success criteria
+955. Sketch several options first
+956. Prototype before building
+957. Test prototypes with five users
+958. Test again after fixing
+959. Measure task completion rates
+960. Measure time on key tasks
+961. Track error rates
+962. Analyze funnel drop-offs
+963. Review session recordings with consent
+964. Use heatmaps carefully
+965. Run A/B tests with enough traffic
+966. Decide test metrics in advance
+967. Survey satisfaction briefly
+968. Read support tickets monthly
+969. Read app store reviews
+970. Benchmark competitors’ key flows
+971. Run heuristic evaluations
+
+
+
+                                              31 / 32
+ 972. Audit accessibility regularly
+ 973. Segment results by device
+ 974. Combine numbers with interviews
+ 975. Share findings with the whole team
+
+
+  Design system and process
+ 976. Build a shared component library
+ 977. Document when to use each component
+ 978. Keep design and code names aligned
+ 979. Use tokens in design and code
+ 980. Version the design system
+ 981. Assign owners to components
+ 982. Deprecate old patterns deliberately
+ 983. Include all states in designs
+ 984. Design with realistic content
+ 985. Involve developers early
+ 986. Involve support staff in reviews
+ 987. Annotate accessibility in handoffs
+ 988. Review builds against designs
+ 989. Run visual regression tests
+ 990. Automate accessibility checks
+ 991. Keep a design QA checklist
+ 992. Record major design decisions
+ 993. Prioritize by impact and effort
+ 994. Ship small improvements often
+ 995. Schedule time for design debt
+ 996. Remove unused features
+ 997. Communicate changes to users
+ 998. Offer previews of major redesigns
+ 999. Monitor metrics after every release
+1000. Repeat the research, design, test cycle
+
+
+
+
+                                                32 / 32
+

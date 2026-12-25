@@ -1,0 +1,1256 @@
+1000 code improvements for websites,
+software and apps
+These 40 areas apply across most languages and stacks. Start with security and tests, and
+measure before optimizing.
+
+
+Code quality (1–125)
+
+Naming and readability
+ 1. Use names that reveal intent
+ 2. Name booleans as questions
+ 3. Name functions with verbs
+ 4. Name types with nouns
+ 5. Avoid unclear abbreviations
+ 6. Use one term per concept
+ 7. Include units in variable names
+ 8. Replace magic numbers with constants
+ 9. Replace magic strings with enums
+10. Keep lines reasonably short
+11. Format code automatically
+12. Follow the language’s conventions
+13. Order code from high level to detail
+14. Declare variables near use
+15. Narrow variable scope
+16. Return early to reduce nesting
+17. Split complex conditions into named parts
+18. Avoid nested ternaries
+19. Prefer clear code over clever code
+20. Delete commented-out code
+21. Comment why, not what
+22. Remove outdated comments
+23. Avoid misleading names
+24. Keep spelling consistent
+25. Enforce style in CI
+
+
+
+
+                                                                                       1 / 32
+Functions and modules
+26. Give each function one job
+27. Keep functions short enough to grasp
+28. Limit parameter counts
+29. Group related parameters into objects
+30. Avoid boolean flag parameters
+31. Avoid hidden side effects
+32. Prefer pure functions for logic
+33. Separate queries from commands
+34. Return consistent types
+35. Return empty collections instead of null
+36. Validate inputs at boundaries
+37. Separate input/output from business rules
+38. Extract duplicated logic
+39. Wait for real repetition before abstracting
+40. Keep modules cohesive
+41. Keep coupling low
+42. Expose a small public surface
+43. Hide internal details
+44. Avoid circular dependencies
+45. Avoid catch-all utility files
+46. Organize folders by feature
+47. Keep files focused
+48. Inject dependencies
+49. Limit global state
+50. Remove needless wrappers
+
+
+Types and data modeling
+51. Turn on strict type checking
+52. Avoid any-style escape types
+53. Type public interfaces explicitly
+54. Model states as distinct variants
+55. Make invalid states impossible
+56. Handle every enum case
+57. Make nullability explicit
+
+
+                                                  2 / 32
+58. Use domain types for IDs
+59. Use exact types for money
+60. Store timestamps in UTC
+61. Keep time zones for future events
+62. Use proper date libraries
+63. Prefer immutable data
+64. Copy rather than mutate shared objects
+65. Validate external data with schemas
+66. Generate types from API schemas
+67. Separate database models from API models
+68. Choose data structures by access pattern
+69. Use sets for membership checks
+70. Use maps for keyed lookup
+71. Handle text encoding explicitly
+72. Guard against numeric overflow
+73. Avoid equality checks on floats
+74. Remove unused fields
+75. Document invariants
+
+
+Error handling
+76. Never swallow errors silently
+77. Catch specific exceptions
+78. Fail fast on programmer errors
+79. Recover from expected errors
+80. Add context when rethrowing
+81. Preserve stack traces
+82. Define consistent error types
+83. Separate user messages from logs
+84. Never expose internals to users
+85. Release resources in all paths
+86. Use language cleanup constructs
+87. Handle rejected promises
+88. Set global error boundaries
+89. Report unhandled exceptions
+90. Time out external calls
+
+
+
+                                               3 / 32
+ 91. Retry only transient failures
+ 92. Cap retry attempts
+ 93. Add jitter to retries
+ 94. Use circuit breakers
+ 95. Provide fallbacks
+ 96. Roll back partial writes
+ 97. Validate configuration at startup
+ 98. Avoid exceptions for normal flow
+ 99. Test failure paths
+100. Alert on new error types
+
+
+ Refactoring and debt
+101. Add tests before refactoring
+102. Refactor in small steps
+103. Separate refactors from features
+104. Delete dead code
+105. Remove unused dependencies
+106. Remove stale feature flags
+107. Break up oversized classes
+108. Break up long methods
+109. Replace deep inheritance with composition
+110. Replace repeated switches with lookup tables
+111. Simplify boolean logic
+112. Untangle temporal coupling
+113. Replace custom code with standard libraries
+114. Track debt in the backlog
+115. Record why shortcuts were taken
+116. Set a date to revisit them
+117. Prioritize frequently changed hotspots
+118. Measure code complexity
+119. Fix compiler warnings
+120. Fix linter warnings
+121. Upgrade deprecated APIs
+122. Migrate incrementally
+123. Avoid full rewrites without evidence
+
+
+
+                                                    4 / 32
+124. Leave touched code cleaner
+125. Budget regular maintenance time
+
+
+ Architecture and APIs (126–250)
+
+ Architecture
+126. Start with the simplest design that works
+127. Prefer a modular monolith early
+128. Split services only for clear reasons
+129. Define module boundaries by domain
+130. Layer presentation, logic and data
+131. Point dependencies toward core rules
+132. Isolate third-party services behind interfaces
+133. Keep business rules framework independent
+134. Keep services stateless
+135. Give each dataset one owner
+136. Avoid shared databases across services
+137. Use queues for slow work
+138. Use events for loose coupling
+139. Make event consumers idempotent
+140. Use an outbox for reliable events
+141. Plan for partial failure
+142. Avoid long synchronous call chains
+143. Separate read and write paths when justified
+144. Design for horizontal scaling
+145. Separate configuration from code
+146. Record architecture decisions
+147. Draw a current system diagram
+148. Review designs before large changes
+149. Prototype uncertain technology
+150. Choose well-supported tools
+
+
+ API design
+151. Use consistent resource names
+
+
+
+
+                                                      5 / 32
+152. Use HTTP methods correctly
+153. Return accurate status codes
+154. Use one error response format
+155. Include machine-readable error codes
+156. Version breaking changes
+157. Keep changes backward compatible
+158. Paginate collections
+159. Prefer cursor pagination for changing data
+160. Cap page sizes
+161. Support filtering and sorting
+162. Allow selecting fields where useful
+163. Use idempotency keys for payments
+164. Use ISO 8601 dates
+165. Document with OpenAPI or similar
+166. Provide request examples
+167. Return rate limit headers
+168. Compress responses
+169. Use caching headers
+170. Support conditional requests
+171. Return 202 for long jobs
+172. Offer signed webhooks
+173. Announce deprecations
+174. Limit GraphQL query depth
+175. Contract-test API consumers
+
+
+ State management
+176. Keep state close to its use
+177. Keep one source of truth
+178. Derive values instead of storing them
+179. Separate server and interface state
+180. Use a server-cache library
+181. Invalidate caches after writes
+182. Model loading, success and error states
+183. Use state machines for complex flows
+184. Keep navigable state in the URL
+
+
+
+                                                  6 / 32
+185. Persist only what is needed
+186. Version persisted state
+187. Clear user data on logout
+188. Avoid unnecessary global stores
+189. Update state immutably
+190. Keep reducers pure
+191. Cancel outdated requests
+192. Ignore stale responses
+193. Roll back failed optimistic updates
+194. Sync state across tabs
+195. Normalize related entities
+196. Avoid deeply nested state
+197. Batch related updates
+198. Unsubscribe listeners
+199. Log state transitions while debugging
+200. Test state logic without the interface
+
+
+ Concurrency and async
+201. Protect shared mutable state
+202. Prefer message passing
+203. Use atomic operations for counters
+204. Keep lock scopes small
+205. Acquire locks in a fixed order
+206. Use optimistic locking for edits
+207. Run independent calls in parallel
+208. Limit concurrency
+209. Apply backpressure
+210. Never block event loops
+211. Move CPU work to workers
+212. Propagate cancellation
+213. Await every async task deliberately
+214. Handle partial batch failures
+215. Use connection pools
+216. Bound queue sizes
+217. Use dead letter queues
+
+
+
+                                              7 / 32
+218. Assume messages arrive twice
+219. Assume messages arrive out of order
+220. Use leases for distributed locks
+221. Schedule jobs only once
+222. Make jobs resumable
+223. Checkpoint long processing
+224. Shut down gracefully
+225. Stress test for race conditions
+
+
+ Dependencies and configuration
+226. Commit lock files
+227. Pin tool versions
+228. Review packages before adding
+229. Check package maintenance
+230. Check package licenses
+231. Check bundle cost
+232. Watch for lookalike package names
+233. Automate dependency updates
+234. Update in small batches
+235. Scan for vulnerabilities
+236. Generate a software bill of materials
+237. Wrap volatile libraries
+238. Use environment variables for settings
+239. Keep environments similar
+240. Provide an example environment file
+241. Keep secrets in a secret manager
+242. Type configuration values
+243. Default to safe settings
+244. Use feature flags for rollout
+245. Give every flag an owner
+246. Separate build time and runtime config
+247. Make builds reproducible
+248. Cache dependencies in CI
+249. Document local setup
+250. Set up the project with one command
+
+
+
+                                              8 / 32
+ Frontend (251–375)
+
+ HTML and semantics
+251. Declare the HTML doctype
+252. Set the lang attribute
+253. Set the character encoding
+254. Set the viewport tag
+255. Use landmark elements
+256. Use one clear h1
+257. Use buttons for actions
+258. Use anchors for navigation
+259. Label every input
+260. Set button types in forms
+261. Use fieldsets for grouped inputs
+262. Use correct input types
+263. Add autocomplete attributes
+264. Use table elements only for data
+265. Add alt attributes
+266. Use the dialog element where suitable
+267. Use details for disclosure
+268. Avoid duplicate IDs
+269. Avoid needless wrapper elements
+270. Validate markup
+271. Use picture for art direction
+272. Use srcset for resolutions
+273. Protect external new-tab links
+274. Add social meta tags
+275. Provide a no-script message
+
+
+ CSS
+276. Use custom properties for tokens
+277. Adopt one styling approach
+278. Keep selector specificity low
+279. Avoid important declarations
+280. Avoid styling by ID
+
+
+                                             9 / 32
+281. Scope component styles
+282. Use flexbox for one dimension
+283. Use grid for two dimensions
+284. Use gap for spacing
+285. Use relative units for text
+286. Use clamp for fluid sizes
+287. Write mobile-first queries
+288. Use container queries
+289. Use logical properties
+290. Support reduced motion
+291. Support color scheme preference
+292. Style focus-visible states
+293. Manage z-index with a scale
+294. Animate transform and opacity
+295. Avoid fixed heights for text
+296. Use aspect-ratio for media
+297. Remove unused rules
+298. Use cascade layers
+299. Add print styles
+300. Lint stylesheets
+
+
+ JavaScript and TypeScript
+301. Use const by default
+302. Avoid var
+303. Use strict equality
+304. Use optional chaining carefully
+305. Use nullish coalescing for defaults
+306. Prefer async and await
+307. Use promise combinators for parallel work
+308. Abort fetches when no longer needed
+309. Check response status after fetch
+310. Debounce noisy input events
+311. Throttle scroll work
+312. Use passive listeners
+313. Delegate events for large lists
+
+
+
+                                                 10 / 32
+314. Clear timers
+315. Disconnect observers
+316. Use intersection observers for visibility
+317. Avoid direct DOM edits in frameworks
+318. Never use eval
+319. Avoid injecting raw HTML
+320. Use internationalization APIs
+321. Import only what you use
+322. Lazy import heavy features
+323. Keep polyfills targeted
+324. Publish source maps to error tools
+325. Migrate risky files to TypeScript
+
+
+ Components and frameworks
+326. Build small composable components
+327. Separate data fetching from display
+328. Keep props minimal
+329. Avoid passing props through many layers
+330. Use stable keys in lists
+331. Avoid index keys for reorderable lists
+332. Avoid effects for derived values
+333. Declare effect dependencies correctly
+334. Clean up effects
+335. Memoize only measured hotspots
+336. Extract reusable hooks
+337. Add error boundaries
+338. Use suspense or loading fallbacks
+339. Render on the server where helpful
+340. Fix hydration mismatches
+341. Ship less client code
+342. Virtualize long lists
+343. Keep forms manageable with a library
+344. Make components accessible by default
+345. Support theming through tokens
+346. Document components with examples
+
+
+
+                                                 11 / 32
+347. Test components by behavior
+348. Avoid business logic in templates
+349. Keep routing definitions central
+350. Protect routes on server and client
+
+
+ Frontend performance
+351. Measure Core Web Vitals
+352. Analyze bundle size
+353. Split bundles by route
+354. Tree-shake unused code
+355. Defer scripts
+356. Preconnect to critical origins
+357. Preload the main image
+358. Lazy-load offscreen images
+359. Set image dimensions
+360. Serve AVIF or WebP
+361. Subset fonts
+362. Use font-display
+363. Cache hashed assets long term
+364. Use service workers carefully
+365. Avoid layout thrashing
+366. Batch DOM reads and writes
+367. Use requestAnimationFrame
+368. Offload work to web workers
+369. Reduce DOM size
+370. Use content-visibility
+371. Remove duplicate libraries
+372. Load analytics late
+373. Stream server rendering
+374. Profile memory leaks
+375. Fail builds that exceed budgets
+
+
+
+
+                                           12 / 32
+ Backend and data (376–500)
+
+ Server code
+376. Keep controllers thin
+377. Put rules in a service layer
+378. Centralize error handling
+379. Use middleware for shared concerns
+380. Validate every request body
+381. Validate query and path values
+382. Limit request sizes
+383. Set server timeouts
+384. Stream large responses
+385. Stream large uploads
+386. Process uploads in background jobs
+387. Store files in object storage
+388. Use signed upload URLs
+389. Send email through queues
+390. Use request IDs
+391. Add health check endpoints
+392. Add readiness checks
+393. Handle termination signals
+394. Avoid in-memory sessions across instances
+395. Initialize clients once
+396. Close resources on shutdown
+397. Protect admin endpoints
+398. Separate public and internal APIs
+399. Avoid blocking calls in async handlers
+400. Profile the slowest endpoints
+
+
+ Database design
+401. Choose the database for the data
+402. Normalize to reduce duplication
+403. Denormalize only with reason
+404. Define primary keys
+405. Enforce foreign keys
+
+
+                                                 13 / 32
+406. Add unique constraints
+407. Add check constraints
+408. Mark required columns not null
+409. Use proper column types
+410. Use consistent table names
+411. Add created and updated timestamps
+412. Decide on soft delete deliberately
+413. Index foreign keys as needed
+414. Index frequent filters
+415. Order composite index columns well
+416. Remove unused indexes
+417. Version schema changes as migrations
+418. Make migrations backward compatible
+419. Expand before contracting schemas
+420. Backfill in batches
+421. Partition very large tables
+422. Archive old data
+423. Restrict database accounts
+424. Separate tenant data safely
+425. Document the schema
+
+
+ Queries and transactions
+426. Parameterize all queries
+427. Select only needed columns
+428. Avoid N+1 queries
+429. Read query plans
+430. Log slow queries
+431. Limit result sizes
+432. Use keyset pagination
+433. Avoid functions on indexed filter columns
+434. Batch inserts
+435. Use upserts carefully
+436. Wrap related writes in transactions
+437. Keep transactions short
+438. Choose isolation levels deliberately
+
+
+
+                                                 14 / 32
+439. Handle deadlocks with retries
+440. Avoid network calls inside transactions
+441. Aggregate in the database
+442. Use materialized views for heavy reports
+443. Use read replicas where suitable
+444. Account for replica lag
+445. Set statement timeouts
+446. Pool connections
+447. Avoid leading wildcard searches
+448. Use a search engine for complex search
+449. Test queries with realistic volume
+450. Review ORM-generated SQL
+
+
+ Caching
+451. Measure before adding a cache
+452. Define what may be stale
+453. Set expiry times
+454. Design clear cache keys
+455. Include tenant in cache keys
+456. Never share private responses
+457. Invalidate on writes
+458. Prevent cache stampedes
+459. Add jitter to expiry
+460. Cache negative results briefly
+461. Cap cache memory
+462. Choose an eviction policy
+463. Monitor hit rates
+464. Survive cache outages
+465. Warm critical caches
+466. Use HTTP caching first
+467. Use ETags
+468. Cache at the edge
+469. Memoize expensive pure functions
+470. Version cached formats
+471. Purge by tags
+
+
+
+                                                15 / 32
+472. Avoid caching errors long
+473. Compress large cached values
+474. Document each cache
+475. Remove caches that do not help
+
+
+ Data integrity and privacy
+476. Back up automatically
+477. Encrypt backups
+478. Test restores regularly
+479. Enable point-in-time recovery
+480. Keep copies in another location
+481. Define recovery time targets
+482. Define data loss limits
+483. Reconcile payments regularly
+484. Store audit trails
+485. Validate imported data
+486. Deduplicate records safely
+487. Collect minimal personal data
+488. Classify sensitive fields
+489. Encrypt highly sensitive fields
+490. Mask data in test environments
+491. Automate retention deletion
+492. Support data export
+493. Support data erasure
+494. Track where personal data flows
+495. Keep card data off your servers
+496. Verify checksums on transfers
+497. Monitor data quality
+498. Protect against accidental mass updates
+499. Require approval for production edits
+500. Log who accessed sensitive records
+
+
+
+
+                                               16 / 32
+ Security (501–625)
+
+ Authentication and sessions
+501. Use a proven authentication library
+502. Hash passwords with Argon2 or bcrypt
+503. Salt every password
+504. Never store plain passwords
+505. Allow long passwords
+506. Block known breached passwords
+507. Offer multi-factor authentication
+508. Support passkeys
+509. Rate-limit login
+510. Rate-limit one-time codes
+511. Expire one-time codes
+512. Make reset tokens single-use
+513. Use secure cookies
+514. Mark session cookies HttpOnly
+515. Set SameSite on cookies
+516. Rotate session IDs after login
+517. Expire idle sessions
+518. Invalidate sessions on logout
+519. Revoke sessions after password change
+520. Keep access tokens short-lived
+521. Rotate refresh tokens
+522. Verify token signature and expiry
+523. Verify token audience and issuer
+524. Use PKCE for public OAuth clients
+525. Validate redirect URLs
+
+
+ Authorization
+526. Deny by default
+527. Check permissions on every request
+528. Check ownership of each object
+529. Enforce rules on the server
+530. Centralize authorization logic
+
+
+                                             17 / 32
+531. Apply least privilege
+532. Define clear roles
+533. Prevent self-granted privileges
+534. Block mass assignment
+535. Filter response fields by role
+536. Isolate tenants at every layer
+537. Use row-level security where helpful
+538. Protect background job actions
+539. Protect file downloads
+540. Protect websocket channels
+541. Recheck permissions after changes
+542. Require reauthentication for risky actions
+543. Log permission denials
+544. Review admin accounts
+545. Remove unused accounts
+546. Scope API keys
+547. Expire temporary access
+548. Test cross-user access attempts
+549. Test cross-tenant access attempts
+550. Avoid relying on hidden URLs
+
+
+ Input, output and web attacks
+551. Treat all input as untrusted
+552. Validate with allow lists
+553. Escape output by context
+554. Sanitize user HTML
+555. Set a content security policy
+556. Prevent SQL injection
+557. Prevent command injection
+558. Prevent path traversal
+559. Prevent server-side request forgery
+560. Prevent cross-site request forgery
+561. Restrict CORS origins
+562. Prevent clickjacking
+563. Set nosniff headers
+
+
+
+                                                  18 / 32
+564. Enforce HTTPS with HSTS
+565. Disable unsafe XML entity parsing
+566. Avoid unsafe deserialization
+567. Guard against prototype pollution
+568. Limit regex backtracking
+569. Check uploaded file contents
+570. Limit upload size
+571. Scan uploads for malware
+572. Serve uploads from a separate domain
+573. Block open redirects
+574. Verify webhook signatures
+575. Throttle abusive traffic
+
+
+ Secrets and cryptography
+576. Never commit secrets
+577. Scan repositories for secrets
+578. Rotate leaked secrets immediately
+579. Rotate keys on schedule
+580. Use a managed secret store
+581. Use separate keys per environment
+582. Limit each secret’s access
+583. Keep secrets out of client bundles
+584. Keep secrets out of logs
+585. Keep secrets out of error reports
+586. Use standard cryptographic libraries
+587. Never invent encryption
+588. Use authenticated encryption
+589. Use secure random generators
+590. Use current TLS versions
+591. Verify certificates
+592. Manage keys separately from data
+593. Plan key rotation in data formats
+594. Compare secrets in constant time
+595. Protect CI secrets from forks
+596. Use short-lived cloud credentials
+
+
+
+                                            19 / 32
+597. Sign release artifacts
+598. Protect signing keys
+599. Revoke departed staff access
+600. Audit secret usage
+
+
+ Security operations
+601. Model threats for new features
+602. Review security-sensitive code twice
+603. Run static security analysis
+604. Run dynamic scans
+605. Commission penetration tests
+606. Patch critical issues quickly
+607. Minimize container images
+608. Run processes without root
+609. Close unused ports
+610. Keep databases off the public internet
+611. Require MFA on developer accounts
+612. Protect the main branch
+613. Pin CI actions to commits
+614. Log security events
+615. Alert on unusual access
+616. Keep tamper-resistant logs
+617. Write an incident response plan
+618. Practice the plan
+619. Publish a security contact
+620. Triage reports promptly
+621. Disable debug mode in production
+622. Hide version details
+623. Remove default credentials
+624. Review cloud storage permissions
+625. Track fixes to completion
+
+
+
+
+                                              20 / 32
+ Performance and reliability (626–750)
+
+ Algorithms and resources
+626. Profile before optimizing
+627. Fix the largest bottleneck first
+628. Benchmark changes
+629. Know the complexity of hot paths
+630. Replace nested lookups with hash maps
+631. Avoid repeated work in loops
+632. Exit loops early
+633. Process large data as streams
+634. Use generators for lazy sequences
+635. Avoid loading whole files into memory
+636. Reuse expensive objects
+637. Close file handles
+638. Fix memory leaks
+639. Bound in-memory collections
+640. Use weak references where suitable
+641. Reduce allocations in hot paths
+642. Build strings efficiently
+643. Batch network calls
+644. Coalesce duplicate requests
+645. Precompute costly results
+646. Defer noncritical work
+647. Use efficient serialization
+648. Compare compiled and library options
+649. Track resource cost per request
+650. Stop optimizing once targets are met
+
+
+ Scalability
+651. Set expected load targets
+652. Load test before launches
+653. Stress test to find limits
+654. Soak test for slow leaks
+655. Autoscale on meaningful signals
+
+
+                                             21 / 32
+656. Set resource limits
+657. Balance load across instances
+658. Avoid sticky sessions
+659. Share sessions through a store
+660. Use a CDN
+661. Queue traffic spikes
+662. Shed load gracefully
+663. Prioritize critical requests
+664. Set per-tenant quotas
+665. Avoid hot database rows
+666. Avoid hot partitions
+667. Shard only when necessary
+668. Plan connection limits
+669. Separate batch from interactive work
+670. Schedule heavy jobs off-peak
+671. Watch third-party rate limits
+672. Reduce cold start time
+673. Plan capacity ahead
+674. Set cost alerts
+675. Review scaling after growth
+
+
+ Resilience
+676. Remove single points of failure
+677. Run multiple instances
+678. Spread across availability zones
+679. Fail over databases
+680. Test failover
+681. Set deadlines across services
+682. Isolate failures with bulkheads
+683. Degrade optional features first
+684. Add kill switches
+685. Make writes idempotent
+686. Persist jobs before acknowledging
+687. Replay failed messages safely
+688. Handle third-party outages
+
+
+
+                                            22 / 32
+689. Cache critical reference data
+690. Use exponential backoff
+691. Avoid retry storms
+692. Verify dependencies at readiness
+693. Keep liveness checks simple
+694. Restart unhealthy instances
+695. Protect against full disks
+696. Monitor certificate expiry
+697. Monitor domain expiry
+698. Document disaster recovery
+699. Rehearse recovery
+700. Try controlled fault injection
+
+
+ Logging and monitoring
+701. Write structured logs
+702. Use log levels consistently
+703. Include correlation IDs
+704. Redact sensitive values
+705. Centralize logs
+706. Set log retention
+707. Avoid noisy logs
+708. Collect latency percentiles
+709. Track traffic
+710. Track error rates
+711. Track saturation
+712. Add distributed tracing
+713. Monitor business events
+714. Monitor queue depth
+715. Monitor job failures
+716. Monitor database health
+717. Monitor frontend errors
+718. Monitor app crashes
+719. Run synthetic checks
+720. Mark deployments on graphs
+721. Alert on user impact
+
+
+
+                                        23 / 32
+722. Reduce alert noise
+723. Link alerts to runbooks
+724. Define service level objectives
+725. Use error budgets
+
+
+ Incident handling
+726. Set an on-call rota
+727. Define severity levels
+728. Name an incident lead
+729. Keep an incident timeline
+730. Mitigate before diagnosing fully
+731. Roll back suspect releases
+732. Communicate status regularly
+733. Keep runbooks current
+734. Give responders needed access
+735. Write blameless reviews
+736. Find contributing causes
+737. Assign follow-up actions
+738. Add tests for each bug
+739. Add alerts for missed failures
+740. Track repeat incidents
+741. Share lessons
+742. Measure detection time
+743. Measure recovery time
+744. Automate repeated fixes
+745. Review on-call workload
+746. Hand over open issues clearly
+747. Keep vendor contacts handy
+748. Practice with drills
+749. Keep a status page independent
+750. Close actions on time
+
+
+
+
+                                        24 / 32
+ Testing and delivery (751–875)
+
+ Unit and integration tests
+751. Test business rules first
+752. Test behavior, not implementation
+753. Name tests as expectations
+754. Arrange, act and assert clearly
+755. Cover one behavior per test
+756. Test boundary values
+757. Test empty inputs
+758. Test invalid inputs
+759. Test time-dependent logic with fake clocks
+760. Seed random values
+761. Keep tests independent
+762. Avoid shared mutable fixtures
+763. Use factories for test data
+764. Mock only true boundaries
+765. Test against a real database engine
+766. Test migrations
+767. Test API contracts
+768. Test queue consumers
+769. Test permissions
+770. Keep unit tests fast
+771. Fix flaky tests quickly
+772. Track meaningful coverage
+773. Use property-based tests for invariants
+774. Fuzz parsers
+775. Use mutation testing on critical code
+
+
+ End-to-end and quality testing
+776. Automate critical user journeys
+777. Keep end-to-end suites small
+778. Select elements by role or label
+779. Wait for conditions, not fixed delays
+780. Test sign-up and login
+
+
+                                                  25 / 32
+781. Test checkout with sandboxes
+782. Test across browsers
+783. Test on real devices
+784. Test screen sizes
+785. Run visual regression tests
+786. Run accessibility checks
+787. Test keyboard navigation
+788. Test slow networks
+789. Test offline behavior
+790. Test upgrades from old versions
+791. Test localization
+792. Test right-to-left layouts
+793. Test time zones
+794. Run smoke tests after deploys
+795. Record traces for failures
+796. Explore manually for surprises
+797. Keep a release checklist
+798. Reproduce bugs before fixing
+799. Verify fixes in production
+800. Delete tests with no value
+
+
+ Version control and review
+801. Commit small logical changes
+802. Write clear commit messages
+803. Use short-lived branches
+804. Merge often
+805. Keep pull requests small
+806. Describe why in pull requests
+807. Link related issues
+808. Include screenshots for interface changes
+809. Review your own diff first
+810. Require review before merge
+811. Review promptly
+812. Comment on code, not people
+813. Separate blocking comments from suggestions
+
+
+
+                                                   26 / 32
+814. Check tests during review
+815. Check security during review
+816. Automate style checks
+817. Use code owners
+818. Ignore generated files
+819. Avoid committing large binaries
+820. Tag releases
+821. Keep history readable
+822. Never rewrite shared history casually
+823. Resolve conflicts carefully
+824. Delete merged branches
+825. Keep a changelog
+
+
+ CI and build
+826. Build on every push
+827. Run tests automatically
+828. Run type checks
+829. Run linting
+830. Run security scans
+831. Fail fast
+832. Parallelize slow suites
+833. Cache build outputs
+834. Keep pipelines quick
+835. Build once and promote
+836. Store versioned artifacts
+837. Use clean build environments
+838. Pin base images
+839. Use multi-stage container builds
+840. Scan container images
+841. Define pipelines as code
+842. Keep local and CI commands alike
+843. Block merges on failures
+844. Fix broken main first
+845. Create preview environments
+846. Check migration safety
+
+
+
+                                             27 / 32
+847. Measure pipeline time
+848. Measure flake rate
+849. Restrict pipeline permissions
+850. Record build provenance
+
+
+ Deployment and release
+851. Automate deployments
+852. Deploy small changes often
+853. Use infrastructure as code
+854. Review infrastructure changes
+855. Detect configuration drift
+856. Deploy with zero downtime
+857. Use canary releases
+858. Use blue-green where suitable
+859. Stage app store rollouts
+860. Decouple deploy from release
+861. Make rollback one step
+862. Keep database changes reversible or safe
+863. Run migrations in controlled steps
+864. Verify health after deploy
+865. Halt rollout on error spikes
+866. Keep old clients working
+867. Number versions consistently
+868. Show build version in diagnostics
+869. Upload symbols for crash reports
+870. Avoid risky releases before weekends
+871. Announce maintenance
+872. Keep staging realistic
+873. Restrict production access
+874. Track deployment frequency
+875. Track change failure rate
+
+
+
+
+                                                28 / 32
+ Mobile, operations and teamwork (876–1000)
+
+ Mobile app code
+876. Keep the main thread free
+877. Follow the platform’s recommended architecture
+878. Survive process death
+879. Respect lifecycle events
+880. Cancel work when screens close
+881. Use recycling list views
+882. Cache and downsample images
+883. Store tokens in secure storage
+884. Use a local database for offline data
+885. Version local schemas
+886. Schedule background work with system APIs
+887. Batch network use
+888. Request permissions at point of use
+889. Handle permission refusal
+890. Validate deep links
+891. Restrict WebView capabilities
+892. Remove debug logs from releases
+893. Shrink release builds
+894. Reduce startup initialization
+895. Track crash-free sessions
+896. Detect frozen screens
+897. Support minimum OS versions deliberately
+898. Check API availability
+899. Add a forced update path
+900. Share logic across platforms only when it helps
+
+
+ Desktop and installed software
+901. Sign installers
+902. Verify update signatures
+903. Update atomically
+904. Keep a rollback copy
+905. Store data in standard folders
+
+
+                                                       29 / 32
+906. Handle unicode file paths
+907. Use platform path libraries
+908. Write files atomically
+909. Lock files when needed
+910. Run with minimal privileges
+911. Secure inter-process communication
+912. Isolate renderer processes
+913. Disable unneeded Node access in Electron
+914. Keep long tasks off the interface thread
+915. Recover unsaved documents
+916. Version file formats
+917. Open older file versions
+918. Offer command line options
+919. Return meaningful exit codes
+920. Support proxies
+921. Respect system accessibility APIs
+922. Clean up temporary files
+923. Collect crash reports with consent
+924. Test on clean machines
+925. Test uninstall and reinstall
+
+
+ Internationalization code
+926. Use translation keys
+927. Use message formats with plurals
+928. Avoid concatenating translated strings
+929. Use locale-aware number formatting
+930. Use locale-aware date formatting
+931. Store currency codes with amounts
+932. Use UTF-8 everywhere
+933. Use Unicode-safe database collations
+934. Count characters correctly
+935. Normalize text before comparison
+936. Sort with locale collators
+937. Support bidirectional text
+938. Set text direction from locale
+
+
+
+                                                30 / 32
+939. Load translations on demand
+940. Define fallback languages
+941. Detect missing keys in CI
+942. Remove unused keys
+943. Give translators context
+944. Test with expanded pseudo-text
+945. Avoid text in images
+946. Validate international phone numbers
+947. Accept varied postal codes
+948. Avoid name format assumptions
+949. Keep locale separate from country
+950. Let user choice override detection
+
+
+ Documentation
+951. Write a useful README
+952. State the project’s purpose
+953. List prerequisites
+954. Show how to run tests
+955. Show how to deploy
+956. Document configuration values
+957. Document public APIs
+958. Explain non-obvious decisions
+959. Keep docs beside code
+960. Update docs with changes
+961. Include working examples
+962. Test code samples
+963. Keep a troubleshooting guide
+964. Write onboarding notes
+965. Remove stale documents
+
+
+ Teamwork and practice
+966. Agree on coding standards
+967. Define done clearly
+968. Break work into small tasks
+969. Clarify requirements before coding
+
+
+
+                                            31 / 32
+ 970. Write short design notes
+ 971. Spike unknowns with time limits
+ 972. Pair on hard problems
+ 973. Rotate knowledge across the team
+ 974. Avoid single-person ownership
+ 975. Protect focus time
+ 976. Estimate with ranges
+ 977. Surface blockers early
+ 978. Keep the backlog trimmed
+ 979. Triage bugs by impact
+ 980. Fix severe bugs before new features
+ 981. Hold regular retrospectives
+ 982. Act on retrospective items
+ 983. Measure delivery flow, not lines written
+ 984. Review AI-generated code carefully
+ 985. Verify AI-suggested packages exist and are trusted
+ 986. Keep secrets out of AI prompts
+ 987. Invest in developer tooling
+ 988. Speed up local feedback
+ 989. Automate repetitive chores
+ 990. Learn from production data
+ 991. Share short code walkthroughs
+ 992. Mentor new developers
+ 993. Credit good reviews
+ 994. Keep licenses compliant
+ 995. Plan end-of-life for old systems
+ 996. Delete unused infrastructure
+ 997. Check accessibility as part of done
+ 998. Check privacy as part of done
+ 999. Ask what can be removed
+1000. Improve one small thing every week
+
+
+
+
+                                                           32 / 32
+

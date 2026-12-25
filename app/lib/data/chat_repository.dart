@@ -162,8 +162,8 @@ class DemoChatRepository implements ChatRepository {
             studentId: 'demo-$name',
             studentName: name,
             threadId: _threads.containsKey('demo-thread-$name') ? 'demo-thread-$name' : null,
-            lastBody: _threads['demo-thread-$name']?.last.body,
-            lastAt: _threads['demo-thread-$name']?.last.createdAt,
+            lastBody: _threads['demo-thread-$name']?.lastOrNull?.body,
+            lastAt: _threads['demo-thread-$name']?.lastOrNull?.createdAt,
             unread: _unread['demo-thread-$name'] ?? 0,
           ),
       ];
