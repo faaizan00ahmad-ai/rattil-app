@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 	<dict>
+		<key>NSAppleMusicUsageDescription</key>
+		<string>To choose a sound from your phone for the Fajr alarm.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Rattil uses the camera for live Quran classes, and to stop your Fajr alarm; the photo stays on this phone.</string>
 		<key>NSMicrophoneUsageDescription</key>
