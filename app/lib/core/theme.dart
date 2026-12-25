@@ -523,7 +523,7 @@ class Glass extends StatelessWidget {
 /// A small frosted pill for moving between spaces ("‹ Home", "Quran &
 /// Dhikr", "‹ Back to work"): translucent white, a white edge, ink text.
 class GlassPill extends StatelessWidget {
-  const GlassPill({super.key, required this.label, required this.onTap, this.icon, this.back = false, this.tooltip});
+  const GlassPill({super.key, required this.label, required this.onTap, this.icon, this.back = false, this.tooltip, this.strong = false});
   final String label;
   final VoidCallback onTap;
   final IconData? icon;
@@ -532,38 +532,44 @@ class GlassPill extends StatelessWidget {
   final bool back;
   final String? tooltip;
 
+  /// Black and a little taller: the way Home, easy to find on every page.
+  final bool strong;
+
   static const height = 40.0;
 
   @override
   Widget build(BuildContext context) {
+    final h = strong ? 44.0 : height;
+    final fg = strong ? Colors.white : RattilColors.ink;
     final pill = Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(height / 2)),
-          boxShadow: [BoxShadow(color: Color(0x14503C28), blurRadius: 12, offset: Offset(0, 3))],
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(h / 2)),
+          boxShadow: const [BoxShadow(color: Color(0x14503C28), blurRadius: 12, offset: Offset(0, 3))],
         ),
         child: Material(
-        color: const Color(0xB3FFFFFF),
-        shape: const StadiumBorder(side: BorderSide(color: RattilColors.glassEdge)),
+        color: strong ? RattilColors.ink : const Color(0xB3FFFFFF),
+        shape: StadiumBorder(side: BorderSide(color: strong ? RattilColors.ink : RattilColors.glassEdge)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            height: height,
+            height: h,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(back ? 10 : 14, 0, 16, 0),
+              padding: EdgeInsets.fromLTRB(strong ? 12 : (back ? 10 : 14), 0, strong ? 18 : 16, 0),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (back) const Icon(Icons.chevron_left, size: 20, color: RattilColors.ink),
-                if (icon != null) ...[Icon(icon, size: RattilType.buttonIcon, color: RattilColors.ink), const SizedBox(width: 6)],
+                if (back) Icon(strong ? Icons.home_rounded : Icons.chevron_left, size: strong ? 22 : 20, color: fg),
+                if (back && strong) const SizedBox(width: 6),
+                if (icon != null) ...[Icon(icon, size: RattilType.buttonIcon, color: fg), const SizedBox(width: 6)],
                 Flexible(
                   child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontFamily: rattilFont, fontSize: 14, fontWeight: FontWeight.w600, color: RattilColors.ink, height: 1.2)),
+                    style: TextStyle(
+                        fontFamily: rattilFont, fontSize: strong ? 15 : 14, fontWeight: strong ? FontWeight.w700 : FontWeight.w600, color: fg, height: 1.2)),
                 ),
               ]),
             ),

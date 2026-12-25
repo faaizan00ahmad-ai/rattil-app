@@ -191,7 +191,9 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('About the text'));
+    await tester.tap(find.text('Surahs'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('About the text'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Tanzil Quran Text (Uthmani, version 1.1)'), findsOneWidget);
     expect(find.textContaining('CHANGING IT IS NOT ALLOWED'), findsOneWidget);

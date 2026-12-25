@@ -242,7 +242,7 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: IndexedStack(
+                child: MiniAudioHost(child: IndexedStack(
                   index: index,
                   children: [
                     // A tab is built when first opened and then kept; only
@@ -264,24 +264,27 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
                           ),
                         ),
                   ],
-                ),
+                )),
               ),
             ),
           ]),
         ),
-        bottomNavigationBar: tabs.length < 2
-            ? null
-            : PillNavBar(
-                items: [for (final t in tabs) PillNavItem(label: t.label, icon: t.icon)],
-                selected: index,
-                onSelect: (i) {
-                  if (i == index) {
-                    // Tapping the open tab again goes back to its first page.
-                    _navs[tabs[i].label]?.currentState?.popUntil((r) => r.isFirst);
-                  }
-                  setState(() => _tab = tabs[i].label);
-                },
-              ),
+        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+          // While a recitation plays, its controls stay on every page.
+          MiniAudioBar(onOpen: (reader) => _current?.push(MaterialPageRoute<void>(builder: (_) => reader))),
+          if (tabs.length >= 2)
+            PillNavBar(
+              items: [for (final t in tabs) PillNavItem(label: t.label, icon: t.icon)],
+              selected: index,
+              onSelect: (i) {
+                if (i == index) {
+                  // Tapping the open tab again goes back to its first page.
+                  _navs[tabs[i].label]?.currentState?.popUntil((r) => r.isFirst);
+                }
+                setState(() => _tab = tabs[i].label);
+              },
+            ),
+        ]),
       ),
     );
   }

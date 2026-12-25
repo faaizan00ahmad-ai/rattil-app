@@ -258,7 +258,7 @@ class _HomeFrontState extends ConsumerState<HomeFront> {
       if (offer.dhikr) (HomeSpace.dhikr, 'Dhikr', Icons.wb_twilight_outlined),
       if (widget.hasClasses) (HomeSpace.classes, 'Classes', widget.classesIcon),
     ];
-    Widget header() => SpaceHeader(back: GlassPill(key: const ValueKey('space-home'), label: 'Home', back: true, onTap: _home));
+    Widget header() => SpaceHeader(back: GlassPill(key: const ValueKey('space-home'), label: 'Home', back: true, strong: true, onTap: _home));
     Widget page(HomeSpace s) {
       if (!_built.contains(s)) return const SizedBox.shrink();
       return switch (s) {

@@ -537,6 +537,12 @@ class ListenScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('Listen')),
+    bottomNavigationBar: MiniAudioHost.of(context)
+        ? null
+        : SafeArea(
+            top: false,
+            child: MiniAudioBar(onOpen: (reader) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => reader))),
+          ),
     body: AsyncView(
       value: ref.watch(readSideProvider),
       onRetry: () => ref.invalidate(readSideProvider),

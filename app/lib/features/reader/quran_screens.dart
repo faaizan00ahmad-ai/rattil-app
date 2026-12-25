@@ -95,6 +95,41 @@ Future<void> continueReading(BuildContext context, WidgetRef ref, AyahRef place)
 EdgeInsets bottomRoom(BuildContext context, {double top = 0}) =>
     EdgeInsets.only(top: top, bottom: 24 + MediaQuery.paddingOf(context).bottom);
 
+/// One switch at the top of the Quran tab: the surah list, the juz list,
+/// or the printed mushaf.
+class _QuranViewSwitch extends ConsumerWidget {
+  const _QuranViewSwitch({required this.juz, required this.onJuz});
+  final bool juz;
+  final ValueChanged<bool> onJuz;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mushaf = ref.watch(readingModeProvider) == ReadingMode.mushaf;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(pageGutter, 6, pageGutter, 4),
+      child: SegmentedButton<String>(
+        key: const ValueKey('reading-mode'),
+        segments: const [
+          ButtonSegment(value: 'surahs', label: Text('Surahs')),
+          ButtonSegment(value: 'juz', label: Text('Juz')),
+          ButtonSegment(value: 'mushaf', label: Text('Mushaf')),
+        ],
+        selected: {mushaf ? 'mushaf' : (juz ? 'juz' : 'surahs')},
+        showSelectedIcon: false,
+        onSelectionChanged: (v) {
+          final mode = ref.read(readingModeProvider.notifier);
+          if (v.first == 'mushaf') {
+            mode.set(ReadingMode.mushaf);
+          } else {
+            mode.set(ReadingMode.text);
+            onJuz(v.first == 'juz');
+          }
+        },
+      ),
+    );
+  }
+}
+
 // ------------------------------------------------------------------ Quran tab
 /// Surahs and juz, search, "Continue reading" and bookmarks.
 class QuranTab extends ConsumerStatefulWidget {
@@ -127,7 +162,7 @@ class _QuranTabState extends ConsumerState<QuranTab> {
       builder: (side) => !side.quran
           ? const ReadOffNotice('Quran reading')
           : Column(children: [
-              const ReadingModePill(),
+              _QuranViewSwitch(juz: _juz, onJuz: (v) => setState(() => _juz = v)),
               Expanded(
                 child: ref.watch(readingModeProvider) == ReadingMode.mushaf
                     ? const ReadingThemeBox(child: MushafReader())
@@ -168,42 +203,39 @@ class _QuranTabState extends ConsumerState<QuranTab> {
               onTap: () => continueReading(context, ref, place),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Surahs')),
-              ButtonSegment(value: true, label: Text('Juz')),
-            ],
-            selected: {_juz},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => setState(() => _juz = v.first),
+        if (!widget.inSpace)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: Wrap(spacing: 6, runSpacing: 0, children: [
+              for (final (label, icon, screen) in [
+                ('Bookmarks', Icons.bookmarks_outlined, const BookmarksScreen() as Widget),
+                // B-078: search the text, read by page, notes.
+                ('Search', Icons.manage_search, const QuranSearchScreen()),
+                ('Pages', Icons.auto_stories_outlined, const QuranPagesScreen()),
+                ('Notes', Icons.sticky_note_2_outlined, const NotesScreen()),
+              ])
+                ActionChip(
+                  avatar: Icon(icon, size: 16, color: RattilColors.ink),
+                  label: Text(label),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
+                ),
+            ]),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          child: Wrap(spacing: 6, runSpacing: 0, children: [
-            for (final (label, icon, screen) in [
-              if (!widget.inSpace) ('Bookmarks', Icons.bookmarks_outlined, const BookmarksScreen() as Widget),
-              // B-078: search the text, read by page, notes.
-              if (!widget.inSpace) ('Search', Icons.manage_search, const QuranSearchScreen()),
-              ('Pages', Icons.auto_stories_outlined, const QuranPagesScreen()),
-              if (!widget.inSpace) ('Notes', Icons.sticky_note_2_outlined, const NotesScreen()),
-              ('About the text', Icons.info_outline, const AboutTextScreen()),
-            ])
-              ActionChip(
-                avatar: Icon(icon, size: 16, color: RattilColors.ink),
-                label: Text(label),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
-              ),
-          ]),
-        ),
         if (!_juz) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
               controller: _search,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Find a surah by name or number'),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                labelText: 'Find a surah by name or number',
+                suffixIcon: IconButton(
+                  key: const ValueKey('about-the-text'),
+                  tooltip: 'About the text',
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutTextScreen())),
+                ),
+              ),
               onChanged: (_) => setState(() {}),
             ),
           ),
@@ -284,7 +316,10 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   void initState() {
     super.initState();
     _life;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _savePlace(AyahRef(widget.surah, _start)));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _savePlace(AyahRef(widget.surah, _start));
+      if (mounted) ref.read(openReadersProvider.notifier).add(widget.surah);
+    });
   }
 
   @override
@@ -297,6 +332,17 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   void dispose() {
     _life.dispose();
     _settle?.cancel();
+    final readers = _container;
+    final surah = widget.surah;
+    if (readers != null) {
+      Future.microtask(() {
+        try {
+          readers.read(openReadersProvider.notifier).remove(surah);
+        } on StateError {
+          // The app closed with the reader open: nothing to tell.
+        }
+      });
+    }
     // Leaving the surah keeps the place it was read to, even if the last
     // scroll had not settled yet.
     final top = _top, c = _container;
@@ -771,6 +817,76 @@ class _AyahTileState extends State<_AyahTile> {
 
 // ------------------------------------------------------------------ audio bar
 /// Play/pause, previous/next ayah, repeat each ayah N times, reciter, stop.
+/// The surahs open in a reader right now (each shows the full audio bar).
+class OpenReaders extends Notifier<List<int>> {
+  @override
+  List<int> build() => const [];
+  void add(int surah) => state = [...state, surah];
+  void remove(int surah) {
+    final i = state.indexOf(surah);
+    if (i >= 0) state = [...state]..removeAt(i);
+  }
+}
+
+final openReadersProvider = NotifierProvider<OpenReaders, List<int>>(OpenReaders.new);
+
+/// Marks pages inside a space, whose own [MiniAudioBar] sits below them.
+class MiniAudioHost extends InheritedWidget {
+  const MiniAudioHost({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<MiniAudioHost>() != null;
+
+  @override
+  bool updateShouldNotify(MiniAudioHost oldWidget) => false;
+}
+
+/// A slim "now playing" row shown on every page of the spaces while a
+/// recitation plays and its surah is not open: pause, stop, or tap to go
+/// back to the surah.
+class MiniAudioBar extends ConsumerWidget {
+  const MiniAudioBar({super.key, required this.onOpen});
+
+  /// Opens the surah being recited at the ayah being recited.
+  final void Function(Widget reader) onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final audio = ref.watch(quranAudioProvider);
+    final open = ref.watch(openReadersProvider);
+    if (!audio.active || open.contains(audio.surah)) return const SizedBox.shrink();
+    final ctrl = ref.read(quranAudioProvider.notifier);
+    final name = ref.watch(quranProvider).value?.surah(audio.surah!).name;
+    return Glass(
+      key: const ValueKey('mini-audio-bar'),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
+      child: Row(children: [
+        const Icon(Icons.graphic_eq, size: 20, color: RattilColors.ink),
+        const SizedBox(width: 10),
+        Expanded(
+          child: InkWell(
+            key: const ValueKey('mini-audio-open'),
+            onTap: () => onOpen(SurahReaderScreen(surah: audio.surah!, startAyah: audio.ayah!)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text('${name ?? 'Surah ${audio.surah}'} · ${audio.surah}:${audio.ayah}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('mini-audio-pause'),
+          tooltip: audio.playing ? 'Pause' : 'Play',
+          icon: Icon(audio.playing ? Icons.pause : Icons.play_arrow),
+          onPressed: ctrl.togglePause,
+        ),
+        IconButton(key: const ValueKey('mini-audio-stop'), tooltip: 'Stop', icon: const Icon(Icons.close), onPressed: ctrl.stop),
+      ]),
+    );
+  }
+}
+
 class AudioBar extends ConsumerWidget {
   const AudioBar({super.key, this.surah});
   final Surah? surah;

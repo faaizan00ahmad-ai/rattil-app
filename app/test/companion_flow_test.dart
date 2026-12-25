@@ -218,6 +218,30 @@ void main() {
     expect(find.byKey(const ValueKey('page-ayah-1-1')), findsOneWidget);
   });
 
+  testWidgets('leaving a surah that is playing keeps a small player on the page', (tester) async {
+    await open(tester);
+    await explore(tester);
+    await section(tester, 'Listen');
+    await tester.tap(find.byKey(const ValueKey('listen-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('audio-bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mini-audio-bar')), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mini-audio-bar')), findsOneWidget);
+    expect(find.textContaining('1:1'), findsWidgets);
+    // Tap it: back in the surah, with the full controls.
+    await tester.tap(find.byKey(const ValueKey('mini-audio-open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('audio-bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mini-audio-bar')), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mini-audio-stop')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mini-audio-bar')), findsNothing);
+  });
+
   testWidgets('listen to a whole surah, repeat a range and set a sleep timer', (tester) async {
     await open(tester);
     await explore(tester);

@@ -191,7 +191,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                 padding: const EdgeInsets.only(left: 12),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: GlassPill(key: const ValueKey('space-home'), label: 'Home', back: true, onTap: widget.onHome!),
+                  child: GlassPill(key: const ValueKey('space-home'), label: 'Home', back: true, strong: true, onTap: widget.onHome!),
                 ),
               )
             : null,

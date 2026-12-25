@@ -578,7 +578,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     // Page: the printed mushaf, at the last page read (page 1 the first time).
-    await tester.tap(find.text('Page'));
+    await tester.tap(find.text('Mushaf'));
     await settle(tester);
     expect(find.byKey(const ValueKey('mushaf-page-1')), findsOneWidget);
     expect(tester.takeException(), isNull);
