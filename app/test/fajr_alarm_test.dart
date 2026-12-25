@@ -91,6 +91,7 @@ ProviderContainer container({FajrRinger? ringer, FakeVision? vision}) {
     fajrAlarmSupportedProvider.overrideWithValue(true),
     fajrPermissionsProvider.overrideWithValue(() async {}),
     inAppAlarmSoundProvider.overrideWithValue(SilentSound()),
+    pickAlarmSoundProvider.overrideWithValue(() async => (path: 'alarm_sounds/my_sound_1.mp3', name: 'Adhan Makkah.mp3')),
   ]);
   addTearDown(c.dispose);
   return c;
@@ -459,10 +460,39 @@ void main() {
       await t.tap(find.byKey(const ValueKey('offset-earlier')));
       await t.pump();
       expect(find.text('5 min before Fajr'), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const ValueKey('fajr-more')), 200);
+      await t.tap(find.byKey(const ValueKey('fajr-more')));
+      await t.pumpAndSettle();
       await t.scrollUntilVisible(find.byKey(const ValueKey('strict-strict')), 200);
+      await t.ensureVisible(find.byKey(const ValueKey('strict-strict')));
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('strict-strict')));
       await t.pump();
       expect(c.read(fajrAlarmProvider).settings.strictness, WakeStrictness.strict);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('My sound: choose a file on the phone; the alarm plays the copy', (t) async {
+      await phone(t);
+      final c = container();
+      await t.pumpWidget(app(c, const FajrAlarmScreen()));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.byKey(const ValueKey('fajr-more')), 200);
+      await t.tap(find.byKey(const ValueKey('fajr-more')));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('sound-mine')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('sound-mine')));
+      await t.pumpAndSettle();
+      final s = c.read(fajrAlarmProvider).settings;
+      expect(s.sound, AlarmSound.mine);
+      expect(s.soundPath, 'alarm_sounds/my_sound_1.mp3');
+      expect(find.text('Adhan Makkah.mp3'), findsOneWidget);
+      final back = FajrAlarmSettings.fromJson(s.toJson());
+      expect(back.sound, AlarmSound.mine);
+      expect(back.customSoundName, 'Adhan Makkah.mp3');
+      expect(const FajrAlarmSettings(sound: AlarmSound.mine).soundPath, AlarmSound.chime.asset, reason: 'no file yet: the chime');
       expect(t.takeException(), isNull);
     });
 

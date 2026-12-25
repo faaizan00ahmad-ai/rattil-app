@@ -76,7 +76,7 @@ class AndroidRinger implements FajrRinger {
   AlarmSettings _settings(int id, DateTime at, FajrAlarmSettings s) => AlarmSettings(
         id: id,
         dateTime: at.toLocal(),
-        assetAudioPath: s.sound.asset,
+        assetAudioPath: s.soundPath,
         loopAudio: true,
         vibrate: s.vibrate,
         warningNotificationOnKill: false,

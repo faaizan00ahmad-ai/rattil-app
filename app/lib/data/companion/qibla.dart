@@ -68,7 +68,7 @@ double? compassHeading({
 double turnTo(double heading, double target) => ((target - heading + 540) % 360) - 180;
 
 /// Within this many degrees the phone faces the Qibla.
-const qiblaTolerance = 3.0;
+const qiblaTolerance = 5.0;
 
 /// True when a turn of [turn] degrees is within [qiblaTolerance].
 bool isAligned(double? turn) => turn != null && turn.abs() <= qiblaTolerance;
@@ -142,6 +142,6 @@ class CompassReading {
   final double tilt;
   final CompassAccuracy accuracy;
 
-  bool get flat => tilt <= 35;
+  bool get flat => tilt <= 50;
   bool get disturbed => fieldDisturbed(field);
 }

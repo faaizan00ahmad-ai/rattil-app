@@ -498,7 +498,7 @@ void main() {
       expect(scheduler.last, isEmpty);
     });
 
-    testWidgets('Qibla: not aligned, aligned within 3 degrees, calibration and flat warnings', (tester) async {
+    testWidgets('Qibla: not aligned, aligned within 5 degrees, calibration and flat warnings', (tester) async {
       final readings = StreamController<CompassReading?>.broadcast();
       addTearDown(readings.close);
       await pump(tester, const QiblaScreen(), compass: readings.stream, saved: {'companion.place': jsonEncode(city('Lahore').toJson())});
@@ -506,17 +506,19 @@ void main() {
       readings.add(CompassReading(heading: bearing - 8));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Qibla ${bearing.round()}° · You ${(bearing - 8).round()}° · turn right 8°'), findsOneWidget);
       expect(find.text('Turn right 8°'), findsOneWidget);
       readings.add(CompassReading(heading: bearing + 2.5));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Facing the Qibla'), findsOneWidget);
       expect(find.text('You are facing the Qibla'), findsOneWidget);
-      readings.add(CompassReading(heading: bearing + 3.5));
+      readings.add(CompassReading(heading: bearing + 4.5));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Facing the Qibla'), findsNothing);
+      expect(find.text('You are facing the Qibla'), findsOneWidget, reason: 'within 5 degrees');
+      readings.add(CompassReading(heading: bearing + 5.5));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('You are facing the Qibla'), findsNothing);
       readings.add(CompassReading(heading: bearing, accuracy: CompassAccuracy.low, tilt: 60, field: 120));
       await tester.pump();
       await tester.pump();
@@ -573,9 +575,9 @@ void main() {
       expect(s.value, closeTo(90, 2));
     });
 
-    test('aligned within 3 degrees, tilt and field checks', () {
-      expect(isAligned(turnTo(100, 103)), isTrue);
-      expect(isAligned(turnTo(100, 96.9)), isFalse);
+    test('aligned within 5 degrees, tilt and field checks', () {
+      expect(isAligned(turnTo(100, 105)), isTrue);
+      expect(isAligned(turnTo(100, 94.9)), isFalse);
       expect(isAligned(turnTo(359, 2)), isTrue);
       expect(isAligned(null), isFalse);
       expect(tiltFromFlat(0, 0, 9.8), closeTo(0, 0.01));

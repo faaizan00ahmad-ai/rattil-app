@@ -32,7 +32,11 @@ enum WakeStrictness {
 
 enum AlarmSound {
   chime('Soft chime', 'assets/sounds/fajr_chime.wav'),
-  phone("Phone's alarm sound", null);
+  phone("Phone's alarm sound", null),
+
+  /// A sound file the person chose on their phone (an adhan, say), copied
+  /// into the app's own storage: [FajrAlarmSettings.customSound].
+  mine('My sound', null);
 
   const AlarmSound(this.label, this.asset);
   final String label;
@@ -68,6 +72,8 @@ class FajrAlarmSettings {
     this.vibrate = true,
     this.snooze = false,
     this.strictness = WakeStrictness.normal,
+    this.customSound,
+    this.customSoundName,
   });
 
   final bool armed;
@@ -91,6 +97,18 @@ class FajrAlarmSettings {
   final bool snooze;
   final WakeStrictness strictness;
 
+  /// With [AlarmSound.mine]: the copied file, relative to the app's
+  /// documents folder ("alarm_sounds/my_sound.mp3"), and its original name.
+  final String? customSound;
+  final String? customSoundName;
+
+  /// What the alarm plays: an app asset, a file in the app's storage, or
+  /// null for the phone's own alarm sound.
+  String? get soundPath => switch (sound) {
+        AlarmSound.mine => customSound ?? AlarmSound.chime.asset,
+        _ => sound.asset,
+      };
+
   FajrAlarmSettings copyWith({
     bool? armed,
     AlarmTiming? timing,
@@ -102,6 +120,8 @@ class FajrAlarmSettings {
     bool? vibrate,
     bool? snooze,
     WakeStrictness? strictness,
+    String? customSound,
+    String? customSoundName,
   }) =>
       FajrAlarmSettings(
         armed: armed ?? this.armed,
@@ -114,6 +134,8 @@ class FajrAlarmSettings {
         vibrate: vibrate ?? this.vibrate,
         snooze: snooze ?? this.snooze,
         strictness: strictness ?? this.strictness,
+        customSound: customSound ?? this.customSound,
+        customSoundName: customSoundName ?? this.customSoundName,
       );
 
   Map<String, Object?> toJson() => {
@@ -127,6 +149,8 @@ class FajrAlarmSettings {
         'vibrate': vibrate,
         'snooze': snooze,
         'strict': strictness.name,
+        if (customSound != null) 'customSound': customSound,
+        if (customSoundName != null) 'customSoundName': customSoundName,
       };
 
   static FajrAlarmSettings fromJson(Map<String, Object?> j) {
@@ -143,6 +167,8 @@ class FajrAlarmSettings {
       vibrate: j['vibrate'] as bool?,
       snooze: j['snooze'] as bool?,
       strictness: pick(WakeStrictness.values, j['strict'], d.strictness),
+      customSound: j['customSound'] as String?,
+      customSoundName: j['customSoundName'] as String?,
     );
   }
 }

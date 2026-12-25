@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'dart:io' show Directory, File;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -34,6 +38,32 @@ Future<void> _askOnPhone() async {
 }
 
 final fajrPermissionsProvider = Provider<AskAlarmPermissions>((ref) => _askOnPhone);
+
+/// Lets the person choose a sound file on the phone (an adhan, say) and
+/// copies it into the app's own storage, where the alarm can play it with
+/// the app closed. Returns the copy's path relative to the documents
+/// folder and the file's name, or null if nothing was chosen.
+typedef PickAlarmSound = Future<({String path, String name})?> Function();
+
+Future<({String path, String name})?> _pickOnPhone() async {
+  final picked = await FilePicker.pickFiles(type: FileType.audio);
+  if (picked.isEmpty) return null;
+  final from = picked.single.path;
+  if (from == null) return null;
+  final name = picked.single.name;
+  final dot = name.lastIndexOf('.');
+  final ext = dot > 0 ? name.substring(dot).toLowerCase() : '.mp3';
+  final docs = await getApplicationDocumentsDirectory();
+  final dir = Directory('${docs.path}/alarm_sounds');
+  if (dir.existsSync()) dir.deleteSync(recursive: true);
+  dir.createSync(recursive: true);
+  // A new name each time, so the alarm never keeps an old copy cached.
+  final rel = 'alarm_sounds/my_sound_${DateTime.now().millisecondsSinceEpoch}$ext';
+  await File(from).copy('${docs.path}/$rel');
+  return (path: rel, name: name);
+}
+
+final pickAlarmSoundProvider = Provider<PickAlarmSound>((ref) => _pickOnPhone);
 
 /// Whether Android lets the app set exact alarms (Alarms & reminders).
 /// Elsewhere there is nothing to allow.
@@ -105,10 +135,26 @@ class FajrAlarmScreen extends ConsumerWidget {
       await ctrl.setArmed(on);
     }
 
-    Widget section(String title) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-          child: Text(title, style: text.titleLarge),
+    Widget step(String title, {String? hint}) => Padding(
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: text.titleLarge),
+            if (hint != null) Text(hint, style: text.bodySmall),
+          ]),
         );
+
+    // When it would ring next, on or off (off: what turning it on gives).
+    final preview = next ??
+        nextRings(
+          s,
+          latitude: prefs.place.latitude,
+          longitude: prefs.place.longitude,
+          prayer: prefs.settings,
+          now: now,
+        ).firstOrNull;
+    final rule = s.timing == AlarmTiming.fajr
+        ? offsetLabel(s.offsetMinutes)
+        : 'Fixed time';
 
     return Scaffold(
       appBar: AppBar(
@@ -118,27 +164,40 @@ class FajrAlarmScreen extends ConsumerWidget {
         ],
       ),
       body: GutterList(top: 0, children: [
-        Text('To stop it, show the camera your wake-up photo.', style: text.bodySmall),
-        const SizedBox(height: 8),
+        // The answer first: when it rings, and on or off.
         Glass(
           key: const ValueKey('fajr-armed-card'),
-          padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.armed ? 'On' : 'Off', style: text.titleMedium),
-                Text(
-                  s.armed && next != null
-                      ? 'Rings ${whenLabel(next)}'
-                      : a.photo.verified
-                          ? 'Turn on to ring ${s.timing == AlarmTiming.fajr ? offsetLabel(s.offsetMinutes).toLowerCase() : 'at ${clockTime(DateTime(2000, 1, 1, s.fixedMinutes ~/ 60, s.fixedMinutes % 60))}'}'
-                          : 'Needs a tested wake-up photo',
-                  key: const ValueKey('fajr-next'),
-                  style: text.bodySmall,
-                ),
-              ]),
-            ),
-            Switch(key: const ValueKey('fajr-armed'), value: s.armed, onChanged: arm),
+          padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    preview == null ? '--:--' : localTime(preview),
+                    key: const ValueKey('fajr-time'),
+                    style: text.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: s.armed ? RattilColors.ink : RattilColors.ink2,
+                    ),
+                  ),
+                  Text(
+                    s.armed && next != null
+                        ? 'Rings ${whenLabel(next)} · $rule'
+                        : a.photo.verified
+                            ? 'Off · $rule'
+                            : 'Off · set your wake-up photo first',
+                    key: const ValueKey('fajr-next'),
+                    style: text.bodyMedium,
+                  ),
+                ]),
+              ),
+              Transform.scale(
+                scale: 1.15,
+                child: Switch(key: const ValueKey('fajr-armed'), value: s.armed, onChanged: arm),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text('To stop it, show the camera your wake-up photo.', style: text.bodySmall),
           ]),
         ),
         if (ref.watch(exactAlarmsAllowedProvider).value == false)
@@ -158,28 +217,6 @@ class FajrAlarmScreen extends ConsumerWidget {
               ),
             ]),
           ),
-        if (a.photo.verified || a.lastStop != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
-            child: Row(children: [
-              Expanded(
-                child: Text(
-                  a.lastStop == null ? '' : '${a.lastStop!.how} · ${whenLabel(a.lastStop!.at)}',
-                  key: const ValueKey('fajr-last-stop'),
-                  style: text.bodySmall,
-                ),
-              ),
-              if (a.photo.verified)
-                TextButton(
-                  key: const ValueKey('fajr-test-ring'),
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    if (await ctrl.testRing()) showMessage(messenger, 'The alarm rings in 10 seconds.');
-                  },
-                  child: const Text('Test alarm in 10 seconds'),
-                ),
-            ]),
-          ),
         if (!trueAlarm)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
@@ -188,118 +225,195 @@ class FajrAlarmScreen extends ConsumerWidget {
               const InfoButton(title: 'Fajr alarm on iPhone', text: _iphoneNote),
             ]),
           ),
-        section('Wake-up photo'),
-        _PhotoCard(photo: a.photo),
-        section('When'),
-        Wrap(spacing: 8, children: [
-          PillChoice(
-            key: const ValueKey('timing-fajr'),
-            label: 'Follow Fajr',
-            selected: s.timing == AlarmTiming.fajr,
-            onSelected: () => set(s.copyWith(timing: AlarmTiming.fajr)),
-          ),
-          PillChoice(
-            key: const ValueKey('timing-fixed'),
-            label: 'Fixed time',
-            selected: s.timing == AlarmTiming.fixed,
-            onSelected: () => set(s.copyWith(timing: AlarmTiming.fixed)),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        if (s.timing == AlarmTiming.fajr)
-          Glass(
-            padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(offsetLabel(s.offsetMinutes), key: const ValueKey('fajr-offset'), style: text.titleMedium),
-                  if (fajrNext != null) Text('Next Fajr ${whenLabel(fajrNext)}', style: text.bodySmall),
-                ]),
-              ),
-              IconButton(
-                key: const ValueKey('offset-earlier'),
-                tooltip: '5 minutes earlier',
-                icon: const Icon(Icons.remove),
-                onPressed: s.offsetMinutes <= -maxOffsetMinutes ? null : () => set(s.copyWith(offsetMinutes: s.offsetMinutes - 5)),
-              ),
-              IconButton(
-                key: const ValueKey('offset-later'),
-                tooltip: '5 minutes later',
-                icon: const Icon(Icons.add),
-                onPressed: s.offsetMinutes >= maxOffsetMinutes ? null : () => set(s.copyWith(offsetMinutes: s.offsetMinutes + 5)),
-              ),
-            ]),
-          )
-        else
-          Glass(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              key: const ValueKey('fixed-time'),
-              title: Text(clockTime(DateTime(2000, 1, 1, s.fixedMinutes ~/ 60, s.fixedMinutes % 60))),
-              subtitle: const Text('The same clock time every day'),
-              trailing: const Icon(Icons.schedule),
-              onTap: () async {
-                final t = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay(hour: s.fixedMinutes ~/ 60, minute: s.fixedMinutes % 60),
-                );
-                if (t != null) set(s.copyWith(fixedMinutes: t.hour * 60 + t.minute));
-              },
-            ),
-          ),
-        section('Days'),
-        _DayPicker(days: s.days, onChanged: (d) => set(s.copyWith(days: d))),
-        section('Sound'),
+
+        step('1. Time'),
         Glass(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: 8, runSpacing: 6, children: [
-              for (final x in AlarmSound.values)
-                PillChoice(key: ValueKey('sound-${x.name}'), label: x.label, selected: s.sound == x, onSelected: () => set(s.copyWith(sound: x))),
-            ]),
-            const SizedBox(height: 10),
-            Text('Gets louder over', style: text.bodySmall),
-            const SizedBox(height: 4),
             Wrap(spacing: 8, children: [
-              for (final r in const [0, 30, 60])
-                PillChoice(
-                  key: ValueKey('ramp-$r'),
-                  label: r == 0 ? 'Full at once' : '$r s',
-                  selected: s.rampSeconds == r,
-                  onSelected: () => set(s.copyWith(rampSeconds: r)),
-                ),
+              PillChoice(
+                key: const ValueKey('timing-fajr'),
+                label: 'Before Fajr',
+                selected: s.timing == AlarmTiming.fajr,
+                onSelected: () => set(s.copyWith(timing: AlarmTiming.fajr)),
+              ),
+              PillChoice(
+                key: const ValueKey('timing-fixed'),
+                label: 'Fixed time',
+                selected: s.timing == AlarmTiming.fixed,
+                onSelected: () => set(s.copyWith(timing: AlarmTiming.fixed)),
+              ),
             ]),
-            SwitchListTile(
-              key: const ValueKey('fajr-vibrate'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Vibrate'),
-              value: s.vibrate,
-              onChanged: (v) => set(s.copyWith(vibrate: v)),
-            ),
-            SwitchListTile(
-              key: const ValueKey('fajr-snooze'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Snooze'),
-              subtitle: const Text('Once, for 5 minutes'),
-              value: s.snooze,
-              onChanged: (v) => set(s.copyWith(snooze: v)),
-            ),
+            const SizedBox(height: 8),
+            if (s.timing == AlarmTiming.fajr)
+              Row(children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(offsetLabel(s.offsetMinutes), key: const ValueKey('fajr-offset'), style: text.titleMedium),
+                      if (fajrNext != null) Text('Fajr is at ${localTime(fajrNext)}', style: text.bodySmall),
+                    ]),
+                  ),
+                ),
+                IconButton.outlined(
+                  key: const ValueKey('offset-earlier'),
+                  tooltip: '5 minutes earlier',
+                  icon: const Icon(Icons.remove),
+                  onPressed: s.offsetMinutes <= -maxOffsetMinutes ? null : () => set(s.copyWith(offsetMinutes: s.offsetMinutes - 5)),
+                ),
+                IconButton.outlined(
+                  key: const ValueKey('offset-later'),
+                  tooltip: '5 minutes later',
+                  icon: const Icon(Icons.add),
+                  onPressed: s.offsetMinutes >= maxOffsetMinutes ? null : () => set(s.copyWith(offsetMinutes: s.offsetMinutes + 5)),
+                ),
+              ])
+            else
+              ListTile(
+                key: const ValueKey('fixed-time'),
+                contentPadding: const EdgeInsets.only(left: 4, right: 8),
+                title: Text(clockTime(DateTime(2000, 1, 1, s.fixedMinutes ~/ 60, s.fixedMinutes % 60)), style: text.titleMedium),
+                subtitle: const Text('Tap to change'),
+                trailing: const Icon(Icons.schedule),
+                onTap: () async {
+                  final t = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(hour: s.fixedMinutes ~/ 60, minute: s.fixedMinutes % 60),
+                  );
+                  if (t != null) set(s.copyWith(fixedMinutes: t.hour * 60 + t.minute));
+                },
+              ),
+            const Divider(height: 20),
+            _DayPicker(days: s.days, onChanged: (d) => set(s.copyWith(days: d))),
           ]),
         ),
-        section('Photo check'),
-        Wrap(spacing: 8, children: [
-          for (final x in WakeStrictness.values)
-            PillChoice(key: ValueKey('strict-${x.name}'), label: x.label, selected: s.strictness == x, onSelected: () => set(s.copyWith(strictness: x))),
-        ]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-          child: Text(
-            switch (s.strictness) {
-              WakeStrictness.easy => 'Matches from further away and in poor light.',
-              WakeStrictness.normal => 'The same object, from about where you took the photos.',
-              WakeStrictness.strict => 'Close to the photos, held steady a little longer.',
+
+        step('2. Wake-up photo', hint: 'Photograph something away from your bed, like the basin.'),
+        _PhotoCard(photo: a.photo),
+
+        if (a.photo.verified) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('fajr-test-ring'),
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              if (await ctrl.testRing()) showMessage(messenger, 'The alarm rings in 10 seconds.');
             },
-            style: text.bodySmall,
+            label: const Text('Test the alarm (rings in 10 seconds)'),
+          ),
+        ],
+        if (a.lastStop != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              'Last: ${a.lastStop!.how} · ${whenLabel(a.lastStop!.at)}',
+              key: const ValueKey('fajr-last-stop'),
+              style: text.bodySmall,
+            ),
+          ),
+
+        const SizedBox(height: 12),
+        Glass(
+          padding: EdgeInsets.zero,
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: const ValueKey('fajr-more'),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 18),
+              childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              title: const Text('More options'),
+              subtitle: Text(
+                '${s.sound.label} · ${s.vibrate ? 'vibrate' : 'no vibrate'} · ${s.snooze ? 'snooze' : 'no snooze'} · ${s.strictness.label.toLowerCase()} check',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              children: [
+                Text('Sound', style: text.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  for (final x in AlarmSound.values)
+                    PillChoice(
+                      key: ValueKey('sound-${x.name}'),
+                      label: x.label,
+                      selected: s.sound == x,
+                      onSelected: () async {
+                        if (x != AlarmSound.mine || s.customSound != null) return set(s.copyWith(sound: x));
+                        final f = await ref.read(pickAlarmSoundProvider)();
+                        if (f != null) set(s.copyWith(sound: x, customSound: f.path, customSoundName: f.name));
+                      },
+                    ),
+                ]),
+                if (s.sound == AlarmSound.mine && s.customSoundName != null)
+                  Row(children: [
+                    const Icon(Icons.music_note, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(s.customSoundName!,
+                          key: const ValueKey('sound-mine-name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium),
+                    ),
+                    TextButton(
+                      key: const ValueKey('sound-mine-change'),
+                      onPressed: () async {
+                        final f = await ref.read(pickAlarmSoundProvider)();
+                        if (f != null) set(s.copyWith(sound: AlarmSound.mine, customSound: f.path, customSoundName: f.name));
+                      },
+                      child: const Text('Change'),
+                    ),
+                  ])
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('My sound: choose any sound file on your phone, like an adhan you have.', style: text.bodySmall),
+                  ),
+                const SizedBox(height: 12),
+                Text('Gets louder over', style: text.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, children: [
+                  for (final r in const [0, 30, 60])
+                    PillChoice(
+                      key: ValueKey('ramp-$r'),
+                      label: r == 0 ? 'Full at once' : '$r s',
+                      selected: s.rampSeconds == r,
+                      onSelected: () => set(s.copyWith(rampSeconds: r)),
+                    ),
+                ]),
+                SwitchListTile(
+                  key: const ValueKey('fajr-vibrate'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Vibrate'),
+                  value: s.vibrate,
+                  onChanged: (v) => set(s.copyWith(vibrate: v)),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('fajr-snooze'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Snooze once, 5 minutes'),
+                  value: s.snooze,
+                  onChanged: (v) => set(s.copyWith(snooze: v)),
+                ),
+                const SizedBox(height: 4),
+                Text('Photo check', style: text.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, children: [
+                  for (final x in WakeStrictness.values)
+                    PillChoice(key: ValueKey('strict-${x.name}'), label: x.label, selected: s.strictness == x, onSelected: () => set(s.copyWith(strictness: x))),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    switch (s.strictness) {
+                      WakeStrictness.easy => 'Matches from further away and in poor light.',
+                      WakeStrictness.normal => 'The same object, from about where you took the photos.',
+                      WakeStrictness.strict => 'Close to the photos, held steady a little longer.',
+                    },
+                    style: text.bodySmall,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ]),
@@ -347,11 +461,23 @@ class _PhotoCard extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              FilledButton(
-                key: const ValueKey('wake-photo-set'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WakePhotoScreen())),
-                child: Text(photo.complete ? 'Retake or test' : 'Set my wake-up photo'),
-              ),
+              if (photo.complete) ...[
+                FilledButton(
+                  key: const ValueKey('wake-photo-test'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WakePhotoScreen())),
+                  child: const Text('Test photo'),
+                ),
+                TextButton(
+                  key: const ValueKey('wake-photo-set'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WakePhotoScreen(retake: true))),
+                  child: const Text('Retake'),
+                ),
+              ] else
+                FilledButton(
+                  key: const ValueKey('wake-photo-set'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WakePhotoScreen())),
+                  child: const Text('Set my wake-up photo'),
+                ),
               if (photo.refs.isNotEmpty)
                 TextButton(
                   key: const ValueKey('wake-photo-remove'),

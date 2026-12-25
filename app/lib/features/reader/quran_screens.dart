@@ -106,9 +106,11 @@ class _QuranViewSwitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mushaf = ref.watch(readingModeProvider) == ReadingMode.mushaf;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(pageGutter, 6, pageGutter, 4),
+      padding: const EdgeInsets.fromLTRB(pageGutter, 2, pageGutter, 4),
       child: SegmentedButton<String>(
         key: const ValueKey('reading-mode'),
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        expandedInsets: EdgeInsets.zero,
         segments: const [
           ButtonSegment(value: 'surahs', label: Text('Surahs')),
           ButtonSegment(value: 'juz', label: Text('Juz')),

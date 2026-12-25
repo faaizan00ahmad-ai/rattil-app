@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +16,10 @@ import 'wake_vision.dart';
 /// (light on, light off, another angle), then "Test it now", which must
 /// match before the alarm can be turned on.
 class WakePhotoScreen extends ConsumerStatefulWidget {
-  const WakePhotoScreen({super.key});
+  const WakePhotoScreen({super.key, this.retake = false});
+
+  /// Start again from photo 1 (otherwise a complete set goes to the test).
+  final bool retake;
 
   @override
   ConsumerState<WakePhotoScreen> createState() => _WakePhotoScreenState();
@@ -33,7 +38,7 @@ class _WakePhotoScreenState extends ConsumerState<WakePhotoScreen> {
   @override
   void initState() {
     super.initState();
-    _step = ref.read(fajrAlarmProvider).photo.complete ? 3 : 0;
+    _step = ref.read(fajrAlarmProvider).photo.complete && !widget.retake ? 3 : 0;
     unawaited(_start());
   }
 
@@ -60,6 +65,7 @@ class _WakePhotoScreenState extends ConsumerState<WakePhotoScreen> {
     final hit = m.feed(f.vector);
     setState(() => _score = m.lastScore);
     if (hit) {
+      unawaited(HapticFeedback.heavyImpact());
       setState(() => _matched = true);
       unawaited(ref.read(fajrAlarmProvider.notifier).markVerified());
     }
@@ -106,7 +112,9 @@ class _WakePhotoScreenState extends ConsumerState<WakePhotoScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(
               testing
-                  ? (_matched ? 'Matched. You can turn the alarm on.' : 'Point the camera at the object, as you will at Fajr.')
+                  ? (_matched
+                      ? 'Matched. You can turn the alarm on.'
+                      : 'Point the camera at the object in the small photo.')
                   : 'Photo ${_step + 1} of 3 · ${RefKind.values[_step].label}',
               key: const ValueKey('wake-step'),
               style: text.titleMedium,
@@ -133,6 +141,23 @@ class _WakePhotoScreenState extends ConsumerState<WakePhotoScreen> {
                       : _started
                           ? _vision.preview()
                           : const ColoredBox(color: Colors.black),
+                  if (testing && a.photo.thumbnail != null)
+                    Positioned(
+                      right: 12,
+                      top: 12,
+                      child: Container(
+                        key: const ValueKey('wake-ref-thumb'),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 10)],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: Image.memory(a.photo.thumbnail!, width: 84, height: 84, fit: BoxFit.cover, gaplessPlayback: true),
+                        ),
+                      ),
+                    ),
                   if (testing && _matched)
                     const Center(child: Icon(Icons.check_circle, size: 96, color: Colors.white)),
                 ]),
@@ -140,16 +165,33 @@ class _WakePhotoScreenState extends ConsumerState<WakePhotoScreen> {
             ),
             const SizedBox(height: 10),
             if (testing) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  key: const ValueKey('wake-match-bar'),
-                  value: _matched ? 1 : (m == null ? 0 : (_score / m.strictness.threshold).clamp(0, 1).toDouble()),
-                  minHeight: 6,
-                ),
-              ),
+              Builder(builder: (context) {
+                final v = _matched ? 1.0 : (m == null ? 0.0 : (_score / m.strictness.threshold).clamp(0, 1).toDouble());
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        _matched ? 'Match' : (v < 0.5 ? 'Looking…' : (v < 0.85 ? 'Getting closer' : 'Almost, hold still')),
+                        key: const ValueKey('wake-match-label'),
+                        style: text.titleSmall,
+                      ),
+                    ),
+                    Text('${(v * 100).round()}%', key: const ValueKey('wake-match-percent'), style: text.titleSmall),
+                  ]),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: LinearProgressIndicator(
+                      key: const ValueKey('wake-match-bar'),
+                      value: v,
+                      minHeight: 10,
+                    ),
+                  ),
+                ]);
+              }),
               const SizedBox(height: 10),
               Row(children: [
+                if (!_matched)
                 Expanded(
                   child: OutlinedButton(
                     key: const ValueKey('wake-retake'),
@@ -162,6 +204,16 @@ class _WakePhotoScreenState extends ConsumerState<WakePhotoScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
+                if (_matched) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('wake-test-again'),
+                      onPressed: () => setState(_beginTest),
+                      child: const Text('Test again'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: FilledButton(
                     key: const ValueKey('wake-done'),

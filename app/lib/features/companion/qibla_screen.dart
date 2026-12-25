@@ -160,27 +160,26 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
                 QiblaDial(bearing: bearing, heading: heading, facing: facing),
                 const SizedBox(height: 14),
                 Text(
-                  facing ? 'Facing the Qibla' : '${bearing.toStringAsFixed(1)}° from true north',
-                  key: const ValueKey('qibla-bearing'),
-                  textAlign: TextAlign.center,
-                  style: text.headlineSmall?.copyWith(color: facing ? RattilColors.good : null),
-                ),
-                Text(
-                  heading == null
-                      ? '${_compassPoint(bearing)} · ${_km(km)} km to the Kaaba'
-                      : 'Qibla ${bearing.round()}° · You ${heading.round() % 360}°${facing ? '' : ' · ${_turnShort(turn!)}'}',
-                  key: const ValueKey('qibla-numbers'),
-                  textAlign: TextAlign.center,
-                  style: text.bodySmall,
-                ),
-                const SizedBox(height: 10),
-                Text(
                   turn == null
                       ? 'No compass on this phone. Face ${bearing.round()}° clockwise from north (use a map).'
                       : _turn(turn),
                   key: const ValueKey('qibla-turn'),
                   textAlign: TextAlign.center,
-                  style: text.titleMedium?.copyWith(color: facing ? RattilColors.good : null),
+                  style: (turn == null ? text.titleMedium : text.headlineMedium)
+                      ?.copyWith(fontWeight: FontWeight.w700, color: facing ? RattilColors.good : null),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${bearing.toStringAsFixed(1)}° from true north',
+                  key: const ValueKey('qibla-bearing'),
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium,
+                ),
+                Text(
+                  '${_compassPoint(bearing)} · ${_km(km)} km to the Kaaba',
+                  key: const ValueKey('qibla-numbers'),
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall,
                 ),
                 for (final w in warnings)
                   w == 'calibrate'
@@ -202,24 +201,30 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
           Glass(
             key: const ValueKey('qibla-help'),
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(heading == null ? 'Finding the Qibla without a compass' : 'For a steady reading', style: text.titleMedium),
-                const SizedBox(height: 6),
-                for (final line in heading == null ? _noCompass(bearing) : _calibrate)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(padding: EdgeInsets.only(top: 7, right: 10), child: Icon(Icons.circle, size: 6)),
-                        Expanded(child: Text(line)),
-                      ],
+            padding: EdgeInsets.zero,
+            child: Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(horizontal: 18),
+                childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                leading: const Icon(Icons.tips_and_updates_outlined),
+                title: Text(heading == null ? 'Finding the Qibla without a compass' : 'For a steady reading'),
+                children: [
+                  for (final line in heading == null ? _noCompass(bearing) : _calibrate)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(padding: EdgeInsets.only(top: 7, right: 10), child: Icon(Icons.circle, size: 6)),
+                          Expanded(child: Text(line)),
+                        ],
+                      ),
                     ),
-                  ),
-                Text('Works offline. Your location stays on this phone.', style: text.bodySmall),
-              ],
+                  Text('Works offline. Your location stays on this phone.', style: text.bodySmall),
+                ],
+              ),
             ),
           ),
         ],
@@ -232,9 +237,6 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
     final s = km.round().toString();
     return s.length > 3 ? '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}' : s;
   }
-
-  /// "turn right 8°".
-  static String _turnShort(double d) => d > 0 ? 'turn right ${d.round()}°' : 'turn left ${(-d).round()}°';
 
   static const _calibrate = [
     'Hold the phone flat, screen up, away from metal, magnets and other phones.',
@@ -379,15 +381,15 @@ class QiblaDial extends StatelessWidget {
     final rotate = -(heading ?? 0) * math.pi / 180;
     final ink = facing ? RattilColors.good : RattilColors.ink;
     return SizedBox.square(
-      dimension: 230,
+      dimension: 250,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Transform.rotate(
             angle: rotate,
             child: CustomPaint(
-              size: const Size.square(230),
-              painter: _DialPainter(bearing: bearing, color: ink, facing: facing),
+              size: const Size.square(250),
+              painter: _DialPainter(bearing: bearing, color: ink, facing: facing, heading: heading ?? 0),
             ),
           ),
           // Where the phone points: a small mark at the top.
@@ -407,9 +409,13 @@ class QiblaDial extends StatelessWidget {
 }
 
 class _DialPainter extends CustomPainter {
-  const _DialPainter({required this.bearing, required this.color, this.facing = false});
+  const _DialPainter({required this.bearing, required this.color, this.facing = false, this.heading = 0});
   final double bearing;
   final Color color;
+
+  /// The dial is turned by -heading: labels and the Kaaba turn back by it
+  /// so they stay upright.
+  final double heading;
 
   /// Facing the Qibla: the ring turns green.
   final bool facing;
@@ -446,25 +452,36 @@ class _DialPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       final at = c + Offset(math.sin(a), -math.cos(a)) * (r - 22);
-      tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.rotate(heading * math.pi / 180);
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      canvas.restore();
     }
     // The needle to the Qibla, and the Kaaba marker on the ring.
     final a = bearing * math.pi / 180;
     final dir = Offset(math.sin(a), -math.cos(a));
-    final tip = c + dir * (r - 34);
+    final tip = c + dir * (r - 30);
     final kaaba = c + dir * r;
-    canvas.drawLine(
-      c,
-      tip,
-      Paint()
-        ..color = color
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round,
+    // A big arrow from the centre to the Kaaba.
+    final side = Offset(-dir.dy, dir.dx);
+    final shaft = Paint()
+      ..color = color
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(c - dir * 18, tip - dir * 14, shaft);
+    canvas.drawPath(
+      Path()
+        ..moveTo(tip.dx, tip.dy)
+        ..lineTo((tip - dir * 22 + side * 13).dx, (tip - dir * 22 + side * 13).dy)
+        ..lineTo((tip - dir * 22 - side * 13).dx, (tip - dir * 22 - side * 13).dy)
+        ..close(),
+      Paint()..color = color,
     );
     canvas.save();
     canvas.translate(kaaba.dx, kaaba.dy);
-    canvas.rotate(a);
-    final box = Rect.fromCenter(center: Offset.zero, width: 18, height: 18);
+    canvas.rotate(heading * math.pi / 180);
+    final box = Rect.fromCenter(center: Offset.zero, width: 22, height: 22);
     canvas.drawRRect(RRect.fromRectAndRadius(box.inflate(2), const Radius.circular(4)), Paint()..color = Colors.white);
     canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)), Paint()..color = const Color(0xFF1D1D1F));
     // The gold band of the kiswa, drawn as a thin white line (no gold in Style A).
@@ -475,5 +492,5 @@ class _DialPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DialPainter old) => old.bearing != bearing || old.color != color || old.facing != facing;
+  bool shouldRepaint(_DialPainter old) => old.bearing != bearing || old.color != color || old.facing != facing || old.heading != heading;
 }

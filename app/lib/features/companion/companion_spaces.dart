@@ -43,7 +43,7 @@ class CompanionOffer {
   List<SpaceTab> get quranTabs {
     final side = companion.readSide;
     return [
-      if (side.quran) const SpaceTab('Read', Icons.menu_book_outlined, _Titled('Quran', QuranTab(inSpace: true))),
+      if (side.quran) const SpaceTab('Read', Icons.menu_book_outlined, _Bare(QuranTab(inSpace: true))),
       if (side.audio) const SpaceTab('Listen', Icons.headphones_outlined, ListenScreen()),
       if (side.quran) const SpaceTab('Saved', Icons.bookmark_border, SavedScreen()),
       if (side.quran) const SpaceTab('Search', Icons.search, QuranSearchScreen()),
@@ -101,6 +101,15 @@ class _Titled extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: body);
+}
+
+/// A tab page with no title bar: the switch at its top says what it is.
+class _Bare extends StatelessWidget {
+  const _Bare(this.body);
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(body: body);
 }
 
 /// Bookmarks and notes, side by side.

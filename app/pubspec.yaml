@@ -71,6 +71,7 @@ dependencies:
   # books and Zakat metal prices are downloaded from public datasets.
   http: ^1.6.0
   crypto: ^3.0.6
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

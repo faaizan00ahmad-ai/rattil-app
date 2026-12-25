@@ -165,7 +165,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
   void initState() {
     super.initState();
     _sound = ref.read(inAppAlarmSoundProvider);
-    if (!ref.read(fajrRingerProvider).trueAlarm) unawaited(_sound.start(ref.read(fajrAlarmProvider).settings.sound.asset));
+    if (!ref.read(fajrRingerProvider).trueAlarm) unawaited(_sound.start(ref.read(fajrAlarmProvider).settings.sound == AlarmSound.mine ? AlarmSound.chime.asset : ref.read(fajrAlarmProvider).settings.sound.asset));
     if (_step == RingStep.camera) unawaited(_openCamera());
   }
 
