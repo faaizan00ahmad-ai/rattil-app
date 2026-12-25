@@ -491,3 +491,252 @@ I did not invent any rule or price. Each question below needs the owner's answer
 - **Q-O10. Moving country (PM4-04).** If a family moves from GBP to USD or CAD, does the price and currency change at the next renewal, and who decides?
 - **Q-O11. Course completion (PM4-27).** Who marks a course complete: the QC, the Teacher, or both? Does the family get a certificate, and does the price change between courses (for example Hifz)?
 - **Q-O12. Monthly report (PM4-17).** Should it go out on the last day of the month (docs/03) or the 1st (today's job)? Does it need the QC's note or approval before it is sent?
+
+---
+
+## Checklist audit (owner's design checklist, `docs/team/checklists/design_1000.txt`)
+
+**My areas** (from `docs/team/checklists/README.md`):
+- Onboarding and first use: 226–250;
+- Help and support: 401–425;
+- Notifications and email: 426–450;
+- Trust, accounts and commerce: 751–875.
+
+**Scope.** The learning side only: Parent, Learner, Teacher, QC, Coordinator and Admin. A gap that is already in this report or the backlog cites that id; it is not written out again. Where a fix needs a rule or a text from the owner, the entry says so and points to a question. Item numbers are the checklist's own ("design #n").
+
+### Summary
+
+| Severity | Gaps (entries) |
+|---|---|
+| P0 | 0 |
+| P1 | 4 |
+| P2 | 24 |
+| P3 | 17 |
+| **Total** | **45** (one entry can cover several numbers; #429 and #841 share one fix, B-019) |
+
+**Top 5 from the checklist:**
+1. **#764/#765 (P1):** Admin and Coordinator accounts can read every child's data, chat and payroll with only a password. Require two-factor sign-in for office roles.
+2. **#429/#841 (P1, B-019):** Receipts and the legal notices exist only inside the app, and the UK subscription rules start on 1 Jan 2027.
+3. **#782 (P1, B-033):** Self-service deletion erases the invoices and records the academy must keep.
+4. **#407 (P2, new):** A parent has no "Contact the academy" for billing or general questions. Their only routes are the team chat or a complaint.
+5. **#437 (P2, new):** Chat pushes put the message text, often about a child, on the lock screen.
+
+### Onboarding and first use (226–250)
+
+**What applies:** parent sign-up and the 3-step onboarding, then the path to the first class (team, pay, assessment). The first sign-in of staff and learners.
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 233 | P2 | Parent › Today / Account after onboarding (`parent_home_screen.dart` `ParentTodayEmpty`) | Add a "Your first steps" card until the first report is sent: ✓ Details sent → Team chosen → Pay to start → Assessment class {date, time} → First report. Each step is ticked from the existing data (enrollment status, payment, first session, first sent report). |
+| 238, 427 | P2 | `core/push.dart:37-42`: `register()` asks for push permission straight after sign-in | Ask for permission at a moment of value. For a Parent: after "Save and send to a coordinator", with "Allow notifications so we can tell you when your team is ready". For staff: at the first sign-in, with the reason "class alerts". If it is refused, show a quiet "Turn on notifications" row in the bell screen. |
+| 240 | P2 | Course milestone | = PM4-27 (B-050). |
+| 241 | P2 | `features/parent/onboarding/onboarding_controller.dart`: the draft lives only in memory | Save the onboarding draft (step, country, learners) on the phone after each change. Restore it at the same step when the app is reopened. Clear it on submit or sign-out. |
+| 243 | P3 | Onboarding steps 1–3 | Add a "Questions?" link on each step to Help (#402) and Contact (#407). |
+| 246 | P2 | Account: the time zone, phone and learner details cannot be edited after onboarding | = PM4-04 and B-119 ("Your details"). Add editing a learner's name and level to B-119's criteria. |
+| 250, 450 | P3 | No measurement of drop-off or opt-outs | Count onboarding steps reached and submitted, push permission granted or refused, and notification types turned off. Show them as Admin numbers, aggregated with no personal data. Needs the owner's OK to collect usage data (Q-O13). |
+
+**Met:** 226, 227, 228, 230, 234, 235, 236, 237, 239, 244, 245, 247, 248, 249.
+
+**N/A:**
+- 229: there is no tour.
+- 231, 232: no sample data or templates for a family's own account (demo mode covers try-out).
+- 242: there is no other tool to import from.
+
+### Help and support (401–425)
+
+**What applies:** help for families and staff inside the app, contact routes, complaint status and feedback.
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 402, 403, 422 | P2 | No help anywhere on the learning side (the only help is the "i" buttons) | Add an **Account › Help** page, with a search box, for families. Task articles: Join a class, When the class hasn't started, Cancel a class and makeups, Change time, Pay and invoices, Cancel the subscription, Learner login, Report a concern. Add **profile › Help** for staff: Start a class, Attendance, Daily report, Weekly report. The text is drafted by us and approved by the owner (like Q-42). |
+| 407 | P2 | Parent › Account: no "Contact the academy" | Add a "Contact the academy" card with a topic (Billing, Classes, Something else). It creates a request routed per Q-30 (billing and other go to a Coordinator, B-203), shows the reply time, and appears in the parent's requests list. It is not the team chat. |
+| 412, 423 | P3 | No "Report a problem" | Add profile › Report a problem: free text, an optional screenshot, and, if the user allows, the app version, phone model and role. It goes to the Admin as a request. |
+| 414 | P3 | No outage notice | Add Admin › Settings › Notice banner (on or off, text). It shows on Home and Today for every role, e.g. "Google Meet is having problems tonight. Your QC will start classes in the app." |
+| 418 | P3 | No "What's new" | Show a one-time "What's new in this version" sheet after an update, with 3 lines at most, written by the lead at release. |
+| 420 | P2 | The family cannot rate a class | After a class whose report is sent, show the parent "How was today's class?" (1–5 and an optional note). It goes to the QC scorecard and the Teacher scorecard (B-049), and a 1–2 rating opens a request to the QC. Whether ratings affect pay or probation is for the owner (Q-O14). |
+| 424 | P3 | English only | Owner question Q-O15: do families or staff need help or key screens in Urdu? |
+| 425 | P3 | Admin › Overview | Add a "Complaints this month by category" line, so repeated problems become backlog items. |
+
+**Met:**
+- 401 ("i" info buttons);
+- 408 (a reply within 48 hours; "a team within N days");
+- 409 (complaints escalate QC → Coordinator → Admin);
+- 411 (a complaint carries the learner and the class week);
+- 413 (Account › Complaints with status);
+- 419 (price change notices, B-018);
+- 421 (the family is told when a request or complaint is resolved).
+
+**N/A:**
+- 404, 405, 406, 415, 416: these come with the help pages in #402.
+- 410: there is no chat widget.
+- 417: a phone app has no keyboard shortcuts.
+
+### Notifications and email (426–450)
+
+**What applies:** in-app and push notices for every learning role. There is no email yet (B-019).
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 428, 430 | P2 | No notification settings | Add **profile › Notifications** with on/off per type: class reminders, class started, daily reports, homework, chat, and for office roles, alerts. Billing, legal notices and safeguarding cannot be turned off; they are shown greyed with "Always on". The choice is stored on the server, and `private.notify` skips pushes that are off but keeps the in-app row. |
+| 429 | P1 | No email channel | = B-019 (reopened, Batch 4). Add to its criteria: #440 one-click unsubscribe for non-legal mail, #442 narrow-screen layout, #443 plain-text part, #444 dark mode check, #445 one action per email, #446 the sender name "Rattil Academy". |
+| 431 | P2 | Teacher and QC sleep in the Pakistan daytime. Office reminders (`'reminder'`), "remarks missing" and chat pushes arrive at any hour | Add a quiet time per staff member (default 9 AM–5 PM PKT, changeable). Non-urgent pushes are held until it ends. Class-now alerts (class started, Teacher waiting, late start) are never held. The in-app row is written at once. |
+| 432 | P3 | Class reminder title uses 24-hour time (`to_char(..., 'HH24:MI')` in `queue_class_reminders`, `supabase/migrations/20261221000100_learners.sql:205`) | Use 12-hour time ("6:00 PM") per Q-16. |
+| 433 | P3 | A parent of 3 gets 3 "starts in N minutes" and 3 "has started" pushes a night | For siblings in back-to-back slots, send one reminder: "Aisha, Yusuf and Maryam have classes from 7:55 PM". Keep one "started" push per class, because each has its own Join. |
+| 437 | P2 | Chat push body is the message text (`left(new.body, 120)` in `private.notify_chat`, `20261222000200_teacher_workspace.sql:152-153`) | Push only "New message about {learner}", with no text. The full message shows in the app. The safeguarding pushes already do this. |
+
+**Met:**
+- 426;
+- 434 (B-153);
+- 435 (read state is on the server);
+- 436 (the bell list);
+- 438, 439 (no promotional pushes; Q-41 limits the banners);
+- 441 (specific titles, e.g. "Daily report for Aisha");
+- 447 (reminders only for classes still scheduled);
+- 448 (B-154).
+
+**N/A:**
+- 440, 442, 443, 444, 445, 446: there is no email yet; these were added to B-019 above.
+- 449: class notices are time-bound, so a snooze does not fit them.
+
+### Sign-up and login (751–775)
+
+**What applies:** parent email and password sign-up, learner username and PIN, staff invite and sign-in, sign-out, deletion.
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 760 | P2 | Staff have no self-service password reset | = B-115 (Q-28 decided; needs the email account, Q-06). |
+| 761 | P3 | `core/router.dart:45`: a signed-out user who opens a deep link (e.g. a notice) is sent to `/` and the target is lost | Keep the target in a `from` parameter, and go there after sign-in if it is inside the role's area. |
+| 764, 765 | P1 | Admin and Coordinator have full access to children's data, chat, money and payroll with a password only | Require two-factor sign-in (an authenticator app through Supabase Auth MFA) for Admin and Coordinator, with recovery codes shown once. Offer it to Teachers, QCs and Parents. |
+| 766, 767, 768 | P3 | No list of signed-in devices | Add profile › Signed-in devices (from the device tokens) with "Sign out other devices". Ending employment already blocks sign-in (B-030). |
+| 769, 763 | P2 | The learner PIN is 6 digits and is a Supabase password | Lock a learner username for 15 minutes after 5 wrong PINs (server side). Confirm the hosted Auth rate limits and "leaked password protection" are on (tech-stack to check; owner setting). |
+| 774 | P2 | No email change | = B-119: an email change needs confirmation from the new address. |
+
+**Met:**
+- 751 (name, email, password; the mobile number is optional);
+- 759 (saved session; B-061 re-reads the role);
+- 762 (no maximum password length);
+- 770 (the sign-in error does not say whether an account exists);
+- 771 (profile › Sign out, with a confirm);
+- 772 (Learner view on the parent's phone);
+- 773 (a reader who enrols keeps their account, B-118);
+- 775 (Account › Delete account).
+
+**N/A:**
+- 752, 753, 754, 755: the owner chose email and password for parents and staff and a username and PIN for learners (B-251). Add other methods only if sign-in problems show up.
+- 756, 757, 758: no one-time codes are used.
+
+### Privacy and security (776–800)
+
+**What applies:** what families are told, and what they can see, download and delete. The engineering items belong to the code and tech-stack reviews.
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 781 | P2 | "Copy my data" puts personal data on the clipboard | = B-195: a JSON file through the share sheet (Q-33). |
+| 782 | P1 | Delete account erases invoices, attendance and safeguarding evidence | = B-033 / B-034 (G12). |
+| 783 | P2 | Account › Your data states only "recordings deleted after 30 days", which is also wrong today (PM4-19) | State each retention period in plain words: chat and reports while the account is active plus 12 months, invoices as long as tax law requires, recordings only if bought. Use the owner's retention policy text (B-059 / Q-11). |
+| 787 | P2 | `features/parent/account_screen.dart:450-455`: Delete account asks only to "Type DELETE". Admin End employment and price changes need no re-check | Ask for the account password (or a fresh sign-in) before Delete account, End employment, Change role, and Save prices. |
+| 795 | P2 | A Google Meet link is a permanent key to a family's room | = B-009 (awaiting QA re-verify) and R2. Add to it: a saved link older than the owner's limit is offered as "Make a new meeting" only. |
+| 798 | P2 | No audit screen for the Admin | = B-058. |
+| 799 | P3 | No route to report a security problem | Add an "About › Report a security problem" line with the academy's security email (the owner gives the address). |
+| 800 | P3 | No breach plan in the app | Add an Admin notice template ("What happened, what data, what we did, what you can do") that can be sent to chosen families as a legal notice (B-018). The wording is for the owner and the lawyer (Q-09). |
+
+**Met:**
+- 776 (only what classes need; the mobile number is optional);
+- 777 (the consent wording and the "Your data" card);
+- 779 (recording consent is unticked);
+- 780 (Account › Consents and Your data);
+- 786 (the PIN and password are hidden);
+- 796 ("Your parent can see these messages too", "Only the safeguarding lead and deputy read it");
+- 797 (chats and reports are private to the family and team).
+
+**N/A:** 778, because there are no cookies in the app.
+
+**Owned by the code-reviewer and tech-stack-reviewer reports (not re-audited here):** 784, 785, 788, 789, 790, 791, 792, 793, 794.
+
+### Ecommerce and product pages (801–825)
+
+**N/A:** 801–825. There are no product pages or cart. Their intent is covered elsewhere:
+- the price is shown in onboarding;
+- the monthly total and the sibling discount are on the review step and the Billing card (see 851, 854).
+
+### Checkout and payments (826–850)
+
+**What applies:** "Pay to start" (pre-contract summary, then Stripe Checkout), failed payments, refunds.
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 830 | P2 | No VAT line | = B-040 (when the academy registers; G13). |
+| 831, 833 | P3 | Payment methods depend on the Stripe account | Owner to confirm that Apple Pay, Google Pay and (for Ireland) SEPA are switched on in Stripe Checkout (Q-O16). |
+| 840 | P3 | `account_screen.dart:289`: "Payment failed. Update your card…" with no reason | Show Stripe's decline reason in plain words ("Your bank declined it", "Card expired", "Not enough funds"), with **Update card** as the first button on the card while overdue. |
+| 841 | P1 | No receipt or notice by email | Same fix as #429 (B-019). Until it lands, the owner can turn on Stripe's own email receipts (Q-O16). |
+
+**Met:**
+- 827 (three steps, then one summary);
+- 828 (Stripe Checkout has no outside links);
+- 829 (the pre-contract summary);
+- 836 (Stripe);
+- 837 ("Agree and pay £X");
+- 838 (duplicate-payment handling, O8 b);
+- 839 (the team and the onboarding stay held after a failed payment);
+- 843 (the 14-day cooling-off);
+- 844 (cancel in 3 taps);
+- 845 (cooling-off refund in the app);
+- 846 (refund notice);
+- 850 (the sibling discount is applied automatically).
+
+**N/A:**
+- 826: classes need a family account; guest giving is in Donations.
+- 832, 834, 835, 842, 847, 848, 849: there is no shipping, address, re-order or promo code.
+
+### Subscriptions and honest patterns (851–875)
+
+**What applies:** the monthly class subscription.
+
+**Gaps**
+
+| # | Sev | Where | Exact fix |
+|---|---|---|---|
+| 856 | P2 | No pause | = PM4-29 (B-044). |
+| 857 | P2 | No plan changes online: add a learner, stop one learner, 30 ↔ 45 minutes, teacher gender | Add learner = PM4-01 (B-023/B-024); stop one learner = B-025. New: Account › learner › **Change plan** (class length, teacher gender) as a request to the Coordinator. It shows the new monthly price before sending, and the change starts at the next billing date (owner to confirm the timing, Q-O17). |
+| 858 | P2 | Proration is not explained | = B-024 / B-084. Add to their criteria the line "You pay {amount} now for the rest of {month}, then {monthly} from {date}". |
+| 860 | P3 | No warning before a card expires | Handle Stripe's card-expiring event: a notice and a push 14 days before, with "Update card". |
+| 862 | P3 | Makeup credits left are not shown before cancelling | = B-189. |
+| 872 | P2 | The app shows a new price before its date | = B-085. |
+
+**Met:**
+- 851 ("a month", "on the 1st");
+- 854 ("next payment 31 Dec");
+- 855 (cancel in the app);
+- 859 (Manage card and invoices);
+- 861 ("Change time (n left)");
+- 863 (no pre-ticked paid extra, D1);
+- 864;
+- 865 (the hold date is real);
+- 866, 867, 868, 869;
+- 870 (free Read side vs paid classes);
+- 873 (a short summary before payment);
+- 874 (Raise a complaint);
+- 875 (Copy my data stays available while cancelling).
+
+**N/A:**
+- 852, 853: there is no trial (Q-32).
+- 871: the plan is monthly only, with no annual plan.
+
+### Extra questions for the owner from the checklist audit
+- **Q-O13.** May we collect anonymous usage counts (onboarding steps reached, notification opt-outs) to see where families drop off (#250, #450)?
+- **Q-O14.** If parents rate classes (#420), may the ratings count in Teacher probation and scorecards, or are they for the QC's follow-up only?
+- **Q-O15.** Do families or staff need help pages or key screens in Urdu (#424)?
+- **Q-O16.** In the Stripe account: are Apple Pay, Google Pay and SEPA (Ireland) on, and may Stripe's own email receipts be turned on until our emails are live (#831, #833, #841)?
+- **Q-O17.** When a family changes class length or teacher gender, does the new price start at once (prorated) or at the next 1st of the month (#857)?

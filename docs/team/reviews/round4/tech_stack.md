@@ -265,7 +265,7 @@ RLS cost is fine at this scale. The reminder scan is a full table scan every min
 | 7.1 | **Play policy on alarms.**<br>• `USE_EXACT_ALARM` is only allowed for apps whose *core* function is an alarm clock or calendar. Rattil is an education app, so review is likely to reject it.<br>• `USE_FULL_SCREEN_INTENT` (Android 14+) is only granted to calling and alarm apps after a Play declaration.<br>• `FOREGROUND_SERVICE_MEDIA_PLAYBACK` needs a foreground-service declaration with a video. | P1 (dev S + owner fills in Play Console) |
 | 7.2 | **`release.yml` is behind `ci.yml`.**<br>• It has no "Free disk space" step, but the AAB builds three ABIs, so it needs *more* disk than the APK that already ran out.<br>• It does not pass `RATTIL_APP_VERSION`, so every consent from the Play build is stored as `1.0.0+1`. CI does pass it.<br>• It does not pass `RATTIL_TERMS_URL` or `RATTIL_PRIVACY_URL`; Play requires a privacy link and the app shows only key points without it.<br>• It does not pass `LEARNER_EMAIL_DOMAIN`.<br>• It does not run `flutter analyze` or the database checks before building. | P1 |
 | 7.3 | The version name and code in `pubspec.yaml` stay at `1.0.0+1`, so tester APKs from CI all have the same versionCode. The tester APK is debug-signed, so testers must uninstall before installing the Play build. Tell testers this. | P3 |
-| 7.4 | **iPhone path, before an Apple account.** All of these are fixable now:<br>• no `CFBundleURLSchemes` for `rattil://` (B-273), so password reset and Stripe return will not open the app;<br>• no `UIBackgroundModes` (`remote-notification`, and `audio` for the alarm);<br>• no `NSAppleMusicUsageDescription`, although `FilePicker(type: audio)` on the Fajr alarm screen needs it. Without it iOS **crashes** on that tap;<br>• `FirebaseOptions` takes the Android `FIREBASE_APP_ID` and no `iosBundleId`, so push will not start on iPhone;<br>• landscape is allowed on iPhone, but the app is designed for portrait.<br>On donations, Apple allows in-app giving only for approved nonprofits. That is already a decision on the checklist. | P1 for iPhone (M dev; Apple account needs the owner) |
+| 7.4 | **iPhone path, before an Apple account.** All of these are fixable now:<br>• no `CFBundleURLSchemes` for `rattil://` (B-273), so password reset and Stripe return will not open the app;<br>• no `UIBackgroundModes` (`remote-notification`, and `audio` for the alarm);<br>• ~~no `NSAppleMusicUsageDescription`~~: **done** in commit 9a8899b (the lead added it after this review);<br>• `FirebaseOptions` takes the Android `FIREBASE_APP_ID` and no `iosBundleId`, so push will not start on iPhone;<br>• landscape is allowed on iPhone, but the app is designed for portrait.<br>On donations, Apple allows in-app giving only for approved nonprofits. That is already a decision on the checklist. | P1 for iPhone (M dev; Apple account needs the owner) |
 | 7.5 | CI time: the tests and the build run one after the other, and there is no Gradle cache. | P3 |
 | 7.6 | Build files:<br>• `isCoreLibraryDesugaringEnabled` is set twice;<br>• `android.newDsl=false` and `android.builtInKotlin=false` are AGP 9 opt-outs that AGP 10 will remove. | P3 |
 
@@ -350,7 +350,7 @@ The iPhone is a separate track. It needs the owner's Apple account plus about tw
 | 7 | **Drop LiveKit from the launch build.** Remove `livekit_client`, the LiveKit room widget and `BLUETOOTH_CONNECT`. Hide the in-app video switch. Add `--analyze-size` to CI and record the new APK size. | P1 | M | — (follows Q-13) |
 | 8 | **Play alarm policy.** Remove `USE_EXACT_ALARM` and add an "Allow alarms" step. Prepare the text and video for the full-screen-intent and foreground-service declarations. | P1 | S | **needs the owner** (Play Console declarations) |
 | 9 | **Failure alerts.** `console.error` in the webhooks and push; a 15-minute health cron that notifies Admins about failed cron jobs, failed push calls and stuck notifications. | P1 | M | — |
-| 10 | **iPhone readiness, without an Apple account.** The `rattil://` URL scheme, `UIBackgroundModes`, `NSAppleMusicUsageDescription`, `FirebaseOptions` for iOS, and portrait only. | P1 (iPhone) | M | **needs the owner** later (Apple Developer account, APNs key) |
+| 10 | **iPhone readiness, without an Apple account.** The `rattil://` URL scheme, `UIBackgroundModes`, `FirebaseOptions` for iOS, and portrait only. | P1 (iPhone) | M | **needs the owner** later (Apple Developer account, APNs key) |
 | 11 | **Database housekeeping migration.** A partial index on `class_sessions(starts_at)` for status scheduled/live; drop the duplicate `(enrollment_id, starts_at)` index; daily purge of `cron.job_run_details` (7 days), old read notifications (90 days) and unused anonymous users (30 days). | P2 | S | — |
 | 12 | **Pause polling in the background.** Stop the Today, JoinClass and liveTick timers on `paused` and refetch on `resumed`. This saves data and battery while staff are in Meet. | P2 | S | — |
 | 13 | **Stale class list warning.** Return `fromCache` from `ClassesRepository` and show "Offline — last updated hh:mm". Stop treating server errors as offline. | P2 | S | — |
@@ -369,3 +369,262 @@ Smaller items for later (P3):
 - generic error messages from edge functions;
 - CI split and Gradle cache (about 24 → 14 min);
 - the AGP 9 opt-out flags and the duplicate desugaring line.
+
+---
+
+## Checklist audit (owner's code checklist, `docs/team/checklists/code_1000.txt`)
+
+Areas audited, as assigned in `docs/team/checklists/README.md`:
+- Dependencies and configuration (226–250);
+- Caching (451–475);
+- Security operations (601–625);
+- Performance and reliability (626–750);
+- Testing and delivery (776–875, without unit and integration tests);
+- Documentation and Teamwork (951–1000).
+
+How the gaps are marked:
+- **"→ §x.y"** or **"→ top-15 #n"**: the gap is already in this report. The fix is there, and only the number is cited here.
+- **"new"**: a gap found in this audit.
+
+Items **781, 814 and 847** are missing from the extracted text (lost at page breaks), so they were not audited.
+
+**Gaps by severity: P0 0 · P1 12 · P2 34 · P3 68, out of 114 gap items.** Many of the gap items are covered by one fix: for example, the incident runbook covers 9 items and the alert job covers 6.
+
+### New tasks from the audit (for the project manager)
+
+These are the new gaps worth a task of their own. All other gaps fold into the top 15 above.
+
+| Task | Covers items | Sev | Cost | Owner? |
+|---|---|---|---|---|
+| **A1. No demo logins on the live server.**<br>`supabase/demo_people.sql` creates an Admin and staff with the password `Rattil@123`, which is printed in that file and in `phone_test_checklist.md`.<br>Add a go-live line: never run it on the live project, or run its removal block.<br>Add a check that fails if `auth.users` has any `@rattil.demo` address, and run it from the 15-minute health job (top-15 #9). | 623 | **P1** | S | the owner runs the check on the live project |
+| **A2. GitHub Actions minutes and cost alerts.**<br>The repo is private on the free GitHub plan, which gives 2,000 minutes a month. December has had **67 runs**, and the app job alone takes about 24 min, so billing is roughly 1,700–1,800 min. This is an estimate from the API's run times. When the limit is reached, CI stops for the rest of the month.<br>In `ci.yml`:<br>• add `concurrency: {group: ${{ github.ref }}, cancel-in-progress: true}`;<br>• add `paths:` filters, so documentation-only pushes skip the app job;<br>• drop the duplicate `pull_request` trigger for `claude/**` pushes;<br>• build the APK only on `workflow_dispatch` and `main`, or when `app/` changed.<br>The owner sets spending limits or budget alerts on GitHub, Supabase, Firebase and Stripe. | 674 | **P1** | S | **needs the owner** (billing alerts) |
+| **A3. Account safety.**<br>• MFA on GitHub, Supabase, Stripe, Google Play, Firebase, Google Workspace and the domain registrar.<br>• A second trusted admin, with recovery codes stored offline.<br>• The service-role key and the database password are held only by the owner and the deploy secrets.<br>Nothing in the repo shows this. | 611, 873, 974 | **P1** | S | **needs the owner** |
+| **A4. One shipping branch.**<br>`main` holds only the initial commit (20 Dec). All 179 commits are on one long-lived branch, with no pull requests and no tags. Branch protection returns HTTP 403 ("upgrade to GitHub Pro") because the repo is private on the free plan.<br>Fix:<br>• merge into `main` through a pull request;<br>• build releases only from `main`;<br>• have `release.yml` push a tag `v<version>+<run>`;<br>• turn on branch protection after upgrading, or use a public mirror. | 803, 804, 805, 806, 810, 820, 843 | P2 | S | **needs the owner** (GitHub plan, for protection) |
+| **A5. Old app versions.**<br>Phones in the wild keep old builds, and there is no minimum-version check.<br>Add a `min_app_version` row to `app_settings`. At start-up, compare it with `AppConfig.appVersion` and show "Please update Rattil" with a store link.<br>Keep each migration compatible with the previous app version (add first, remove one release later). | 861, 866 | P2 | S–M | — |
+| **A6. Request timeouts.**<br>Only 10 calls in `app/lib` have `.timeout(...)`. Every other Supabase call can spin forever on a dead network, which shows as a spinner with no Retry.<br>Pass an `http.Client` wrapper with a 20 s timeout to `Supabase.initialize(httpClient: …)` in `app/lib/main.dart`. | 681, 788 | P2 | S | — |
+| **A7. Vulnerability scanning and dependency updates.**<br>• Add `.github/dependabot.yml`, weekly, grouped, for `pub` (`/app`), `github-actions` and `gradle` (`/app/android`).<br>• Turn on Dependabot alerts.<br>• Add an `osv-scanner --lockfile app/pubspec.lock` step to `ci.yml`.<br>Remember that `stripe` must stay at 17.7.0: add an ignore rule. | 233, 235, 606, 830 | P2 | S | — |
+| **A8. Disaster recovery and incident runbook.**<br>Write `docs/team/runbook.md` covering:<br>• who leads and how to reach them;<br>• severity levels;<br>• how to pause Stripe and Safepay checkouts and turn modules off;<br>• how to rotate each secret;<br>• how to restore a Supabase backup.<br>Note that `SUPABASE_URL` is compiled into the APK: a lost project means a new build, unless a Supabase custom domain is used.<br>Also cover:<br>• the UK/EU 72-hour breach report to the regulator;<br>• the vendor support contacts;<br>• rehearsing one restore into a staging project before launch. | 617, 618, 698, 699, 723, 726, 727, 728, 731, 733, 734, 747, 963 | P2 | M | **needs the owner** (names, contacts) |
+| **A9. A staging Supabase project and deploys from CI.**<br>• A second project (the Free plan is fine) with its own CI secrets, used by testers before live.<br>• A `workflow_dispatch` "Deploy backend" workflow: `supabase db push` and `supabase functions deploy`, using the `SUPABASE_ACCESS_TOKEN` and database password secrets. | 239, 851, 872 | P2 | M | **needs the owner** (project, secrets) |
+| **A10. End-to-end test against a local backend.**<br>One `integration_test` run against the local Postgres with the demo people: Parent signs in → Today → Join; QC → Start class → report; Parent sees the report.<br>Today's widget walks use demo repositories only, and the database probes use SQL only, so nothing tests app and server together. | 776 | P2 | M | — |
+| **A11. Threat model and pen test.**<br>Write a one-page `docs/team/threat_model.md` covering learner logins, guest sign-ins, webhooks, service-role functions and safeguarding data. It includes §6.1–6.3.<br>Before the public launch, commission a short external test of RLS and the edge functions. | 601, 604, 605 | P2 | S + owner | **needs the owner** (money, for the pen test) |
+
+### 1. Dependencies and configuration (226–250)
+
+What applies: all of it, for the Flutter app, the edge functions, Gradle and CI.
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 226 | P3 | `supabase/functions/` (no `deno.lock`) | → §1.3 |
+| 227 | P3 | `.github/workflows/ci.yml`: `deno-version: v2.x`, `postgres:16` | Pin exact versions. Same task as §1.3. |
+| 231 | P2 | APK size not measured in CI | → §4, top-15 #7 (`--analyze-size`) |
+| 233 | P3 | no `.github/dependabot.yml` | → A7 |
+| 235 | P2 | no vulnerability scan | → A7 |
+| 236 | P3 | no software bill of materials (SBOM) | After A7, add a CycloneDX SBOM of `pubspec.lock` as a release artifact in `release.yml`. new |
+| 239 | P2 | there is only demo or live, no staging | → A9 |
+| 240 | P3 | no example config | Add a `supabase/functions/.env.example` with names only, no values. Add `app/dart_defines.example.json` for `--dart-define-from-file`, listing `SUPABASE_*`, `FIREBASE_*`, `LEARNER_EMAIL_DOMAIN`, `RATTIL_APP_VERSION`, `RATTIL_TERMS_URL` and `RATTIL_PRIVACY_URL`. new |
+| 245 | P3 | module keys in `module_settings` have no named owner | Add a table to the "Modules & permissions" section of the README: key, who decides, when to remove. new |
+| 247 | P2 | the `livekit_ffi` build hook downloads at build time; Deno floats | → §1.1, §1.3 |
+| 248 | P3 | `ci.yml` and `release.yml`: no Gradle cache | → §7.5 |
+| 250 | P3 | setup is many README steps | Add `scripts/setup.sh`: check Flutter 3.50.3, run `flutter pub get`, start the local Postgres and run `docs/team/db_checks.sh`. new |
+
+- **Met:** 228, 229, 230, 232, 234, 237, 238, 241, 242, 243, 244, 246, 249.
+- **N/A:** none.
+
+### 2. Caching (451–475)
+
+What applies: phone-side caches only:
+- the drift copy of classes and chat;
+- the Quran and Hadith file cache (sha256 manifest);
+- SharedPreferences.
+
+There is no server cache layer.
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 452 | P2 | `app/lib/data/classes_repository.dart`, the `between()` catch block | → §2.1, top-15 #13 |
+| 453, 462 | P3 | `app/lib/data/local/app_database.dart`: past sessions and messages are never deleted | At start-up, delete `cached_sessions` and `cached_messages` older than 60 days. new |
+| 461 | P2 | `app/lib/data/chat_repository.dart`, the stream with no limit | → §2.3, top-15 #14 |
+| 470 | P3 | `schemaVersion 1` with no `MigrationStrategy` | → §2.4 |
+| 475 | P3 | `CachedLearners`, `CachedReports` and `SyncState` are never used | → §2.4 |
+
+- **Met:** 451, 454, 455 (`clearAll()` on sign-out), 456, 457, 464, 465, 466, 468 (the public storage CDN), 469, 472, 474.
+- **N/A:** 458, 459, 460, 463, 467, 471, 473. There is no shared server cache; downloaded files are checked against a sha256 manifest instead of ETags.
+
+### 3. Security operations (601–625)
+
+What applies: accounts, CI, the managed Supabase platform and its settings, logs and processes.
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 601 | P2 | no threat model | → A11 |
+| 603 | P3 | no static security scan of the edge-function TypeScript or the SQL | Add a `semgrep --config auto supabase/functions` step to `ci.yml`. new |
+| 604, 605 | P2 | no dynamic scan or pen test | → A11 (needs the owner) |
+| 606 | P2 | nothing raises patch alerts | → A7 |
+| 610 | P3 | the Supabase database accepts connections from any address | Turn on Supabase **Network Restrictions** and **SSL enforcement**, allowing only the CI and owner addresses. new. **Needs the owner.** |
+| 611 | **P1** | account MFA cannot be verified | → A3. **Needs the owner.** |
+| 612 | P2 | branch protection is not available (HTTP 403) | → A4. **Needs the owner.** |
+| 613 | P3 | `ci.yml` and `release.yml` use `@v4` and `@v2` tags; `subosito/flutter-action` is a third-party action | Pin every action to its commit SHA, keeping the tag as a comment. Dependabot (A7) then bumps them. new |
+| 614, 615 | P3 | security events (bans, failed sign-ins) appear only in the Supabase logs | Add "more than 20 failed sign-ins in 15 min" to the health job. → §8.2 |
+| 617, 618 | P2 | no incident plan | → A8 |
+| 619 | P3 | no security contact | Publish a security address and a `/.well-known/security.txt` on the website. new. **Needs the owner.** |
+| 623 | **P1** | `supabase/demo_people.sql` | → A1 |
+
+- **Met:** 602, 616 (`audit_log` has only a select policy), 621, 622, 624 (`quran_mushaf_check.sql`), 625.
+- **N/A:** 607, 608 and 609 (no containers or servers of our own; managed platform); 620 (there is no report channel until 619 exists).
+
+### 4. Performance and reliability (626–750)
+
+What applies:
+- the app's hot paths, the SQL and the cron jobs;
+- reliability on a single managed Supabase project;
+- logs, alerts and incidents.
+
+#### Algorithms and resources (626–650)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 626 | P2 | no profile on a cheap phone | → §3.1 |
+| 639 | P2 | the chat thread has no bound | → §2.3 |
+| 643 | P3 | Teacher and QC Today: 3 round trips per refetch | Add one RPC, `staff_classes(p_from, p_to)`, that returns the classes, cancel outcomes and home zones together. new; pairs with §2.2. |
+| 644 | P3 | one Realtime channel per `liveTickProvider` | → §3.3 |
+| 646 | P3 | Firebase start-up before the first frame | → §3.2 |
+
+- **Met:** 627, 628 (the 100k-row EXPLAIN in §5), 629, 630, 631, 632, 633 (the Hadith isolate), 635, 636, 637, 638, 641, 642, 645, 647, 650.
+- **N/A:** 634, 640, 648, 649.
+
+#### Scalability (651–675)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 651, 673 | P3 | no stated load target | Add a line to the README from `docs/financial-model/`, e.g. "launch: 200 families, 40 staff, 1,000 classes a day, peak at the start of UK evening classes". new |
+| 652 | P3 | the load test of §5 was a one-off | Keep it as `supabase/tests/load_check.sql`: insert 100k sessions, then assert the Today and cron queries stay under 20 ms. Run it on demand, not in every CI run. new |
+| 672 | P3 | start-up | → §3.2 |
+| 674 | **P1** | GitHub Actions minutes; no cost alerts | → A2 |
+
+- **Met:** 656 (the Gradle memory caps; the 5-learner limit), 660, 661 (the notifications queue and `claim_pushes`), 664, 665, 668 (PostgREST pooling), 669, 670 (monthly jobs at 02:00–04:30 UTC), 671.
+- **N/A:** 653, 654, 655, 657, 658, 659, 662, 663, 666, 667, 675. Supabase runs and scales the servers, and one academy's load does not need sharding or load balancing.
+
+#### Resilience (676–700)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 681 | P2 | `app/lib/main.dart`: no request deadlines | → A6 |
+| 695 | P3 | `app/lib/data/quran_downloads.dart`, `DiskQuranFileCache`: a full disk is not handled | Catch `FileSystemException` (no space left) and show "Not enough space on this phone". new |
+| 697 | P3 | the website, mail and learner domains | Turn on auto-renew and registrar lock. → §6.1. **Needs the owner.** |
+| 698 | P2 | no disaster-recovery document | → A8 |
+| 699 | P3 | no restore rehearsal | → A8 (needs the staging project from A9) |
+
+- **Met:** 683, 684 (the module and video switches), 685 (unique provider refs, one open checkout), 686, 687, 688 (the Meet fallback chain; push is optional), 689 (the Quran text is bundled), 691.
+- **N/A:** 676–680 and 692–694 (one managed Supabase instance; high availability and failover are Enterprise features; accepted at launch with the backups of §5.1); 682, 690, 696 (certificates are managed by Supabase and Google), 700.
+
+#### Logging and monitoring (701–725)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 701, 702, 703 | P2/P3 | no `console.*` in `supabase/functions/*/index.ts` | → §8.2. Log one JSON line `{fn, event_id, status, error}`. |
+| 714, 715 | P2/P1 | stuck notifications and failed cron jobs | → §8.2, top-15 #9 |
+| 717, 718 | **P1** | no crash reporting | → §8.1, top-15 #6 |
+| 719 | P3 | no outside check that the backend is up | A free uptime monitor that calls an edge function every 5 min. new. **Needs the owner** (account). |
+| 721 | **P1** | no alert when users are affected | → §8.2 |
+| 723 | P3 | no runbooks | → A8 |
+
+- **Met:** 704, 705, 706, 707, 708, 709, 710 and 711 (Supabase's own reports), 713 (the Admin dashboards), 716 (run the Supabase Security and Performance Advisors before launch), 722.
+- **N/A:** 712, 720, 724, 725. One backend means no tracing across services, and service-level targets are not needed before launch.
+
+#### Incident handling (726–750)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 726, 727, 728, 731, 733, 734, 747 | P3 | no on-call, severity levels, lead, rollback steps, runbooks, access list or vendor contacts | All → A8, in one document. For rollback (731): a Play release cannot be rolled back. Halt the staged rollout and ship a hotfix with a higher build number (see 859). |
+
+- **Met:** 738 (each QA round adds probes and tests), 739 (this review adds alerts).
+- **N/A:** 729, 730, 732, 735–737, 740–746, 748–750. There is no production yet; adopt these with the runbook.
+
+### 5. Testing and delivery (776–875)
+
+What applies:
+- end-to-end testing;
+- git practice;
+- CI;
+- Android release.
+
+#### End-to-end and quality testing (776–800)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 776 | P2 | app and server are never tested together | → A10 |
+| 783 | P2 | no recorded pass on a real cheap phone | Run `docs/team/phone_test_checklist.md` on a 2–3 GB Android with profile mode. → §3.1. **Needs the owner** (device). |
+| 785 | P3 | no golden screenshots | Add goldens for 5 key screens: Parent Home, Teacher Today, QC Start class, Billing, Chat. Run them on Linux only. new |
+| 786 | P3 | `app/test/`: no `meetsGuideline` | In `learning_walk_test.dart`, add `expectLater(tester, meetsGuideline(androidTapTargetGuideline))` and `textContrastGuideline` for each tab. new |
+| 788 | P3 | slow networks | → A6 |
+| 789 | P2 | offline state not shown | → §2.1 |
+| 790 | P3 | upgrades from old versions | → §2.4. Add a drift schema test with `drift_dev schema dump` and `schema steps`. |
+| 794 | P3 | nothing checks a deploy | Add `scripts/smoke_live.sh`, using the anon key only: call `payment-status` with no body and expect 401/400 rather than 5xx; read `plans`. Run it after each backend deploy. new |
+
+- **Met:** 777, 778, 779 (the charter's time-of-day rule), 780, 784 (the 360×780 fit tests), 792, 793 (time-zone and DST tests), 796, 797 (the go-live checklist, `RELEASE.md`), 798.
+- **N/A:** 782 and 787 (a phone app: no browsers, no keyboard-first use); 791 (the UI is English only; content languages are tested); 795, 799, 800.
+
+#### Version control and review (801–825)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 803, 804, 805, 806, 810 | P2/P3 | `main` holds only the initial commit; no pull requests | → A4 |
+| 819 | P3 | `prototype/liquid/*.png` (2–3 MB each), `assets/models/wake_object.tflite` (4 MB) | Move the prototype images out of the repo, or to Git LFS. Keep the model. new |
+| 820 | P3 | no tags | → A4 |
+| 825 | P3 | no changelog | Add a `CHANGELOG.md` with one short entry per Play release. That entry is also Play's "What's new" text. new |
+
+- **Met:** 801, 802, 807 (B-numbers in commits), 808, 809, 811, 812, 813, 815, 816, 818 (`app_database.g.dart` and `dist/` are committed on purpose and checked in CI), 821, 822, 823.
+- **N/A:** 817 and 824 (one owner; agent worktrees are local).
+
+#### CI and build (826–850)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 830 | P2 | no security scan | → A7 |
+| 832, 833, 834 | P3 | about 24 min, run one step after another | → §7.5 |
+| 838 | P3 | `postgres:16` is a tag | Pin it to a digest. Same task as 613. |
+| 843 | P2 | failures do not block anything | → A4 |
+| 846 | P3 | nothing stops an edit to an applied migration | Add a CI step that fails if `git diff --diff-filter=M origin/main...HEAD -- supabase/migrations` is not empty. This needs A4 first. new |
+| 848 | P3 | flaky tests not tracked: 2 of the last 8 runs failed in time-dependent database probes | Add a "Flaky tests" list to `docs/team/qa_report.md`, and re-run each fix on 3 days at different times. new |
+| 849 | P3 | the workflows have no `permissions:` block | Add `permissions: {contents: read}` at the top of `ci.yml` and `release.yml`. new |
+
+- **Met:** 826, 827, 828, 829, 831, 836, 837, 841, 842 (`db_checks.sh` and `ci.yml` list the same 33 database tests), 844.
+- **N/A:** 835 (the signed Play bundle is built separately on purpose); 839 and 840 (no containers); 845 (→ A9 staging instead); 850.
+
+#### Deployment and release (851–875)
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 851 | P2 | migrations and functions are deployed by hand | → A9 |
+| 853, 855 | P2 | auth settings exist only in the dashboard | → §5.5, top-15 #15 |
+| 857, 859, 865 | P3 | `docs/RELEASE.md`: internal testing, then straight to production | Add staged rollout to `RELEASE.md`: 10% → 50% → 100% over 3 days, and halt if crash-free users drop below 99% (needs §8.1). new |
+| 861, 866 | P2 | no forced update | → A5 |
+| 864 | P3 | no check after a deploy | → 794 |
+| 867 | **P1** | the Play build stores consents with the wrong app version | → §7.2, top-15 #5 |
+| 868 | P3 | the version is not shown anywhere on screen | Show `AppConfig.appVersion` at the foot of the Account/profile sheet for every role, for support calls. new |
+| 869 | **P1** | no symbols for crash reports | → §8.1. Build with `--split-debug-info` and upload the symbols to Crashlytics in `release.yml`. |
+| 872 | P2 | no realistic staging | → A9 |
+| 873 | **P1** | who can reach production | → A3 |
+
+- **Met:** 852, 856 (migrations only add), 860 (module flags), 862, 863 (the one-transaction install), 871 (the notices system).
+- **N/A:** 854, 858, 870 (classes run Monday to Friday, so weekends are the safe time), 874, 875.
+
+### 6. Documentation and Teamwork (951–1000)
+
+What applies:
+- the README and the team docs;
+- the way the agent team works.
+
+| # | Sev | Where | Fix |
+|---|---|---|---|
+| 954, 956 | P3 | `README.md` | Add a short "Checks" section with the commands from `CHARTER.md`. Add a "Build settings" table listing every `--dart-define` and function secret. Today `LEARNER_EMAIL_DOMAIN`, `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `RATTIL_APP_VERSION` are missing from the README; this pairs with 240. new |
+| 960 | P2 | the go-live function list is out of date | → §5.6 |
+| 963 | P3 | no troubleshooting guide | → A8 |
+| 965 | P3 | `README.md`, the "Tech stack" table | Payments are built (Stripe and Safepay), not "planned". Classes run on Meet by default, with LiveKit off. Resend is still pending. new |
+| 974 | **P1** | one person holds every account | → A3. **Needs the owner.** |
+| 994 | **P1** | licences for the religious content are not yet confirmed | Already in go-live checklist §4. **Needs the owner.** |
+| 996 | P3 | LiveKit functions and code are unused at launch | → §1.1 |
+| 997, 998 | P3 | `docs/team/CHARTER.md`: no definition of done | Add: "Done = acceptance criteria met, tests green, accessibility checked (tap targets, contrast, labels), privacy checked (no new personal data without the notice)". new |
+
+- **Met:** 951, 952, 953, 955, 957, 958, 959, 961, 964, 966, 967, 968, 969, 970, 971, 977, 978, 979, 980, 984, 985 (every package resolves from pub.dev and comes from well-known publishers), 986 (keys go only into GitHub, Supabase or Vault secrets, never into prompts or files), 987, 988, 989, 999.
+- **N/A:** 962, 972, 973, 975, 976, 981, 982, 983, 990, 991, 992, 993, 995, 1000. These are human-team practices or need production; the agent rounds already cover review and retrospectives.
