@@ -17,6 +17,9 @@
 // are told.
 import Stripe from "npm:stripe@17.7.0";
 import { admin, env, json, stripe } from "../_shared/clients.ts";
+import { logFailure, logInfo } from "../_shared/log.ts";
+
+const FN = "stripe-webhook";
 
 // Stripe moved some fields between API versions; read both shapes.
 // deno-lint-ignore no-explicit-any
@@ -31,6 +34,7 @@ async function endDuplicate(s: Stripe, subscriptionId: string) {
   try {
     await s.subscriptions.cancel(subscriptionId);
   } catch (e) {
+    // Rethrown failures are logged once, by the handler's catch (R5-3).
     const current: Loose = await s.subscriptions.retrieve(subscriptionId);
     if (current.status !== "canceled") throw e;
   }
@@ -48,6 +52,7 @@ async function endDuplicate(s: Stripe, subscriptionId: string) {
       }, { idempotencyKey: `duplicate-${invoice.id}` });
     } catch (e) {
       // Already refunded in full (an earlier try): nothing more to do.
+      // Other failures are rethrown and logged once by the handler's catch.
       if ((e as Loose)?.code !== "charge_already_refunded") throw e;
     }
   }
@@ -82,7 +87,10 @@ function invoiceSubscriptionId(invoice: Loose): string | null {
 
 Deno.serve(async (req) => {
   const signature = req.headers.get("stripe-signature");
-  if (!signature) return json({ error: "No signature" }, 400);
+  if (!signature) {
+    logFailure(FN, null, 400, "No signature");
+    return json({ error: "No signature" }, 400);
+  }
 
   const s = stripe();
   let event: Stripe.Event;
@@ -95,6 +103,7 @@ Deno.serve(async (req) => {
       Stripe.createSubtleCryptoProvider(),
     );
   } catch (e) {
+    logFailure(FN, null, 400, e);
     return json({ error: `Bad signature: ${(e as Error).message}` }, 400);
   }
 
@@ -258,7 +267,9 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     // 500 makes Stripe retry later.
+    logFailure(FN, event.id, 500, e);
     return json({ error: (e as Error).message }, 500);
   }
+  logInfo(FN, event.id, 200);
   return json({ received: true });
 });

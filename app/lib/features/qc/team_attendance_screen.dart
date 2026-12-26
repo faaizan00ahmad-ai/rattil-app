@@ -102,9 +102,9 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
       ref.invalidate(attendanceMonthProvider(_month));
       showMessage(messenger, 'Submitted. The Admin is told.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -115,7 +115,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
       ref.invalidate(attendanceMonthProvider(_month));
       showMessage(messenger, 'Reopened. ${m.teamName}\'s QC can change it again.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     }
   }
 

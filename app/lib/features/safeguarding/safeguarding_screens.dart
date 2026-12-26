@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/session.dart';
 import '../../data/admin_repository.dart';
@@ -9,7 +8,6 @@ import '../../data/safeguarding_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 
-String _error(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : '$e';
 
 /// B-026: the form to report a safeguarding concern. Anyone signed in can
 /// use it; it goes only to the named lead and deputy, and the reporter
@@ -96,7 +94,7 @@ class _ReportConcernScreenState extends ConsumerState<ReportConcernScreen> {
     } catch (e) {
       setState(() {
         _sending = false;
-        _problem = _error(e);
+        _problem = userMessage(e);
       });
     }
   }
@@ -290,7 +288,7 @@ class SafeguardingSettingsCard extends ConsumerWidget {
       ref.invalidate(concernsProvider);
       showMessage(messenger, 'Safeguarding lead saved.');
     } catch (e) {
-      showMessage(messenger, 'Could not save: ${_error(e)}');
+      showMessage(messenger, 'Could not save: ${userMessage(e)}');
     }
   }
 }

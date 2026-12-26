@@ -17,13 +17,8 @@ import '../../shared/text_dialog.dart';
 /// account); signed-in screens can also use [DonateScreen.open].
 const donatePath = '/donate';
 
-String donationErrorText(Object e) => switch (e) {
-      PostgrestException(:final message) => message,
-      FunctionException(:final details) => '${(details as Map?)?['error'] ?? 'Could not start the payment. Try again.'}',
-      AuthException() => 'Could not start the payment. Try again.',
-      StateError(:final message) => message,
-      _ => 'Something went wrong. Please try again.',
-    };
+/// Payment errors in plain words; the rest go through [userMessage] (B-313).
+String donationErrorText(Object e) => e is AuthException ? 'Could not start the payment. Try again.' : userMessage(e);
 
 /// The monochrome icon for a fund's icon key.
 IconData fundIcon(String key) => switch (key) {

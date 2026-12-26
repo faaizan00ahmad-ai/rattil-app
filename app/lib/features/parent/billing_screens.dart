@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/session.dart';
 import '../../data/account_repository.dart';
@@ -10,13 +9,6 @@ import '../../shared/notice_pdf.dart';
 import '../../shared/report_pdf.dart' show sharePdf;
 import '../../shared/text_dialog.dart';
 import '../../core/formats.dart';
-
-String billingError(Object e) => switch (e) {
-      PostgrestException(:final message) => message,
-      FunctionException(:final details) => '${(details as Map?)?['error'] ?? 'Could not reach payments. Try again.'}',
-      StateError(:final message) => message,
-      _ => 'Something went wrong. Please try again.',
-    };
 
 const _day = dayYearFormat;
 const _short = shortDayFormat;
@@ -67,7 +59,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
               ? 'Paid (demo). Classes start on ${_short.format(plan.first.from)}.'
               : 'Finish paying on the Stripe page. Classes appear here once Stripe confirms the payment.');
     } catch (e) {
-      showMessage(messenger, billingError(e));
+      showMessage(messenger, userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -81,7 +73,7 @@ class _PaymentSummaryScreenState extends ConsumerState<PaymentSummaryScreen> {
       body: FutureBuilder<PaymentPlan>(
         future: _plan,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(billingError(snap.error!))));
+          if (snap.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(userMessage(snap.error!))));
           final plan = snap.data;
           if (plan == null) return const Center(child: CircularProgressIndicator());
           if (plan.isEmpty) {
@@ -197,7 +189,7 @@ class _CancelSubscriptionScreenState extends ConsumerState<CancelSubscriptionScr
       navigator.pop();
       showMessage(messenger, done);
     } catch (e) {
-      showMessage(messenger, billingError(e));
+      showMessage(messenger, userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -210,16 +202,13 @@ class _CancelSubscriptionScreenState extends ConsumerState<CancelSubscriptionScr
       });
 
   Future<void> _cancelWithRefund(RefundQuote q) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancel now with a refund?'),
-        content: Text('Classes stop when the refund is made. You get ${money(q.refundCents, q.currency)} back.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Back')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cancel with refund')),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: 'Cancel now with a refund?',
+      message: 'Classes stop when the refund is made. You get ${money(q.refundCents, q.currency)} back.',
+      confirm: 'Cancel with refund',
+      cancel: 'Back',
+      destructive: true,
     );
     if (ok != true) return;
     await _run(() async {
@@ -256,7 +245,7 @@ class _CancelSubscriptionScreenState extends ConsumerState<CancelSubscriptionScr
         ]),
         const SizedBox(height: 20),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+          style: destructiveStyle,
           onPressed: _busy ? null : _cancel,
           child: const Text('Cancel at the end of the month'),
         ),
@@ -385,7 +374,7 @@ class _AllNoticesScreenState extends ConsumerState<AllNoticesScreen> {
         body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
           for (final n in _items) _NoticeTile(n),
           if (_error != null)
-            ListTile(title: Text(billingError(_error!)), trailing: TextButton(onPressed: _load, child: const Text('Retry'))),
+            ListTile(title: Text(userMessage(_error!)), trailing: TextButton(onPressed: _load, child: const Text('Retry'))),
           if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
           if (!_loading && _error == null && _more)
             Center(child: TextButton(onPressed: _load, child: const Text('Show older notices'))),

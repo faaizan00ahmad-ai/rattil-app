@@ -302,7 +302,7 @@ class SettingsGroupScreen extends ConsumerWidget {
       ref.invalidate(settingsProvider);
       showMessage(messenger, 'Saved.');
     } catch (e) {
-      showMessage(messenger, 'Could not save: ${_errorText(e)}');
+      showMessage(messenger, 'Could not save: ${userMessage(e)}');
     }
   }
 
@@ -340,7 +340,7 @@ class SettingsGroupScreen extends ConsumerWidget {
       ref.invalidate(plansProvider);
       showMessage(messenger, 'Prices for ${plan.name} saved.');
     } catch (e) {
-      showMessage(messenger, 'Could not save: ${_errorText(e)}');
+      showMessage(messenger, 'Could not save: ${userMessage(e)}');
     }
   }
 }

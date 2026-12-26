@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/clock.dart';
 import '../../core/theme.dart';
@@ -150,7 +149,7 @@ class StaffPersonScreen extends ConsumerWidget {
       ref.invalidate(staffProvider);
       showMessage(messenger, 'Pay for ${s.name} saved. It applies from the next payroll you build.');
     } catch (e) {
-      showMessage(messenger, 'Could not save: ${_error(e)}');
+      showMessage(messenger, 'Could not save: ${userMessage(e)}');
     }
   }
 
@@ -160,7 +159,7 @@ class StaffPersonScreen extends ConsumerWidget {
       await ref.read(adminRepositoryProvider).resendInvite(s, email);
       showMessage(messenger, 'Invite sent again to $email.');
     } catch (e) {
-      showMessage(messenger, 'Could not resend: ${_error(e)}');
+      showMessage(messenger, 'Could not resend: ${userMessage(e)}');
     }
   }
 
@@ -192,7 +191,7 @@ class StaffPersonScreen extends ConsumerWidget {
       ref.invalidate(staffAccountsProvider);
       showMessage(messenger, '${s.name} is now ${role == 'admin' ? 'an' : 'a'} ${staffRoleLabels[role]}.');
     } catch (e) {
-      showMessage(messenger, 'Could not change the role: ${_error(e)}');
+      showMessage(messenger, 'Could not change the role: ${userMessage(e)}');
     }
   }
 
@@ -211,6 +210,7 @@ class StaffPersonScreen extends ConsumerWidget {
           ? '${s.name} can sign in again with the same email.'
           : '${s.name} is signed out and cannot sign in. Past classes, reports and pay stay on record.',
       confirm: active ? 'Reactivate' : 'End employment',
+      destructive: !active,
     );
     if (!ok) return;
     try {
@@ -219,9 +219,7 @@ class StaffPersonScreen extends ConsumerWidget {
       ref.invalidate(staffProvider);
       showMessage(messenger, active ? '${s.name} can sign in again.' : '${s.name}\'s employment has ended.');
     } catch (e) {
-      showMessage(messenger, 'Could not change this: ${_error(e)}');
+      showMessage(messenger, 'Could not change this: ${userMessage(e)}');
     }
   }
-
-  static String _error(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 }

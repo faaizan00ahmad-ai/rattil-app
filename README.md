@@ -129,6 +129,7 @@ The demo sign-in screens list these accounts (tap one to fill it in), and "Conti
      select vault.create_secret('<the same random string>', 'push_dispatch_secret');
      ```
    - Notices are always in the app's bell list too, so a missed push loses nothing.
+   - Failures are logged as one JSON line per error (`_shared/log.ts`), and `run_health_check` notifies Admins every 15 minutes.
 8. Recordings (when the add-on is switched on): in the Cloudflare R2 bucket, add a lifecycle rule that deletes objects after 30 days. The database also removes expired recording rows daily.
 9. Releasing to Google Play: see `docs/RELEASE.md`.
 10. New sign-ups are always parents. To make someone staff, an Admin invites them from the Staff tab (Teacher, QC, Coordinator or Scholar; or calls `admin_set_role(user_id, 'teacher' | 'qc' | 'coordinator' | 'admin')`). Set the very first Admin in the Supabase SQL editor:

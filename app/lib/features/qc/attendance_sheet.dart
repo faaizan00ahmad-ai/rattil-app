@@ -115,10 +115,10 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
       navigator.pop();
     } on PostgrestException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } on StateError catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Could not save. ${friendlyError(e)}');

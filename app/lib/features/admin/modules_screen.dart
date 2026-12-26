@@ -1,19 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../shared/info_button.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/session.dart';
 import '../../core/roles.dart';
 import '../../data/modules_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
-
-String _errorText(Object e) => switch (e) {
-      PostgrestException(:final message) => message,
-      StateError(:final message) => message,
-      _ => 'Could not save. Please try again.',
-    };
 
 /// B-068: the Admin switches every module on or off for everyone, per role
 /// and per person. The Coordinator can look but not change.
@@ -268,7 +261,7 @@ Future<void> setOrClear(BuildContext context, WidgetRef ref, String key, String 
     }
     refreshModules(ref);
   } catch (e) {
-    showMessage(messenger, _errorText(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 

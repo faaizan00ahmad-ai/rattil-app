@@ -137,7 +137,7 @@ class _AllotSheetState extends ConsumerState<_AllotSheet> {
               : '${team.teamName} is held for ${widget.item.fullName} for 48 hours. The family is asked to pay; '
                   'classes are made after payment.')));
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (e) {
       setState(() => _error = 'Could not confirm. ${friendlyError(e)}');
     } finally {

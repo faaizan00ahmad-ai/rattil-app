@@ -52,7 +52,7 @@ class _LiveRoomState extends State<LiveRoom> {
         await _room.localParticipant?.setMicrophoneEnabled(true);
       }
     } catch (e) {
-      _error = e is StateError ? e.message : 'Could not connect. ${friendlyError(e)}';
+      _error = e is StateError ? userMessage(e) : 'Could not connect. ${friendlyError(e)}';
     } finally {
       if (mounted) setState(() => _connecting = false);
     }

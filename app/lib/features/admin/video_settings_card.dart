@@ -2,11 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/video_repository.dart';
 import '../../shared/text_dialog.dart';
-import '../../shared/async_view.dart';
 
 /// Admin Settings, "How classes run": Google Meet and in-app video can each
 /// be switched on or off; with both on, the Admin picks the default for new
@@ -25,12 +23,6 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
   /// Result of "Check in-app video": true set up, false not, null demo.
   ({bool? configured})? _check;
   String? _checkError;
-
-  static String _error(Object e) => e is PostgrestException
-      ? e.message
-      : e is StateError
-      ? e.message
-      : friendlyError(e);
 
   Future<void> _save(VideoOptions now, {bool? meet, bool? inApp, String? defaultProvider}) async {
     final m = meet ?? now.meetEnabled;
@@ -51,7 +43,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
       if (!a) _check = null;
       showMessage(messenger, 'Saved.');
     } catch (e) {
-      showMessage(messenger, 'Could not save: ${_error(e)}');
+      showMessage(messenger, 'Could not save: ${userMessage(e)}');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -66,7 +58,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
       final configured = await ref.read(videoRepositoryProvider).checkInApp();
       if (mounted) setState(() => _check = (configured: configured));
     } catch (e) {
-      if (mounted) setState(() => _checkError = _error(e));
+      if (mounted) setState(() => _checkError = userMessage(e));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -85,7 +77,7 @@ class _VideoSettingsCardState extends ConsumerState<VideoSettingsCard> {
           loading: () => [const LinearProgressIndicator()],
           error: (e, _) => [
             ListTile(
-              title: Text('Could not load: ${_error(e)}'),
+              title: Text('Could not load: ${userMessage(e)}'),
               trailing: TextButton(onPressed: () => ref.invalidate(videoSettingsProvider), child: const Text('Retry')),
             ),
           ],

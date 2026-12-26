@@ -159,9 +159,9 @@ class ReadSideSettingsCard extends ConsumerWidget {
       ref.invalidate(readSideSettingsProvider);
       showMessage(messenger, 'Saved.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } catch (e) {
       showMessage(messenger, 'Could not save. Check your connection and try again.');
     }

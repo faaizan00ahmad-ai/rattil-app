@@ -109,15 +109,13 @@ class ReaderAccountTab extends ConsumerWidget {
       title: 'Delete my account?',
       message: 'Your login, bookmarks and reading place are erased and any monthly gift is stopped. '
           'Gifts already made stay in the academy\'s accounts without your name. '
-          'This cannot be undone. Type DELETE to confirm.',
+          'This cannot be undone.',
       label: 'Type DELETE',
       actions: const [('Delete my account', true)],
+      destructive: true,
+      mustType: 'DELETE',
     );
     if (result == null) return;
-    if (result.$2.trim() != 'DELETE') {
-      showMessage(messenger, 'Not deleted: type DELETE in capitals to confirm.');
-      return;
-    }
     final userId = ref.read(sessionProvider)?.id;
     try {
       await ref.read(accountRepositoryProvider).deleteAccount();
@@ -125,9 +123,9 @@ class ReaderAccountTab extends ConsumerWidget {
       showMessage(messenger, 'Your account has been deleted.');
       await ref.read(sessionProvider.notifier).forgetDeletedAccount();
     } on FunctionException catch (e) {
-      showMessage(messenger, '${(e.details as Map?)?['error'] ?? 'Could not delete. Try again.'}');
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } catch (_) {
       showMessage(messenger, 'Could not delete. Check your connection and try again.');
     }

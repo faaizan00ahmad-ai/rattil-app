@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
 import '../../core/session.dart';
@@ -20,12 +19,6 @@ import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
 import '../../core/theme.dart';
-
-String _errorText(Object e) => switch (e) {
-      PostgrestException(:final message) => message,
-      StateError(:final message) => message,
-      _ => 'Something went wrong. Please try again.',
-    };
 
 /// Parent's learners with class time, and the actions from the spec:
 /// change time (twice a month), cancel a class, raise a complaint.
@@ -166,7 +159,7 @@ class _LearnerCard extends ConsumerWidget {
       ref.invalidate(learnerLoginsProvider);
       showMessage(messenger, username == null ? 'Login ready. Username: $name' : 'PIN changed for $name.');
     } catch (e) {
-      showMessage(messenger, e is FunctionException ? '${(e.details as Map?)?['error'] ?? 'Could not save. Try again.'}' : _errorText(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -216,7 +209,7 @@ class _LearnerCard extends ConsumerWidget {
       ref.invalidate(weekClassesProvider);
       showMessage(messenger, '${learner.fullName}\'s class time is changed. The teacher and QC are told.');
     } catch (e) {
-      showMessage(messenger, _errorText(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -269,7 +262,7 @@ class _LearnerCard extends ConsumerWidget {
               ? 'Class cancelled. A coordinator will book a makeup class.'
               : 'Class cancelled. With less than 12 hours\' notice it counts as taken.');
     } catch (e) {
-      showMessage(messenger, _errorText(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -382,6 +375,7 @@ class _BillingCard extends ConsumerWidget {
                   ),
                 if (!b.needsPayment && !b.isCancelling && b.status != 'cancelled')
                   TextButton(
+                    style: TextButton.styleFrom(foregroundColor: RattilColors.bad),
                     onPressed: () => CancelSubscriptionScreen.open(context, b),
                     child: const Text('Cancel subscription'),
                   ),
@@ -404,7 +398,7 @@ class _BillingCard extends ConsumerWidget {
       ref.invalidate(billingNoticesProvider);
       showMessage(messenger, demo ? 'Your subscription continues.' : 'Sent. Billing updates once Stripe confirms.');
     } catch (e) {
-      showMessage(messenger, billingError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -413,7 +407,7 @@ class _BillingCard extends ConsumerWidget {
     try {
       await action(ref.read(billingRepositoryProvider));
     } catch (e) {
-      showMessage(messenger, billingError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }
@@ -439,8 +433,8 @@ class _PrivacyCard extends ConsumerWidget {
             onTap: () => _export(context, ref),
           ),
           ListTile(
-            leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.error),
-            title: Text('Delete account', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            leading: const Icon(Icons.delete_forever_outlined, color: RattilColors.bad),
+            title: const Text('Delete account', style: TextStyle(color: RattilColors.bad)),
             subtitle: const Text('Cancels billing and erases your family\'s data'),
             onTap: () => _delete(context, ref),
           ),
@@ -454,7 +448,7 @@ class _PrivacyCard extends ConsumerWidget {
       await Clipboard.setData(ClipboardData(text: json));
       showMessage(messenger, 'Your data is copied. Paste it into an email or a note to keep it.');
     } catch (e) {
-      showMessage(messenger, _errorText(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -464,21 +458,19 @@ class _PrivacyCard extends ConsumerWidget {
       context,
       title: 'Delete account?',
       message: 'Your subscription is cancelled and your learners, classes, reports and messages are erased. '
-          'This cannot be undone. Type DELETE to confirm.',
+          'This cannot be undone.',
       label: 'Type DELETE',
       actions: const [('Delete account', true)],
+      destructive: true,
+      mustType: 'DELETE',
     );
     if (result == null) return;
-    if (result.$2.trim() != 'DELETE') {
-      showMessage(messenger, 'Not deleted: type DELETE in capitals to confirm.');
-      return;
-    }
     try {
       await ref.read(accountRepositoryProvider).deleteAccount();
       showMessage(messenger, 'Your account has been deleted.');
       await ref.read(sessionProvider.notifier).forgetDeletedAccount();
     } catch (e) {
-      showMessage(messenger, e is FunctionException ? '${(e.details as Map?)?['error'] ?? 'Could not delete. Try again.'}' : _errorText(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }

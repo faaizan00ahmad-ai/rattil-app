@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
 import '../../core/learner_focus.dart';
@@ -24,7 +23,6 @@ import '../../shared/text_dialog.dart';
 import '../../core/formats.dart';
 import '../safeguarding/safeguarding_screens.dart';
 
-String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
 /// The course a class or report is for, from its stored or shown name.
 Course? courseOf(String value) {
@@ -45,7 +43,7 @@ Future<void> _markHomework(BuildContext context, WidgetRef ref, ClassReport r, b
     ref.invalidate(homeworkChecksProvider);
     showMessage(messenger, done ? 'Well done! Your Teacher and QC can see it.' : 'Marked as not done yet.');
   } catch (e) {
-    showMessage(messenger, _err(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 

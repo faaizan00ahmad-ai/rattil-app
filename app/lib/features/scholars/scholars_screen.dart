@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/clock.dart';
@@ -21,13 +20,6 @@ import 'guest_scholars.dart';
 import '../../data/safeguarding_repository.dart' show concernSentMessage;
 
 /// Plain-English text for an error from the server or the demo.
-String scholarError(Object e) => switch (e) {
-      PostgrestException(:final message) => message,
-      StateError(:final message) => message,
-      FunctionException(:final details) => details is Map && details['error'] is String ? details['error'] as String : 'Please try again.',
-      _ => 'Something went wrong. Please try again.',
-    };
-
 final _dayFmt = DateFormat('EEE d MMM');
 final _timeFmt = DateFormat.jm();
 
@@ -250,7 +242,7 @@ class QuestionCard extends ConsumerWidget {
       refreshScholars(ref);
       showMessage(messenger, 'Follow-up sent.');
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -261,7 +253,7 @@ class QuestionCard extends ConsumerWidget {
       refreshScholars(ref);
       showMessage(messenger, allow ? 'The Admin may publish it without your name.' : 'It stays out of the library.');
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }
@@ -347,7 +339,7 @@ class _AskQuestionScreenState extends ConsumerState<AskQuestionScreen> {
       showMessage(messenger, 'Your question is sent. You will be told when a scholar answers.');
       nav.pop();
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -540,7 +532,7 @@ class CallCard extends ConsumerWidget {
       refreshScholars(ref);
       showMessage(messenger, 'Call cancelled.');
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -562,7 +554,7 @@ class CallCard extends ConsumerWidget {
       refreshScholars(ref);
       showMessage(messenger, 'Moved to ${callWhen(slot.startsAt)}.');
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }
@@ -581,7 +573,7 @@ Future<void> reportCallConcern(BuildContext context, WidgetRef ref, ScholarCall 
     await ref.read(scholarsRepositoryProvider).reportConcern(call.id, r.$2);
     showMessage(messenger, concernSentMessage);
   } catch (e) {
-    showMessage(messenger, scholarError(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 
@@ -594,7 +586,7 @@ Future<void> joinScholarCall(BuildContext context, ScholarCall call) async {
   try {
     info = await container.read(scholarsRepositoryProvider).joinInfo(call.id);
   } catch (e) {
-    showMessage(messenger, scholarError(e));
+    showMessage(messenger, userMessage(e));
     return;
   }
   if (!context.mounted) return;
@@ -851,7 +843,7 @@ class _BookCallScreenState extends ConsumerState<BookCallScreen> {
       showMessage(messenger, 'Booked: ${callWhen(slot.startsAt)} with ${scholar.name}.');
       nav.pop();
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
       ref.invalidate(scholarSlotsProvider(scholar.id));
     }
   }

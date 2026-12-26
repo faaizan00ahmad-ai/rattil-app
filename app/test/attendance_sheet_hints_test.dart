@@ -165,7 +165,7 @@ void main() {
 
   testWidgets('a failed save keeps the sheet open with the message', (tester) async {
     at(s.add(const Duration(minutes: 40)));
-    final repo = _FakeReports(_report(s), fail: const PostgrestException(message: 'Mark attendance once the class starts.'));
+    final repo = _FakeReports(_report(s), fail: const PostgrestException(message: 'Mark attendance once the class starts.', code: '22023'));
     await _host(tester, repo);
     await _open(tester);
     await tester.tap(learnerChip('Present'));

@@ -262,7 +262,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
         content: Text('Saved. A coordinator finds your Teacher and QC. We tell you when your team is ready, then you pay to start.'),
       ));
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (_) {
       setState(() => _error = 'Could not save. Check your connection and try again.');
     } finally {

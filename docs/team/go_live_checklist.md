@@ -14,6 +14,8 @@ Made on 23 Dec 2026 from the owner's decisions (`docs/team/reviews/owner_questio
 - [ ] **Deploy the edge functions**: billing-portal, billing-return, create-checkout, create-donation, deactivate-staff, delete-account, invite-staff, learner-login, payment-status, pk-webhook, push-dispatch, stop-monthly-gift, stripe-webhook (and the new Pakistani gateway functions from B-270). LiveKit functions are not needed for launch (Meet only).
 - [ ] **Set the secrets** (`supabase secrets set`): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `FIREBASE_SERVICE_ACCOUNT`, `PUSH_DISPATCH_SECRET` (and the same value in the vault, README), `LEARNER_EMAIL_DOMAIN`, the email provider key, and the Pakistani gateway keys. Never put them in the repo.
 - [ ] **Learner login domain**: an academy-owned subdomain with a null MX record (`MX 0 .`), so nobody can receive mail for learner logins. Set it as the `LEARNER_EMAIL_DOMAIN` function secret and as the repository variable `LEARNER_EMAIL_DOMAIN` (both workflows read it).
+- [ ] **Health check** (R5-3): after deploy, run `select public.run_health_check();` as the service role (the SQL editor runs as postgres, which may too). On a clean live project it must return **0**. Anything else is a problem; the Admins get a notice for each one.
+- [ ] **Function logs**: after the first real payments and pushes, search the Edge Function logs (Dashboard → Edge Functions → Logs) for `"level":"error"`. Each failure is one JSON line with the function, the event id and the status.
 - [ ] Create the **storage buckets** for the Mushaf pages (B-248) and Hadith books (B-263): public read, written only by the service role; upload the licensed files with their `manifest.json`.
 
 ## 2. Payments

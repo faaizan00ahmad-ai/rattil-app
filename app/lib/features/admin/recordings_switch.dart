@@ -36,9 +36,9 @@ class RecordingsSwitch extends ConsumerWidget {
       ref.invalidate(billingOverviewProvider);
       showMessage(messenger, on ? 'Class recordings on.' : 'Class recordings off. Nobody is charged for them.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     }
   }
 }

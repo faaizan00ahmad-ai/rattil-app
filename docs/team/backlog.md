@@ -1290,10 +1290,10 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `USE_EXACT_ALARM` is removed; `SCHEDULE_EXACT_ALARM` stays; an "Allow alarms" step opens the system page when exact alarms are not allowed, and alarms fall back to inexact timing with a note.
 
 ### B-301 (R4-30) Failure alerts
-- Source: TECH 8.2, A1 (check part) (#614, #615, #701 to #703, #714, #715, #721). Priority P1. Size M. Status: **todo**. Scheduled in R5-3 (`dev_prompts/R5-3.md`).
+- Source: TECH 8.2, A1 (check part) (#614, #615, #701 to #703, #714, #715, #721). Priority P1. Size M. Status: **done** (Developer A, 2026-12-26, in R5-3; see dev_log). Scheduled in R5-3 (`dev_prompts/R5-3.md`).
 - Acceptance:
-  - [ ] Each webhook and push catch logs one JSON line `{fn, event_id, status, error}`.
-  - [ ] A job every 15 minutes notifies Admins once per problem about failed cron runs, push calls with status 400 or more in the last hour, notifications unpushed for over 10 minutes, more than 20 failed sign-ins in 15 minutes, and any `@rattil.demo` account (SQL check).
+  - [x] Each webhook and push catch logs one JSON line `{fn, event_id, status, error}`.
+  - [x] A job every 15 minutes notifies Admins once per problem about failed cron runs, push calls with status 400 or more in the last hour, notifications unpushed for over 10 minutes, more than 20 failed sign-ins in 15 minutes, and any `@rattil.demo` account (SQL check).
 
 ### Later rounds: P2
 
@@ -1353,9 +1353,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `EmptyState(icon, title, hint)` in `shared/async_view.dart` is used by every empty list, with the X-7 table's copy.
 
 ### B-311 (R4-40) One destructive button style
-- Source: UI X-8 (design #37, #84). Priority P2. Size S. Status: **todo**. Scheduled in R5-4 (`dev_prompts/R5-4.md`).
+- Source: UI X-8 (design #37, #84). Priority P2. Size S. Status: **done** (R5-4, Developer B, 2026-12-26). Scheduled in R5-4 (`dev_prompts/R5-4.md`).
 - Acceptance:
-  - [ ] `confirmDialog`/`showTextDialog` take `destructive: true` (red filled confirm), used for Delete account, Withdraw consent, End employment and Cancel a class; Delete stays disabled until "DELETE" is typed.
+  - [x] `confirmDialog`/`showTextDialog` take `destructive: true` (red filled confirm), used for Delete account, Withdraw consent, End employment and Cancel a class; Delete stays disabled until "DELETE" is typed.
 
 ### B-312 (R4-41) Dates in lists use one format
 - Source: UI X-11 (design #393, #394). Priority P2. Size S. Status: **done** (R5-2, Developer B, 2026-12-26). Scheduled in R5-2 (`dev_prompts/R5-2.md`).
@@ -1363,9 +1363,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] QC and Admin report rows always read "Thu 24 Dec, 4:00 PM"; "Today" and "Yesterday" appear only as section headings.
 
 ### B-313 (R4-42) Plain error messages, chosen by error code
-- Source: UI X-13 (design #304, #314, #324); CODE F-40 (code #38, #84, #155). Priority P2. Size S. Status: **todo**. Scheduled in R5-4 (`dev_prompts/R5-4.md`).
+- Source: UI X-13 (design #304, #314, #324); CODE F-40 (code #38, #84, #155). Priority P2. Size S. Status: **done** (R5-4, Developer B, 2026-12-26). Scheduled in R5-4 (`dev_prompts/R5-4.md`).
 - Acceptance:
-  - [ ] One `userMessage(Object e)` maps `42501`, `23505`/`23P01` and `22023`, and otherwise returns `friendlyError`; it never shows "No element", "Bad state" or a Postgres internal; `LoadError` adds "If this keeps happening, tell the academy."; `requests_screen.dart` matches `e.code`, not text.
+  - [x] One `userMessage(Object e)` maps `42501`, `23505`/`23P01` and `22023`, and otherwise returns `friendlyError`; it never shows "No element", "Bad state" or a Postgres internal; `LoadError` adds "If this keeps happening, tell the academy."; `requests_screen.dart` matches `e.code`, not text.
 
 ### B-314 (R4-43) Teacher remarks name the class; "Remarks due" counts every missing remark
 - Source: UI Teacher › Today › Remarks and Teacher › Today (P2 rows). Priority P2. Size S. Status: **todo**.
@@ -1903,7 +1903,7 @@ The new items B-400 to B-411 are below the tasks.
   - [x] `office_dates_test.dart` and the office tests pass. `flutter analyze` is clean.
 
 ### R5-3 The Admin is told when payments, pushes or jobs fail
-- Source: B-301 (R4-30; tech 8.2, A1). Priority P1. Size M. Round: R5, Batch 2, Developer A. Prompt: `dev_prompts/R5-3.md`. Status: **todo**.
+- Source: B-301 (R4-30; tech 8.2, A1). Priority P1. Size M. Round: R5, Batch 2, Developer A. Prompt: `dev_prompts/R5-3.md`. Status: **done** (Developer A, 2026-12-26; see dev_log).
 - Checklist: closes code #614, #615, #623 (the rest), #701, #702, #703, #714, #715 and #721.
 - Files:
   - new `supabase/migrations/20261270000600_health_alerts.sql`;
@@ -1913,13 +1913,13 @@ The new items B-400 to B-411 are below the tasks.
   - `db_checks.sh`, `ci.yml`, `dist/…`;
   - `go_live_checklist.md`, `README.md`.
 - Acceptance:
-  - [ ] Each webhook and push catch logs one JSON line `{level, fn, event_id, status, error}`, with no email or token (`log_test.ts`).
-  - [ ] `run_health_check()` runs every 15 minutes (when `pg_cron` exists) and notifies Admins once per problem about: failed cron runs, push calls with status 400 or more in the last hour, notices unpushed for over 10 minutes, more than 20 failed sign-ins in 15 minutes, and any `@rattil.demo` account. A cleared problem that comes back alerts again.
-  - [ ] Only Admins read `health_alerts`. Only the service role runs the check. It works without `pg_cron`, `pg_net` or the auth audit log.
-  - [ ] `health_alerts_check.sql` passes in `db_checks.sh` and `ci.yml`. `DB CHECKS OK`.
+  - [x] Each webhook and push catch logs one JSON line `{level, fn, event_id, status, error}`, with no email or token (`log_test.ts`).
+  - [x] `run_health_check()` runs every 15 minutes (when `pg_cron` exists) and notifies Admins once per problem about: failed cron runs, push calls with status 400 or more in the last hour, notices unpushed for over 10 minutes, more than 20 failed sign-ins in 15 minutes, and any `@rattil.demo` account. A cleared problem that comes back alerts again.
+  - [x] Only Admins read `health_alerts`. Only the service role runs the check. It works without `pg_cron`, `pg_net` or the auth audit log.
+  - [x] `health_alerts_check.sql` passes in `db_checks.sh` and `ci.yml`. `DB CHECKS OK`.
 
 ### R5-4 Plain error messages; one style for actions that cannot be undone
-- Source: B-313 (R4-42; UI X-13; code F-40), B-311 (R4-40; UI X-8). Priority P1. Size M. Round: R5, Batch 2, Developer B. Prompt: `dev_prompts/R5-4.md`. Status: **todo**.
+- Source: B-313 (R4-42; UI X-13; code F-40), B-311 (R4-40; UI X-8). Priority P1. Size M. Round: R5, Batch 2, Developer B. Prompt: `dev_prompts/R5-4.md`. Status: **done** (Developer B, 2026-12-26; see dev_log).
 - Checklist: closes design #304 (with R5-1), #314, #324 and #84 (the rest); code #38 and #155; code #84 together with R5-11. Also the conflict item design #37.
 - Files:
   - `app/lib/shared/text_dialog.dart`, `app/lib/shared/async_view.dart`;
@@ -1927,10 +1927,10 @@ The new items B-400 to B-411 are below the tasks.
   - `consents_card.dart`, `staff_person_screen.dart`, `class_actions.dart`, `account_screen.dart`, `billing_screens.dart`, `requests_screen.dart`;
   - new `app/test/error_messages_test.dart`.
 - Acceptance:
-  - [ ] One `userMessage(Object e)` maps `42501`, `23505`/`23P01`, `22023`/`P0001`/`P0002` and `40001`, and otherwise returns `friendlyError`. It never shows "No element", "Bad state" or a Postgres internal.
-  - [ ] `LoadError` adds "If this keeps happening, tell the academy." `requests_screen.dart` matches `e.code`. The `_errorText` copies are gone.
-  - [ ] `confirmAction`/`showTextDialog` take `destructive: true` (red filled confirm), used for Delete account, Withdraw consent, End employment, Cancel a class and Cancel subscription. Delete stays disabled until "DELETE" is typed.
-  - [ ] `error_messages_test.dart` and the named tests pass. `flutter analyze` is clean.
+  - [x] One `userMessage(Object e)` maps `42501`, `23505`/`23P01`, `22023`/`P0001`/`P0002` and `40001`, and otherwise returns `friendlyError`. It never shows "No element", "Bad state" or a Postgres internal.
+  - [x] `LoadError` adds "If this keeps happening, tell the academy." `requests_screen.dart` matches `e.code`. The `_errorText` copies are gone.
+  - [x] `confirmAction`/`showTextDialog` take `destructive: true` (red filled confirm), used for Delete account, Withdraw consent, End employment, Cancel a class and Cancel subscription. Delete stays disabled until "DELETE" is typed.
+  - [x] `error_messages_test.dart` and the named tests pass. `flutter analyze` is clean.
 
 ### R5-5 One main action: Admin Payroll and the complaint page
 - Source: B-290 (R4-19; closes B-167, Q-20), B-306 (R4-35). Priority P1. Size M. Round: R5, Batch 3, Developer A. Prompt: `dev_prompts/R5-5.md`. Status: **todo**.
@@ -2129,7 +2129,7 @@ The new items B-400 to B-411 are below the tasks.
 | B-396, B-398, B-399 | QA-checked in R5-0, and the phone steps go on the owner's checklist. B-396's phone-call gap is B-408. | dev_log |
 | B-288, B-378 | Scheduled in R5-1. | |
 | B-289, B-312, B-315, B-317 | Scheduled in R5-2. B-317 also covers the monitor tiles at 1.3x carried from R4-7. | qa_verify_r4.md |
-| B-301 | Scheduled in R5-3. | |
+| B-301 | Done in R5-3 (Developer A, 2026-12-26). | dev_log |
 | B-313, B-311 | Scheduled in R5-4. | |
 | B-290, B-167 | Scheduled in R5-5. B-167 is closed by it. | |
 | B-306 | Scheduled in R5-5. | |

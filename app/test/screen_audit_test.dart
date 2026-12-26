@@ -35,7 +35,9 @@ void main() {
 
   test('errors shown to people are plain English, never exception names', () {
     expect(friendlyError(StateError('Pick a time first')), 'Pick a time first');
-    expect(friendlyError(const PostgrestException(message: 'Not your class')), 'Not your class');
+    // B-313: by code: words written for people (22023) show, others never do.
+    expect(friendlyError(const PostgrestException(message: 'not your class', code: '22023')), 'Not your class.');
+    expect(friendlyError(const PostgrestException(message: 'Not your class')), 'Something went wrong on our side. Please try again.');
     expect(friendlyError(Exception('SocketException: Failed host lookup')), 'No connection. Check your internet and try again.');
     expect(friendlyError(Exception('boom')), 'Something went wrong. Please try again.');
     expect(friendlyError(TypeError()), isNot(contains('TypeError')));

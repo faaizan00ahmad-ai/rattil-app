@@ -185,14 +185,11 @@ void main() {
     await tester.tap(find.text('Delete account'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'delete');
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Not deleted'), findsOneWidget);
-    expect(find.text('Account'), findsOneWidget); // still signed in
-
-    await tester.tap(find.text('Delete account'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // B-311: the red confirm stays off until DELETE is typed in capitals.
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Delete account')).onPressed, isNull);
     await tester.enterText(find.byType(TextField), 'DELETE');
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
     await tester.pumpAndSettle();
     expect(find.text('I am a Parent'), findsOneWidget); // back at the start

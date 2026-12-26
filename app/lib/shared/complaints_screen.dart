@@ -247,9 +247,9 @@ class ComplaintDetailScreen extends ConsumerWidget {
         _ => 'Saved.',
       });
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } catch (e) {
       showMessage(messenger, 'Could not update. ${friendlyError(e)}');
     }
@@ -268,9 +268,9 @@ class ComplaintDetailScreen extends ConsumerWidget {
       ref.invalidate(complaintEventsProvider(complaintId));
       showMessage(messenger, 'Reopened. Our senior team will reply.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -411,7 +411,7 @@ Future<void> raiseComplaint(BuildContext context, WidgetRef ref, String studentI
         ? 'Complaint sent to a Coordinator. You will get a reply within 48 hours.'
         : 'Complaint sent. The QC will reply within 48 hours.');
   } on PostgrestException catch (e) {
-    showMessage(messenger, e.message);
+    showMessage(messenger, userMessage(e));
   } catch (e) {
     showMessage(messenger, 'Could not send. ${friendlyError(e)}');
   }

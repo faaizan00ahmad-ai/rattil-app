@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config.dart';
 import '../../core/session.dart';
+import '../../shared/text_dialog.dart' show userMessage;
 
 /// Always the same answer, so nobody can find out whether an email has an
 /// account (B-114).
@@ -146,7 +147,7 @@ class _SetNewPasswordScreenState extends ConsumerState<SetNewPasswordScreen> {
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (_) {
       setState(() => _error = 'Could not save the password. Check your connection and try again.');
     } finally {

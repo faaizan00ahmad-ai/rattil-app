@@ -26,7 +26,7 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
   try {
     link = await container.read(classLinkRepositoryProvider).info(item.id);
   } on PostgrestException catch (e) {
-    showMessage(messenger, e.message);
+    showMessage(messenger, userMessage(e));
     return;
   } catch (e) {
     showMessage(messenger, 'Could not open the class. Check your connection and try again.');
@@ -180,9 +180,9 @@ Future<void> remindQcToStart(BuildContext context, WidgetRef ref, ClassItem item
     final sent = await ref.read(classFlowRepositoryProvider).remindQc(item);
     showMessage(messenger, sent ? 'Reminder sent to $qcName.' : 'You reminded $qcName less than 5 minutes ago.');
   } on PostgrestException catch (e) {
-    showMessage(messenger, e.message);
+    showMessage(messenger, userMessage(e));
   } on StateError catch (e) {
-    showMessage(messenger, e.message);
+    showMessage(messenger, userMessage(e));
   } catch (e) {
     showMessage(messenger, 'Could not send the reminder. Check your connection and try again.');
   }

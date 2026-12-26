@@ -194,7 +194,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
           final sent = await ref.read(classFlowRepositoryProvider).remindTeacher(widget.item);
           showMessage(messenger, sent ? 'Reminder sent to $teacher.' : 'You reminded $teacher less than 5 minutes ago.');
         } on PostgrestException catch (e) {
-          showMessage(messenger, e.message);
+          showMessage(messenger, userMessage(e));
         } catch (e) {
           showMessage(messenger, 'Could not send the reminder. ${friendlyError(e)}');
         }
@@ -221,9 +221,9 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
       showMessage(messenger,
           resent ? 'Report updated. ${widget.item.studentName}\'s family sees the new one.' : 'Report sent to ${widget.item.studentName}\'s family');
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (e) {
       setState(() => _error = 'Could not send. ${friendlyError(e)}');
     } finally {

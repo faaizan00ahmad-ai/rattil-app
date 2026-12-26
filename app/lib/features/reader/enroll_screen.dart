@@ -85,7 +85,7 @@ class LearnWithTeacherTab extends ConsumerWidget {
       }
       ref.read(sessionProvider.notifier).startEnrolment();
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     }
   }
 }

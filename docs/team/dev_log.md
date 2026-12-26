@@ -1564,3 +1564,69 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 
 **Left**
 - Phone check still open: the 250 ms / 0.7 join and the "match after the burst" rule need real speech. Risk: the very last phrase of a session counts by sound only if the recogniser writes the phrase after it (it normally does, as it lags).
+
+## 2026-12-26 · Developer A: R5-3 failure alerts
+
+**What changed**
+- Edge Functions: new `_shared/log.ts` with `logFailure(fn, eventId, status, error)` (one `console.error` line `{"level":"error","fn","event_id","status","error"}`) and `logInfo(fn, eventId, status)` (`level: "info"`). The message is cut to 300 characters; email-like text becomes `[email]`, `Bearer …` and runs of 40+ key-like characters (push tokens, JWTs, keys) become `[token]`, and 13–19 digit card-like numbers become `[number]`. No body, header or name is ever logged.
+- `stripe-webhook`: a missing or bad signature (400, event_id null), a failed event (500, Stripe event id), and `logInfo` on success. The two catches inside `endDuplicate` rethrow real failures, which the handler's catch logs once (a comment says so), so a failure is never logged twice; an already-refunded charge is not a failure.
+- `pk-webhook`: any answer of 400 or more (bad signature, not JSON) and the 500 catch are logged; success is `logInfo`. event_id is null (the tracker is read inside the handler).
+- `livekit-webhook`: a bad signature (401) and a failed `record_video_presence` (500), with LiveKit's event id; success is `logInfo`.
+- `push-dispatch`: a failed `claim_pushes` (500); a non-2xx FCM answer other than 400/404 (which drop the token, as before) replaces the old `console.error`, with the notice id as event_id (never the device token or the text); the Firebase key and send step is now in a try/catch that logs and returns the same 500 the runtime gave before. No status code or behaviour changed.
+- Migration `20261270000600_health_alerts.sql`: table `public.health_alerts` (problem key, first_seen, last_seen, cleared_at, detail; RLS on, one select policy for `private.is_admin()`, no write policy; insert/update/delete revoked from authenticated, all from anon). `private.health_problems()` finds the problems, `public.run_health_check()` (security definer, `search_path = ''`, service_role only, one run at a time by an advisory lock) opens, refreshes, clears and re-opens rows, notifies each **active** Admin through `private.notify(..., 'health', ...)` once per newly opened problem, and returns the number of new alerts. Scheduled as `health-check` every 15 minutes when `pg_cron` exists. Problems and words are as in the prompt; the cron time is "Sat 26 Dec, 3:15 PM PKT".
+- Failed sign-ins are counted in one place, `private.health_failed_sign_ins()`, with the real shape of `auth.audit_log_entries` in a comment (`payload json`, `action = 'login'`, an `error` key at the top or in `traits`).
+- `cron.*`, `net.*` and `auth.audit_log_entries` are read only with dynamic SQL behind `to_regclass(...) is not null`.
+
+**Files**
+- `supabase/functions/_shared/log.ts`, `supabase/functions/_shared/log_test.ts` (new, 6 tests)
+- `supabase/functions/{stripe-webhook,pk-webhook,livekit-webhook,push-dispatch}/index.ts`
+- `supabase/migrations/20261270000600_health_alerts.sql` (new), `supabase/tests/health_alerts_check.sql` (new)
+- `docs/team/db_checks.sh`, `.github/workflows/ci.yml` (step "Check the failure alerts (R5-3)"), `dist/rattil_database.sql` (rebuilt)
+- `docs/team/go_live_checklist.md` (run_health_check must return 0 after deploy; search the logs for `"level":"error"`), `README.md` (push step 7)
+- `docs/team/backlog.md` (R5-3, B-301 done)
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `HEALTH ALERTS CHECK PASSED`, `DB CHECKS OK` (69 tables in the one-file install). The check covers: demo_accounts once per Admin and nothing on the second run; a stuck notice alerts once, clears when pushed, alerts again when stuck again (2 notices per Admin), a notice for a user without a device or under 10 minutes old never counts; with stand-ins a failed job, three 500s and 21 failed sign-ins give 3 new alerts (old rows and good sign-ins do not count); parent, Teacher and Coordinator read 0 rows, the Admin all; authenticated and anon get 42501 on `run_health_check`; the Admin cannot insert into `health_alerts`. With the clearing step removed from `run_health_check`, the check reports 4 holes.
+- Deno is installed here (`/opt/node22/bin/deno`): `deno check */index.ts` passed; `deno test stop-monthly-gift/ pk-webhook/ payment-status/ _shared/ deactivate-staff/` (as CI): 36 passed.
+- `ci.yml` parses as YAML. `flutter analyze`: no issues (no Dart file changed).
+
+**See it in the demo**
+- Not in the app's demo mode (it is a server job). On the local database with `demo_people.sql`, `select public.run_health_check();` as the service role returns 1 and each Admin gets "Demo accounts are on this server" in the bell list.
+
+**Left**
+- The stand-in in the check follows the real pg_cron tables: `cron.job_run_details` has `jobid`, not `jobname` (the prompt's stand-in had `jobname`), so the check creates `cron.job (jobid, jobname)` too and the query joins them.
+- Whether the Auth audit log records failed password sign-ins depends on the Auth version; some do not, and then `failed_sign_ins` never fires (comment in `private.health_failed_sign_ins()`). Confirm on the live project.
+- The app shows `health` notices with the default bell icon and no tab to open; an icon (and opening an Admin tab) is an app change for a later round.
+
+## 2026-12-26 · Developer B: R5-4 plain errors and one destructive style
+
+**What changed**
+- `userMessage(Object e)` in `shared/text_dialog.dart` (also exported from `async_view.dart`) maps by error code only: `42501` → "You can't do this with your account…", `23505`/`23P01` → "This clashes with something already saved…", `22023`/`P0001`/`P0002` → the server's own words with a capital first letter and a full stop, `40001` → "Someone else changed this just now…", any other code → "Something went wrong on our side. Please try again." (never `message`, `details` or `hint`). `FunctionException` → its `error` when a string under 200 characters, else the generic line. Anything else → `friendlyError`.
+- `friendlyError` sends Postgrest and Function errors to `userMessage`; a `StateError` shows only when it has a space and does not start with "No element", "Too many elements" or "Bad state". `LoadError` adds "If this keeps happening, tell the academy." (bodySmall, ink2).
+- Copies removed, all now `userMessage(e)`: `_errorText` (account, modules, admin_screens + settings part), `_err`/`_error` (learner_tabs, meeting_links, oversight, staff_person, video_settings_card, safeguarding), `billingError` (billing, account, refunds), `scholarError` (6 scholar files), the teacher Today accept line, and every `on PostgrestException`/`on StateError` catch that showed `e.message` (join_class, complaints, start_class_sheet, class_report, attendance_sheet, assessment, weekly_report, team_attendance, allotment, requests, consents, onboarding, recordings_switch, admin_read_side_card, enroll, reader_home, guest_scholars, login and password reset StateErrors). `donationErrorText` keeps its AuthException line and otherwise calls `userMessage`. Words before the reason ("Could not save: ") are kept.
+- `requests_screen.dart`: `e.code == '23P01'` → "The team is busy then. Pick another time."; no text matching.
+- `confirmAction(..., destructive)` and `showTextDialog(..., destructive, mustType)`: red filled confirm (`RattilColors.bad`, white text), Cancel stays a TextButton on the left; with `mustType: 'DELETE'` the confirm is off until the field is exactly DELETE and the dialog says "Type DELETE in capital letters." `confirmAction` content now scrolls (fits 320 x 640 at 1.3x). Doc comment added.
+- Destructive confirms: Parent Delete account and Reader Delete my account (`mustType`, the "Not deleted" snackbar path is gone), Withdraw consent (now `confirmAction`), End employment (Reactivate stays black), Cancel a class, Cancel now with a refund (now `confirmAction`), and the office Cancel by academy (was its own red dialog). "Cancel at the end of the month" uses the shared `destructiveStyle`.
+- Triggers are red text: Account "Cancel subscription", Delete account tile, consent "Withdraw" (small TextButton), class sheet "Cancel this class" (was an outlined button).
+
+**Files**
+- `app/lib/shared/text_dialog.dart`, `async_view.dart`, `class_actions.dart`, `complaints_screen.dart`, `join_class.dart`
+- `app/lib/features/parent/{account_screen,consents_card,billing_screens}.dart`, `parent/onboarding/onboarding_screen.dart`
+- `app/lib/features/admin/{admin_screens,settings_screens,modules_screen,staff_person_screen,video_settings_card,recordings_switch,refunds_screen}.dart`
+- `app/lib/features/qc/{start_class_sheet,class_report_screen,attendance_sheet,assessment_screen,weekly_report_screen,team_attendance_screen,meeting_links_screen}.dart`
+- `app/lib/features/coordinator/{requests_screen,allotment_screen}.dart`, `office/oversight_screens.dart`, `learner/learner_tabs.dart`, `teacher/teacher_today_screen.dart`, `safeguarding/safeguarding_screens.dart`, `class_room/live_room.dart`
+- `app/lib/features/reader/{reader_home_screen,enroll_screen,admin_read_side_card}.dart`, `scholars/{scholars_screen,scholar_home_screen,guest_scholars,answer_composer_screen,scholars_admin_screen}.dart`, `donations/donate_screen.dart`, `auth/{login_screen,password_reset_screens}.dart`
+- Tests: new `app/test/error_messages_test.dart` (11 tests: the mapping, LoadError, both dialogs at 360 x 780 1.0x and 320 x 640 1.3x, the four red confirms from the demo, requests overlap by code); updated `requests_flow_test.dart`, `reader_flow_test.dart` (the confirm is off until DELETE), `screen_audit_test.dart` (a code-less Postgrest message is no longer shown), `attendance_sheet_hints_test.dart` (the fake error now has the server's code 22023).
+
+**Checks**
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/error_messages_test.dart test/class_sheet_actions_test.dart test/admin_flow_test.dart test/staff_checks_test.dart test/r1_compliance_test.dart test/requests_flow_test.dart test/learning_walk_test.dart test/reader_flow_test.dart test/office_ux_test.dart`: 94 passed.
+- Full suite in groups of 10: every group passes.
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Parent › Account › Delete account: the red confirm stays grey until DELETE is typed. Withdraw on a consent, Cancel this class on a class sheet, Admin › Staff › Nadia › End employment: red filled confirms.
+
+**Left**
+- `e.message` still shown, on purpose: `AuthException` messages on sign-in, sign-up, password reset and guest scholar sign-in (Auth's own short English, not Postgres; login already maps them with `signInErrorText`), and the demo-only `RoomAttach.reason` in `class_link_repository.dart` (demo StateErrors). `userMessage` is the only place a `PostgrestException.message` is shown.
+- The server raises 218 messages with errcode `42501`; these now all read the one 42501 sentence, as the prompt asks. If any of them should show its own words, the server should raise it as `22023` instead.

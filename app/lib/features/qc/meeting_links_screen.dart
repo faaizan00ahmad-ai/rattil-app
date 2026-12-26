@@ -12,7 +12,6 @@ import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
 
-String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
 Future<void> _openLink(ScaffoldMessengerState messenger, String url) async {
   if (!await openFirstThatWorks(Uri.parse(url), const [LaunchMode.externalApplication, LaunchMode.platformDefault])) {
@@ -106,7 +105,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
       ref.invalidate(meetingRoomsProvider);
       showMessage(messenger, 'Saved to your links.');
     } catch (e) {
-      showMessage(messenger, _err(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -128,7 +127,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
       ref.invalidate(meetingRoomsProvider);
       showMessage(messenger, 'Link saved.');
     } catch (e) {
-      showMessage(messenger, _err(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -150,7 +149,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
           Text('Join class shows 10 minutes before the start.', style: text.bodySmall),
           upcoming.when(
             loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Could not load: ${_err(e)}'),
+            error: (e, _) => Text('Could not load: ${userMessage(e)}'),
             data: (items) {
               if (items.isEmpty) return const ListTile(title: Text('No classes in the next 7 days'));
               final out = <Widget>[];
@@ -175,7 +174,7 @@ class _MeetingLinksScreenState extends ConsumerState<MeetingLinksScreen> with Wi
           Text('In Meet, "Create a meeting for later" gives a reusable link. Mark one as Team room and Start class offers it first.', style: text.bodySmall),
           rooms.when(
             loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Could not load: ${_err(e)}'),
+            error: (e, _) => Text('Could not load: ${userMessage(e)}'),
             data: (items) => Column(children: [
               if (items.isEmpty) const ListTile(title: Text('No saved links yet')),
               for (final r in items) _RoomTile(room: r),
@@ -387,7 +386,7 @@ class _AttachLinkSheetState extends ConsumerState<AttachLinkSheet> {
       navigator.pop();
       showMessage(messenger, done);
     } catch (e) {
-      if (mounted) setState(() => _error = _err(e));
+      if (mounted) setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

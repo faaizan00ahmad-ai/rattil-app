@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/live_data.dart';
 import '../../core/office_time.dart';
@@ -44,7 +43,6 @@ class MonitorChip extends StatelessWidget {
       );
 }
 
-String _err(Object e) => e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e);
 
 /// Asks the office for a reminder and sends it to the team's QC. The field
 /// starts with the suggested text (B-159); [sessionId] names the class, so
@@ -71,7 +69,7 @@ Future<void> remindQc(BuildContext context, WidgetRef ref,
     if (day != null) ref.invalidate(classNudgesProvider(day));
     showMessage(messenger, 'Reminder sent to $qcName.');
   } catch (e) {
-    showMessage(messenger, _err(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 
@@ -79,28 +77,21 @@ Future<void> remindQc(BuildContext context, WidgetRef ref,
 /// makeup and a message saying sorry; the monitor refreshes.
 Future<void> cancelByAcademy(BuildContext context, WidgetRef ref, MonitorClass c, MonitorStage stage) async {
   final messenger = ScaffoldMessenger.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('Cancel ${c.studentName}\'s class by the academy?'),
-      content: const Text('The family gets a free makeup class, booked within 7 days, and a message saying sorry.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep the class')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: RattilColors.bad, foregroundColor: Colors.white),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Cancel by academy'),
-        ),
-      ],
-    ),
+  final ok = await confirmAction(
+    context,
+    title: 'Cancel ${c.studentName}\'s class by the academy?',
+    message: 'The family gets a free makeup class, booked within 7 days, and a message saying sorry.',
+    confirm: 'Cancel by academy',
+    cancel: 'Keep the class',
+    destructive: true,
   );
-  if (ok != true) return;
+  if (!ok) return;
   try {
     await ref.read(oversightRepositoryProvider).cancelByAcademy(c.sessionId, monitorStageLabels[stage] ?? '');
     ref.invalidate(monitorProvider);
     showMessage(messenger, 'Cancelled. The family is told and has a makeup credit.');
   } catch (e) {
-    showMessage(messenger, _err(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 

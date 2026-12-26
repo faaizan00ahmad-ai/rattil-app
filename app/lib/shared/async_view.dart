@@ -2,18 +2,30 @@ import 'dart:async' show TimeoutException;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, FunctionException, PostgrestException;
+
+import '../core/theme.dart';
+import 'text_dialog.dart' show userMessage;
 
 // plural() lives with the other formats (B-108); kept importable from here.
 export '../core/formats.dart' show plural;
+// userMessage() turns any error into a plain sentence (B-313).
+export 'text_dialog.dart' show userMessage;
 
 /// A plain-English reason for an error, safe to show to anyone: the message
 /// the server or a repository wrote for people, or a short generic line.
-/// Never an exception class name or a stack trace.
+/// Never an exception class name, a database's words or a stack trace.
+/// Server errors go through [userMessage], which maps them by code.
 String friendlyError(Object e) {
-  if (e is PostgrestException) return e.message;
+  if (e is PostgrestException || e is FunctionException) return userMessage(e);
   if (e is AuthException) return e.message;
-  if (e is StateError) return e.message;
+  if (e is StateError) {
+    // Our own StateErrors are sentences for people; Dart's ("No element",
+    // "Bad state: …") are not.
+    final m = e.message;
+    const technical = ['No element', 'Too many elements', 'Bad state'];
+    return m.contains(' ') && !technical.any(m.startsWith) ? m : 'Something went wrong. Please try again.';
+  }
   if (e is TimeoutException) return 'This is taking too long. Check your connection and try again.';
   final s = '$e';
   if (s.contains('SocketException') || s.contains('ClientException') || s.contains('Failed host lookup') || s.contains('XMLHttpRequest')) {
@@ -48,6 +60,9 @@ class LoadError extends StatelessWidget {
           const Icon(Icons.cloud_off_outlined, size: 36),
           const SizedBox(height: 8),
           Text('Could not load $what. ${reason(error)}', textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          Text('If this keeps happening, tell the academy.',
+              textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: RattilColors.ink2)),
           if (onRetry != null) ...[
             const SizedBox(height: 12),
             Center(child: OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Retry'))),

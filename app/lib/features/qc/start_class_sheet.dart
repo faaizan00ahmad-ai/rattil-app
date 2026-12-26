@@ -142,9 +142,9 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
           'Team room added to ${plural(done, 'class', 'classes')}.'
           '${skipped.isEmpty ? '' : ' Skipped ${skipped.map((r) => r.studentName).join(', ')}: ${skipped.first.reason ?? 'not allowed'}'}');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -253,9 +253,9 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
       ref.invalidate(classLinkProvider(widget.item.id));
       showMessage(messenger, 'Class started. The Teacher, learner and parent can join now.');
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -280,9 +280,9 @@ class _StartClassSheetState extends ConsumerState<StartClassSheet> with WidgetsB
       ref.invalidate(classLinkProvider(widget.item.id));
       showMessage(messenger, 'Class started in the app. The Teacher, learner and parent can join now.');
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

@@ -27,7 +27,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/admin_repository.dart';
 import '../../data/catalog.dart';
@@ -36,14 +35,6 @@ import '../../shared/info_button.dart';
 import '../../shared/text_dialog.dart';
 
 part 'settings_screens.dart';
-
-String _errorText(Object e) => e is PostgrestException
-    ? e.message
-    : e is FunctionException
-        ? '${e.details ?? e.reasonPhrase ?? e.status}'
-        : e is StateError
-            ? e.message
-            : friendlyError(e);
 
 // ------------------------------------------------------------------ Dashboard
 /// B-181: six tiles in two equal columns, each opening its list; money per
@@ -348,7 +339,7 @@ class StaffScreen extends ConsumerWidget {
       ref.invalidate(staffAccountsProvider);
       showMessage(messenger, 'Invite sent to ${result.email}.');
     } catch (e) {
-      showMessage(messenger, 'Could not invite: ${_errorText(e)}');
+      showMessage(messenger, 'Could not invite: ${userMessage(e)}');
     }
   }
 
@@ -398,7 +389,7 @@ class StaffScreen extends ConsumerWidget {
       ref.invalidate(staffProvider);
       showMessage(messenger, '${result.$1} updated. Its learners have the new Teacher and QC from the next class.');
     } catch (e) {
-      showMessage(messenger, 'Could not change the team: ${_errorText(e)}');
+      showMessage(messenger, 'Could not change the team: ${userMessage(e)}');
     }
   }
 
@@ -421,7 +412,7 @@ class StaffScreen extends ConsumerWidget {
       ref.invalidate(staffProvider);
       showMessage(messenger, 'Team ${result.$1} created.');
     } catch (e) {
-      showMessage(messenger, 'Could not create the team: ${_errorText(e)}');
+      showMessage(messenger, 'Could not create the team: ${userMessage(e)}');
     }
   }
 }
@@ -936,7 +927,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       ref.invalidate(payrollProvider(_month));
       showMessage(messenger, done);
     } catch (e) {
-      showMessage(messenger, _errorText(e));
+      showMessage(messenger, userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1146,7 +1137,7 @@ class PayLineSheet extends ConsumerWidget {
       ref.invalidate(adjustmentsProvider(month));
       ref.invalidate(payrollProvider(month));
     } catch (e) {
-      showMessage(messenger, _errorText(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }

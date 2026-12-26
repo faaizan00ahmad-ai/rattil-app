@@ -8,6 +8,9 @@
 import { admin, json } from "../_shared/clients.ts";
 import { gatewayConfig, safepay } from "../_shared/gateways/index.ts";
 import { handlePkWebhook } from "./handler.ts";
+import { logFailure, logInfo } from "../_shared/log.ts";
+
+const FN = "pk-webhook";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -30,8 +33,15 @@ Deno.serve(async (req) => {
         return data as string;
       },
     });
+    // The tracker is not known out here, so event_id is null.
+    if (answer.status >= 400) {
+      logFailure(FN, null, answer.status, String(answer.body.error ?? "refused"));
+    } else {
+      logInfo(FN, null, answer.status);
+    }
     return json(answer.body, answer.status);
   } catch (e) {
+    logFailure(FN, null, 500, e);
     return json({ error: (e as Error).message }, 500);
   }
 });

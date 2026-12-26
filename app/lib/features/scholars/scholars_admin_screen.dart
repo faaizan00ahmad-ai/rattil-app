@@ -45,7 +45,7 @@ Future<void> _run(BuildContext context, WidgetRef ref, Future<void> Function() a
     refreshScholars(ref);
     showMessage(messenger, done);
   } catch (e) {
-    showMessage(messenger, scholarError(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 

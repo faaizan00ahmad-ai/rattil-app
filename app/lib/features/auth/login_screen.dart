@@ -9,6 +9,7 @@ import '../../core/roles.dart';
 import '../../core/session.dart';
 import 'password_reset_screens.dart';
 import '../../core/theme.dart';
+import '../../shared/text_dialog.dart' show userMessage;
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, required this.entry});
@@ -53,7 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on AuthException catch (e) {
       setState(() => _error = signInErrorText(e.message));
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (_) {
       setState(() => _error = 'Could not sign in. Check your connection and try again.');
     } finally {

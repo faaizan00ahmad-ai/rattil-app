@@ -8,6 +8,7 @@ import '../../data/consents_repository.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
+import '../../core/theme.dart';
 
 /// The consents the parent gave at sign-up, with the policy version and the
 /// date, and a way to withdraw each one (B-010).
@@ -40,7 +41,10 @@ class ConsentsCard extends ConsumerWidget {
                   title: Text('${c.learner} · ${ConsentKind.label(c.kind)}'),
                   subtitle: Text(consentLine(c)),
                   trailing: c.live && ConsentKind.canWithdraw(c.kind)
-                      ? TextButton(onPressed: () => _withdraw(context, ref, c), child: const Text('Withdraw'))
+                      ? TextButton(
+                          style: TextButton.styleFrom(foregroundColor: RattilColors.bad, visualDensity: VisualDensity.compact),
+                          onPressed: () => _withdraw(context, ref, c),
+                          child: const Text('Withdraw'))
                       : null,
                 ),
             ],
@@ -52,20 +56,16 @@ class ConsentsCard extends ConsumerWidget {
 
   Future<void> _withdraw(BuildContext context, WidgetRef ref, Consent c) async {
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Withdraw consent?'),
-        content: Text(c.kind == ConsentKind.recording
-            ? '${c.learner}\'s classes will not be recorded and the recording add-on is turned off.'
-            : 'We need these details to teach ${c.learner}. The academy will contact you about stopping classes.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Withdraw')),
-        ],
-      ),
+    final ok = await confirmAction(
+      context,
+      title: 'Withdraw consent?',
+      message: c.kind == ConsentKind.recording
+          ? '${c.learner}\'s classes will not be recorded and the recording add-on is turned off.'
+          : 'We need these details to teach ${c.learner}. The academy will contact you about stopping classes.',
+      confirm: 'Withdraw',
+      destructive: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     try {
       await ref.read(consentsRepositoryProvider).withdraw(c.id);
       ref.invalidate(myConsentsProvider);
@@ -73,9 +73,9 @@ class ConsentsCard extends ConsumerWidget {
       ref.invalidate(myLearnersProvider);
       showMessage(messenger, 'Consent withdrawn.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     }
   }
 }

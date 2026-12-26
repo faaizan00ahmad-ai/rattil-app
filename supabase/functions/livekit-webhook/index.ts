@@ -2,6 +2,9 @@
 // function record_video_presence turns this into attendance.
 import { WebhookReceiver } from "npm:livekit-server-sdk@2.13.3";
 import { admin, env, json } from "../_shared/clients.ts";
+import { logFailure, logInfo } from "../_shared/log.ts";
+
+const FN = "livekit-webhook";
 
 Deno.serve(async (req) => {
   const receiver = new WebhookReceiver(env("LIVEKIT_API_KEY"), env("LIVEKIT_API_SECRET"));
@@ -9,6 +12,7 @@ Deno.serve(async (req) => {
   try {
     event = await receiver.receive(await req.text(), req.headers.get("Authorization") ?? undefined);
   } catch (e) {
+    logFailure(FN, null, 401, e);
     return json({ error: `Bad signature: ${(e as Error).message}` }, 401);
   }
 
@@ -24,6 +28,11 @@ Deno.serve(async (req) => {
     p_event: event.event,
     p_at: at.toISOString(),
   });
-  if (error) return json({ error: error.message }, 500);
+  const eventId = event.id || null;
+  if (error) {
+    logFailure(FN, eventId, 500, error.message);
+    return json({ error: error.message }, 500);
+  }
+  logInfo(FN, eventId, 200);
   return json({ received: true });
 });

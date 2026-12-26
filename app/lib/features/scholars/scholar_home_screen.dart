@@ -136,7 +136,7 @@ class _ScholarQuestionCard extends ConsumerWidget {
       messenger.hideCurrentSnackBar();
       await AnswerComposerScreen.open(context, question);
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }
@@ -184,7 +184,7 @@ class ScholarCallsTab extends ConsumerWidget {
       refreshScholars(ref);
       if (context.mounted) ScholarCallRoomScreen.open(context, c);
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }
@@ -200,7 +200,7 @@ Future<void> addCallMeetLink(BuildContext context, WidgetRef ref, ScholarCall ca
     refreshScholars(ref);
     showMessage(messenger, 'Meet link saved. The caller can join from 10 minutes before.');
   } catch (e) {
-    showMessage(messenger, scholarError(e));
+    showMessage(messenger, userMessage(e));
   }
 }
 
@@ -341,7 +341,7 @@ class ScholarProfileTab extends ConsumerWidget {
       await ref.read(scholarsRepositoryProvider).setAvailability(windows);
       refreshScholars(ref);
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 
@@ -428,7 +428,7 @@ class ScholarProfileTab extends ConsumerWidget {
       refreshScholars(ref);
       showMessage(messenger, done);
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }

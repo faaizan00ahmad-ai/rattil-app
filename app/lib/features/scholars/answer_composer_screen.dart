@@ -126,7 +126,7 @@ class _AnswerComposerScreenState extends ConsumerState<AnswerComposerScreen> {
       navigator.pop(true);
       showMessage(messenger, 'Answer sent. The asker has been told.');
     } catch (e) {
-      showMessage(messenger, scholarError(e));
+      showMessage(messenger, userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

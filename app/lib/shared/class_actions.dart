@@ -109,7 +109,9 @@ class ClassActionsSheet extends ConsumerWidget {
           label: const Text('See report'),
         ),
       if (canCancel)
-        OutlinedButton.icon(
+        TextButton.icon(
+          // Red text: cancelling cannot be undone (B-311).
+          style: TextButton.styleFrom(foregroundColor: RattilColors.bad),
           onPressed: () async {
             close();
             await cancelOneClass(host, container, item);
@@ -161,6 +163,7 @@ Future<void> cancelOneClass(BuildContext context, ProviderContainer container, C
         : 'Less than $cancelNoticeHours hours away: it counts as taken, no makeup.',
     confirm: 'Cancel class',
     cancel: 'Keep the class',
+    destructive: true,
   );
   if (!sure) return;
   try {

@@ -129,9 +129,9 @@ class _AssessmentScreenState extends ConsumerState<AssessmentScreen> {
         showMessage(messenger, 'Draft saved');
       }
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (e) {
       setState(() => _error = 'Could not save. ${friendlyError(e)}');
     } finally {

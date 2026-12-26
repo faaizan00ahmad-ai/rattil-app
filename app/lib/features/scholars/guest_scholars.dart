@@ -82,7 +82,7 @@ class _ScholarSignInSheetState extends ConsumerState<ScholarSignInSheet> {
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on StateError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessage(e));
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not sign in. Check your connection and try again.');
     } finally {
@@ -208,10 +208,10 @@ class _ScholarDraftSenderState extends ConsumerState<ScholarDraftSender> {
         await _book(draft, repo, messenger);
       } on PostgrestException catch (e) {
         await ScholarDraft.clear();
-        showMessage(messenger, 'Not sent: ${scholarError(e)}');
+        showMessage(messenger, 'Not sent: ${userMessage(e)}');
       } on StateError catch (e) {
         await ScholarDraft.clear();
-        showMessage(messenger, 'Not sent: ${scholarError(e)}');
+        showMessage(messenger, 'Not sent: ${userMessage(e)}');
       } catch (_) {
         // Kept on the phone; tried again next time Home opens.
         showMessage(messenger, 'Not sent yet. Check your connection; it is tried again next time.');

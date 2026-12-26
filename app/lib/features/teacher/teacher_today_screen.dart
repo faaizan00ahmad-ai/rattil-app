@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 import '../safeguarding/safeguarding_screens.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/domain.dart';
 import '../../core/live_data.dart';
@@ -290,7 +289,7 @@ class TeacherClassCard extends ConsumerWidget {
       ref.invalidate(acceptedAtProvider(item.id));
       showMessage(messenger, 'Accepted ${item.studentName}\'s class.');
     } catch (e) {
-      showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 

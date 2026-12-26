@@ -96,9 +96,9 @@ class CoordinatorRequestsScreen extends ConsumerWidget {
       showMessage(messenger, 'Makeup booked for ${c.studentName}: ${familyDay(slot.startsAt, slot.timezone)}. '
           'The family and the team are told.');
     } on PostgrestException catch (e) {
-      showMessage(messenger, e.message.contains('overlap') ? 'The team is busy then. Pick another time.' : e.message);
+      showMessage(messenger, e.code == '23P01' ? 'The team is busy then. Pick another time.' : userMessage(e));
     } on StateError catch (e) {
-      showMessage(messenger, e.message);
+      showMessage(messenger, userMessage(e));
     } catch (e) {
       showMessage(messenger, 'Could not book. ${friendlyError(e)}');
     }

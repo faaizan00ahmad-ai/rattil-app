@@ -183,9 +183,9 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
       navigator.pop();
       showMessage(messenger, 'Weekly report sent to ${r.studentName}\'s family');
     } on PostgrestException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } on StateError catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessage(e));
     } catch (e) {
       setState(() => _error = 'Could not send. ${friendlyError(e)}');
     } finally {

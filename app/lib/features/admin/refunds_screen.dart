@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/billing_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
-import '../parent/billing_screens.dart' show billingError;
 import '../../shared/info_button.dart';
 
 /// B-021: cooling-off refunds. A GB or IE family who cancels within 14 days
@@ -98,7 +97,7 @@ class RefundsScreen extends ConsumerWidget {
     } catch (e) {
       // A step may have finished: the list shows what is left.
       ref.invalidate(refundsProvider);
-      showMessage(messenger, billingError(e));
+      showMessage(messenger, userMessage(e));
     }
   }
 }
