@@ -2,4 +2,4 @@
 <!-- Release builds shrink unused resources. These are only named from Dart
      (prayer alerts, the Quran player's notification), so keep them. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_rattil,@drawable/ic_stat_quran,@drawable/ic_media_close,@raw/prayer_chime,@raw/adhan_azeez,@raw/adhan_azeez_short" />
+    tools:keep="@drawable/ic_stat_rattil,@drawable/ic_stat_quran,@drawable/ic_media_close,@raw/prayer_chime,@raw/adhan_azeez,@raw/adhan_azeez_short,@raw/adhan_madinah,@raw/adhan_madinah_short,@raw/adhan_hadi,@raw/adhan_hadi_short" />

@@ -19,10 +19,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   test('B-400 only the voices inside the app are offered; Aaqib Azeez is the default', () {
     for (final live in [true, false]) {
-      expect([for (final m in offeredMuezzins(live: live)) m.id], ['chime', 'azeez'], reason: 'live: $live');
+      expect([for (final m in offeredMuezzins(live: live)) m.id], ['chime', 'madinah_nabawi', 'hadi', 'azeez'], reason: 'live: $live');
     }
-    expect(defaultMuezzinId, 'azeez');
-    expect(const CompanionPrefs().muezzin, 'azeez');
+    expect(defaultMuezzinId, 'madinah_nabawi');
+    expect(const CompanionPrefs().muezzin, 'madinah_nabawi');
     expect(muezzinById('azeez').inApp, isTrue);
     expect(muezzinById('azeez').readyWith(const {}), isTrue, reason: 'nothing to download');
   });

@@ -83,10 +83,28 @@ const bundledSoundRaw = 'prayer_chime';
 const String? inAppFajr = null;
 
 /// The voice a new person starts with: an adhan inside the app.
-const defaultMuezzinId = 'azeez';
+const defaultMuezzinId = 'madinah_nabawi';
 
 const muezzins = <Muezzin>[
   bundledMuezzin,
+  Muezzin(
+    id: 'madinah_nabawi',
+    name: 'Madinah · Masjid an-Nabawi',
+    full: 'adhan_madinah',
+    short: 'adhan_madinah_short',
+    inApp: true,
+    licensed: true,
+    credit: 'In the app · CC BY 3.0, recorded by ejaz215',
+  ),
+  Muezzin(
+    id: 'hadi',
+    name: 'Calm adhan',
+    full: 'adhan_hadi',
+    short: 'adhan_hadi_short',
+    inApp: true,
+    licensed: true,
+    credit: 'In the app · free licence (CC0)',
+  ),
   Muezzin(
     id: 'azeez',
     name: 'Aaqib Azeez',

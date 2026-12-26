@@ -120,6 +120,10 @@ flutter:
     - assets/adhan/prayer_chime.mp3
     - assets/adhan/adhan_azeez.mp3
     - assets/adhan/adhan_azeez_short.mp3
+    - assets/adhan/adhan_madinah.mp3
+    - assets/adhan/adhan_madinah_short.mp3
+    - assets/adhan/adhan_hadi.mp3
+    - assets/adhan/adhan_hadi_short.mp3
     # The checksums and page index for the downloaded mushaf pages and
     # translations (the files themselves are downloaded, not bundled).
     - assets/quran_mushaf/
