@@ -1,6 +1,6 @@
 # Rattil phone test checklist
 
-For the owner, on an Android phone, with the latest APK (GitHub → Actions → the newest green CI run → Artifacts → rattil-apk, unzip, install `app-arm64-v8a-release.apk`; allow "install unknown apps" once).
+For the owner, on an Android phone, with the latest APK (GitHub → the repo's Releases → "Rattil APK (latest build)" → tap the `.apk`, no unzipping; or Actions → the newest green CI run → Artifacts → rattil-apk, unzip, install `app-arm64-v8a-release.apk`; allow "install unknown apps" once).
 
 The APK runs in **demo mode**: sample people and classes, nothing is saved to a server. Tick each box. If something is wrong, write the step number, what you saw and, if you can, a screenshot.
 

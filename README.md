@@ -36,7 +36,7 @@ Live 1-on-1 Quran classes for families in the UK, Ireland, the USA and Canada. E
 
 1. Push to any branch. GitHub Actions builds the app.
 2. Open the repo's **Actions** tab, pick the latest **CI** run and download **rattil-apk** under Artifacts.
-3. Unzip it, copy `app-arm64-v8a-release.apk` to an Android phone and open it. Android asks once to allow installs from that source.
+3. Or, easier on a phone: open the repo's **Releases** page → "Rattil APK (latest build)" → tap the `.apk` (no unzipping). Otherwise unzip the artifact, copy `app-arm64-v8a-release.apk` to an Android phone and open it. Android asks once to allow installs from that source.
 
 Without the Supabase secrets (below) the APK runs in **demo mode**: every role can be tried with sample data, and nothing is saved.
 
