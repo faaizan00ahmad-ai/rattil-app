@@ -106,10 +106,17 @@ class RequestItem {
 }
 
 class MakeupCredit {
-  const MakeupCredit({required this.id, required this.studentName, required this.expiresAt});
+  const MakeupCredit({required this.id, required this.studentName, required this.expiresAt, this.reason = '', this.enrollmentId});
   final String id;
   final String studentName;
   final DateTime expiresAt;
+
+  /// Why it was given: parent_cancelled, or academy_* (B-037: the academy
+  /// cancelled or missed the class).
+  final String reason;
+  final String? enrollmentId;
+
+  bool get fromAcademy => reason.startsWith('academy_');
 
   @override
   bool operator ==(Object other) => other is MakeupCredit && other.id == id && other.expiresAt == expiresAt;
@@ -217,6 +224,8 @@ class SupabaseAccountRepository implements AccountRepository {
             id: r['id'] as String,
             studentName: r['full_name'] as String,
             expiresAt: DateTime.parse(r['expires_at'] as String),
+            reason: r['reason'] as String? ?? '',
+            enrollmentId: r['enrollment_id'] as String?,
           ))
       .toList();
 
@@ -299,7 +308,7 @@ class DemoAccountRepository implements AccountRepository {
         details: 'The class started 10 minutes late twice this week.', createdAt: clock.now().subtract(const Duration(hours: 3))),
   ];
   final _credits = DemoWorld.family != 'khan' ? <MakeupCredit>[] : <MakeupCredit>[
-    MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: clock.now().add(const Duration(days: 9))),
+    MakeupCredit(id: 'demo-c1', studentName: 'Maryam', expiresAt: clock.now().add(const Duration(days: 9)), reason: 'parent_cancelled'),
   ];
   var _cancels = 0;
 
@@ -379,14 +388,27 @@ class DemoAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<List<MakeupCredit>> openCredits() async => List.of(_credits);
+  Future<List<MakeupCredit>> openCredits() async {
+    final now = clock.now();
+    // B-037: the free makeups the academy owes (Cancel by academy). A
+    // family sees its own learners' only; the office sees them all.
+    final mine = {for (final l in _learners) l.fullName};
+    final office = DemoWorld.userId == null || !DemoWorld.userId!.startsWith('demo-parent');
+    return [
+      ..._credits,
+      for (final k in DemoClassChanges.academyCredits)
+        if (k.expiresAt.isAfter(now) && (office || mine.contains(k.studentName)))
+          MakeupCredit(id: k.id, studentName: k.studentName, expiresAt: k.expiresAt, reason: 'academy_cancelled'),
+    ]..sort((a, b) => a.expiresAt.compareTo(b.expiresAt));
+  }
 
   @override
   Future<void> bookMakeup(String creditId, DateTime startsAt) async {
-    final c = _credits.firstWhere((c) => c.id == creditId);
+    final c = (await openCredits()).firstWhere((c) => c.id == creditId);
     // As book_makeup: no past times, no clashes; the family and team are told (B-173).
     DemoCoordinatorRepository.book(creditId, startsAt, c.expiresAt);
-    _credits.remove(c);
+    _credits.removeWhere((x) => x.id == creditId);
+    DemoClassChanges.academyCredits.removeWhere((x) => x.id == creditId);
   }
 }
 

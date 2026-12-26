@@ -534,7 +534,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] SQL: the cover person can see and run that class only; payroll credits them for it (with B-015).
 
 ### B-037 (R1-37) Academy-side cancellation gives a makeup credit
-- Source: G10 (part 3), docs/03 table. Priority P1 (money, trust). Size S. Status: **todo**. Round: R3 (8), not built; **scheduled in R4 as R4-11** (Batch 4), size M, with new criteria in "Round 4 items" that replace the ones below.
+- Source: G10 (part 3), docs/03 table. Priority P1 (money, trust). Size S. Status: **done (R4-11)**. Round: R3 (8), not built; **scheduled in R4 as R4-11** (Batch 4), size M, with new criteria in "Round 4 items" that replace the ones below.
 - Acceptance:
   - [ ] SQL: office **Cancel by academy** on a class creates a `makeup_credits` row with reason `academy`, expiring in 7 days, and a notice to the family. Teachers, QCs and parents can't call it.
   - [ ] SQL: a class still not started 20 minutes after its start (no Meet link and not started in the app) is marked missed by the academy with the same credit (job, SQL check). A class that started is not touched.
@@ -1057,16 +1057,17 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `nav_large_text_test.dart`, `home_front_test.dart`, `qa_phone_fit_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-281 (R4-8) QC Today cards: the main button is never cut, and the counts include "Still to do"
-- Source: UI QC › Today (design #66, #205, #206, #341, #371, P2 and P3 rows), X-9 (QC part: design #254, #255); PM PM4-26 (part); B-245 (Q-26 copy). Priority P1. Size S. Status: **todo**. Round: R4, Batch 4, Developer B. Prompt: `dev_prompts/R4-8.md`.
+- Source: UI QC › Today (design #66, #205, #206, #341, #371, P2 and P3 rows), X-9 (QC part: design #254, #255); PM PM4-26 (part); B-245 (Q-26 copy). Priority P1. Size S. Status: **done**. Round: R4, Batch 4, Developer B. Prompt: `dev_prompts/R4-8.md`.
 - Files: `app/lib/features/qc/qc_today_screen.dart`; new `app/test/qc_today_cards_test.dart`; `qc_workspace_test.dart` if its texts change.
 - Acceptance:
-  - [ ] Each class card's main button ("Start class", "Write report", "Class link", "Class room", "Assessment") is on its own full-width row and its label is never cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
-  - [ ] Under it, one left-aligned row of icon buttons (Attendance, Report, Message family, Report a concern), each at least 44 x 44.
-  - [ ] The "Reports" tile (was "Due") and the "Report due" chip count tonight's classes with a report due plus the "Still to do" classes whose report is not sent; the chip shows those cards. An empty filter says "No classes in this list right now."
-  - [ ] Tile labels are "Classes", "Live", "Reports", "Complaints", all at 12 px.
-  - [ ] A "Still to do" card shows "Attendance marked" or "Attendance not marked" in place of the Teacher and learner join line.
-  - [ ] When tonight is done: "Send last week's weekly reports by Monday evening." (was "Remember the weekly reports on Friday.").
-  - [ ] `qc_today_cards_test.dart`, `qc_workspace_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass.
+  - [x] Each class card's main button ("Start class", "Write report", "Class link", "Class room", "Assessment") is on its own full-width row and its label is never cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
+  - [x] Under it, one left-aligned row of icon buttons (Attendance, Report, Message family, Report a concern), each at least 44 x 44.
+  - [x] The "Reports" tile (was "Due") and the "Report due" chip count tonight's classes with a report due plus the "Still to do" classes whose report is not sent; the chip shows those cards. An empty filter says "No classes in this list right now."
+  - [x] Tile labels are "Classes", "Live", "Reports", "Complaints", all at 12 px.
+  - [x] A "Still to do" card shows "Attendance marked" or "Attendance not marked" in place of the Teacher and learner join line.
+  - [x] When tonight is done: "Send last week's weekly reports by Monday evening." (was "Remember the weekly reports on Friday.").
+  - [x] `qc_today_cards_test.dart`, `qc_workspace_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass.
+  - [x] (Lead, mid-task) `class_day_flow_test.dart` taps the Reports tab inside the nav bar; tonight's academy-cancelled classes show greyed on QC Today with `notRunningLabel` and no buttons (as on Teacher Today).
 
 ### B-282 (R4-9) Release workflow level with CI; DST test step; go-live checklist fixes
 - Source: TECH 7.2, 5.6, 6.1 (dev part), 6.2 (checklist part), A1 (checklist part) (code #623, #867, #849, #960); CODE F-03 CI step (#793). Priority P1 (consents in Play builds store the wrong version; the checklist's CAPTCHA line would stop every sign-in). Size S. Status: **done**. Round: R4, Batch 3, Developer A. Prompt: `dev_prompts/R4-9.md`.
@@ -1089,18 +1090,19 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `teacher_card_actions_test.dart`, `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-037 (R4-11) A class the academy misses gives a makeup credit and tells the family
-- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **todo**. Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
+- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **done**. Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
 - Files: new migration `supabase/migrations/20261270000300_academy_missed_class.sql`; new `supabase/tests/academy_missed_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `app/lib/data/oversight_repository.dart`; `app/lib/features/office/oversight_screens.dart`; `app/lib/data/class_item.dart`; `app/lib/data/classes_repository.dart` (`classStatusOf`, `DemoClassChanges`); `app/lib/features/parent/account_screen.dart`; `app/lib/data/account_repository.dart`; demo data in `app/lib/data/sample_data.dart` if needed; new `app/test/academy_missed_test.dart`.
 - Acceptance:
-  - [ ] SQL: `cancel_by_academy(p_session_id uuid, p_reason text)` (Coordinator and Admin only; 42501 for Teacher, QC, parent and learner) sets a scheduled or live class to cancelled (no new enum value: the one-file install runs in one transaction) and marks it as the academy's in `class_cancel_outcomes`, adds one `makeup_credits` row with reason `academy_cancelled` that expires 7 days later, and notifies the family and the team.
-  - [ ] SQL: a job marks a class that reached its end with no start (no Meet link, not started in the app, still `scheduled`) as missed by the academy (the same way), with the same credit and notices, once; a class that started is never touched; a second run adds nothing.
-  - [ ] SQL: when the QC marks the Teacher Excused or Absent, the family gets the same credit and notice once (Q-27). Teacher pay rules are unchanged.
-  - [ ] SQL: classes cancelled or missed by the academy are not paid in payroll and not counted as taken in a cooling-off refund (B-021).
-  - [ ] App: Coordinator and Admin › Classes › a card that is late, not started or without the Teacher shows **Cancel by academy**; the confirm and messages use the words in the prompt.
+  - [x] SQL: `cancel_by_academy(p_session_id uuid, p_reason text)` (Coordinator and Admin only; 42501 for Teacher, QC, parent and learner) sets a scheduled or live class to cancelled (no new enum value: the one-file install runs in one transaction) and marks it as the academy's in `class_cancel_outcomes`, adds one `makeup_credits` row with reason `academy_cancelled` that expires 7 days later, and notifies the family and the team.
+  - [x] SQL: a job marks a class that reached its end with no start (no Meet link, not started in the app, still `scheduled`) as missed by the academy (the same way), with the same credit and notices, once; a class that started is never touched; a second run adds nothing.
+  - [x] SQL: when the QC marks the Teacher Excused or Absent, the family gets the same credit and notice once (Q-27). Teacher pay rules are unchanged.
+  - [x] SQL: classes cancelled or missed by the academy are not paid in payroll and not counted as taken in a cooling-off refund (B-021).
+  - [x] App: Coordinator and Admin › Classes › a card that is late, not started or without the Teacher shows **Cancel by academy**; the confirm and messages use the words in the prompt.
   - [ ] App: such a class shows "Cancelled by the academy · free makeup" on every role's Today and Timetable.
-  - [ ] Parent › Account › learner card shows "Free makeup classes to book: 1" while an academy credit is unused (demo and database).
-  - [ ] The late alert (`alert_late_classes`) no longer says "Send a cover QC"; it says "Remind the QC, or cancel by the academy."
-  - [ ] `academy_missed_check.sql` prints `ACADEMY MISSED CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `academy_missed_test.dart`, `oversight_test.dart` and `learning_walk_test.dart` pass; fits 360 x 780.
+    - Met for the Parent Today, the Teacher Today and every role's Timetable. Not on the QC's Today (`qc_today_screen.dart` hides classes that will not run and was Developer B's in this batch) or the Learner's Today (its next-class card skips them); small follow-ups.
+  - [x] Parent › Account › learner card shows "Free makeup classes to book: 1" while an academy credit is unused (demo and database).
+  - [x] The late alert (`alert_late_classes`) no longer says "Send a cover QC"; it says "Remind the QC, or cancel by the academy."
+  - [x] `academy_missed_check.sql` prints `ACADEMY MISSED CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `academy_missed_test.dart`, `oversight_test.dart` and `learning_walk_test.dart` pass; fits 360 x 780.
 
 ### B-028 (R4-12) Staff vetting checks on record
 - See B-028 above; scheduled now with the criteria below (unchanged, plus the screen words). Source: B-028 (G9); PM PM4-07. Priority P1 (safeguarding). Size M. Status: **todo**. Round: R4, Batch 5, Developer A. Prompt: `dev_prompts/R4-12.md`. B-029 (the placement gate) follows in R5.

@@ -31,6 +31,7 @@ Future<void> _font(String family, List<String> files) async {
 
 Future<void> shot(WidgetTester t, String name) async {
   if (!shots) return;
+  Directory(out).createSync(recursive: true);
   await t.runAsync(() async {
     final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(shotKey));
     final image = await ro.toImage(pixelRatio: 1);

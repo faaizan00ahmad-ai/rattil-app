@@ -1209,3 +1209,74 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - `ClassesRepository.today()` still adds 24 hours to the UTC instant of local midnight, so on a clock-change day "today" runs one hour short or long. Not in this prompt's list; a one-line follow-up (`calendarDays(localMidnight, 1).toUtc()`) if the lead wants it.
 - The CI step running this file under `TZ=Europe/London` is R4-9's (Developer A); the file name is exactly `app/test/timetable_week_dst_test.dart`.
+
+## 2026-12-27 · R4-11 (B-037) Academy-side misses give a makeup
+
+**What changed**
+- New migration `20261270000300_academy_missed_class.sql`:
+  - `public.cancel_by_academy(p_session_id, p_reason)`: Coordinator and Admin only (42501 for anyone else); a `scheduled` or `live` class that has not ended (else 22023 "Only a class that has not ended can be cancelled."). Sets `cancelled`, adds one credit `academy_cancelled` for 7 days, tells the parent and the learner's login ("Class cancelled by the academy": "Aisha's class on Tue 22 Dec, 4:00 PM is cancelled by the academy. We're sorry. A coordinator will book a free makeup class within 7 days.", family zone, 12-hour), and the class's Teacher and QC ("… is cancelled by the academy.", their own zone, as `cancel_class` does). The office's reason goes in the team notices' `data.reason`.
+  - `public.mark_academy_missed()`, a new job every 10 minutes beside `mark_no_shows` (pg_cron `mark-academy-missed`; office or service only): a class still `scheduled` that ended in the last day, with no Meet link, not started in the app and nobody marked present or late, becomes `missed` with one `academy_missed` credit, the family notice ("… did not run. We're sorry. …") and one notice per Coordinator. The one-day window keeps the first run from sweeping old classes; the present/late rule never touches a class that ran.
+  - `record_attendance` and `mark_attendance` (bodies from R4-5, the "Mark attendance once the class starts." rule kept): a Teacher mark of `absent` or `excused` adds one `academy_teacher_absent` credit and the family notice, once. The Teacher's mark and pay rule are unchanged.
+  - One academy credit per class: partial unique index `makeup_credits_one_academy` on `source_session_id` where the reason starts with `academy_`; `private.give_academy_makeup` inserts `on conflict do nothing` and only notifies when it added the row.
+  - `class_cancel_outcomes` returns `academy` first for a class with an `academy_*` credit. `staff_month_activity` no longer counts such a class in `classes_taken` or `makeups`; absences and excused count as before. `private.class_held` (cooling-off refund) is false for such a class. `alert_late_classes` now says "Remind the QC, or cancel by the academy."
+- App:
+  - `OversightRepository.cancelByAcademy` (Supabase: the RPC; Demo: `DemoClassChanges.cancelled[id] = 'academy'`, a `DemoAcademyCredit` for 7 days, and the same notices). `canCancelByAcademy(c, now)`: a class that has started and not ended, and is not started by the QC or has no Teacher check-in (late start, not started yet, live without the Teacher). An ended class is left to the job, since the server refuses it.
+  - Monitor card (Coordinator and Admin › Classes): red **Cancel by academy** (`Icons.event_busy`), the confirm dialog and snackbar in the prompt's words; the monitor refreshes and the card shows Cancelled.
+  - `classStatusOf`: `cancelled`/`missed` with outcome `academy` → `cancelled_academy`; the Supabase list now also asks `class_cancel_outcomes` for `cancelled` classes with no request in sight. `notRunningLabel`: "Cancelled by the academy · free makeup".
+  - Parent Today (`today_classes_list.dart`): a class that will not run is a greyed card with its label and no Join button (before, a cancelled class still offered Join). Teacher Today lists tonight's academy-cancelled classes greyed, under the class cards.
+  - `MakeupCredit` has `reason` and `enrollmentId` (read from `open_makeup_credits`); Parent › Account › each learner card shows "Free makeup classes to book: N" / "A coordinator will book it within 7 days." for unused academy credits. Demo open credits include the academy ones (the office sees all, a parent their own learners); the Coordinator can book them (learner and length from the cancelled class).
+
+**Files**
+- `supabase/migrations/20261270000300_academy_missed_class.sql` (new), `supabase/tests/academy_missed_check.sql` (new), `docs/team/db_checks.sh`, `.github/workflows/ci.yml`, `dist/rattil_database.sql`.
+- `app/lib/data/oversight_repository.dart`, `app/lib/features/office/oversight_screens.dart`, `app/lib/data/class_item.dart`, `app/lib/data/classes_repository.dart` (`calendarDays` and `today()` kept), `app/lib/data/account_repository.dart`, `app/lib/data/coordinator_repository.dart`, `app/lib/features/parent/account_screen.dart`, `app/lib/shared/today_classes_list.dart`, `app/lib/features/teacher/teacher_today_screen.dart`, `app/test/academy_missed_test.dart` (new), `docs/team/backlog.md`.
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: every check PASSED, `ACADEMY MISSED CHECK PASSED`, `ONE-FILE INSTALL PASSED (66 tables)`, `DB CHECKS OK`.
+- Mutation check: with the old `staff_month_activity` and `class_held` put back in the scratch database, `academy_missed_check.sql` reports 3 holes (payroll for the Teacher and QC, the refund) and fails.
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/academy_missed_test.dart`: 9 passed (fixed clock, 360 x 780).
+- `flutter test -j 1 test/oversight_test.dart test/learning_walk_test.dart` and the Account tests (`demo_accounts`, `r3_fixes`, `r2_billing`, `learner_flow`, `onboarding_flow`, `demo_story`, `r1_compliance`, `requests_flow`): 76 passed.
+- Full `flutter test -j 1`: 659 passed, 1 failed: `class_day_flow_test.dart` "QC must mark attendance before sending the report" finds two "Reports" (a new `stat-Reports` tile in `qc_today_screen.dart`, Developer B's file in this batch). Not from this item.
+
+**See it in the demo**
+- Staff › Coordinator › Classes › a late card (Aisha or Ibrahim, a few minutes after the start) › **Cancel by academy** › Cancel by academy. The card turns Cancelled.
+- Then Parent Ahmed › Today and Timetable: "Cancelled by the academy · free makeup"; Account › Aisha: "Free makeup classes to book: 1"; the bell has the apology. Coordinator › Requests lists the makeup to book.
+
+**Left**
+- Cover (B-036) and leave (B-035) are later items; nothing built here.
+- The QC's Today still hides classes that will not run (`qc_today_screen.dart` was Developer B's in this batch), so it does not show the label there; the QC's Timetable does. The Learner's Today (`LearnerHomeTab`, next-class card) also skips such classes; the Learner's Timetable shows the label.
+- A Teacher mark changed back from absent to present keeps the credit (not asked for).
+- `class_monitor` still returns only `cancelled` for an office cancel; the monitor card shows "Cancelled" without saying who.
+
+## 2026-12-27 · R4-8 (B-281) QC Today cards and counts
+
+**What changed**
+- Class card: the main button ("Start class", "Write report", "Class link", "Class room", "Assessment", "View report") has its own full-width row; its label is never ellipsised (a `FittedBox(scaleDown)` only shrinks it if the text is very large). Under it, a left-aligned `Wrap` of Attendance, Report, Message family and Report a concern, each at least 44 x 44 (no compact density; `ReportConcernButton` sits in a 44 x 44 `ConstrainedBox`, its file untouched).
+- After a class has ended, the card shows "Attendance marked" / "Attendance not marked" in place of the Teacher and learner join line.
+- Counts: `reportsDue` = tonight's report-due classes + "Still to do" classes whose report is not sent. The third tile is "Reports" (semantics "N reports to send, show them") and the "Report due" chip shows the same number. With that chip chosen, the overdue "Still to do" cards (with the day) follow tonight's report-due cards, and leave the "Still to do" section, which then lists only what is left (attendance missing, report sent), so nothing shows twice.
+- Tiles: labels at 12 px with no `FittedBox` (up to two lines). A new `_StatRow` measures the widest label with the phone's text size; if it does not fit a quarter of the width, the tiles go to two rows of two (320 px at 1.3x). Tile side padding went from 6 to 2 so all four stay in one row at 360 px, 1.0x.
+- Copy: empty filter "No classes in this list right now."; done card "Send last week's weekly reports by Monday evening."
+- Lead's extra points: `class_day_flow_test.dart` now taps the Reports tab inside the nav bar (the test still checks the same thing). Tonight's academy-cancelled classes (`status == 'cancelled_academy'`) show greyed at the end of tonight's list (before "Still to do"), "6:00 PM · Cancelled by the academy · free makeup", no buttons, as on Teacher Today; only with the All filter (or when no class runs tonight); not counted in the tiles or chips.
+
+**Files**
+- `app/lib/features/qc/qc_today_screen.dart`
+- `app/test/qc_today_cards_test.dart` (new, 7 tests, fixed clock)
+- `app/test/qc_workspace_test.dart` (the "Reports" tile by key; `openAndBack` scrolls to cards past the built part of the list)
+- `app/test/teaching_fixes_test.dart` (tile labels and the "1 report to send" semantics; scroll to the card)
+- `app/test/ux_batch2_test.dart` (scroll to the card before the countdown check)
+- `app/test/class_day_flow_test.dart` (Reports tab in the nav bar)
+- `docs/team/backlog.md`
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/qc_today_cards_test.dart test/qc_workspace_test.dart test/ux_batch2_test.dart test/learning_walk_test.dart test/teaching_fixes_test.dart test/class_day_flow_test.dart`: 84 passed.
+- Full `flutter test -j 1`: 661 passed.
+- `SHOTS=1 RATTIL_SHOTS_DIR=/tmp/r4_8_shots flutter test test/learning_walk_test.dart` (the folder must exist first): 12 passed; `QC_1Today_a.png` shows the four tiles in one row, `QC_1Today_b.png` the "Still to do" cards with "Attendance not marked", a full-width "Write report" and the icon row under it.
+- No database change, so `db_checks.sh` was not run.
+
+**See it in the demo**
+- Staff › QC (Sana) › Today: tiles Classes, Live, Reports, Complaints; "Report due N" counts last shift's unsent reports too; tap it to see them. Each card has its main button on its own row.
+
+**Left**
+- Widget tests use the square test font, which is wider than Inter, so the tests cannot assert one row of tiles at 360 px; that is checked in the screenshot only.
+- The hero card (`_UpNext`) is unchanged (out of scope).

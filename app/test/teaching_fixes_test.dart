@@ -167,16 +167,16 @@ void main() {
       for (final label in ['All 2', 'To start 1', 'Live 0', 'Report due 1', 'Done 0']) {
         expect(find.widgetWithText(ChoiceChip, label), findsOneWidget, reason: label);
       }
-      for (final label in ['Classes', 'Live', 'Due', 'Complaints']) {
-        expect(find.text(label), findsOneWidget, reason: label);
+      for (final label in ['Classes', 'Live', 'Reports', 'Complaints']) {
+        expect(find.byKey(ValueKey('stat-$label')), findsOneWidget, reason: label);
       }
       final title = tester.widget<Text>(find.byKey(const ValueKey('shift-title')));
       expect(title.maxLines, 1);
       // The Meet links button sits on the "Updated" line, not beside the date.
       expect(tester.getTopLeft(find.text('Meet links')).dy, greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('shift-title'))).dy));
 
-      // B-142: the Due tile sets the filter; B-112: tiles are buttons with a label.
-      await tester.tap(find.bySemanticsLabel(RegExp(r'^1 Due, show them$')));
+      // B-142: the Reports tile sets the filter; B-112: tiles are buttons with a label.
+      await tester.tap(find.bySemanticsLabel(RegExp(r'^1 report to send, show them$')));
       await tester.pumpAndSettle();
       expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('qc-filter-reportDue'))).selected, isTrue);
       // Yusuf stays only in "Up next", not in the filtered list.
@@ -199,6 +199,7 @@ void main() {
       await containerOf(tester).read(reportsRepositoryProvider).recordAttendance(aisha.id, 'student', 'present', joinedAt: start0);
       containerOf(tester).invalidate(reportProvider);
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('done-steps')), 200, scrollable: list());
       expect(tester.widget<Text>(find.byKey(const ValueKey('done-steps'))).data, '✓ Attendance');
       expect(doneSteps(ClassReport(
               sessionId: 'x', startsAt: start0, studentName: 'Aisha', course: 'Nazra', studentMark: 'late', sentAt: start0)),

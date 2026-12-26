@@ -127,6 +127,26 @@ class _TodayClassCard extends ConsumerWidget {
     const time = timeFormat;
     final now = clock.now();
     final c = item;
+    // B-144 / B-037: a class that will not run stays, greyed, with what
+    // happens next, and nothing to join.
+    final off = c.notRunningLabel;
+    if (off != null) {
+      return Opacity(
+        opacity: 0.55,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.studentName, style: text.titleMedium),
+              Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}',
+                  style: text.bodySmall),
+              const SizedBox(height: 2),
+              Text(off, style: text.bodySmall?.copyWith(color: RattilColors.ink, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+        ),
+      );
+    }
     final over = !c.endsAt.isAfter(now);
     final link = over ? null : ref.watch(classLinkProvider(c.id)).value;
     final ready = (link?.started ?? false) || (link != null && !link.isMeet && link.canJoin);

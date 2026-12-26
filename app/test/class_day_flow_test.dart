@@ -110,7 +110,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Report sent to Aisha's family"), findsOneWidget);
 
-    await tester.tap(find.text('Reports'));
+    // The Reports tab (QC Today also has a "Reports" tile, B-281).
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Reports')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Sent'), findsWidgets);
 

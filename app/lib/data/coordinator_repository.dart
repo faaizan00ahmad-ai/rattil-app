@@ -6,6 +6,7 @@ import '../core/clock.dart';
 import '../core/session.dart';
 import '../core/time_zones.dart';
 import 'account_repository.dart' show MakeupCredit;
+import 'classes_repository.dart' show DemoClassChanges;
 import 'notifications_repository.dart';
 import 'sample_data.dart';
 
@@ -55,9 +56,21 @@ class DemoCoordinatorRepository implements CoordinatorRepository {
   /// The demo credit's learner, minutes and expiry.
   static const _credits = {'demo-c1': (learner: 'Maryam', minutes: 45)};
 
+  /// A credit's learner and minutes: the demo credit, or a free makeup the
+  /// academy owes (B-037), as long as the class it replaces.
+  static ({String learner, int minutes}) _creditOf(String creditId) {
+    final known = _credits[creditId];
+    if (known != null) return known;
+    final k = DemoClassChanges.academyCredits.where((k) => k.id == creditId).firstOrNull;
+    if (k == null) return (learner: 'Maryam', minutes: 45);
+    final c = SampleData.find(k.sessionId) ??
+        SampleData.todayClasses(everyone: true).where((c) => c.id == k.sessionId).firstOrNull;
+    return (learner: k.studentName, minutes: c == null ? 30 : c.endsAt.difference(c.startsAt).inMinutes);
+  }
+
   /// Every free slot before [expiresAt] for a credit.
   static List<MakeupSlot> slotsFor(String creditId, DateTime expiresAt, [DateTime? now]) {
-    final credit = _credits[creditId] ?? (learner: 'Maryam', minutes: 45);
+    final credit = _creditOf(creditId);
     final t = (now ?? clock.now()).toUtc();
     final team = SampleData.isBilalLearner(credit.learner) ? SampleData.teamTimesBilal : SampleData.teamTimesAmina;
     final out = <MakeupSlot>[];
@@ -94,7 +107,7 @@ class DemoCoordinatorRepository implements CoordinatorRepository {
     if (!startsAt.toUtc().isAfter(clock.now().toUtc())) throw StateError('Pick a time that has not passed.');
     if (slot == null) throw StateError('The team has another class at that time. Pick another slot.');
     booked.add((slot.startsAt, slot.endsAt));
-    final learner = (_credits[creditId] ?? (learner: 'Maryam', minutes: 45)).learner;
+    final learner = _creditOf(creditId).learner;
     final when = familyDay(slot.startsAt, slot.timezone);
     final body = "$learner's makeup class is on $when.";
     DemoNotificationsRepository.addFor('demo-parent', kind: 'makeup', title: 'Makeup class booked', body: body);

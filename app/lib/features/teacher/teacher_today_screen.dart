@@ -190,6 +190,19 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
             if (_remarksOnly && remarksDue.isEmpty && stillToDo.isEmpty)
               const Padding(padding: EdgeInsets.all(24), child: Text('All remarks are written.', textAlign: TextAlign.center)),
             for (final c in shown) TeacherClassCard(item: c, now: now),
+            // B-037: tonight's classes the academy cancelled stay, greyed.
+            if (!_remarksOnly)
+              for (final c in items.where((c) => c.status == 'cancelled_academy'))
+                Opacity(
+                  key: ValueKey('not-running-${c.id}'),
+                  opacity: 0.55,
+                  child: Card(
+                    child: ListTile(
+                      title: Text(c.studentName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${_hm(c.startsAt)} · ${c.notRunningLabel}'),
+                    ),
+                  ),
+                ),
             if (stillToDo.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Still to do', style: text.titleMedium),

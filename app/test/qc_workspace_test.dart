@@ -45,7 +45,8 @@ void main() {
     await start(tester);
     await signIn(tester, 'Staff', 'QC');
     expect(find.text('Classes'), findsOneWidget);
-    expect(find.text('Due'), findsOneWidget);
+    // B-281: the third tile is "Reports" (the Reports tab has the same word).
+    expect(find.byKey(const ValueKey('stat-Reports')), findsOneWidget);
     expect(find.text('Live'), findsOneWidget);
     for (final name in ['Aisha', 'Yusuf', 'Maryam']) {
       expect(find.text(name), findsWidgets);
@@ -199,6 +200,11 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> openAndBack(Finder f, String reason) async {
+      // B-281: taller cards may sit past the built part of the list.
+      for (var i = 0; i < 20 && find.byType(Scrollable).evaluate().isNotEmpty && _none(f); i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
       // To the middle of the list, clear of the floating tab bar.
       await tester.ensureVisible(f);
       await tester.pumpAndSettle();
@@ -263,4 +269,13 @@ void main() {
       expect(bytes.length, greaterThan(1000));
     }
   });
+}
+
+/// True when [f] finds nothing (also for `.first` of nothing).
+bool _none(Finder f) {
+  try {
+    return f.evaluate().isEmpty;
+  } on StateError {
+    return true;
+  }
 }

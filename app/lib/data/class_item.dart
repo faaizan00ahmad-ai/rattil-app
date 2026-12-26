@@ -43,6 +43,8 @@ extension ClassItemRunning on ClassItem {
   String? get notRunningLabel => switch (status) {
         'cancelled' => 'Cancelled · makeup pending',
         'cancelled_taken' => 'Cancelled · counts as taken',
+        // B-037: the academy cancelled it or it never started.
+        'cancelled_academy' => 'Cancelled by the academy · free makeup',
         'rescheduled' => 'Moved to a new time',
         _ => null,
       };

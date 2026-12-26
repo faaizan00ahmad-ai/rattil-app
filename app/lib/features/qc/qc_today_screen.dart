@@ -168,12 +168,13 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => LoadError(what: 'your classes', error: e, onRetry: _refresh),
         // Cancelled and moved classes are not on tonight's list.
-        data: (items) => _body(context, items.where((c) => !c.isNotRunning).toList()),
+        data: (items) => _body(context, items.where((c) => !c.isNotRunning).toList(),
+            cancelled: items.where((c) => c.status == 'cancelled_academy').toList()),
       ),
     );
   }
 
-  Widget _body(BuildContext context, List<ClassItem> items) {
+  Widget _body(BuildContext context, List<ClassItem> items, {List<ClassItem> cancelled = const []}) {
     final now = clock.now();
     final shift = shiftAt(now);
     final lateAfter = ref.watch(lateStartMinutesProvider);
@@ -195,7 +196,18 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
     final openComplaints = ref.watch(complaintsProvider).value?.where((c) => c.canAct(AppRole.qc)).length;
     final next = items.where((c) => now.isBefore(c.endsAt) && stages[c.id] != ClassStage.done).firstOrNull;
     final shown = items.where((c) => _filter.matches(stages[c.id]!)).toList();
-    int count(QcFilter f) => stages.values.where(f.matches).length;
+    // B-281: last shift's classes whose report is still not sent count as
+    // reports due too, so the tile, the chip and "Still to do" agree.
+    final overdue = [
+      for (final c in stillToDo)
+        if (!(ref.watch(reportProvider(c.id)).value?.isSent ?? false)) c,
+    ];
+    final reportsDue = _countStage(stages.values, QcFilter.reportDue) + overdue.length;
+    int count(QcFilter f) => f == QcFilter.reportDue ? reportsDue : _countStage(stages.values, f);
+    // With "Report due" chosen, the overdue cards join the list and leave
+    // "Still to do", so nothing shows twice.
+    final listsOverdue = _filter == QcFilter.reportDue && items.isNotEmpty;
+    final stillShown = listsOverdue ? [for (final c in stillToDo) if (!overdue.contains(c)) c] : stillToDo;
     final meetLinks =
         (ref.watch(videoOptionsProvider).value?.meetEnabled ?? true) && ref.watch(moduleAccessProvider).on('qc_meet_links');
     final text = Theme.of(context).textTheme;
@@ -222,7 +234,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
       ]),
       const SizedBox(height: 10),
       // B-142: each tile sets the filter (Complaints opens the Inbox).
-      Row(children: [
+      _StatRow(tiles: [
         _Stat(label: 'Classes', value: '${items.length}', icon: Icons.event, onTap: () => setState(() => _filter = QcFilter.all)),
         _Stat(
             label: 'Live',
@@ -230,9 +242,10 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
             icon: Icons.videocam_outlined,
             onTap: () => setState(() => _filter = QcFilter.live)),
         _Stat(
-            label: 'Due',
-            value: '${count(QcFilter.reportDue)}',
+            label: 'Reports',
+            value: '$reportsDue',
             icon: Icons.assignment_late_outlined,
+            semantics: '${plural(reportsDue, 'report')} to send, show them',
             onTap: () => setState(() => _filter = QcFilter.reportDue)),
         _Stat(
           label: 'Complaints',
@@ -255,7 +268,7 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
           child: ListTile(
             leading: Icon(Icons.task_alt, color: RattilColors.good),
             title: Text('All of tonight\'s classes are done'),
-            subtitle: Text('Remember the weekly reports on Friday.'),
+            subtitle: Text("Send last week's weekly reports by Monday evening."),
           ),
         ),
       const SizedBox(height: 14),
@@ -271,16 +284,33 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
             ),
         ]),
         const SizedBox(height: 8),
-        if (shown.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Nothing here.')),
+        if (shown.isEmpty && !(listsOverdue && overdue.isNotEmpty))
+          const Padding(padding: EdgeInsets.all(16), child: Text('No classes in this list right now.')),
         for (final c in shown) _ClassCard(item: c, stage: stages[c.id]!, now: now, lateAfter: lateAfter),
+        if (listsOverdue)
+          for (final c in overdue) _ClassCard(item: c, stage: ClassStage.reportDue, now: now, showDay: true),
       ],
-      if (stillToDo.isNotEmpty) ...[
+      // B-037 / R4-8: tonight's classes the academy cancelled stay, greyed,
+      // with nothing to start or report (as on the Teacher's Today).
+      if (_filter == QcFilter.all || items.isEmpty)
+        for (final c in cancelled)
+          Opacity(
+            key: ValueKey('not-running-${c.id}'),
+            opacity: 0.55,
+            child: Card(
+              child: ListTile(
+                title: Text(c.studentName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${timeFormat.format(c.startsAt.toLocal())} · ${c.notRunningLabel}'),
+              ),
+            ),
+          ),
+      if (stillShown.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text('Still to do', style: text.titleMedium),
-        Text('From the last shift: ${plural(stillToDo.length, 'class', 'classes')} with attendance or the report missing.',
+        Text('From the last shift: ${plural(stillShown.length, 'class', 'classes')} with attendance or the report missing.',
             style: text.bodySmall),
         const SizedBox(height: 6),
-        for (final c in stillToDo)
+        for (final c in stillShown)
           _ClassCard(
             item: c,
             stage: stageOf(c, hasLink: false, reportSent: ref.watch(reportProvider(c.id)).value?.isSent ?? false, now: now),
@@ -292,6 +322,34 @@ class _QcTodayScreenState extends ConsumerState<QcTodayScreen> {
   }
 }
 
+/// B-281: the four tiles in one row, or two rows of two when a label at
+/// 12 px (with the phone's text size) would not fit a quarter of the width.
+class _StatRow extends StatelessWidget {
+  const _StatRow({required this.tiles});
+  final List<_Stat> tiles;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final style = Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 12);
+        final scaler = MediaQuery.textScalerOf(context);
+        final widest = tiles.map((t) {
+          final p = TextPainter(text: TextSpan(text: t.label, style: style), textScaler: scaler, textDirection: TextDirection.ltr)
+            ..layout();
+          final w = p.width;
+          p.dispose();
+          return w;
+        }).fold<double>(0, (a, b) => a > b ? a : b);
+        // Each tile loses its margin and padding ([_Stat.inset]).
+        if (box.maxWidth / tiles.length - _Stat.inset >= widest + 1) return Row(children: tiles);
+        final half = (tiles.length / 2).ceil();
+        return Column(children: [
+          Row(children: tiles.sublist(0, half)),
+          const SizedBox(height: 6),
+          Row(children: tiles.sublist(half)),
+        ]);
+      });
+}
+
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.value, required this.icon, required this.onTap, this.semantics});
   final String label;
@@ -301,6 +359,9 @@ class _Stat extends StatelessWidget {
 
   /// What a screen reader says (B-112); else "3 Live, show them".
   final String? semantics;
+
+  /// The width a tile gives up around its label: margin and padding.
+  static const inset = 6.0 + 4.0;
 
   @override
   Widget build(BuildContext context) {
@@ -317,13 +378,16 @@ class _Stat extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
           child: Column(children: [
             Icon(icon, size: 18, color: scheme.primary),
             Text(value, style: Theme.of(context).textTheme.headlineSmall),
-            FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 12), maxLines: 1)),
+            // B-281: one 12 px size for every tile, never shrunk.
+            Text(label,
+                key: ValueKey('stat-$label'),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 12)),
           ]),
             ),
           ),
@@ -365,6 +429,9 @@ PillTone reportDueTone(Duration left) {
   if (left < const Duration(minutes: 30)) return PillTone.warn;
   return PillTone.neutral;
 }
+
+/// How many classes of tonight [f] matches.
+int _countStage(Iterable<ClassStage> stages, QcFilter f) => stages.where(f.matches).length;
 
 /// B-142: the QC's finished steps for a class, as labels on the card.
 List<String> doneSteps(ClassReport? r) => [
@@ -447,6 +514,9 @@ class _UpNext extends ConsumerWidget {
     );
   }
 }
+
+/// The smallest tap target on a class card (B-281).
+const _tap = BoxConstraints(minWidth: 44, minHeight: 44);
 
 class _ClassCard extends ConsumerWidget {
   const _ClassCard({required this.item, required this.stage, required this.now, this.lateAfter, this.showDay = false});
@@ -547,7 +617,12 @@ class _ClassCard extends ConsumerWidget {
                 ]),
                 if (stage != ClassStage.done) ...[
                   const SizedBox(height: 2),
-                  ClassPeopleLine(item: item),
+                  // B-281: once the class has ended, what the QC still owes.
+                  if (now.isAfter(item.endsAt))
+                    Text(report?.studentMark == null ? 'Attendance not marked' : 'Attendance marked',
+                        key: const ValueKey('attendance-state'), style: text.bodySmall)
+                  else
+                    ClassPeopleLine(item: item),
                 ],
                 Text([
                   courseLabel(item.course),
@@ -564,38 +639,47 @@ class _ClassCard extends ConsumerWidget {
                         style: text.bodySmall?.copyWith(color: RattilColors.good, fontWeight: FontWeight.w500)),
                   ),
                 const SizedBox(height: 6),
-                Row(children: [
-                  Flexible(
-                    flex: 4,
-                    child: FilledButton.tonalIcon(
-                      onPressed: action,
-                      icon: Icon(icon, size: 18),
-                      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
+                // B-281: the main button has its own row, so its label is never cut.
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('class-card-main'),
+                    onPressed: action,
+                    icon: Icon(icon, size: 18),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, softWrap: false)),
                   ),
-                  const Spacer(),
+                ),
+                // Under it, the other actions, each at least 44 by 44.
+                Wrap(children: [
                   IconButton(
-                    visualDensity: VisualDensity.compact,
+                    constraints: _tap,
                     tooltip: 'Attendance',
                     onPressed: () => AttendanceSheet.open(context, item.id, item.studentName),
                     icon: Icon(report?.studentMark == null ? Icons.how_to_reg_outlined : Icons.how_to_reg),
                   ),
                   if (stage != ClassStage.reportDue && stage != ClassStage.done)
                     IconButton(
-                      visualDensity: VisualDensity.compact,
+                      constraints: _tap,
                       tooltip: assessment ? 'Assessment' : 'Report',
                       onPressed: () => _report(context),
                       icon: const Icon(Icons.edit_note),
                     ),
                   if (ref.watch(moduleAccessProvider).on('qc_messages'))
                     IconButton(
-                      visualDensity: VisualDensity.compact,
+                      constraints: _tap,
                       tooltip: 'Message family',
                       onPressed: () => _message(context, ref),
                       icon: const Icon(Icons.chat_bubble_outline),
                     ),
                   // B-026: always on (the safeguarding module is locked).
-                  ReportConcernButton(studentId: item.studentId, learnerName: item.studentName, source: 'qc_today'),
+                  ConstrainedBox(
+                    constraints: _tap,
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: ReportConcernButton(studentId: item.studentId, learnerName: item.studentName, source: 'qc_today'),
+                    ),
+                  ),
                 ]),
               ]),
             ),

@@ -128,6 +128,8 @@ void main() {
     testWidgets('the QC card shows the countdown', (tester) async {
       at(DateTime.utc(2026, 12, 22, 18, 45)); // 15 minutes after Aisha's class
       await start(tester, qc);
+      // B-281: the card sits under the tiles, the hero and the chips.
+      await tester.scrollUntilVisible(find.text('Write report'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.textContaining(RegExp(r'Report due · \d+ h( \d+ m)? left')), findsWidgets);
       expect(tester.takeException(), isNull);
     });

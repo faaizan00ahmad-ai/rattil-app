@@ -4,10 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/demo_people.dart';
 import '../core/session.dart';
+import '../core/formats.dart';
 import 'class_flow_repository.dart' show lateStartMinutesProvider;
 import 'class_item.dart';
+import 'classes_repository.dart' show DemoAcademyCredit, DemoClassChanges;
 import 'class_link_repository.dart';
 import 'demo_attendance.dart';
+import 'notifications_repository.dart';
 import 'reports_repository.dart';
 import 'sample_data.dart';
 import 'teacher_repository.dart';
@@ -264,7 +267,22 @@ abstract class OversightRepository {
 
   /// The last reminder for each class starting in [from, to) (B-159).
   Future<Map<String, ClassNudge>> classNudges(DateTime from, DateTime to);
+
+  /// B-037: the office cancels a class that has not ended, for the academy.
+  /// The family gets a free makeup (booked within 7 days) and a message
+  /// saying sorry; the Teacher and QC are told.
+  Future<void> cancelByAcademy(String sessionId, String reason);
 }
+
+/// B-037: a class the office can still cancel for the academy: it has
+/// started and not ended, and the QC has not started it or the Teacher has
+/// not joined.
+bool canCancelByAcademy(MonitorClass c, DateTime now) =>
+    !c.isAssessment &&
+    (c.status == 'scheduled' || c.status == 'live') &&
+    !now.isBefore(c.startsAt) &&
+    now.isBefore(c.endsAt) &&
+    (!c.started || c.teacherCheckinAt == null);
 
 /// The office reminded a class's QC: when, and who (B-159).
 class ClassNudge {
@@ -368,6 +386,10 @@ class SupabaseOversightRepository implements OversightRepository {
         r['session_id'] as String: ClassNudge(sentAt: _ts(r['sent_at'])!, by: r['sent_by_name'] as String? ?? 'the office'),
     };
   }
+
+  @override
+  Future<void> cancelByAcademy(String sessionId, String reason) =>
+      _db.rpc('cancel_by_academy', params: {'p_session_id': sessionId, 'p_reason': reason});
 }
 
 /// Demo mode: both teams' classes from the demo timetable and the QCs'
@@ -407,7 +429,10 @@ class DemoOversightRepository implements OversightRepository {
         sessionId: c.id,
         startsAt: c.startsAt,
         endsAt: c.endsAt,
-        status: c.status == 'assessment' ? 'scheduled' : c.status,
+        // B-037: a class cancelled by the academy is cancelled here.
+        status: DemoClassChanges.cancelled[c.id] == 'academy'
+            ? 'cancelled'
+            : (c.status == 'assessment' ? 'scheduled' : c.status),
         isAssessment: c.status == 'assessment',
         studentId: c.studentId,
         studentName: c.studentName,
@@ -480,6 +505,37 @@ class DemoOversightRepository implements OversightRepository {
 
   @override
   Future<Map<String, ClassNudge>> classNudges(DateTime from, DateTime to) async => Map.of(classNudgeLog);
+
+  /// As cancel_by_academy: the class is cancelled with outcome 'academy',
+  /// the family has one free makeup for 7 days, the family and team are told.
+  @override
+  Future<void> cancelByAcademy(String sessionId, String reason) async {
+    final now = clock.now().toUtc();
+    final c = _allClasses().where((c) => c.sessionId == sessionId).firstOrNull;
+    if (c == null || c.status == 'cancelled' || !now.isBefore(c.endsAt)) {
+      throw StateError('Only a class that has not ended can be cancelled.');
+    }
+    DemoClassChanges.cancelled[sessionId] = 'academy';
+    if (!DemoClassChanges.academyCredits.any((k) => k.sessionId == sessionId)) {
+      DemoClassChanges.academyCredits.add(DemoAcademyCredit(
+          id: 'demo-academy-$sessionId', sessionId: sessionId, studentName: c.studentName,
+          expiresAt: now.add(const Duration(days: 7))));
+    }
+    final when = dateTime(c.startsAt.toLocal());
+    final family = SampleData.isBilalLearner(c.studentName) ? 'demo-parent-rahman' : 'demo-parent';
+    DemoNotificationsRepository.addFor(family,
+        kind: 'academy_makeup',
+        title: 'Class cancelled by the academy',
+        body: '${c.studentName}\'s class on $when is cancelled by the academy. We\'re sorry. '
+            'A coordinator will book a free makeup class within 7 days.');
+    final bilal = c.teamId == 'tm2';
+    for (final id in [bilal ? 'demo-teacher-bilal' : 'demo-teacher', bilal ? 'demo-qc-usman' : 'demo-qc']) {
+      DemoNotificationsRepository.addFor(id,
+          kind: 'class_cancelled',
+          title: 'Class cancelled by the academy',
+          body: '${c.studentName}\'s class on $when is cancelled by the academy.');
+    }
+  }
 }
 
 final oversightRepositoryProvider = Provider<OversightRepository>((ref) {

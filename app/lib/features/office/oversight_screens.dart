@@ -75,6 +75,35 @@ Future<void> remindQc(BuildContext context, WidgetRef ref,
   }
 }
 
+/// B-037: asks, then cancels [c] for the academy. The family gets a free
+/// makeup and a message saying sorry; the monitor refreshes.
+Future<void> cancelByAcademy(BuildContext context, WidgetRef ref, MonitorClass c, MonitorStage stage) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Cancel ${c.studentName}\'s class by the academy?'),
+      content: const Text('The family gets a free makeup class, booked within 7 days, and a message saying sorry.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep the class')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: RattilColors.bad, foregroundColor: Colors.white),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Cancel by academy'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  try {
+    await ref.read(oversightRepositoryProvider).cancelByAcademy(c.sessionId, monitorStageLabels[stage] ?? '');
+    ref.invalidate(monitorProvider);
+    showMessage(messenger, 'Cancelled. The family is told and has a makeup credit.');
+  } catch (e) {
+    showMessage(messenger, _err(e));
+  }
+}
+
 String? _suggestion(MonitorClass c, MonitorStage s) => switch (s) {
       MonitorStage.lateStart => c.inApp
           ? '${c.studentName}\'s class started at ${localTime(c.startsAt)}. Please start it in the app now.'
@@ -441,6 +470,14 @@ class MonitorCard extends ConsumerWidget {
                         teamId: c.teamId, qcName: c.qcName!, suggestion: suggestion, sessionId: c.sessionId, day: day),
                 icon: const Icon(Icons.notifications_active_outlined, size: 18),
                 label: const Text('Remind QC'),
+              ),
+            // B-037: late, not started, or no Teacher: the office can call it off.
+            if (canCancelByAcademy(c, now ?? clock.now().toUtc()))
+              TextButton.icon(
+                key: ValueKey('cancel-academy-${c.sessionId}'),
+                onPressed: () => cancelByAcademy(context, ref, c, stage),
+                icon: const Icon(Icons.event_busy, size: 18, color: RattilColors.bad),
+                label: const Text('Cancel by academy', style: TextStyle(color: RattilColors.bad)),
               ),
           ]),
         ]),

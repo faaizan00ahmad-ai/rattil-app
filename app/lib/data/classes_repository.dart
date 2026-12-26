@@ -98,12 +98,14 @@ class ClassesRepository {
   }
 
   /// B-144: Teachers and QCs cannot read the family's requests, so a late
-  /// cancellation would read "Missed". For missed classes whose request is
-  /// hidden, ask the server how the cancellation counts.
+  /// cancellation would read "Missed". For missed or cancelled classes with
+  /// no request in sight, ask the server how the cancellation counts
+  /// (B-037: 'academy' when the academy cancelled or missed it).
   Future<Map<String, String>> _cancelOutcomes(List<Map<String, dynamic>> rows) async {
     final ids = [
       for (final r in rows)
-        if (r['status'] == 'missed' && ((r['requests'] as List?) ?? const []).isEmpty) r['id'] as String,
+        if ((r['status'] == 'missed' || r['status'] == 'cancelled') && ((r['requests'] as List?) ?? const []).isEmpty)
+          r['id'] as String,
     ];
     if (ids.isEmpty) return const {};
     try {
@@ -131,12 +133,15 @@ class ClassesRepository {
 /// The status a screen shows for a class row: 'assessment', 'makeup'
 /// (B-144: a booked makeup), 'cancelled' (a parent's cancellation with a
 /// makeup to come), 'cancelled_taken' (a late cancellation that counts as
-/// taken; the server marks those 'missed'), else the server's status.
+/// taken; the server marks those 'missed'), 'cancelled_academy' (B-037: the
+/// academy cancelled it or it never started; a free makeup comes), else the
+/// server's status.
 ///
 /// [cancelOutcome] is the server's answer from `class_cancel_outcomes`, for
 /// staff who cannot read the request itself.
 String classStatusOf(Map<String, dynamic> r, {String? cancelOutcome}) {
   final status = r['status'] as String;
+  if ((status == 'cancelled' || status == 'missed') && cancelOutcome == 'academy') return 'cancelled_academy';
   if (r['is_assessment'] == true) return 'assessment';
   final cancels = (r['requests'] as List?)?.whereType<Map<String, dynamic>>().where((q) => q['type'] == 'cancel_class') ?? const [];
   if (status == 'missed' && (cancelOutcome == 'counts_as_taken' || cancels.any((q) => q['resolution'] == 'counts_as_taken'))) {
@@ -146,11 +151,19 @@ String classStatusOf(Map<String, dynamic> r, {String? cancelOutcome}) {
   return status;
 }
 
-/// Demo: classes a parent cancelled in this run (B-144), by class id, with
-/// the outcome ('makeup_credit' or 'counts_as_taken').
+/// Demo: classes cancelled in this run, by class id, with the outcome:
+/// 'makeup_credit' or 'counts_as_taken' (a parent's, B-144), or 'academy'
+/// (the office's Cancel by academy, B-037).
 class DemoClassChanges {
   static final cancelled = <String, String>{};
-  static void resetForTests() => cancelled.clear();
+
+  /// B-037: the free makeups the academy owes, as the server's
+  /// makeup_credits rows with an academy_* reason.
+  static final academyCredits = <DemoAcademyCredit>[];
+  static void resetForTests() {
+    cancelled.clear();
+    academyCredits.clear();
+  }
 
   static List<ClassItem> apply(List<ClassItem> items) => cancelled.isEmpty
       ? items
@@ -165,11 +178,24 @@ class DemoClassChanges {
                   course: c.course,
                   startsAt: c.startsAt,
                   endsAt: c.endsAt,
-                  status: outcome == 'makeup_credit' ? 'cancelled' : 'cancelled_taken',
+                  status: switch (outcome) {
+                    'makeup_credit' => 'cancelled',
+                    'academy' => 'cancelled_academy',
+                    _ => 'cancelled_taken',
+                  },
                   homeZone: c.homeZone,
                 ),
             },
         ];
+}
+
+/// Demo: one free makeup the academy owes (B-037).
+class DemoAcademyCredit {
+  const DemoAcademyCredit({required this.id, required this.sessionId, required this.studentName, required this.expiresAt});
+  final String id;
+  final String sessionId;
+  final String studentName;
+  final DateTime expiresAt;
 }
 
 final classesRepositoryProvider = Provider<ClassesRepository?>((ref) {

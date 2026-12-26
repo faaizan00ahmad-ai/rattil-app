@@ -42,6 +42,7 @@ class AccountScreen extends ConsumerWidget {
         ref.invalidate(billingOverviewProvider);
         ref.invalidate(billingNoticesProvider);
         ref.invalidate(myLearnersProvider);
+        ref.invalidate(makeupCreditsProvider);
         await ref.read(myLearnersProvider.future);
       },
       // B-102: cards line up with the headings on the 16 px gutter.
@@ -86,6 +87,10 @@ class _LearnerCard extends ConsumerWidget {
     final access = ref.watch(moduleAccessProvider);
     final time = l.nextSlotStart == null ? null : localTime(l.nextSlotStart!);
     final waitDays = ref.watch(billingOverviewProvider).value?.teamWaitDays ?? 7;
+    // B-037: free makeups the academy owes this learner, not yet booked.
+    final free = (ref.watch(makeupCreditsProvider).value ?? const <MakeupCredit>[])
+        .where((k) => k.fromAcademy && (k.enrollmentId == null ? k.studentName == l.fullName : k.enrollmentId == l.enrollmentId))
+        .length;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -99,6 +104,14 @@ class _LearnerCard extends ConsumerWidget {
                 '${dateTime(l.teamHeldUntil!.toLocal())}.',
             _ => 'Waiting for a team. We will tell you within $waitDays days${time == null ? '' : ' (asked for $time)'}.',
           }),
+          if (free > 0)
+            ListTile(
+              key: ValueKey('free-makeups-${l.studentId}'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_available),
+              title: Text('Free makeup classes to book: $free'),
+              subtitle: const Text('A coordinator will book it within 7 days.'),
+            ),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (l.isActive && access.on('parent_change_time'))
