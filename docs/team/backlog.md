@@ -273,7 +273,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 ### B-009 (R1-9) A Meet room belongs to one family
 - Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **verified** (QA verify r4 UK gate). Round: R1.
 - QA verify r4 UK gate: verified; QA-R3-01 repro passes. P3 QA-R4-UK-03 (an INSERT with another family's room is not checked) and QA-R4-UK-04 (Meet codes without dashes, check on a phone) for the PM. See docs/team/qa_verify_r4.md.
-- Dev follow-up QA-R4-UK-03: **done** (2026-12-26, with the B-016 rework, waiting for QA re-verify): the room rule also runs after insert of a class with a room. QA-R4-UK-04 is not done (needs a phone check first).
+- Dev follow-up QA-R4-UK-03: **verified** (QA verify r4, final; was done 2026-12-26 with the B-016 rework): the room rule also runs after insert of a class with a room. QA-R4-UK-04 is not done (needs a phone check first).
 - QA verify r3: reopened (todo). The room check compares the link text, so `?pli=1` or capitals give the same Meet room to another family (QA-R3-01, probe HOLE 1; demo too). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): links are stored as the room (`https://meet.google.com/<code>`, lower case, no query) and the trigger compares meeting codes (`private.meet_room_code`); the app's `cleanMeetLink` does the same. Probe HOLE 1 and QA's app test pass.
 - Files: new migration (`last_class_link` only returns links used by the same family; `set_class_link` refuses a URL set on another family's class in the last 60 days), `app/lib/features/qc/start_class_sheet.dart`, `app/lib/features/qc/meeting_links_screen.dart`, `app/lib/data/class_link_repository.dart` (demo version applies the same rule), `test/meet_start_test.dart`, `test/meeting_links_test.dart`, a new SQL check in `rls_check.sql` (or a new `supabase/tests/meet_links_check.sql` added to `db_checks.sh`).
@@ -347,7 +347,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Existing payroll tests pass.
 
 ### B-016 (R1-16) Cancel subscription at the end of the paid month
-- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done** (QA-R4-UK-01 fixed, waiting for QA re-verify). Round: R2 candidate.
+- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **verified** (QA verify r4, final: QA-R4-UK-01 fixed). Round: R2 candidate.
+- QA verify r4 (final): verified. Lost cancel, lost Keep then renewal (classes made again, "Subscription kept" notice), an older subscription event still stale, an older invoice event still ignored, an old end always applied: all pass (`uk_billing_r4_check.sql` and my own repro in the realistic order). My old probe's Keep case stored the cancel with a later time than the Keep, so `stale` is right there; see qa_verify_r4.md.
 - Dev (B-016 rework, 2026-12-26): QA-R4-UK-01 fixed in `20261270000150_uk_billing_gate_r4.sql`: subscription events keep their own time (`subscriptions.stripe_subscription_event_at`) and are compared only with each other; invoice events still compare with `stripe_event_at`; an end (canceled) is always applied. Lost cancel and lost Keep repros pass in `supabase/tests/uk_billing_r4_check.sql` (replaces the probe). See dev_log.
 - QA verify r4 UK gate: reopened (todo). QA-R4-UK-01 (P1): a cancellation or Keep re-read from Stripe is answered `stale` when an invoice event with a later time was stored first, so cancel_at is lost or never cleared (probe HOLE 1, supabase/tests/qa_verify_r4_uk_probe.sql). QA-R3-07 is fixed. See docs/team/qa_verify_r4.md.
 - QA verify r3: reopened (todo), partial. A stale or retried Stripe event (invoice.paid, subscription.updated) restores a cancelled subscription or clears cancel_at (QA-R3-06, HOLE 12); Coordinator/Admin can update subscriptions directly (QA-R3-07, HOLE 5). See docs/team/qa_verify_r3.md.
@@ -400,7 +401,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 ### B-021 (R1-21) Cooling-off refund amount and Admin Refunds screen
 - Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **verified** (QA verify r4 UK gate).
 - QA verify r4 UK gate: verified; QA-R3-02, -03, -05, -17 repros pass. New P2 for the PM, QA-R4-UK-02: a refund asked in time that Stripe fails cannot be asked again after day 14 (probe HOLE 2). See docs/team/qa_verify_r4.md.
-- Dev follow-up QA-R4-UK-02: **done** (2026-12-26, with the B-016 rework, waiting for QA re-verify). A refund asked in the 14 days whose Stripe refund failed can be asked again after day 14, for the amount fixed at the first request (classes not counted again, also inside the 14 days); a first ask after day 14 is still refused. The app shows "Your refund could not be paid" for it. The related P3 (one part succeeded, another failed: stays pending, Try again refused) is NOT done.
+- Dev follow-up QA-R4-UK-02: **verified** (QA verify r4, final; was done 2026-12-26 with the B-016 rework). A refund asked in the 14 days whose Stripe refund failed can be asked again after day 14, for the amount fixed at the first request (classes not counted again, also inside the 14 days); a first ask after day 14 is still refused. The app shows "Your refund could not be paid" for it. The related P3 (one part succeeded, another failed: stays pending, Try again refused) is NOT done.
 - QA verify r3: reopened (todo). P1: after the subscription ends the refund ignores classes taken and a second refund can be asked (QA-R3-02, HOLES 10-11); a refund can be issued twice when the Stripe cancel fails after the refund (QA-R3-03); the renewal on the 1st ends the 14 days early and only the first payment is refundable (QA-R3-05, HOLE 8). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): QA-R3-02, -03, -05, -17 fixed: 14 days from the first payment of the current Stripe subscription, covering every payment in them; classes held only (done or marked present/late), at the price paid, whatever the status; one refund per payment period (unique index; a failed one can be asked again); amount fixed at the request; refund split into parts with idempotency keys, steps stored, Try again never refunds twice.
 - Files: SQL function for the refund amount, new edge function to refund through Stripe, `stripe-webhook` (`charge.refunded`), Admin Refunds screen, payments list.
@@ -984,7 +985,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 ### Scheduled this round
 
 ### B-274 (R4-1) "Cancel this class" and "Join class" work from the class sheet
-- Source: CODE F-01, F-02 (code #213, #788, #880). Priority **P0** (raised from the reviewer's P1: both buttons are broken today, in demo and live). Size S. Status: **done**. Round: R4, Batch 1, Developer B. Prompt: `dev_prompts/R4-1.md`.
+- Source: CODE F-01, F-02 (code #213, #788, #880). Priority **P0** (raised from the reviewer's P1: both buttons are broken today, in demo and live). Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 1, Developer B. Prompt: `dev_prompts/R4-1.md`.
 - Files: `app/lib/shared/class_actions.dart` (`ClassActionsSheet.build`, `cancelOneClass`); `app/test/zz_review_code_class_sheet_test.dart` renamed to `app/test/class_sheet_actions_test.dart`.
 - Acceptance:
   - [x] Demo, Parent › Classes › Timetable › a class 12+ hours away › **Cancel this class** › **Cancel class**: the class shows "Cancelled · makeup pending" and the message "Class cancelled. A coordinator will book a makeup class." appears. No text starting "Using "ref"" appears anywhere.
@@ -994,7 +995,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `flutter analyze` is clean; `ux_batch2_test.dart`, `batch1_class_flow_test.dart`, `learner_flow_test.dart` and `teacher_workspace_test.dart` pass.
 
 ### B-275 (R4-2) A family's time zone is always one the server knows
-- Source: CODE F-07 (code #36, #380, #407; probe hole 4); PM PM4-04 (part: the guard a zone change will need). Priority P1 (an unknown zone stops payment, the Stripe webhooks, allotment and makeups for that family; UK payments start 1 Jan). Size S. Status: **done**. Round: R4, Batch 1, Developer A. Prompt: `dev_prompts/R4-2.md`.
+- Source: CODE F-07 (code #36, #380, #407; probe hole 4); PM PM4-04 (part: the guard a zone change will need). Priority P1 (an unknown zone stops payment, the Stripe webhooks, allotment and makeups for that family; UK payments start 1 Jan). Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 1, Developer A. Prompt: `dev_prompts/R4-2.md`.
 - Files: new migration `supabase/migrations/20261270000100_family_timezone_guard.sql`; `supabase/tests/zz_review_code_learning.sql` (hole 4 moves out); new `supabase/tests/family_timezone_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`.
 - Acceptance:
   - [x] SQL: `private.valid_tz(text)` is true for `Europe/London`, `Europe/Dublin`, `America/New_York`, `America/Toronto`, `Asia/Karachi`, and false for `Not/AZone` and `''`.
@@ -1005,7 +1006,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `bash docs/team/db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
 
 ### B-276 (R4-3) No amber: the "needs you" pill and marks turn ink
-- Source: UI X-1 (design #76, #77, #84); owner rule (Style A: no yellow, amber or gold). Priority P1. Size S. Status: **done**. Round: R4, Batch 2, Developer B. Prompt: `dev_prompts/R4-3.md`.
+- Source: UI X-1 (design #76, #77, #84); owner rule (Style A: no yellow, amber or gold). Priority P1. Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 2, Developer B. Prompt: `dev_prompts/R4-3.md`.
 - Files: `app/lib/core/theme.dart` (`RattilColors.warn`, `StatusPill`); `app/test/ux_batch2_test.dart` (the pill colour test, unchanged: it still passes); new `app/test/no_amber_test.dart`.
 - Acceptance:
   - [x] `RattilColors.warn` is `RattilColors.ink2` (#5C5C61); `0xFFB0531F` is nowhere in `app/lib`.
@@ -1015,7 +1016,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `no_amber_test.dart` (warn equals ink2; every pill tone except bad and good has no orange hue; the warn pill's text is ink with 4.5:1 on white), `ux_batch2_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-277 (R4-4) Timetable weeks move by calendar days across clock changes
-- Source: CODE F-03 (code #62, #793). Priority P1 (UK, IE, US and CA families meet it twice a year; next on 14 and 28 Mar 2027). Size S. Status: **done**. Round: R4, Batch 3, Developer B. Prompt: `dev_prompts/R4-4.md`.
+- Source: CODE F-03 (code #62, #793). Priority P1 (UK, IE, US and CA families meet it twice a year; next on 14 and 28 Mar 2027). Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 3, Developer B. Prompt: `dev_prompts/R4-4.md`.
 - Files: `app/lib/shared/timetable_list.dart` (Previous week, Next week, the seven day pills); `app/lib/data/classes_repository.dart` (`weekClassesProvider`, `staffWeekClassesProvider`, `upcomingClassesProvider`); `app/test/zz_review_code_timetable_dst_test.dart` renamed to `app/test/timetable_week_dst_test.dart`. The CI step is added by R4-9 in the same batch.
 - Acceptance:
   - [x] Under `TZ=Europe/London`, Next week across the autumn change lands on the next Monday, and Previous week across the spring change lands on the Monday one week back (the two tests of the renamed file pass).
@@ -1025,7 +1026,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `any_time_of_day_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass; `flutter analyze` is clean.
 
 ### B-278 (R4-5) Attendance month rules on the server
-- Source: CODE F-04, F-05, F-06 (code #36, #529, #541, #756; probe holes 1, 2, 2b, 3). Priority P1 (payroll; a QC can lock December before it ends). Size M. Status: **done**. Round: R4, Batch 2, Developer A. Prompt: `dev_prompts/R4-5.md`.
+- Source: CODE F-04, F-05, F-06 (code #36, #529, #541, #756; probe holes 1, 2, 2b, 3). Priority P1 (payroll; a QC can lock December before it ends). Size M. Status: **verified** (QA verify r4, final). Round: R4, Batch 2, Developer A. Prompt: `dev_prompts/R4-5.md`.
 - Files: new migration `supabase/migrations/20261270000200_attendance_month_rules.sql`; `supabase/tests/zz_review_code_learning.sql` renamed to `supabase/tests/attendance_month_check.sql`; existing checks that mark future classes; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; the demo rules in `app/lib/data/reports_repository.dart` (demo `recordAttendance`) and `app/lib/data/qc_repository.dart` (demo `submitMonth`).
 - Acceptance:
   - [x] SQL: `record_attendance` and `mark_attendance` more than 15 minutes before the class starts raise 22023 "Mark attendance once the class starts."; from 15 minutes before they work as today.
@@ -1036,8 +1037,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] Demo: the demo repositories refuse the same two things with the same messages (test in `attendance_rules_test.dart`).
 
 ### B-279 (R4-6) Attendance sheets: one per team for the Admin, no early Submit, a table that fits
-- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **done**. Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
+- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **todo** (reopened by QA verify r4, final; see below). Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
 - Files: `app/lib/features/qc/team_attendance_screen.dart`; `app/lib/data/reports_repository.dart` (`month()` with a team, `ClassReport.teamId`); `app/lib/data/qc_repository.dart` (`monthSheetProvider` key); new `app/test/attendance_sheets_test.dart`; `qc_workspace_test.dart`, `admin_flow_test.dart` and `office_batch1_test.dart` if their texts change.
+- QA verify r4 (final): reopened. The Team screen picks the current month from the phone's clock (`team_attendance_screen.dart:40,165-166`), while the server and the demo refuse a month until it ends in UTC (`submit_attendance_month`, `DemoQcRepository.submitMonth`). A QC in Pakistan finishing the night shift between 00:00 and 05:00 PKT on the 1st sees Submit for the month just ended; tapping it gives "This month can be submitted from 1 January." on 1 January. Repro: `TZ=Asia/Karachi flutter test test/qa_verify_r4_final_test.dart --plain-name R4-6` (fails). Fix: use UTC months on the screen (as the lock does), and say when Submit opens in the phone's time ("Submit opens at 5:00 AM"). Everything else verified. See docs/team/qa_verify_r4.md, Round 4 verification.
 - Acceptance:
   - [x] Admin › Overview › Attendance sheets lists one card per team; tapping a card opens that team's sheet with the heading "Team Amina · December 2026"; its Learners table and Every class list hold only that team's classes (demo, and `month(month, teamId:)` filters on `team_id` against Supabase).
   - [x] QC › Team in the current month shows no Submit; the card says "Submit opens on 1 January." (the next month's name). "Mark 7 classes" still shows while classes are unmarked. Past months submit as today. (Tapping "Mark N classes" now also scrolls to Every class, which is lower on the page since the table rows got a second line.)
@@ -1047,7 +1049,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `attendance_sheets_test.dart`, `qc_workspace_test.dart`, `admin_flow_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-280 (R4-7) Bottom bar and staff header fit at large text
-- Source: UI X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686). Priority P1. Size M. Status: **done**. Round: R4, Batch 5, Developer B. Prompt: `dev_prompts/R4-7.md`.
+- Source: UI X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686). Priority P1. Size M. Status: **verified** (QA verify r4, final). Round: R4, Batch 5, Developer B. Prompt: `dev_prompts/R4-7.md`.
 - Files: `app/lib/shared/pill_nav_bar.dart` (`fit()`, the `NavigationBar`); `app/lib/shared/role_shell.dart` (the companion pill row, app-bar actions, `DemoBanner`); `app/test/home_front_test.dart`; new `app/test/nav_large_text_test.dart`.
 - Acceptance:
   - [x] At 320 x 640 with 1.3x text, every role's bottom-bar labels show whole words on one line (no "Timetab/le", "Messag/es", "Allotmen/t"); the test checks each label of each role.
@@ -1057,7 +1059,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `nav_large_text_test.dart`, `home_front_test.dart`, `qa_phone_fit_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-281 (R4-8) QC Today cards: the main button is never cut, and the counts include "Still to do"
-- Source: UI QC › Today (design #66, #205, #206, #341, #371, P2 and P3 rows), X-9 (QC part: design #254, #255); PM PM4-26 (part); B-245 (Q-26 copy). Priority P1. Size S. Status: **done**. Round: R4, Batch 4, Developer B. Prompt: `dev_prompts/R4-8.md`.
+- Source: UI QC › Today (design #66, #205, #206, #341, #371, P2 and P3 rows), X-9 (QC part: design #254, #255); PM PM4-26 (part); B-245 (Q-26 copy). Priority P1. Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 4, Developer B. Prompt: `dev_prompts/R4-8.md`.
 - Files: `app/lib/features/qc/qc_today_screen.dart`; new `app/test/qc_today_cards_test.dart`; `qc_workspace_test.dart` if its texts change.
 - Acceptance:
   - [x] Each class card's main button ("Start class", "Write report", "Class link", "Class room", "Assessment") is on its own full-width row and its label is never cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
@@ -1070,7 +1072,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] (Lead, mid-task) `class_day_flow_test.dart` taps the Reports tab inside the nav bar; tonight's academy-cancelled classes show greyed on QC Today with `notRunningLabel` and no buttons (as on Teacher Today).
 
 ### B-282 (R4-9) Release workflow level with CI; DST test step; go-live checklist fixes
-- Source: TECH 7.2, 5.6, 6.1 (dev part), 6.2 (checklist part), A1 (checklist part) (code #623, #867, #849, #960); CODE F-03 CI step (#793). Priority P1 (consents in Play builds store the wrong version; the checklist's CAPTCHA line would stop every sign-in). Size S. Status: **done**. Round: R4, Batch 3, Developer A. Prompt: `dev_prompts/R4-9.md`.
+- Source: TECH 7.2, 5.6, 6.1 (dev part), 6.2 (checklist part), A1 (checklist part) (code #623, #867, #849, #960); CODE F-03 CI step (#793). Priority P1 (consents in Play builds store the wrong version; the checklist's CAPTCHA line would stop every sign-in). Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 3, Developer A. Prompt: `dev_prompts/R4-9.md`.
 - Files: `.github/workflows/release.yml`; `.github/workflows/ci.yml`; `docs/team/go_live_checklist.md`.
 - Acceptance:
   - [x] `release.yml` frees disk space as `ci.yml` does, runs `flutter analyze` before `flutter test`, and passes `RATTIL_APP_VERSION` (`<version>+<run number>`), `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `LEARNER_EMAIL_DOMAIN` from repository variables; it stops early with "Set the repository variable <NAME> before a Play build." when one is empty. It has `permissions: contents: read`.
@@ -1079,7 +1081,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] Both workflow files parse as YAML (`python3 -I -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" <file>`), and job and step names that exist today are unchanged.
 
 ### B-283 (R4-10) Teacher Today: one main action per card
-- Source: UI Teacher › Today (design #253, P1, P2 and P3 rows), X-9 (Teacher part: design #254, #255); CODE code #214 (`_acceptAll`). Keeps B-130 (joining accepts). Priority P1. Size S. Status: **done**. Round: R4, Batch 6, Developer B. Prompt: `dev_prompts/R4-10.md`.
+- Source: UI Teacher › Today (design #253, P1, P2 and P3 rows), X-9 (Teacher part: design #254, #255); CODE code #214 (`_acceptAll`). Keeps B-130 (joining accepts). Priority P1. Size S. Status: **verified** (QA verify r4, final). Round: R4, Batch 6, Developer B. Prompt: `dev_prompts/R4-10.md`.
 - Files: `app/lib/features/teacher/teacher_today_screen.dart`; new `app/test/teacher_card_actions_test.dart`; `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` if their texts change.
 - Acceptance:
   - [x] Each class card has one filled main button: "Accept" (not accepted, and the class is more than 30 minutes away or the QC has not started it); "Accept and join" (not accepted and the QC has started it; it accepts, then joins, as B-130); a disabled "Waiting for Sana" (accepted, the QC has not started), with a "Remind Sana" text button from the start time; "Join class" (accepted and started); "Remarks" or "Edit remarks" (after the class). During the class the outlined "Remarks" button stays beside the main one (B-136).
@@ -1090,7 +1092,8 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `teacher_card_actions_test.dart`, `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-037 (R4-11) A class the academy misses gives a makeup credit and tells the family
-- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **done**. Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
+- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **todo** (reopened by QA verify r4, final; see below). Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
+- QA verify r4 (final): reopened for the one open criterion. QC Today now shows tonight's academy-cancelled classes greyed (R4-8), but the Learner's Today does not skip them, as the dev log says: `LearnerHomeTab` (`learner_tabs.dart:102-107`) takes today's first class that has not ended whatever its status, so the learner's card shows the cancelled class as a normal class with **Join class**. Repro: `flutter test test/qa_verify_r4_final_test.dart --plain-name R4-11` (fails). Fix: skip `isNotRunning` classes there, or show the label as on Parent Today. All SQL criteria (cancel_by_academy, the job, Teacher Excused/Absent, payroll, refund), the Coordinator/Admin button, Parent/Teacher/QC Today, every Timetable and the Account line verified.
 - Files: new migration `supabase/migrations/20261270000300_academy_missed_class.sql`; new `supabase/tests/academy_missed_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `app/lib/data/oversight_repository.dart`; `app/lib/features/office/oversight_screens.dart`; `app/lib/data/class_item.dart`; `app/lib/data/classes_repository.dart` (`classStatusOf`, `DemoClassChanges`); `app/lib/features/parent/account_screen.dart`; `app/lib/data/account_repository.dart`; demo data in `app/lib/data/sample_data.dart` if needed; new `app/test/academy_missed_test.dart`.
 - Acceptance:
   - [x] SQL: `cancel_by_academy(p_session_id uuid, p_reason text)` (Coordinator and Admin only; 42501 for Teacher, QC, parent and learner) sets a scheduled or live class to cancelled (no new enum value: the one-file install runs in one transaction) and marks it as the academy's in `class_cancel_outcomes`, adds one `makeup_credits` row with reason `academy_cancelled` that expires 7 days later, and notifies the family and the team.
@@ -1105,7 +1108,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `academy_missed_check.sql` prints `ACADEMY MISSED CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `academy_missed_test.dart`, `oversight_test.dart` and `learning_walk_test.dart` pass; fits 360 x 780.
 
 ### B-028 (R4-12) Staff vetting checks on record
-- See B-028 above; scheduled now with the criteria below (unchanged, plus the screen words). Source: B-028 (G9); PM PM4-07. Priority P1 (safeguarding). Size M. Status: **done**. Round: R4, Batch 5, Developer A. Prompt: `dev_prompts/R4-12.md`. B-029 (the placement gate) follows in R5.
+- See B-028 above; scheduled now with the criteria below (unchanged, plus the screen words). Source: B-028 (G9); PM PM4-07. Priority P1 (safeguarding). Size M. Status: **verified** (QA verify r4, final). Round: R4, Batch 5, Developer A. Prompt: `dev_prompts/R4-12.md`. B-029 (the placement gate) follows in R5.
 - Files: new migration `supabase/migrations/20261270000400_staff_checks.sql`; new `supabase/tests/staff_checks_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `supabase/demo_people.sql`; `supabase/tests/demo_people_check.sql`; `app/lib/data/admin_repository.dart`; `app/lib/features/admin/staff_person_screen.dart`; new `app/lib/features/admin/staff_checks_screen.dart`; `app/lib/core/demo_people.dart` (not needed: the demo checks live in `DemoAdminRepository`); new `app/test/staff_checks_test.dart`.
 - Acceptance:
   - [x] Admin › Staff › a person › **Checks** records each check (ID seen, reference 1, reference 2, teaching test, police certificate with issue and expiry dates, safeguarding training with date and expiry), each with who recorded it and when, and shows "Probation ends {date}" (start + 3 months) (demo and database).

@@ -100,11 +100,28 @@ class LearnerHomeTab extends ConsumerWidget {
           onRetry: () => ref.invalidate(todayClassesProvider),
           builder: (items) {
             final now = clock.now().toUtc();
-            final next = items.where((c) => c.endsAt.isAfter(now)).firstOrNull ??
-                (upcoming.value ?? const <ClassItem>[]).where((c) => c.startsAt.isAfter(now)).firstOrNull;
-            return next == null
-                ? const Card(child: ListTile(leading: Icon(Icons.event_available), title: Text('No class coming up')))
-                : NextClassCard(item: next, isToday: items.any((c) => c.id == next.id));
+            // A class that will not run (cancelled by the academy, say) is
+            // never the next class: it shows below with its label instead.
+            final next = items.where((c) => c.endsAt.isAfter(now) && !c.isNotRunning).firstOrNull ??
+                (upcoming.value ?? const <ClassItem>[]).where((c) => c.startsAt.isAfter(now) && !c.isNotRunning).firstOrNull;
+            final off = items.where((c) => c.endsAt.isAfter(now) && c.isNotRunning).toList();
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              next == null
+                  ? const Card(child: ListTile(leading: Icon(Icons.event_available), title: Text('No class coming up')))
+                  : NextClassCard(item: next, isToday: items.any((c) => c.id == next.id)),
+              for (final c in off)
+                Opacity(
+                  opacity: 0.6,
+                  child: Card(
+                    child: ListTile(
+                      key: ValueKey('learner-off-${c.id}'),
+                      leading: const Icon(Icons.event_busy),
+                      title: Text('Today, ${localTime(c.startsAt)}'),
+                      subtitle: Text(c.notRunningLabel!),
+                    ),
+                  ),
+                ),
+            ]);
           },
         ),
         const SizedBox(height: 12),

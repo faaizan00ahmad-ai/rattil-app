@@ -1416,3 +1416,21 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - `_NextHero` keeps its "Join" button (enabled before the QC starts; it shows the "Please wait" dialog, which is now the only way to it); the prompt asked only to reuse the Remind label there and it has none. Worth matching the card in a later round.
 - `any_time_of_day_test.dart` needed no change.
+
+## 2026-12-26 · Lead: QA-R4F-01 and QA-R4F-02 fixed
+**What changed**
+- QA-R4F-01 (B-037): the Learner's Today never picks a class that will not run as the next class. Such a class shows greyed under the card with its label ("Cancelled by the academy · free makeup").
+- QA-R4F-02 (B-279): QC › Team takes its month in UTC, like the server and the demo, so Submit is right just after midnight in Pakistan.
+
+**Files**
+- `app/lib/features/learner/learner_tabs.dart`
+- `app/lib/features/qc/team_attendance_screen.dart`
+
+**Checks**
+- `flutter analyze`: no issues.
+- Full suite: 723 passed, 1 skipped (QA's Karachi-only test). That test passes with `TZ=Asia/Karachi`.
+
+**Left**
+- `attendance_sheets_test.dart` "class rows name both marks" fails under `TZ=Asia/Karachi`. This happens without these changes too: the test's expected times assume UTC. CI runs in UTC. Fix it in R5.
+- QA's P3s, QA-R4F-03 to -05, go to R5.
+- Re-verify B-037 and B-279 next round, then set them to verified.

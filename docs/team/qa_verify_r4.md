@@ -194,3 +194,98 @@ QA engineer, 2026-12-25, worktree `/home/user/rattil-ui`. Nothing committed. Re-
 | `RATTIL_CI_DB=ci_qa bash docs/team/db_checks.sh` (the lead gave `ci_qa` for this run, not `ci_qa_uk`) | every check PASSED, including `QA VERIFY R3 PROBES PASSED` and `R3 FIXES CHECKS PASSED`; `ONE-FILE INSTALL PASSED (66 tables)`; `DB CHECKS OK` |
 | `psql -h /var/tmp/rattilpg -p 54329 -U postgres -d ci_qa -v ON_ERROR_STOP=1 -f supabase/tests/qa_verify_r4_uk_probe.sql` (new, not in `db_checks.sh`) | **fails by design**: HOLE 1 (x2), HOLE 2, HOLE 3; no other error |
 | Extra SQL repros (B-009 spellings, `last_class_link`, 61 days; B-017/B-020 records and country) on `ci_qa`, rolled back | all as expected, except the office INSERT (QA-R4-UK-03) |
+
+## Round 4 verification
+
+QA engineer, 2026-12-26, worktree `/home/user/rattil-ui` at HEAD f9c19c4 (round 4 batches 1 to 6). Nothing committed. Product code not changed. One new test file: `app/test/qa_verify_r4_final_test.dart`.
+
+**Result: 12 verified (B-274, B-275, B-276, B-277, B-278, B-280, B-281, B-282, B-283, B-028, B-016, and the B-021 and B-009 follow-ups), 2 reopened (B-279, B-037). No P0 or P1 found. The UK payment gate (B-016, B-017, B-018, B-020, B-021, B-009) is now all verified on the database side; the owner's Stripe test-mode runs (O8) and the lawyer review (O9) are still needed before 1 Jan 2027.**
+
+### Checks run
+
+| Check | Result |
+|---|---|
+| `export PATH=/opt/flutter/bin:$PATH; cd app && flutter analyze` | No issues found |
+| `flutter test -j 1` on the 30 files named in this round's criteria (class sheet, no amber, DST, attendance rules and sheets, nav at large text, QC Today cards, Teacher card actions, academy missed, staff checks, UK billing r4, the UK gate probe, ux_batch2, batch1_class_flow, learner_flow, teacher/qc workspace, admin_flow, office_batch1, learning_walk, home_front, qa_phone_fit, any_time_of_day, oversight, class_day_flow, r2_billing, r3_fixes, meet_start, meeting_links, onboarding_flow) | 259 passed |
+| `flutter test -j 2` (whole suite) | 718 passed, 0 failed (before my new file) |
+| `TZ=Europe/London flutter test -j 1 test/timetable_week_dst_test.dart test/any_time_of_day_test.dart` | 11 passed (`TZ=America/Toronto` on the DST file: 3 passed) |
+| `RATTIL_CI_DB=ci_qa bash docs/team/db_checks.sh` | every check PASSED, including `FAMILY TIMEZONE`, `ATTENDANCE MONTH`, `UK BILLING R4`, `ACADEMY MISSED`, `STAFF CHECKS`; `ONE-FILE INSTALL PASSED (67 tables)`; `DB CHECKS OK` |
+| My UK gate probe from round 4 (`qa_verify_r4_uk_probe.sql`, read from git history, run on `ci_qa`) | HOLE 2 and HOLE 3 closed. HOLE 1 still printed for the Keep case, but that case was my own bad fixture (see B-016 below); the realistic order passes |
+| `SHOTS=1 ... learning_walk_test.dart` | 12 passed, 64 shots; looked at QC Today and Coordinator home at 320 px 1.3x |
+| Both workflow files through `yaml.safe_load`; step names compared with 1903bcc | parse; `permissions: contents: read` in both; only three steps added, none renamed |
+| New `app/test/qa_verify_r4_final_test.dart` | 4 passed (R4-1 Timetable pill, Write remarks, Start class, Attendance from the sheet), **1 failing by design** (R4-11 Learner Today), 1 skipped unless `TZ=Asia/Karachi`, where it **fails by design** (R4-6) |
+
+### Verdicts
+
+| Item | Verdict | Notes |
+|---|---|---|
+| R4-1 B-274 class sheet Cancel and Join | **verified** | All five criteria hold. My new tests cover the two the developer left untested: after Cancel class the Timetable shows "Cancelled · makeup pending", and Write remarks (Teacher), Start class and Attendance (QC) open from the page under the closed sheet. No "Using ref" text. |
+| R4-2 B-275 family time zone | **verified** | Check passes. Extra probes: `valid_tz` matches exactly what this server accepts (`'europe/london'`, `' Europe/London'` false; `UTC`, `GMT`, `America/Montreal`, `Europe/Kyiv` true). No other path writes `profiles.timezone`. P3 QA-R4F-04 below. |
+| R4-3 B-276 no amber | **verified** | `0xFFB0531F`, `Colors.amber/orange/yellow` are nowhere in `app/lib`. The only warm colour left is the lamp glow (kept on purpose). The shots show charcoal pills. |
+| R4-4 B-277 weeks across clock changes | **verified** | Three tests pass under London, Toronto and the default zone. Only `calendarDays` is used on local dates; `today()` was fixed too. |
+| R4-5 B-278 attendance month rules | **verified** | Check passes. B-068 still holds: with Team attendance off for Sana, a past class is refused ("This feature is turned off for your account"); with it on, it marks. P3 QA-R4F-03 (a stale r2 probe). The PKT month edge is filed under R4-6. |
+| R4-6 B-279 attendance sheets | **reopened (todo)** | QA-R4F-02 (P2). The rest holds: one card per team, the heading, the `team_id` filter (column present in `class_reports`), "Mark N classes", the table at 320 x 640 1.3x, both marks named, the lazy list. |
+| R4-7 B-280 bottom bar and header | **verified** | Tests pass; shots: whole labels at 320 px 1.3x, book button before the bell, no pill row, one-line banner. The Coordinator's stats tiles ("Classe/s", "Late star…") still break, as the developer said: that is the class monitor's row, not this item. |
+| R4-8 B-281 QC Today cards | **verified** | Tests pass. Tonight's academy-cancelled classes are greyed with the label, with no buttons. |
+| R4-9 B-282 release workflow | **verified** | Every criterion holds. The app reads `RATTIL_APP_VERSION` and `LEARNER_EMAIL_DOMAIN`. The checklist's demo query counts only `@rattil.demo` (the 5 demo learners use `learners.rattil.app`), which is enough to show `demo_people.sql` ran. |
+| R4-10 B-283 Teacher Today | **verified** | 13 new tests and the four named files pass. |
+| R4-11 B-037 academy-side misses | **reopened (todo)** | QA-R4F-01 (P2): the one open criterion. Everything else holds (SQL check, demo, Parent, Teacher and QC Today, every Timetable, Account line). P3 QA-R4F-05. |
+| R4-12 B-028 staff checks | **verified** | Check passes. Extra probes on `ci_qa`: a parent reads 0 rows, the QC only their own row, the Coordinator all 4; the Coordinator calling the RPC gets 42501; the Admin's direct update is refused; a future date gets 22023; a parent id gets P0002; anon has no access. |
+| B-016 rework (QA-R4-UK-01) | **verified** | See below. |
+| B-021 follow-up (QA-R4-UK-02) | **verified** | My HOLE 2 is closed. The re-ask on day 15 after a failed timely refund is the first amount (a class held in between is not counted). A first ask after day 14 is refused. One open refund at a time. The app's "could not be paid" card is tested in `uk_billing_r4_test.dart`. The related P3 (one part succeeded, another failed) is still open, as the developer said. |
+| B-009 follow-up (QA-R4-UK-03) | **verified** | My HOLE 3 is closed: an insert with another family's room is refused in any spelling. Your own room and no room are allowed. QA-R4-UK-04 (codes without dashes) still needs a phone check. |
+
+### B-016 against my UK gate repros
+
+- **1a, lost cancel.** An invoice event 10 min ago, then a re-read cancel from 30 min ago. Result: `applied`, `cancel_at` set, "Cancellation confirmed" notice. Passes in my probe and in `uk_billing_r4_check.sql`.
+- **1b, lost Keep.** My round-4 fixture stored the cancel with an event time of now-5 min (to get past the old shared check) and then sent a Keep from now-30 min. That Keep really is older than the stored cancel, so `stale` is correct. The probe was wrong, not the code.
+  - Re-run in the real order:
+    1. Cancel at -40 min.
+    2. Invoice failed at -10 min.
+    3. Keep at -30 min.
+    4. Renewal paid now.
+  - Result: Keep `applied` and `cancel_at` cleared; the renewal leaves the subscription active with no end date; 33 classes after the old end date are made again; notices are Cancellation confirmed, Payment failed and Subscription kept.
+- **Old events.**
+  - An older subscription event is still `stale`.
+  - An older `invoice.paid` still does not make a past-due subscription active.
+  - A late `canceled` is always applied. This is right: Stripe never reopens a subscription, and `deleted` and re-reads carry a real end.
+- **Not a finding (noted for the PM):** a narrow race. A `subscription.updated` re-read made just before an `invoice.paid` can be stored after it, which puts `past_due` back. The later `subscription.updated` that Stripe sends for the status change has a newer time and fixes it. The same race existed before.
+
+### Findings
+
+**QA-R4F-01 (P2, reopens B-037). The Learner's Today offers Join class for a class the academy cancelled.**
+- Where: `app/lib/features/learner/learner_tabs.dart:102-107`. `LearnerHomeTab` takes today's first class that has not ended without checking `isNotRunning`. The learner's `NextClassCard` then shows "Today, 4:00 PM" with **Join class**. A class the parent cancelled shows the same way.
+- Steps: demo, Coordinator › Classes › a late class › Cancel by academy, then sign in as the learner (Aisha) › Classes › Today. Test: `flutter test test/qa_verify_r4_final_test.dart --plain-name R4-11`.
+- Expected: "Cancelled by the academy · free makeup" (no Join), or the next class that will run.
+- Actual: the cancelled class with Join class. The dev log says the card "skips them"; it does not.
+
+**QA-R4F-02 (P2, reopens B-279). In Pakistan time, Submit shows for a month the server will not take yet.**
+- Where: `app/lib/features/qc/team_attendance_screen.dart:40,165-166`. The screen's month and `isCurrent` come from the phone's clock. The server (`submit_attendance_month`, `date_trunc('month', now() at time zone 'UTC')`) and the demo (`DemoQcRepository.submitMonth`) use UTC months.
+- Steps:
+  1. A QC (phone in PKT, UTC+5) finishes the night shift at 00:30 on 1 January.
+  2. Team › Previous month (December): every class is marked, and Submit is shown.
+  3. Tap Submit.
+  - Test: `TZ=Asia/Karachi flutter test test/qa_verify_r4_final_test.dart --plain-name R4-6`.
+- Expected: no Submit until the server opens the month, with the time shown in the phone's zone ("Submit opens at 5:00 AM").
+- Actual: "This month can be submitted from 1 January.", shown on 1 January. The window is 00:00 to 05:00 PKT on every 1st, which is during the night shift. Payroll is not harmed: the month can be submitted after 05:00.
+
+**QA-R4F-03 (P3, test only). `qa_verify_r2_probe.sql` probe 27 no longer tests B-068.**
+- R4-5 put the start-time check first, so the probe's future class now stops at "Mark attendance once the class starts." `db_checks.sh` prints `inconclusive 27`, and no other check covers attendance with Team attendance off.
+- I checked by hand that the rule still holds (see R4-5).
+- Fix: move the probe's `aisha_class` into the past first, as R4-5 did for the other checks.
+
+**QA-R4F-04 (P3, B-275). For US and CA, an unknown zone falls back to Eastern time.**
+- `private.country_timezone` maps US to `America/New_York` and CA to `America/Toronto`.
+- If a phone in California or British Columbia sends a name this server does not know, the family is stored as Eastern time, 3 hours off. That affects allotment times and notice wording. The server here has no legacy names (`US/Pacific`, `Canada/Pacific`, `GB`, `Eire`, `Europe/Kiev` are all unknown).
+- Most Android phones send canonical names, so this is rare.
+- Fix idea: let the parent pick or confirm the zone in onboarding (PM4-04).
+
+**QA-R4F-05 (P3, B-037). Assessment classes get an academy makeup credit.**
+- `cancel_by_academy` and `mark_academy_missed` (`20261270000300_academy_missed_class.sql`) do not skip `is_assessment` classes. The app's `canCancelByAcademy` does.
+- A placement assessment that never started becomes `missed`, with a "free makeup class" credit and an apology to the family.
+- Fix: skip assessments in both, or give a new assessment time instead.
+
+### Files
+
+- New: `app/test/qa_verify_r4_final_test.dart` (4 passing; R4-11 failing by design; R4-6 skipped unless `TZ=Asia/Karachi`, where it fails by design).
+- Updated: `docs/team/backlog.md`. B-274 to B-278, B-280 to B-283, B-028 and B-016 marked verified. B-279 and B-037 reopened (todo) with the reason. The QA-R4-UK-02 and -03 follow-ups marked verified.

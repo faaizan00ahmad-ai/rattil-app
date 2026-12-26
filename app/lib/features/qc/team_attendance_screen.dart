@@ -37,7 +37,8 @@ class TeamAttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
-  late DateTime _month = widget.month ?? DateTime.utc(clock.now().year, clock.now().month);
+  // Months are UTC months, as on the server (R4-5) and in the demo.
+  late DateTime _month = widget.month ?? DateTime.utc(clock.now().toUtc().year, clock.now().toUtc().month);
 
   /// B-152: "Every class" shows only the classes still to mark.
   bool _onlyUnmarked = false;
@@ -162,7 +163,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
     final status = ref.watch(attendanceMonthProvider(_month));
     final sheet = _teamList ? null : ref.watch(monthSheetProvider(_sheetKey));
     final text = Theme.of(context).textTheme;
-    final now = clock.now();
+    final now = clock.now().toUtc();
     final isCurrent = _month.year == now.year && _month.month == now.month;
     final head = <Widget>[
       if (!widget.admin)
