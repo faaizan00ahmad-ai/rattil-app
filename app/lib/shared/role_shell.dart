@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../core/demo_people.dart';
+import '../core/error_reporting.dart';
 import '../core/live_data.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
@@ -57,11 +58,17 @@ class ProfileMenuEntry {
   final void Function(BuildContext context) onTap;
 }
 
-/// B-105: asks first, for every role.
+/// B-105: asks first, for every role. R5-12: never shows an error; sign-out
+/// always ends on the Welcome screen (offline too).
 Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
   final sure = await confirmAction(context,
       title: 'Sign out of Rattil?', message: 'You can sign in again at any time.', confirm: 'Sign out');
-  if (sure) await ref.read(sessionProvider.notifier).signOut();
+  if (!sure) return;
+  try {
+    await ref.read(sessionProvider.notifier).signOut();
+  } catch (e, s) {
+    reportError(e, s, where: 'confirmSignOut');
+  }
 }
 
 class ShellTab {

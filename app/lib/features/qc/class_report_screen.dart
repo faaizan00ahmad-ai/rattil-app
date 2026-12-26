@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -65,6 +66,12 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   int? _tajweed;
   int? _focus;
   String? _homework;
+
+  /// Minutes taught as typed: null when empty (R5-11, sent as null).
+  int? get _minutesValue => int.tryParse(_minutes.text.trim());
+
+  /// Typed but outside 1 to 180: Send stays off until it is fixed.
+  bool get _minutesBad => _minutes.text.trim().isNotEmpty && !minutesTaughtOk(_minutesValue);
 
   /// B-134: ratings the QC chose not to give ("Not rated").
   final _notRated = <String>{};
@@ -149,7 +156,8 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
 
   ClassReport _draft(ClassReport r) => r.copyWith(
         qcNotes: _notes.text.trim(),
-        minutesTaught: int.tryParse(_minutes.text),
+        minutesTaught: _minutesValue,
+        clearMinutes: _minutesValue == null,
         recitation: _recitation,
         tajweed: _tajweed,
         focus: _focus,
@@ -209,7 +217,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(reportsRepositoryProvider).sendReport(widget.item.id, _notes.text, int.tryParse(_minutes.text) ?? 0,
+      await ref.read(reportsRepositoryProvider).sendReport(widget.item.id, _notes.text, _minutesValue,
           recitation: _recitation, tajweed: _tajweed, focus: _focus, homeworkStatus: _homework);
       final resent = r.isSent;
       await ReportDrafts.clear(widget.item.id);
@@ -376,10 +384,19 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
             ),
             const SizedBox(height: 12),
             TextField(
+              key: const ValueKey('minutes-taught'),
               controller: _minutes,
-              onChanged: (_) => _changed(),
+              onChanged: (_) {
+                setState(() {});
+                _changed();
+              },
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Minutes taught'),
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
+              decoration: InputDecoration(
+                labelText: 'Minutes taught',
+                helperText: '1 to 180 minutes',
+                errorText: _minutesBad ? minutesTaughtError : null,
+              ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),
@@ -410,7 +427,7 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: _busy || report.value == null || !_ended ? null : () => _send(report.value!),
+                  onPressed: _busy || report.value == null || !_ended || _minutesBad ? null : () => _send(report.value!),
                   icon: const Icon(Icons.send),
                   label: Text(report.value?.isSent ?? false ? 'Edit and resend' : 'Send report'),
                 ),

@@ -5,10 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_locale.dart';
-import 'core/config.dart';
+import 'core/error_reporting.dart';
 import 'core/push.dart';
 import 'core/router.dart';
 import 'core/session.dart';
+import 'core/sign_out_auth.dart';
 import 'core/theme.dart';
 import 'data/companion/guest_carry.dart';
 import 'data/companion/notes_repository.dart';
@@ -32,15 +33,27 @@ class _RattilAppState extends ConsumerState<RattilApp> {
     super.initState();
     // B-114: a reset-password link opens "Set a new password".
     // R5-7: after the sign-in code is accepted, the level is read again.
-    if (AppConfig.hasBackend) {
-      _auth = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
-        if (s.event == AuthChangeEvent.passwordRecovery) ref.read(routerProvider).go(resetPasswordPath);
-        if (s.event == AuthChangeEvent.mfaChallengeVerified) ref.read(sessionProvider.notifier).refreshSecondStep();
-      }, onError: (_) {});
-    }
+    // R5-12: a live session that ended outside the app (expired, or ended
+    // on the server) clears the phone and returns to Welcome, once.
+    _auth = ref.read(signOutAuthProvider).changes?.listen((s) {
+      if (s.event == AuthChangeEvent.passwordRecovery) ref.read(routerProvider).go(resetPasswordPath);
+      if (s.event == AuthChangeEvent.mfaChallengeVerified) ref.read(sessionProvider.notifier).refreshSecondStep();
+      if (s.event == AuthChangeEvent.signedOut) unawaited(_sessionEnded());
+    }, onError: (Object e, StackTrace st) {
+      reportError(e, st, where: 'authChange');
+      // A refresh that failed for want of internet is tried again by
+      // Supabase: the person stays signed in and keeps their saved data.
+      // Any other refresh failure means the session is gone.
+      if (!isOfflineError(e)) unawaited(_sessionEnded());
+    });
     // A tapped push notification opens its screen; the router's redirect
     // still keeps each role inside its own area.
     _taps = ref.read(pushServiceProvider).tapped.stream.listen((route) => ref.read(routerProvider).go(route));
+  }
+
+  Future<void> _sessionEnded() async {
+    final cleared = await ref.read(sessionProvider.notifier).sessionEnded();
+    if (cleared && mounted) ref.read(routerProvider).go('/');
   }
 
   @override

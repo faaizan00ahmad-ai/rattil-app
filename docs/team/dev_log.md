@@ -1903,3 +1903,34 @@ Parent › Account › Delete account no longer deletes the whole family. `erase
 - The Homework tab still reads `recentReportsProvider` (30 days, 100 rows), so "Earlier" holds about the last month, not every homework since the start (R5-8 note).
 - Closing old homework on the server waits for the owner (Q4-11).
 - The phone-call pause on a real phone (Android and iPhone, audio focus on iOS) is on the owner's checklist.
+
+## 2026-12-26 · Developer A: R5-11 server input limits
+
+**What changed**
+- B-404, time zones. New `private.canonical_tz(text)`: an old name (`US/*`, `Canada/*`, `GB`, `GB-Eire`, `Eire`, `Europe/Kiev`) gives its real zone when this server knows it; a known name is kept; anything else is null. The old name is mapped first, because some servers know `US/Pacific` and some do not. Onboarding (`private.submit_onboarding_checked`, latest body copied) stores `coalesce(canonical_tz(p_timezone), country_timezone(p_country))`. The profile guard trigger maps an old name before it refuses an unknown one. Profiles already stored through the fallback are left alone (they cannot be told apart).
+- Onboarding step 1: "Time zone: …" is now a "Home time zone" row with the place ("Los Angeles", "Toronto", "London") and a "Change" button, for every country. Change opens a sheet with the country's zones ("Los Angeles (Pacific)" and so on; GB London, IE Dublin, 7 US, 7 CA). The phone's zone (old names mapped by `canonicalZone()` in the controller) is preselected when it is in the country's list; otherwise the country's first zone, with "Check this is where you live. Class times use it." under the row, until the parent picks one. Picking another country follows the same rule. `submit` sends the chosen zone. The phone's zone is read once and only if none was given (`setPhoneZone`), so tests inject it.
+- B-377, minutes taught. `send_daily_report` (latest body copied) takes null minutes, refuses outside 1 to 180 with 22023 "Minutes taught must be between 1 and 180.", and says "send the report after Sat 26 Dec 17:30 (Asia/Karachi time)" through `private.time_for` instead of UTC. New constraint `daily_reports_minutes_range` (null or 0 to 300), validated. Data fix: reports (and earlier versions) with 0 minutes, which came from an empty field, or outside 0 to 300 get null, so no family reads "0 minutes taught".
+- App: `sendReport(..., int? minutesTaught, ...)`; an empty field sends null. The field takes digits only (at most 3), number keyboard, helper "1 to 180 minutes", error "Use 1 to 180 minutes." with Send disabled. The demo repository refuses the same way ("Minutes taught must be between 1 and 180.") and stores null for empty (`ClassReport.copyWith(clearMinutes:)`). The family's report already hid the line when minutes are null.
+- B-402, free text. Check constraints (added `not valid`, then validated): `profiles.full_name` and `students.full_name` 120; `lesson_logs` lesson, from_ref, to_ref 200, mistakes 4000, homework 2000, teacher_notes 4000; `daily_reports.qc_notes` 4000; `requests.details` and `resolution` 4000; `request_events.note` 4000. Before the constraint, a trigger (`private.guard_text_lengths`, one per table) refuses a longer text with a plain 22023 message, for example "Keep the QC notes to 4,000 characters or fewer." or "Keep the learner's name to 120 characters or fewer." A new account's name from sign-up is cut to 120 (`profiles_clip_name`), so sign-up never fails on it. Data fix: any longer value already stored is cut to its limit (the demo data has none). `report_concern` (latest body copied) refuses a context of 8 KB or more with "Please keep this under 8,000 characters."
+- Every changed function is revoked from public and anon and granted to authenticated and service_role.
+
+**Files**
+- New `supabase/migrations/20261270001000_input_limits.sql`, new `supabase/tests/input_limits_check.sql`; `docs/team/db_checks.sh` and `.github/workflows/ci.yml` ("Check the server limits on input (R5-11)"); `dist/rattil_database.sql` rebuilt.
+- `app/lib/features/parent/onboarding/onboarding_controller.dart` (`countryZones`, `canonicalZone`, `zonePlace`, `zoneFor`, `phoneZone`, `zonePicked`, `zoneNeedsCheck`, `setPhoneZone`), `onboarding_screen.dart` (`_HomeZoneRow`).
+- `app/lib/features/qc/class_report_screen.dart`, `app/lib/data/reports_repository.dart` (`minutesTaughtOk`, `minutesTaughtError`, nullable minutes, `clearMinutes`; R5-1's `recordClassAttendance` and R5-8's paging kept).
+- New `app/test/onboarding_zone_test.dart` (9 tests: US Pacific phone gives Los Angeles; an unknown zone gives the first zone with the check line; Change lists the US zones and a pick clears the line; switching country follows; a London phone in GB; `US/Pacific` in Dart; fits 360 x 780 1.0x and 320 x 640 1.3x with the sheet open). New `app/test/minutes_taught_test.dart` (8 tests with a fixed clock and a fake repository: empty sends null; 400 shows the error and Send is off, letters are dropped; 45 sends 45; no minutes line with null, "28 minutes taught" with 28; the demo rule; both sizes). No existing test needed a change.
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `FAMILY TIMEZONE CHECK PASSED`, `INPUT LIMITS CHECK PASSED`, `ONE-FILE INSTALL PASSED`, `DB CHECKS OK`.
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/onboarding_zone_test.dart test/minutes_taught_test.dart test/onboarding_flow_test.dart test/class_day_flow_test.dart test/qc_workspace_test.dart test/learning_walk_test.dart test/ux_batch2_test.dart test/reports_paging_test.dart`: all passed (85).
+- Full suite in groups of 10: see the lead's report for this batch (the first run was cut by the memory limit while Developer B also ran tests; the groups were run again).
+
+**See it in the demo**
+- Sign up as a new parent: step 1 shows "Home time zone · London · Change". Pick United States or Canada: the place follows the phone, or shows the first zone with the check line; Change lists the zones.
+- QC › a class that has ended › Daily report: clear "Minutes taught" and send (the family sees no minutes line), or type 400 (red "Use 1 to 180 minutes." and Send is off).
+
+**Left**
+- A family changing its zone after sign-up is B-293 (R6).
+- The app does not stop typing past the limits (no `maxLength` on the lesson log, notes or request fields); the server refuses with a plain message. Adding counters to those forms is outside this batch's files.
+- `userMessage` maps 22023 to the server's words; a check constraint alone (23514) would still read "Something went wrong", which is why the triggers give the message first.

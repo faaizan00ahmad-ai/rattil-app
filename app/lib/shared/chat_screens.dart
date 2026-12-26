@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/clock.dart';
+import '../core/error_reporting.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
 import '../core/time_zones.dart';
@@ -94,18 +97,55 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   late final _input = TextEditingController(text: widget.draft);
   // Kept in fields: `ref` must not be used in dispose().
   late final ChatRepository _repo = ref.read(chatRepositoryProvider);
-  late final Stream<List<ChatMessage>> _stream = _repo.messages(widget.threadId);
+  StreamSubscription<List<ChatMessage>>? _sub;
   bool _sending = false;
+
+  /// The last list shown. R5-12: kept when the live stream fails, so the
+  /// saved messages stay on screen offline.
+  List<ChatMessage>? _messages;
+  Object? _error;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
-    _repo.markRead(widget.threadId);
+    _markRead();
+    _sub = _repo.messages(widget.threadId).listen(
+      (list) {
+        if (!mounted) return;
+        setState(() {
+          _messages = list;
+          _error = null;
+          _offline = false;
+        });
+      },
+      onError: (Object e, StackTrace s) {
+        reportError(e, s, where: 'chatMessages');
+        if (!mounted) return;
+        setState(() {
+          if (_messages == null) {
+            _error = e;
+          } else {
+            _offline = true;
+          }
+        });
+      },
+    );
+  }
+
+  /// R5-12: never awaited, and its errors never reach the screen.
+  void _markRead() {
+    try {
+      unawaited(_repo.markRead(widget.threadId).catchError((Object e, StackTrace s) => reportError(e, s, where: 'markRead')));
+    } catch (e, s) {
+      reportError(e, s, where: 'markRead');
+    }
   }
 
   @override
   void dispose() {
-    _repo.markRead(widget.threadId);
+    _markRead();
+    _sub?.cancel();
     _input.dispose();
     super.dispose();
   }
@@ -165,43 +205,50 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ]),
       body: Column(children: [
         Expanded(
-          child: StreamBuilder<List<ChatMessage>>(
-            stream: _stream,
-            builder: (context, snap) {
-              if (snap.hasError) return Center(child: Text('Could not load messages. ${LoadError.reason(snap.error!)}'));
-              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-              final messages = snap.data!.reversed.toList();
-              if (messages.isEmpty) return const Center(child: Text('Say assalamu alaikum 👋'));
-              return ListView.builder(
-                reverse: true,
-                padding: const EdgeInsets.all(12),
-                itemCount: messages.length,
-                itemBuilder: (context, i) {
-                  final m = messages[i];
-                  final mine = m.senderName == 'You';
-                  return Align(
-                    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      padding: const EdgeInsets.all(12),
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      decoration: BoxDecoration(
-                        color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        if (!mine) Text(m.senderName, style: Theme.of(context).textTheme.labelMedium),
-                        Text(m.body),
-                        const SizedBox(height: 2),
-                        Text(time.format(m.createdAt.toLocal()), style: Theme.of(context).textTheme.labelSmall),
-                      ]),
+          child: Builder(builder: (context) {
+            final error = _error;
+            if (error != null) return Center(child: Text('Could not load messages. ${LoadError.reason(error)}'));
+            final shown = _messages;
+            if (shown == null) return const Center(child: CircularProgressIndicator());
+            final messages = shown.reversed.toList();
+            if (messages.isEmpty) return const Center(child: Text('Say assalamu alaikum 👋'));
+            return ListView.builder(
+              reverse: true,
+              padding: const EdgeInsets.all(12),
+              itemCount: messages.length,
+              itemBuilder: (context, i) {
+                final m = messages[i];
+                final mine = m.senderName == 'You';
+                return Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.all(12),
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    decoration: BoxDecoration(
+                      color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  );
-                },
-              );
-            },
-          ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (!mine) Text(m.senderName, style: Theme.of(context).textTheme.labelMedium),
+                      Text(m.body),
+                      const SizedBox(height: 2),
+                      Text(time.format(m.createdAt.toLocal()), style: Theme.of(context).textTheme.labelSmall),
+                    ]),
+                  ),
+                );
+              },
+            );
+          }),
         ),
+        // R5-12: the live chat failed after the saved messages were shown.
+        if (_offline)
+          Padding(
+            key: const ValueKey('chat-offline'),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text('Offline. Showing saved messages.',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+          ),
         // B-244: quick replies for the Teacher and the QC.
         if (_staffViewer)
           SingleChildScrollView(

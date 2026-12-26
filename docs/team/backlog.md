@@ -1432,13 +1432,13 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] The demo gives a makeup only with enough notice and under the monthly cap per learner (test).
 
 ### B-326 (R4-55) Sign-out always clears the phone; an expired session signs out
-- Source: CODE F-11, F-43 (code #76, #187, #517). Priority P2. Size S. Status: **todo**. Scheduled in R5-12 (`dev_prompts/R5-12.md`).
+- Source: CODE F-11, F-43 (code #76, #187, #517). Priority P2. Size S. Status: **done** (R5-12). Scheduled in R5-12 (`dev_prompts/R5-12.md`).
 - Acceptance:
   - [ ] Sign-out clears the local database, report drafts and the session even when the server call fails offline (test with a throwing auth client).
   - [ ] A `signedOut` auth event for a live session returns to the Welcome screen.
 
 ### B-327 (R4-56) Global error handlers, ready for crash reports
-- Source: CODE F-13 (code #88, #89, #337, #895, #896); TECH 8.1 (handlers part). Priority P2. Size S. Status: **todo**. The crash tool is Q4-26. Scheduled in R5-12 (`dev_prompts/R5-12.md`).
+- Source: CODE F-13 (code #88, #89, #337, #895, #896); TECH 8.1 (handlers part). Priority P2. Size S. Status: **done** (R5-12; handlers only). The crash tool is Q4-26. Scheduled in R5-12 (`dev_prompts/R5-12.md`).
 - Acceptance:
   - [ ] `FlutterError.onError` and `PlatformDispatcher.instance.onError` call one `reportError(e, st)` (a stub that logs in debug), set in `main()`.
 
@@ -1691,9 +1691,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] A bad `/login/<x>` link opens the Parent sign-in; a signed-out deep link returns to its target after sign-in; `mounted` checks after awaits; `admin_screens.dart` split into four files with no behaviour change.
 
 ### B-377 (R4-106) Daily report minutes and local time
-- Source: CODE F-23, F-24 (code #72, #84, #407). Priority P3. Size S. Status: **todo**. Scheduled in R5-11 (`dev_prompts/R5-11.md`).
+- Source: CODE F-23, F-24 (code #72, #84, #407). Priority P3. Size S. Status: **done** (Developer A, 2026-12-26, in R5-11). Scheduled in R5-11 (`dev_prompts/R5-11.md`).
 - Acceptance:
-  - [ ] Empty minutes are sent as null; the form allows 1 to 180; the column checks 0 to 300; "Send after" uses the QC's time.
+  - [x] Empty minutes are sent as null; the form allows 1 to 180; the column checks 0 to 300; "Send after" uses the QC's time.
 
 ### B-378 (R4-107) Attendance marks in one call
 - Source: CODE F-26 (code #96, #436). Priority P3. Size S. Status: **done** (Developer A, 2026-12-26, in R5-1). Scheduled in R5-1 (`dev_prompts/R5-1.md`).
@@ -1711,12 +1711,12 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] A save with an old `updated_at` is refused with "Someone changed these remarks. Reload." and the form reloads.
 
 ### B-381 (R4-110) Small server fixes
-- Source: CODE F-34, F-35, F-41, code #543. Priority P3. Size S. Status: **todo**. The text limits are B-402, in R5-11; the rest stays.
+- Source: CODE F-34, F-35, F-41, code #543. Priority P3. Size S. Status: **todo**. The text limits are B-402, in R5-11; the rest stays. Text limits done in R5-11 (B-402); the rest is left.
 - Acceptance:
   - [ ] Makeup slots skip academy holidays and use the shift's weekday; Admin "Classes today" is the PKT shift; free text has length limits; permission denials are logged.
 
 ### B-382 (R4-111) Chat survives offline
-- Source: CODE F-30 (code #87). Priority P3. Size S. Status: **todo**. Scheduled in R5-12 (`dev_prompts/R5-12.md`).
+- Source: CODE F-30 (code #87). Priority P3. Size S. Status: **done** (R5-12). Scheduled in R5-12 (`dev_prompts/R5-12.md`).
 - Acceptance:
   - [ ] `markRead` errors are caught; a participants error keeps the cached thread with the name "Academy".
 
@@ -2025,7 +2025,7 @@ The new items B-400 to B-411 are below the tasks.
   - [x] The named tests pass with no `TZ`, with `TZ=Asia/Karachi` and with `TZ=Europe/London`.
 
 ### R5-11 The server checks time zones, minutes taught and text lengths
-- Source: B-404 (QA-R4F-04), B-377 (R4-106; code F-23, F-24), B-402 (F-41). Priority P1. Size M. Round: R5, Batch 6, Developer A. Prompt: `dev_prompts/R5-11.md`. Status: **todo**.
+- Source: B-404 (QA-R4F-04), B-377 (R4-106; code F-23, F-24), B-402 (F-41). Priority P1. Size M. Round: R5, Batch 6, Developer A. Prompt: `dev_prompts/R5-11.md`. Status: **done** (Developer A, 2026-12-26).
 - Checklist: closes code #407 (the rest), #380 (the rest), #382 and #72; code #84 together with R5-4.
 - Files:
   - new `supabase/migrations/20261270001000_input_limits.sql`;
@@ -2035,10 +2035,10 @@ The new items B-400 to B-411 are below the tasks.
   - `class_report_screen.dart`, `reports_repository.dart`;
   - new `onboarding_zone_test.dart` and `minutes_taught_test.dart`.
 - Acceptance:
-  - [ ] B-404, B-377 and B-402: see their items. `input_limits_check.sql` passes. `DB CHECKS OK`. Both sizes fit.
+  - [x] B-404, B-377 and B-402: see their items. `input_limits_check.sql` passes. `DB CHECKS OK`. Both sizes fit.
 
 ### R5-12 Error handlers, safe sign-out, chat offline
-- Source: B-327 (R4-56; code F-13), B-326 (R4-55; code F-11, F-43), B-382 (R4-111; code F-30). Priority P1 (code #213). Size M. Round: R5, Batch 6, Developer B. Prompt: `dev_prompts/R5-12.md`. Status: **todo**.
+- Source: B-327 (R4-56; code F-13), B-326 (R4-55; code F-11, F-43), B-382 (R4-111; code F-30). Priority P1 (code #213). Size M. Round: R5, Batch 6, Developer B. Prompt: `dev_prompts/R5-12.md`. Status: **done**.
 - Checklist: closes code #213 (the rest), #87, #88, #89, #337, #187 and #517. It builds the code part of #717 and #718 (the tool waits for Q5-2).
 - Files:
   - `app/lib/main.dart`, `app/lib/app.dart`, `app/lib/core/session.dart`;
@@ -2069,9 +2069,9 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] A check file proves a code works once and a wrong code does nothing.
 
 ### B-402 Free text limits on the server (split from B-381)
-- Source: code F-41 (code #380, #382). Priority P1 (closes the rest of #380). Size S. Round: R5-11. Status: **todo**.
+- Source: code F-41 (code #380, #382). Priority P1 (closes the rest of #380). Size S. Round: R5-11. Status: **done** (Developer A, 2026-12-26).
 - Acceptance:
-  - [ ] Names are at most 120 characters. Refs are at most 200. Lesson notes, QC notes, and complaint and request text are at most 4000. Homework is at most 2000. The concern context is under 8 KB with "Please keep this under 8,000 characters." These are checked on the server (`input_limits_check.sql`).
+  - [x] Names are at most 120 characters. Refs are at most 200. Lesson notes, QC notes, and complaint and request text are at most 4000. Homework is at most 2000. The concern context is under 8 KB with "Please keep this under 8,000 characters." These are checked on the server (`input_limits_check.sql`).
 
 ### B-403 The r2 probe tests B-068 again (QA-R4F-03)
 - Source: QA-R4F-03. Priority P3. Size S. Round: R5-1. Status: **done** (Developer A, 2026-12-26).
@@ -2079,10 +2079,10 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] `qa_verify_r2_probe.sql` probe 27 uses a class in the past and catches `insufficient_privilege`; `db_checks.sh` prints no `inconclusive 27`.
 
 ### B-404 US and Canadian families get the right time zone (QA-R4F-04)
-- Source: QA-R4F-04 (B-275). Priority P2 (raised from P3: a US Pacific family would be 3 hours off). Size S. Round: R5-11. Status: **todo**.
+- Source: QA-R4F-04 (B-275). Priority P2 (raised from P3: a US Pacific family would be 3 hours off). Size S. Round: R5-11. Status: **done** (Developer A, 2026-12-26).
 - Acceptance:
-  - [ ] SQL: `private.canonical_tz` maps the old names (`US/*`, `Canada/*`, `GB`, `GB-Eire`, `Eire`, `Europe/Kiev`) to real zones. Onboarding stores the mapped zone, and an unknown one still falls back to the country zone.
-  - [ ] Onboarding shows "Home time zone · {place} · Change", with the country's zones. A phone zone outside the list is flagged with "Check this is where you live. Class times use it."
+  - [x] SQL: `private.canonical_tz` maps the old names (`US/*`, `Canada/*`, `GB`, `GB-Eire`, `Eire`, `Europe/Kiev`) to real zones. Onboarding stores the mapped zone, and an unknown one still falls back to the country zone.
+  - [x] Onboarding shows "Home time zone · {place} · Change", with the country's zones. A phone zone outside the list is flagged with "Check this is where you live. Class times use it."
 
 ### B-405 Assessment classes get no academy makeup credit (QA-R4F-05)
 - Source: QA-R4F-05 (B-037). Priority P3. Size S. Round: R5-1. Status: **done** (Developer A, 2026-12-26; the owner's answer to Q5-6 is still open). Lead decision: a missed assessment is kept in `public.assessment_misses`, and `private.academy_missed()` reads it, so payroll does not count it as taught and the cooling-off refund does not count it as held. The owner is asked to confirm (Q5-6).

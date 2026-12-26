@@ -143,6 +143,7 @@ class ClassReport {
     DateTime? joinedAt,
     DateTime? leftAt,
     bool clearTimes = false,
+    bool clearMinutes = false,
     int? recitation,
     int? tajweed,
     int? focus,
@@ -162,7 +163,7 @@ class ClassReport {
         homework: homework ?? this.homework,
         teacherNotes: teacherNotes ?? this.teacherNotes,
         qcNotes: qcNotes ?? this.qcNotes,
-        minutesTaught: minutesTaught ?? this.minutesTaught,
+        minutesTaught: clearMinutes ? null : minutesTaught ?? this.minutesTaught,
         sentAt: sentAt ?? this.sentAt,
         readAt: readAt ?? this.readAt,
         endsAt: endsAt,
@@ -202,6 +203,12 @@ class StudentProgress {
       );
 }
 
+/// Minutes taught a QC may send (R5-11): 1 to 180, or none.
+bool minutesTaughtOk(int? minutes) => minutes == null || (minutes >= 1 && minutes <= 180);
+
+/// The words when minutes taught are out of range.
+const minutesTaughtError = 'Use 1 to 180 minutes.';
+
 abstract class ReportsRepository {
   /// Recent classes with reports. [sentOnly] for parents.
   Future<List<ClassReport>> recent({bool sentOnly = false});
@@ -217,7 +224,7 @@ abstract class ReportsRepository {
   Future<ClassReport> get(String sessionId);
   Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes});
   Future<void> markAttendance(String sessionId, String attendee, String mark);
-  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
+  Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
       {int? recitation, int? tajweed, int? focus, String? homeworkStatus});
 
   /// QC's attendance sheet: the mark, and for the learner when they joined and left.
@@ -323,7 +330,7 @@ class SupabaseReportsRepository implements ReportsRepository {
       _db.rpc('mark_attendance', params: {'p_session_id': sessionId, 'p_attendee': attendee, 'p_mark': mark});
 
   @override
-  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
+  Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
           {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) =>
       _db.rpc('send_class_report', params: {
         'p_session_id': sessionId,
@@ -620,19 +627,21 @@ class DemoReportsRepository implements ReportsRepository {
   }
 
   @override
-  Future<void> sendReport(String sessionId, String qcNotes, int minutesTaught,
+  Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
       {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) async {
     final r = _ensure(sessionId);
     // B-134: as the server, only after the class.
     if (r.endsAt != null && clock.now().toUtc().isBefore(r.endsAt!)) {
       throw StateError('The class has not ended yet: send the report after it.');
     }
+    if (!minutesTaughtOk(minutesTaught)) throw StateError('Minutes taught must be between 1 and 180.');
     if (r.studentMark == null) throw StateError('Mark the learner\'s attendance first');
     // B-137: a resent report keeps the earlier one in its history.
     if (r.isSent) _history.putIfAbsent(sessionId, () => []).insert(0, r);
     _reports[sessionId] = r.copyWith(
         qcNotes: qcNotes,
         minutesTaught: minutesTaught,
+        clearMinutes: minutesTaught == null,
         sentAt: clock.now().toUtc(),
         recitation: recitation,
         tajweed: tajweed,

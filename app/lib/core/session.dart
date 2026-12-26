@@ -8,9 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/local/database_provider.dart';
 import 'config.dart';
 import 'demo_people.dart';
+import 'error_reporting.dart';
+import 'local_drafts.dart';
 import 'push.dart';
 import 'roles.dart';
 import 'second_step.dart';
+import 'sign_out_auth.dart';
 
 /// The signed-in user, as the app needs it.
 class AppUser {
@@ -286,23 +289,84 @@ class SessionController extends Notifier<AppUser?> {
     state = AppUser(id: p.id, name: p.name, role: p.role, demo: true);
   }
 
-  /// After the account was deleted on the server: forget it locally.
-  Future<void> forgetDeletedAccount() async {
-    await ref.read(pushServiceProvider).unregister();
+  /// R5-12: true while the session is being ended, so the sign-out event
+  /// that Supabase sends for it does not start a second clean-up.
+  bool _ending = false;
+
+  /// The local database and the drafts go, whatever else failed: a shared
+  /// family phone must not keep the last person's classes, messages and
+  /// report drafts.
+  Future<void> _clearPhone() async {
     try {
-      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
-    } catch (_) {}
-    await ref.read(appDatabaseProvider).clearAll();
-    state = null;
+      await ref.read(appDatabaseProvider).clearAll();
+    } catch (e, s) {
+      reportError(e, s, where: 'clearAll');
+    }
+    await clearLocalDrafts();
   }
 
-  Future<void> signOut() async {
-    if (AppConfig.hasBackend && state?.demo == false) {
+  /// After the account was deleted on the server: forget it locally.
+  Future<void> forgetDeletedAccount() async {
+    final user = state;
+    _ending = true;
+    try {
       await ref.read(pushServiceProvider).unregister();
-      await Supabase.instance.client.auth.signOut();
+      if (user != null && !user.demo) await ref.read(signOutAuthProvider).signOutLocal();
+    } catch (e, s) {
+      reportError(e, s, where: 'forgetDeletedAccount');
+    } finally {
+      await _clearPhone();
+      state = null;
+      _ending = false;
     }
-    await ref.read(appDatabaseProvider).clearAll();
-    state = null;
+  }
+
+  /// Never throws: with no internet the server call fails, the session is
+  /// ended on this phone only, and the phone is cleared all the same.
+  Future<void> signOut() async {
+    final user = state;
+    _ending = true;
+    try {
+      if (user != null && !user.demo) {
+        final auth = ref.read(signOutAuthProvider);
+        try {
+          await ref.read(pushServiceProvider).unregister();
+          await auth.signOut();
+        } catch (e, s) {
+          reportError(e, s, where: 'signOut');
+          try {
+            await auth.signOutLocal();
+          } catch (e, s) {
+            reportError(e, s, where: 'signOutLocal');
+          }
+        }
+      }
+    } finally {
+      await _clearPhone();
+      state = null;
+      _ending = false;
+    }
+  }
+
+  /// R5-12: Supabase ended a live session outside the app (it expired, or
+  /// was ended on the server). Clears the phone like [signOut]. Does nothing
+  /// for a demo user, with nobody signed in, or while a sign-out is running,
+  /// so the event a sign-out causes does not loop. True when it cleared.
+  Future<bool> sessionEnded() async {
+    final user = state;
+    if (user == null || user.demo || _ending) return false;
+    _ending = true;
+    try {
+      await ref.read(pushServiceProvider).unregister();
+      await ref.read(signOutAuthProvider).signOutLocal();
+    } catch (e, s) {
+      reportError(e, s, where: 'sessionEnded');
+    } finally {
+      await _clearPhone();
+      state = null;
+      _ending = false;
+    }
+    return true;
   }
 
   static bool _entryAllows(LoginEntry entry, AppRole role) => switch (entry) {

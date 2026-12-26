@@ -4,12 +4,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config.dart';
+import 'core/error_reporting.dart';
 import 'core/push.dart';
 import 'core/session.dart';
 import 'features/reader/quran_media_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // R5-12: before any start-up work, so its errors are caught too.
+  setUpErrorHandlers();
 
   // Without SUPABASE_URL / SUPABASE_ANON_KEY the app runs in demo mode:
   // every screen works with sample data and nothing is sent to a server.

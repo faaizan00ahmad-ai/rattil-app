@@ -33,14 +33,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _loadTimezone();
   }
 
+  /// The phone's zone preselects the home zone, unless one was given already.
   Future<void> _loadTimezone() async {
+    if (ref.read(onboardingProvider).phoneZone != null) return;
     String tz;
     try {
       tz = (await FlutterTimezone.getLocalTimezone()).identifier;
     } catch (_) {
       tz = clock.now().timeZoneName; // tests and unsupported platforms
     }
-    if (mounted) ref.read(onboardingProvider.notifier).setTimezone(tz);
+    if (mounted && ref.read(onboardingProvider).phoneZone == null) {
+      ref.read(onboardingProvider.notifier).setPhoneZone(tz);
+    }
   }
 
   @override
@@ -118,7 +122,7 @@ class _FamilyStep extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 12),
-        if (state.timezone.isNotEmpty) Text('Time zone: ${state.timezone}'),
+        _HomeZoneRow(state: state),
         const SizedBox(height: 20),
         TextFormField(
           initialValue: state.phone,
@@ -134,6 +138,63 @@ class _FamilyStep extends ConsumerWidget {
         FilledButton(onPressed: () => ctrl.setStep(1), child: const Text('Next: add learners')),
       ],
     );
+  }
+}
+
+/// "Home time zone" with the place and Change (R5-11): class times use it.
+class _HomeZoneRow extends ConsumerWidget {
+  const _HomeZoneRow({required this.state});
+  final OnboardingState state;
+
+  Future<void> _change(BuildContext context, WidgetRef ref) async {
+    final zones = countryZones[state.country]!;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Home time zone', style: Theme.of(c).textTheme.titleLarge),
+            ),
+            for (final z in zones)
+              ListTile(
+                key: ValueKey('zone-${z.id}'),
+                title: Text(z.region.isEmpty ? z.place : '${z.place} (${z.region})'),
+                trailing: Icon(z.id == state.timezone ? Icons.check_circle : Icons.circle_outlined,
+                    color: z.id == state.timezone ? Theme.of(c).colorScheme.primary : null),
+                onTap: () => Navigator.pop(c, z.id),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (picked != null) ref.read(onboardingProvider.notifier).setTimezone(picked);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Home time zone', style: text.titleSmall),
+            const SizedBox(height: 2),
+            Text(zonePlace(state.timezone), key: const ValueKey('home-zone-place')),
+          ]),
+        ),
+        TextButton(onPressed: () => _change(context, ref), child: const Text('Change')),
+      ]),
+      if (state.zoneNeedsCheck)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text('Check this is where you live. Class times use it.', style: text.bodySmall),
+        ),
+    ]);
   }
 }
 

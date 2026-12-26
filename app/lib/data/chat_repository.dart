@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/demo_people.dart';
+import '../core/error_reporting.dart';
 import '../core/learner_focus.dart';
 import '../core/roles.dart';
 import '../core/session.dart';
@@ -49,11 +50,27 @@ abstract class ChatRepository {
   Future<void> markRead(String threadId);
 }
 
+/// The chat's people (user id and name), from `chat_participants`.
+typedef ChatParticipants = Future<List<dynamic>> Function(String threadId);
+
+/// The thread's rows, updating live, from `chat_messages`.
+typedef ChatLiveRows = Stream<List<Map<String, dynamic>>> Function(String threadId);
+
 class SupabaseChatRepository implements ChatRepository {
-  SupabaseChatRepository(this._local, this._me);
+  /// [participants] and [liveRows] stand in for the server in tests.
+  SupabaseChatRepository(this._local, this._me, {this._participants, this._liveRows});
   final AppDatabase _local;
   final String _me;
+  final ChatParticipants? _participants;
+  final ChatLiveRows? _liveRows;
   SupabaseClient get _db => Supabase.instance.client;
+
+  Future<List<dynamic>> _people(String threadId) async =>
+      _participants != null ? _participants(threadId) : await _db.rpc('chat_participants', params: {'p_thread_id': threadId}) as List;
+
+  Stream<List<Map<String, dynamic>>> _rows(String threadId) => _liveRows != null
+      ? _liveRows(threadId)
+      : _db.from('chat_messages').stream(primaryKey: ['id']).eq('thread_id', threadId).order('created_at');
 
   @override
   Future<List<ChatInboxItem>> inbox() async {
@@ -88,36 +105,38 @@ class SupabaseChatRepository implements ChatRepository {
       ];
     }
 
-    final people = await _db.rpc('chat_participants', params: {'p_thread_id': threadId}) as List;
-    final names = {for (final p in people.cast<Map<String, dynamic>>()) p['user_id'] as String: p['full_name'] as String};
+    // R5-12: offline this fails after the saved messages were shown. They
+    // stay on screen; senders show as "Academy" until the names load.
+    var names = <String, String>{};
+    try {
+      final people = await _people(threadId);
+      names = {for (final p in people.cast<Map<String, dynamic>>()) p['user_id'] as String: p['full_name'] as String};
+    } catch (e, s) {
+      reportError(e, s, where: 'chatParticipants');
+    }
 
-    yield* _db
-        .from('chat_messages')
-        .stream(primaryKey: ['id'])
-        .eq('thread_id', threadId)
-        .order('created_at')
-        .asyncMap((rows) async {
-          final list = [
-            for (final r in rows)
-              ChatMessage(
-                id: r['id'] as String,
-                senderId: r['sender_id'] as String,
-                senderName: r['sender_id'] == _me ? 'You' : names[r['sender_id']] ?? 'Academy',
-                body: r['body'] as String,
-                createdAt: DateTime.parse(r['created_at'] as String),
-              ),
-          ];
-          await _local.batch((b) => b.insertAll(
-                _local.cachedMessages,
-                [
-                  for (final m in list)
-                    CachedMessagesCompanion.insert(
-                        id: m.id, threadId: threadId, senderName: m.senderName, body: m.body, createdAt: m.createdAt),
-                ],
-                mode: InsertMode.insertOrReplace,
-              ));
-          return list;
-        });
+    yield* _rows(threadId).asyncMap((rows) async {
+      final list = [
+        for (final r in rows)
+          ChatMessage(
+            id: r['id'] as String,
+            senderId: r['sender_id'] as String,
+            senderName: r['sender_id'] == _me ? 'You' : names[r['sender_id']] ?? 'Academy',
+            body: r['body'] as String,
+            createdAt: DateTime.parse(r['created_at'] as String),
+          ),
+      ];
+      await _local.batch((b) => b.insertAll(
+            _local.cachedMessages,
+            [
+              for (final m in list)
+                CachedMessagesCompanion.insert(
+                    id: m.id, threadId: threadId, senderName: m.senderName, body: m.body, createdAt: m.createdAt),
+            ],
+            mode: InsertMode.insertOrReplace,
+          ));
+      return list;
+    });
   }
 
   @override
@@ -125,7 +144,9 @@ class SupabaseChatRepository implements ChatRepository {
       _db.from('chat_messages').insert({'thread_id': threadId, 'sender_id': _me, 'body': body});
 
   @override
-  Future<void> markRead(String threadId) => _db.rpc('mark_chat_read', params: {'p_thread_id': threadId});
+  Future<void> markRead(String threadId) async {
+    await _db.rpc('mark_chat_read', params: {'p_thread_id': threadId});
+  }
 }
 
 /// In-memory chat for demo mode. Unread counts clear when the chat is
