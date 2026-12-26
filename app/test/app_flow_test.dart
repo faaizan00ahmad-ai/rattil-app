@@ -27,7 +27,7 @@ void main() {
     await tester.pumpAndSettle();
     await enterClasses(tester);
 
-    expect(find.textContaining('Demo mode'), findsOneWidget);
+    expect(find.text('Demo: sample data, nothing is saved'), findsOneWidget);
     expect(find.text('Aisha'), findsOneWidget);
     expect(find.text('Join class'), findsNWidgets(3));
 

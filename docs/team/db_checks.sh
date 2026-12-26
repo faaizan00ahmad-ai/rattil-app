@@ -50,6 +50,7 @@ $P -d "$DB" -f supabase/tests/family_timezone_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/attendance_month_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/uk_billing_r4_check.sql | grep -E "PASSED"
 $P -d "$DB" -f supabase/tests/academy_missed_check.sql | grep -E "PASSED"
+$P -d "$DB" -f supabase/tests/staff_checks_check.sql | grep -E "PASSED"
 # B-073: dist/rattil_database.sql is up to date and loads as ONE transaction
 # into a fresh database (as the Supabase SQL editor runs it).
 TMP_DIST="$(mktemp)"

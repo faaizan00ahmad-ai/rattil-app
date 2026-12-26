@@ -109,6 +109,195 @@ class StaffPay {
   final int? absenceDeductionCents;
 }
 
+/// Who recorded one staff check, and when (R4-12).
+class CheckRecord {
+  const CheckRecord({required this.by, required this.at});
+  final String by;
+  final DateTime at;
+}
+
+/// One of the six safer-hiring checks, in the order the Checks page shows.
+enum StaffCheckKind {
+  idSeen('id_seen', 'ID seen'),
+  reference1('reference_1', 'Reference 1'),
+  reference2('reference_2', 'Reference 2'),
+  teachingTest('teaching_test', 'Teaching test'),
+  police('police', 'Police certificate', hasExpiry: true),
+  safeguarding('safeguarding', 'Safeguarding training', hasExpiry: true);
+
+  const StaffCheckKind(this.key, this.title, {this.hasExpiry = false});
+
+  /// The key in `staff_checks.recorded`.
+  final String key;
+  final String title;
+
+  /// The police certificate and safeguarding training run out.
+  final bool hasExpiry;
+}
+
+/// Where one check stands: [missing], [expired], expiring within
+/// [StaffChecks.soonDays] days ([soon]), or [done].
+enum CheckState { missing, expired, soon, done }
+
+/// A Teacher's or QC's safer-hiring checks (R4-12, B-028), as on the
+/// server's `staff_checks`. Dates are calendar days (local midnight).
+class StaffChecks {
+  const StaffChecks({
+    required this.startedOn,
+    this.idSeenOn,
+    this.reference1On,
+    this.reference2On,
+    this.teachingTestOn,
+    this.policeIssuedOn,
+    this.policeExpiresOn,
+    this.safeguardingTrainedOn,
+    this.safeguardingExpiresOn,
+    this.notes,
+    this.recorded = const {},
+  });
+
+  final DateTime startedOn;
+  final DateTime? idSeenOn;
+  final DateTime? reference1On;
+  final DateTime? reference2On;
+  final DateTime? teachingTestOn;
+  final DateTime? policeIssuedOn;
+  final DateTime? policeExpiresOn;
+  final DateTime? safeguardingTrainedOn;
+  final DateTime? safeguardingExpiresOn;
+  final String? notes;
+
+  /// Who recorded each check and when, by [StaffCheckKind.key].
+  final Map<String, CheckRecord> recorded;
+
+  /// An expiry this close (or closer) shows "Expires soon".
+  static const soonDays = 60;
+
+  /// Probation: three months from the start (the last day of the month when
+  /// the month is shorter, as Postgres adds months).
+  DateTime get probationEnds {
+    final lastDay = DateTime(startedOn.year, startedOn.month + 4, 0).day;
+    return DateTime(startedOn.year, startedOn.month + 3, startedOn.day > lastDay ? lastDay : startedOn.day);
+  }
+
+  DateTime? dateOf(StaffCheckKind k) => switch (k) {
+        StaffCheckKind.idSeen => idSeenOn,
+        StaffCheckKind.reference1 => reference1On,
+        StaffCheckKind.reference2 => reference2On,
+        StaffCheckKind.teachingTest => teachingTestOn,
+        StaffCheckKind.police => policeIssuedOn,
+        StaffCheckKind.safeguarding => safeguardingTrainedOn,
+      };
+
+  DateTime? expiryOf(StaffCheckKind k) => switch (k) {
+        StaffCheckKind.police => policeExpiresOn,
+        StaffCheckKind.safeguarding => safeguardingExpiresOn,
+        _ => null,
+      };
+
+  CheckState stateOf(StaffCheckKind k, DateTime now) {
+    if (dateOf(k) == null) return CheckState.missing;
+    final expires = expiryOf(k);
+    if (expires == null) return CheckState.done;
+    final today = DateTime(now.year, now.month, now.day);
+    if (expires.isBefore(today)) return CheckState.expired;
+    if (expires.difference(today).inDays <= soonDays) return CheckState.soon;
+    return CheckState.done;
+  }
+
+  /// "All checks done", "2 missing", "1 expired" or "2 missing · 1 expired".
+  String summary(DateTime now) {
+    final states = [for (final k in StaffCheckKind.values) stateOf(k, now)];
+    final missing = states.where((s) => s == CheckState.missing).length;
+    final expired = states.where((s) => s == CheckState.expired).length;
+    if (missing == 0 && expired == 0) return 'All checks done';
+    return [if (missing > 0) '$missing missing', if (expired > 0) '$expired expired'].join(' · ');
+  }
+
+  /// A copy with one check's date (and expiry) set.
+  StaffChecks withCheck(StaffCheckKind k, DateTime? date, {DateTime? expires}) => StaffChecks(
+        startedOn: startedOn,
+        idSeenOn: k == StaffCheckKind.idSeen ? date : idSeenOn,
+        reference1On: k == StaffCheckKind.reference1 ? date : reference1On,
+        reference2On: k == StaffCheckKind.reference2 ? date : reference2On,
+        teachingTestOn: k == StaffCheckKind.teachingTest ? date : teachingTestOn,
+        policeIssuedOn: k == StaffCheckKind.police ? date : policeIssuedOn,
+        policeExpiresOn: k == StaffCheckKind.police ? expires : policeExpiresOn,
+        safeguardingTrainedOn: k == StaffCheckKind.safeguarding ? date : safeguardingTrainedOn,
+        safeguardingExpiresOn: k == StaffCheckKind.safeguarding ? expires : safeguardingExpiresOn,
+        notes: notes,
+        recorded: recorded,
+      );
+
+  StaffChecks withNotes(String? value) => StaffChecks(
+        startedOn: startedOn,
+        idSeenOn: idSeenOn,
+        reference1On: reference1On,
+        reference2On: reference2On,
+        teachingTestOn: teachingTestOn,
+        policeIssuedOn: policeIssuedOn,
+        policeExpiresOn: policeExpiresOn,
+        safeguardingTrainedOn: safeguardingTrainedOn,
+        safeguardingExpiresOn: safeguardingExpiresOn,
+        notes: value,
+        recorded: recorded,
+      );
+
+  static String? _iso(DateTime? d) => d == null
+      ? null
+      : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static DateTime? _day(Object? v) {
+    if (v == null) return null;
+    final d = DateTime.parse(v as String);
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  /// What `admin_save_staff_checks` takes as p_checks.
+  Map<String, dynamic> toRpc() => {
+        'id_seen_on': _iso(idSeenOn),
+        'reference_1_on': _iso(reference1On),
+        'reference_2_on': _iso(reference2On),
+        'teaching_test_on': _iso(teachingTestOn),
+        'police_issued_on': _iso(policeIssuedOn),
+        'police_expires_on': _iso(policeExpiresOn),
+        'safeguarding_trained_on': _iso(safeguardingTrainedOn),
+        'safeguarding_expires_on': _iso(safeguardingExpiresOn),
+        'notes': notes,
+      };
+
+  /// A `staff_checks` row; [names] turns the recorder ids into names.
+  factory StaffChecks.fromRow(Map<String, dynamic> r, Map<String, String> names) {
+    final rec = Map<String, dynamic>.from(r['recorded'] as Map? ?? const {});
+    return StaffChecks(
+      startedOn: _day(r['started_on'])!,
+      idSeenOn: _day(r['id_seen_on']),
+      reference1On: _day(r['reference_1_on']),
+      reference2On: _day(r['reference_2_on']),
+      teachingTestOn: _day(r['teaching_test_on']),
+      policeIssuedOn: _day(r['police_issued_on']),
+      policeExpiresOn: _day(r['police_expires_on']),
+      safeguardingTrainedOn: _day(r['safeguarding_trained_on']),
+      safeguardingExpiresOn: _day(r['safeguarding_expires_on']),
+      notes: r['notes'] as String?,
+      recorded: {
+        for (final e in rec.entries)
+          if (e.value is Map && (e.value as Map)['at'] != null)
+            e.key: CheckRecord(
+              by: names[(e.value as Map)['by']] ?? 'the Admin',
+              at: DateTime.parse((e.value as Map)['at'] as String),
+            ),
+      },
+    );
+  }
+
+  /// The recorder ids in a row's `recorded`, to look their names up.
+  static Set<String> recorderIds(Map<String, dynamic> r) => {
+        for (final v in (r['recorded'] as Map? ?? const {}).values)
+          if (v is Map && v['by'] is String) v['by'] as String,
+      };
+}
+
 /// A one-off bonus (+) or deduction (-) for a month, with the reason.
 class PayAdjustment {
   const PayAdjustment({required this.id, required this.staffId, required this.amountCents, required this.note});
@@ -400,6 +589,13 @@ abstract class AdminRepository {
 
   /// B-168: the classes a staff member (default: me) was marked absent for.
   Future<List<PayAbsence>> payAbsences(DateTime month, {String? staffId});
+
+  /// R4-12 (B-028): a Teacher's or QC's safer-hiring checks.
+  Future<StaffChecks> staffChecks(String staffId);
+
+  /// Saves the checks (Admin only on the server). Returns them as saved,
+  /// with who recorded each check.
+  Future<StaffChecks> saveStaffChecks(String staffId, StaffChecks checks);
 }
 
 String _monthIso(DateTime m) => DateTime(m.year, m.month).toIso8601String().substring(0, 10);
@@ -597,6 +793,31 @@ class SupabaseAdminRepository implements AdminRepository {
             .cast<Map<String, dynamic>>())
           PayAbsence(startsAt: DateTime.parse(r['starts_at'] as String).toUtc(), learner: r['learner'] as String? ?? ''),
       ];
+
+  @override
+  Future<StaffChecks> staffChecks(String staffId) async {
+    final row = await _db.from('staff_checks').select().eq('staff_id', staffId).maybeSingle();
+    // Every staff member has a row; until one exists nothing is recorded.
+    if (row == null) {
+      final now = clock.now();
+      return StaffChecks(startedOn: DateTime(now.year, now.month, now.day));
+    }
+    return StaffChecks.fromRow(row, await _names(StaffChecks.recorderIds(row)));
+  }
+
+  @override
+  Future<StaffChecks> saveStaffChecks(String staffId, StaffChecks checks) async {
+    final row = Map<String, dynamic>.from(
+        await _db.rpc('admin_save_staff_checks', params: {'p_staff_id': staffId, 'p_checks': checks.toRpc()}) as Map);
+    return StaffChecks.fromRow(row, await _names(StaffChecks.recorderIds(row)));
+  }
+
+  /// Names for profile ids the signed-in person may see.
+  Future<Map<String, String>> _names(Set<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final rows = await _db.from('profiles').select('id, full_name').inFilter('id', ids.toList());
+    return {for (final r in rows) r['id'] as String: r['full_name'] as String? ?? ''};
+  }
 
   @override
   Future<(List<PayLine>, Map<String, int>)> myPay() async {
@@ -1003,6 +1224,81 @@ class DemoAdminRepository implements AdminRepository {
     ];
   }
 
+  /// Checks saved in this demo run, by staff id.
+  final _checks = <String, StaffChecks>{};
+
+  /// As supabase/demo_people.sql: every Teacher and QC has every check,
+  /// expiring in three years, except Ustadh Bilal (t2), who has no
+  /// safeguarding training yet. Recorded by the Admin.
+  static StaffChecks demoChecks(String staffId, DateTime now) {
+    DateTime ago(int days) => DateTime(now.year, now.month, now.day - days);
+    DateTime in3Years(DateTime d) => DateTime(d.year + 3, d.month, d.day);
+    final bilal = staffId == 't2';
+    final by = CheckRecord(by: 'Admin', at: now.subtract(const Duration(days: 123)));
+    return StaffChecks(
+      startedOn: ago(120),
+      idSeenOn: ago(130),
+      reference1On: ago(128),
+      reference2On: ago(127),
+      teachingTestOn: ago(126),
+      policeIssuedOn: ago(125),
+      policeExpiresOn: in3Years(ago(125)),
+      safeguardingTrainedOn: bilal ? null : ago(124),
+      safeguardingExpiresOn: bilal ? null : in3Years(ago(124)),
+      recorded: {
+        for (final k in StaffCheckKind.values)
+          if (!(bilal && k == StaffCheckKind.safeguarding)) k.key: by,
+      },
+    );
+  }
+
+  @override
+  Future<StaffChecks> staffChecks(String staffId) async {
+    final now = clock.now();
+    if (_checks[staffId] case final c?) return c;
+    final s = _staff.where((x) => x.id == staffId).firstOrNull;
+    if (s == null) throw StateError('This person is no longer on the staff list.');
+    // Someone invited in this demo run starts today with nothing recorded.
+    return personIdFor(staffId) != null && s.isPaidStaff
+        ? demoChecks(staffId, now)
+        : StaffChecks(startedOn: DateTime(now.year, now.month, now.day));
+  }
+
+  @override
+  Future<StaffChecks> saveStaffChecks(String staffId, StaffChecks checks) async {
+    // As admin_save_staff_checks (only the Admin sees the edit controls).
+    final now = clock.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final old = await staffChecks(staffId);
+    final recorded = Map<String, CheckRecord>.of(old.recorded);
+    final by = CheckRecord(by: demoPersonById(DemoWorld.userId ?? '')?.name ?? 'Admin', at: now);
+    for (final k in StaffCheckKind.values) {
+      final d = checks.dateOf(k);
+      if (d != null && d.isAfter(today)) throw StateError('A check date cannot be in the future.');
+      final e = checks.expiryOf(k);
+      if (d != null && e != null && e.isBefore(d)) {
+        throw StateError('An expiry date cannot be before the date it starts from.');
+      }
+      if (d != old.dateOf(k) || e != old.expiryOf(k)) recorded[k.key] = by;
+    }
+    final notes = checks.notes?.trim();
+    final saved = StaffChecks(
+      startedOn: old.startedOn,
+      idSeenOn: checks.idSeenOn,
+      reference1On: checks.reference1On,
+      reference2On: checks.reference2On,
+      teachingTestOn: checks.teachingTestOn,
+      policeIssuedOn: checks.policeIssuedOn,
+      policeExpiresOn: checks.policeExpiresOn,
+      safeguardingTrainedOn: checks.safeguardingTrainedOn,
+      safeguardingExpiresOn: checks.safeguardingExpiresOn,
+      notes: notes == null || notes.isEmpty ? null : notes,
+      recorded: recorded,
+    );
+    _checks[staffId] = saved;
+    return saved;
+  }
+
   /// A demo staff id as the demo person id (modules, sign-in).
   static String? personIdFor(String staffId) => const {
         't1': 'demo-teacher',
@@ -1032,6 +1328,9 @@ final adminRepositoryProvider = Provider<AdminRepository>((ref) {
 
 final dashboardProvider = FutureProvider<Map<String, dynamic>>((ref) => ref.watch(adminRepositoryProvider).dashboard());
 final staffProvider = FutureProvider<List<StaffMember>>((ref) => ref.watch(adminRepositoryProvider).staff());
+/// R4-12: one staff member's safer-hiring checks, by staff id.
+final staffChecksProvider =
+    FutureProvider.family<StaffChecks, String>((ref, id) => ref.watch(adminRepositoryProvider).staffChecks(id));
 final teamsProvider = FutureProvider<List<TeamInfo>>((ref) => ref.watch(adminRepositoryProvider).teams());
 final adjustmentsProvider = FutureProvider.family<List<PayAdjustment>, DateTime>(
     (ref, m) => ref.watch(adminRepositoryProvider).adjustments(m));

@@ -28,7 +28,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'shell_helpers.dart';
 
 /// The Home front (Parent, Learner, Reader), its Quran, Prayer, Dhikr and
-/// Classes spaces, the Scholars and Donate tiles, and the staff companion pill. Runs on a 360 x 780 phone.
+/// Classes spaces, the Scholars and Donate tiles, and the staff companion button. Runs on a 360 x 780 phone.
 /// Times in the unit tests are built around a fixed local day, so nothing
 /// depends on when the tests run.
 void main() {
@@ -327,13 +327,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('staff keep their work in front, with a Quran | Prayer | Dhikr pill', (tester) async {
+  testWidgets('staff keep their work in front, with a Quran, Prayer and Dhikr button', (tester) async {
     await start(tester, teacher);
     expect(bar('Today'), findsOneWidget);
-    final pill = find.byKey(const ValueKey('staff-companion-pill'));
+    final pill = find.byKey(const ValueKey('staff-companion-button'));
     expect(pill, findsOneWidget);
+    expect(find.byTooltip('Quran, Prayer and Dhikr'), findsOneWidget);
     expect(find.byTooltip('Read Quran'), findsNothing);
-    await tester.tap(pill);
+    await tester.tap(find.byTooltip('Quran, Prayer and Dhikr'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('back-to-work')), findsOneWidget);
     expect(bar('Read'), findsOneWidget);
@@ -355,10 +356,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the staff pill is not there when the companion is off', (tester) async {
+  testWidgets('the staff button is not there when the companion is off', (tester) async {
     await start(tester, teacher, overrides: [myCompanionProvider.overrideWith((ref) async => Companion.off)]);
     expect(bar('Today'), findsOneWidget);
-    expect(find.byKey(const ValueKey('staff-companion-pill')), findsNothing);
+    expect(find.byKey(const ValueKey('staff-companion-button')), findsNothing);
+    expect(find.byTooltip('Quran, Prayer and Dhikr'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

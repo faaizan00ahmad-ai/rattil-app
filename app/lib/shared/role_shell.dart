@@ -78,8 +78,8 @@ class ShellTab {
 /// Common frame for every role's app: title bar, sign-out, bottom tabs.
 ///
 /// Staff (Teacher, QC, Coordinator, Admin, Scholar) keep their work as the
-/// front; while the companion is on for them a "Quran · Prayer · Dhikr" pill opens
-/// the Quran and Dhikr spaces, with "‹ Back to work". For a Parent, Learner
+/// front; while the companion is on for them a book button in the app bar
+/// (tooltip "Quran, Prayer and Dhikr") opens the Quran, Prayer and Dhikr spaces, with "‹ Back to work". For a Parent, Learner
 /// or Reader this is the Classes space inside [HomeFront] ([onHome] set).
 class RoleShell extends ConsumerStatefulWidget {
   const RoleShell({
@@ -178,7 +178,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
     final team = staff ? ref.watch(staffTeamNameProvider).value : null;
     // B-105: staff see who they are: "Ustadha Amina · Team Amina".
     final title = staff ? [user.name, ?team].join(' · ') : widget.title;
-    // Staff with the companion on get the "Quran · Prayer · Dhikr" pill.
+    // Staff with the companion on get the "Quran, Prayer and Dhikr" button.
     final offer = _isStaff(user?.role) && widget.onHome == null
         ? (ref.watch(companionOfferProvider).value ?? CompanionOffer.none)
         : CompanionOffer.none;
@@ -199,6 +199,17 @@ class _RoleShellState extends ConsumerState<RoleShell> {
         // buttons instead of being cut off.
         title: inSpace ? null : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title)),
         actions: [
+          // B-280: staff open Quran, Prayer and Dhikr from here, before the bell.
+          if (offer.any)
+            IconButton(
+              key: const ValueKey('staff-companion-button'),
+              tooltip: 'Quran, Prayer and Dhikr',
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () => setState(() {
+                _companion = true;
+                _companionBuilt = true;
+              }),
+            ),
           if (widget.showNotifications) NotificationsBell(unread: unread),
           ...widget.actions,
           if (widget.onExit != null)
@@ -216,22 +227,6 @@ class _RoleShellState extends ConsumerState<RoleShell> {
       body: Column(
         children: [
           if (user?.demo ?? false) const DemoBanner(),
-          if (offer.any)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(pageGutter, 2, pageGutter, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: GlassPill(
-                  key: const ValueKey('staff-companion-pill'),
-                  label: 'Quran · Prayer · Dhikr',
-                  icon: Icons.auto_stories_outlined,
-                  onTap: () => setState(() {
-                    _companion = true;
-                    _companionBuilt = true;
-                  }),
-                ),
-              ),
-            ),
           // B-026: the named safeguarding lead and deputy open concerns here.
           if (widget.onExit == null) const SafeguardingLeadBar(),
           Expanded(child: tabs.isEmpty ? const NothingSwitchedOn() : tabs[index].body),
@@ -272,7 +267,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   }
 }
 
-/// Staff's Quran, Prayer and Dhikr spaces, opened from the companion pill:
+/// Staff's Quran, Prayer and Dhikr spaces, opened from the app-bar book button:
 /// "‹ Back to work" on the left, Quran | Prayer | Dhikr on the right.
 class StaffCompanion extends StatefulWidget {
   const StaffCompanion({super.key, required this.offer, required this.onBack});
@@ -356,7 +351,7 @@ class NotificationsBell extends StatelessWidget {
       );
 }
 
-/// "Demo mode: sample data, nothing is saved", on every role's front.
+/// "Demo: sample data, nothing is saved", on one line on every role's front.
 class DemoBanner extends StatelessWidget {
   const DemoBanner({super.key, this.margin = const EdgeInsets.fromLTRB(12, 0, 12, 4)});
   final EdgeInsetsGeometry margin;
@@ -371,7 +366,8 @@ class DemoBanner extends StatelessWidget {
           border: Border.all(color: RattilColors.glassEdge),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Text('Demo mode: sample data, nothing is saved', style: Theme.of(context).textTheme.bodySmall),
+        child: Text('Demo: sample data, nothing is saved',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
       );
 }
 

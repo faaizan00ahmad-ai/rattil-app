@@ -3,6 +3,7 @@ import '../../core/formats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/clock.dart';
 import '../../core/theme.dart';
 import '../../data/admin_repository.dart';
 import '../../data/modules_repository.dart' show ModulePerson;
@@ -10,6 +11,7 @@ import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import 'admin_screens.dart' show PayDialog, payRuleText, staffStateTone;
 import 'modules_screen.dart' show PersonModulesScreen;
+import 'staff_checks_screen.dart';
 
 const staffRoleLabels = {'teacher': 'Teacher', 'qc': 'QC', 'coordinator': 'Coordinator', 'admin': 'Admin', 'scholar': 'Scholar'};
 
@@ -85,6 +87,20 @@ class StaffPersonScreen extends ConsumerWidget {
                   onTap: () => PersonModulesScreen.open(
                       context, ModulePerson(id: DemoAdminRepository.personIdFor(s.id) ?? s.id, name: s.name, role: s.role)),
                 ),
+                // R4-12 (B-028): the safer-hiring checks of a Teacher or QC.
+                if (s.isPaidStaff)
+                  ListTile(
+                    key: const Key('person-checks'),
+                    leading: const Icon(Icons.verified_user_outlined),
+                    title: const Text('Checks'),
+                    subtitle: Text(ref.watch(staffChecksProvider(s.id)).when(
+                          data: (c) => c.summary(clock.now()),
+                          loading: () => 'Loading…',
+                          error: (_, _) => 'Could not load the checks',
+                        )),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => StaffChecksScreen.open(context, s.id),
+                  ),
               ]),
             ),
             const SizedBox(height: 12),

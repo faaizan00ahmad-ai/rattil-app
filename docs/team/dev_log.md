@@ -1280,3 +1280,76 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - Widget tests use the square test font, which is wider than Inter, so the tests cannot assert one row of tiles at 360 px; that is checked in the screenshot only.
 - The hero card (`_UpNext`) is unchanged (out of scope).
+
+## 2026-12-28 · R4-12 (B-028) Staff vetting checks
+
+**What changed**
+- Database: new `public.staff_checks`, one row per staff member: `started_on` (defaults to `profiles.created_at::date`), a date for each check (`id_seen_on`, `reference_1_on`, `reference_2_on`, `teaching_test_on`, `police_issued_on`, `police_expires_on`, `safeguarding_trained_on`, `safeguarding_expires_on`), `notes`, `recorded` (jsonb: `{"<check>": {"by": uuid, "at": timestamptz}}` with keys id_seen, reference_1, reference_2, teaching_test, police, safeguarding), `updated_by` (`on delete set null`, so removing an Admin's account never fails on it), `updated_at`. RLS on; one select policy (own row, or the office); insert, update, delete and truncate revoked from authenticated and anon.
+- `public.admin_save_staff_checks(p_staff_id, p_checks)` (security definer, `search_path = ''`): 42501 "Only the Admin can record staff checks." for anyone but the Admin; 22023 "A check date cannot be in the future." (expiry dates may be in the future; "today" is today anywhere in the world, UTC+14, so an Admin in Pakistan is never refused today's date); also 22023 for an unknown key, a value that is not a date, or an expiry before its start date; P0002 for someone who is not staff. A key left out keeps its value, null clears it. `recorded` changes only for checks whose dates changed. Revoked from public and anon; granted to authenticated and service_role.
+- The old values moved in: `private.add_staff_checks_rows()` (not callable by clients) adds the missing rows with `id_seen_on = vetting_checked_at` and `notes = vetting_notes`; the migration runs it once. An after-insert trigger on `staff_profiles` adds the row for staff added later, so there is always one place. The old columns stay, commented "Moved to staff_checks (R4-12); do not use."
+- Demo SQL: every demo Teacher and QC has every check (start 120 days ago, checks 124 to 130 days ago, expiries three years after issue, recorded by the Admin), except Ustadh Bilal, who has no safeguarding training. Nothing is blocked, so Team Bilal keeps teaching.
+- App: `StaffChecks`, `StaffCheckKind`, `CheckState`, `CheckRecord` in `admin_repository.dart`; `probationEnds` is start + 3 months, clamped to the month's last day as Postgres does (30 Nov → 28 Feb). `AdminRepository.staffChecks` / `saveStaffChecks` (Supabase: the table and the RPC, recorder names from `profiles`, falling back to "the Admin" when the reader cannot see that profile; Demo: as `demo_people.sql`, same rules as the RPC). `staffChecksProvider` (family by staff id).
+- New Checks page (`StaffChecksScreen`): "Probation ends 12 Dec 2026" first, then the name and start date; six tiles in order (ID seen, Reference 1, Reference 2, Teaching test, Police certificate, Safeguarding training): "Done 3 Jan 2027 · recorded by Admin, 4 Jan 2027" (+ " · expires …"), or "Not recorded" with a red "Missing" pill; red "Expired"; charcoal "Expires soon" within 60 days; a tick when done. A changed, unsaved check says "not saved yet". Tapping a tile opens a date picker (no future dates) and, for the police certificate and training, a second one headed "Expires on" (opens three years on). Notes field; "Save checks" stays in view under the list and is enabled only when something changed; "Checks saved." or "Could not save: <server message>". Anyone but the Admin sees it read-only ("Only the Admin can record checks.").
+- Staff member page: for a Teacher or QC, a "Checks" tile after "Modules for this person" with "All checks done", "1 missing", "1 expired" (or "2 missing · 1 expired").
+
+**Files**
+- `supabase/migrations/20261270000400_staff_checks.sql` (new)
+- `supabase/tests/staff_checks_check.sql` (new), `supabase/tests/demo_people_check.sql`
+- `supabase/demo_people.sql`
+- `docs/team/db_checks.sh`, `.github/workflows/ci.yml` (step "Check staff vetting checks (R4-12)"), `dist/rattil_database.sql` (rebuilt)
+- `app/lib/data/admin_repository.dart`
+- `app/lib/features/admin/staff_checks_screen.dart` (new), `app/lib/features/admin/staff_person_screen.dart`
+- `app/test/staff_checks_test.dart` (new, 8 tests, fixed clock)
+- `docs/team/backlog.md`
+- `app/lib/core/demo_people.dart` was not needed (the demo checks live in `DemoAdminRepository`). `admin_flow_test.dart` did not need changes.
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: every check PASSED including `STAFF CHECKS CHECK PASSED` and the extended `demo_people_check.sql`; ONE-FILE INSTALL PASSED (67 tables); DB CHECKS OK.
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/staff_checks_test.dart test/admin_flow_test.dart test/learning_walk_test.dart test/office_ux_test.dart test/modules_test.dart test/no_amber_test.dart`: all passed.
+- Full `flutter test -j 2`: 696 passed, 3 failed, all in the app shell that Developer B is changing at the same time (`pill_nav_bar.dart`, `role_shell.dart`), none touching staff checks: `screen_audit_test.dart` "tapping a notice opens its tab" (the parent's `NavigationBar`), `app_flow_test.dart` "demo parent signs in…" (the "Demo mode" line), `qc_today_cards_test.dart` "Reports counts the overdue reports…" (the filter chip is under the staff header). Re-run them once Batch 5 B is in.
+
+**See it in the demo**
+- Admin › Staff › Ustadh Bilal: "Checks · 1 missing". Open it: Safeguarding training "Not recorded" with a red Missing pill. Tap it, pick a date, then the expiry, Save checks: "Checks saved." and "Done … · recorded by Admin, … · expires …". Ustadha Amina, Sana and Usman show "All checks done".
+
+**Left**
+- B-029 (the placement gate that blocks a Teacher or QC with missing or expired checks from new learners) is next round; nothing is blocked now.
+- Questions for the owner (not guessed):
+  - Should the start date (`started_on`) be editable? Today it is the sign-up date and the RPC does not change it, so probation is three months from sign-up.
+  - Which checks expire, and how long for? Only the police certificate and safeguarding training have expiry dates (as the prompt says); the app suggests three years but the Admin picks any date. No renewal period is enforced.
+  - Should a recorded check be clearable from the app? The RPC clears a date when sent null, but the screen has no "clear" control yet (a wrong date is fixed by picking the right one).
+  - Is "Expires soon" at 60 days the right warning time, and should anyone be told (a notice) before an expiry?
+- The old `staff_profiles.vetting_checked_at` and `vetting_notes` columns can be dropped in a later clean-up.
+
+## 2026-12-27 · R4-7 (B-280) Bottom bar and staff header at large text
+
+**What changed**
+- Bottom bar (`PillNavBar`): the bar clamps text size at 1.15x (`MediaQuery.withClampedTextScaling`) and `fit()` now takes a `textScaler` and measures labels at the size drawn (read inside the clamp). `fit()` also returns `fits`. If the labels do not fit even at 11 px with the smallest margin, the bar first tries their text at 1.1x, 1.05x and 1x (`PillNavBar.stepDown`); only if none fits does it set `labelBehavior: onlyShowSelected`. Learner (Timetable, Homework, Messages) and Coordinator (Allotment, Complaints) at 320 px with 1.3x text need this step-down, so they keep every label, whole, at about 1.05x.
+- Labels never wrap: each destination is a small `NavigationDestination` subclass (`_OneLineDestination`) that sets `maxLines: 1`, `softWrap: false` on its label, no ellipsis. In the "only the chosen label" case the chosen label may run into its hidden neighbours' room (`TextOverflow.visible`) so it is never cut. Being a `NavigationDestination` keeps tests that read `destinations` working.
+- Staff header (`RoleShell`): the "Quran · Prayer · Dhikr" pill row is gone. In the app bar, before the bell, staff with the companion on get an icon button (`Icons.menu_book_outlined`, tooltip "Quran, Prayer and Dhikr", key `staff-companion-button`) that opens the same space, under the same `offer.any` rule. "Back to work" and the Home pill (`strong: true`) are unchanged.
+- Demo banner: "Demo: sample data, nothing is saved", one line with ellipsis. The sign-in screen's own demo note is unchanged.
+
+**Files**
+- `app/lib/shared/pill_nav_bar.dart`
+- `app/lib/shared/role_shell.dart`
+- `app/test/nav_large_text_test.dart` (new, 30 tests: every role's labels at 320 x 640 1.3x, plus 360 x 780 1.0x and 320 x 640 at 1.5x and 2x; `fit()` with the text scale; the "only the chosen label" fallback and the 1.15x clamp; the staff app-bar button and Back; the banner at 1x, 1.3x and 2x). It loads the Inter font so labels are measured as a phone draws them.
+- `app/test/home_front_test.dart` (new key and tooltip)
+- `app/test/app_flow_test.dart` (new banner text)
+- `app/test/qc_today_cards_test.dart` (`tapChip` centres the chip with `Scrollable.ensureVisible` instead of a fixed 100 px drag; without the pill row that drag put the chip under the app bar and the tap hit the new book button)
+- `docs/team/backlog.md`
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/nav_large_text_test.dart test/home_front_test.dart test/qa_phone_fit_test.dart test/learning_walk_test.dart`: 60 passed.
+- `flutter test -j 1 test/nav_large_text_test.dart test/screen_audit_test.dart test/app_flow_test.dart test/ux_batch2_test.dart test/home_front_test.dart`: 87 passed; `test/qc_today_cards_test.dart`: 7 passed.
+- `SHOTS=1 RATTIL_SHOTS_DIR=/tmp/r4_7_shots flutter test test/learning_walk_test.dart`: 12 passed. `Coordinator_0home.png` and `Quran Teacher_0home.png` (320 px, 1.3x): whole labels ("Allotment", "Complaints", "Timetable", "Messages"), the book button before the bell, no pill row, banner on one line. `Admin_2Classes_a.png` (360 px): five whole labels, banner and safeguarding band above the list.
+- Full `flutter test -j 1`: 699 passed (a first run, before the test fixes above, also failed in `staff_checks_test.dart` while Developer A was still working on it; it passes now).
+- No database change, so `db_checks.sh` was not run.
+
+**See it in the demo**
+- Set the phone's text size large (1.3x or more), sign in as any role and open its tabs: every bottom-bar label is one whole word.
+- Staff › Quran Teacher (or QC, Coordinator, Admin): the book icon left of the bell opens Quran, Prayer and Dhikr; "‹ Back to work" returns.
+
+**Left**
+- At 320 px with 1.3x text the banner ends in "nothing is ..." (one line with ellipsis, as asked).
+- Coordinator Classes at 320 px, 1.3x: the summary tiles above the list ("Classe/s", "Late or ...") still break mid-word. That is the class monitor's stat row, not the bar; a later item.

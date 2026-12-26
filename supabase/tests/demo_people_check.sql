@@ -22,6 +22,29 @@ do $$ begin
   assert (select count(*) from public.class_sessions where is_assessment) = 4, 'each first class is the assessment';
 end $$;
 
+-- Staff checks (R4-12): all complete, expiries over a year ahead, except
+-- Ustadh Bilal, who has no safeguarding training.
+do $$ begin
+  assert (select count(*) from public.staff_checks c join public.profiles p on p.id = c.staff_id
+           where p.role in ('teacher', 'qc') and c.staff_id::text like 'd0000000-%') = 4, 'every demo Teacher and QC has checks';
+  assert (select count(*) from public.staff_checks
+           where staff_id in ('d0000000-0000-4000-8000-000000000011', 'd0000000-0000-4000-8000-000000000012',
+                              'd0000000-0000-4000-8000-000000000022')
+             and id_seen_on is not null and reference_1_on is not null and reference_2_on is not null
+             and teaching_test_on is not null and police_issued_on is not null
+             and police_expires_on > current_date + interval '1 year'
+             and safeguarding_trained_on is not null
+             and safeguarding_expires_on > current_date + interval '1 year'
+             and recorded ?& array['id_seen', 'reference_1', 'reference_2', 'teaching_test', 'police', 'safeguarding']) = 3,
+    'Amina, Sana and Usman have every check, expiring more than a year ahead';
+  assert (select safeguarding_trained_on is null and safeguarding_expires_on is null and not recorded ? 'safeguarding'
+                 and id_seen_on is not null and reference_1_on is not null and reference_2_on is not null
+                 and teaching_test_on is not null and police_expires_on > current_date + interval '1 year'
+            from public.staff_checks where staff_id = 'd0000000-0000-4000-8000-000000000021'),
+    'Ustadh Bilal has every check but safeguarding training';
+  assert (select count(*) from public.teams where name = 'Team Bilal' and active) = 1, 'Team Bilal still teaches';
+end $$;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000b0', true); -- Fatima Rahman
 do $$ begin

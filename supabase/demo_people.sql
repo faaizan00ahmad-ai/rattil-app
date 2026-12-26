@@ -102,6 +102,29 @@ insert into public.staff_profiles (user_id, gender, languages, pay_type, pay_rat
   ('d0000000-0000-4000-8000-000000000021', 'male', '{English,Urdu,Arabic}', 'monthly', 25000),
   ('d0000000-0000-4000-8000-000000000022', 'male', '{English,Urdu}', 'monthly', 25000);
 
+-- Staff checks (R4-12, B-028): every Teacher and QC has every check on
+-- record, with expiry dates more than a year ahead, except Ustadh Bilal, who
+-- has not done safeguarding training yet. Nothing is blocked by it (B-029
+-- comes later), so Team Bilal keeps teaching in the demo. Recorded by the Admin.
+update public.staff_checks c
+   set started_on = current_date - 120,
+       id_seen_on = current_date - 130,
+       reference_1_on = current_date - 128,
+       reference_2_on = current_date - 127,
+       teaching_test_on = current_date - 126,
+       police_issued_on = current_date - 125,
+       police_expires_on = current_date - 125 + interval '3 years',
+       safeguarding_trained_on = case when c.staff_id = 'd0000000-0000-4000-8000-000000000021' then null else current_date - 124 end,
+       safeguarding_expires_on = case when c.staff_id = 'd0000000-0000-4000-8000-000000000021' then null
+                                      else current_date - 124 + interval '3 years' end,
+       recorded = (select jsonb_object_agg(k, jsonb_build_object('by', 'd0000000-0000-4000-8000-0000000000ad', 'at', now() - interval '123 days'))
+                     from unnest(array['id_seen', 'reference_1', 'reference_2', 'teaching_test', 'police', 'safeguarding']) k
+                    where not (k = 'safeguarding' and c.staff_id = 'd0000000-0000-4000-8000-000000000021')),
+       updated_by = 'd0000000-0000-4000-8000-0000000000ad',
+       updated_at = now() - interval '123 days'
+ where c.staff_id in ('d0000000-0000-4000-8000-000000000011', 'd0000000-0000-4000-8000-000000000012',
+                      'd0000000-0000-4000-8000-000000000021', 'd0000000-0000-4000-8000-000000000022');
+
 insert into public.teams (id, name, teacher_id, qc_id) values
   ('d0000000-0000-4000-8000-0000000000f1', 'Team Amina', 'd0000000-0000-4000-8000-000000000011', 'd0000000-0000-4000-8000-000000000012'),
   ('d0000000-0000-4000-8000-0000000000f2', 'Team Bilal', 'd0000000-0000-4000-8000-000000000021', 'd0000000-0000-4000-8000-000000000022');

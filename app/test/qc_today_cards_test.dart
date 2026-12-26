@@ -65,7 +65,8 @@ void main() {
   Future<void> tapChip(WidgetTester tester, String label) async {
     final chip = find.widgetWithText(ChoiceChip, label);
     await tester.scrollUntilVisible(chip, 100, scrollable: list());
-    await tester.drag(list(), const Offset(0, -100));
+    // To the middle of the list, clear of the app bar and the pill bar.
+    await Scrollable.ensureVisible(tester.element(chip), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.tap(chip);
     await tester.pumpAndSettle();

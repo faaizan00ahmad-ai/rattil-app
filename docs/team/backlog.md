@@ -464,13 +464,13 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] The DSL screen lists concerns by status (demo and database).
 
 ### B-028 (R1-28) Staff vetting checks on record
-- Source: G9 (part 1). Priority P1 (safeguarding). Size M. Status: **todo**. Round: R3 (2), not built; **scheduled in R4 as R4-12** (Batch 5; see "Round 4 items").
+- Source: G9 (part 1). Priority P1 (safeguarding). Size M. Status: **done (R4-12)**. Round: R3 (2), not built; **built in R4 as R4-12** (Batch 5; see "Round 4 items").
 - Files: new migration (`staff_checks`: ID seen, reference 1, reference 2, teaching test, police certificate issue date and expiry, safeguarding training date and expiry, each with who recorded it and when; probation end = start + 3 months; the old `staff_profiles.vetting_checked_at` and `vetting_notes` moved in, so there is one place), `admin_save_staff_checks` RPC, Admin → Staff → person → **Checks**, `demo_people.sql`, demo people.
 - Acceptance:
-  - [ ] Admin can record each check and sees the probation end date (demo and database).
-  - [ ] SQL: only the Admin writes, through the RPC. Direct writes are refused for everyone; a Coordinator, Teacher or QC calling the RPC is refused. A staff member reads only their own checks; the Coordinator reads all (needed for B-029 messages); parents, learners and readers read none.
-  - [ ] Demo and `demo_people.sql`: every demo Teacher and QC has complete checks except one demo Teacher with no safeguarding training, chosen so the demo teams keep working. `demo_people_check.sql` passes.
-  - [ ] The Checks screen fits 360 x 780.
+  - [x] Admin can record each check and sees the probation end date (demo and database).
+  - [x] SQL: only the Admin writes, through the RPC. Direct writes are refused for everyone; a Coordinator, Teacher or QC calling the RPC is refused. A staff member reads only their own checks; the Coordinator reads all (needed for B-029 messages); parents, learners and readers read none.
+  - [x] Demo and `demo_people.sql`: every demo Teacher and QC has complete checks except one demo Teacher with no safeguarding training, chosen so the demo teams keep working. `demo_people_check.sql` passes.
+  - [x] The Checks screen fits 360 x 780.
 
 ### B-029 (R1-29) No team placement without completed checks
 - Source: G9 (part 2). Priority P1. Size S. Depends on B-028. Status: **todo**. Round: R3 (3).
@@ -1047,14 +1047,14 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `attendance_sheets_test.dart`, `qc_workspace_test.dart`, `admin_flow_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-280 (R4-7) Bottom bar and staff header fit at large text
-- Source: UI X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686). Priority P1. Size M. Status: **todo**. Round: R4, Batch 5, Developer B. Prompt: `dev_prompts/R4-7.md`.
+- Source: UI X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686). Priority P1. Size M. Status: **done**. Round: R4, Batch 5, Developer B. Prompt: `dev_prompts/R4-7.md`.
 - Files: `app/lib/shared/pill_nav_bar.dart` (`fit()`, the `NavigationBar`); `app/lib/shared/role_shell.dart` (the companion pill row, app-bar actions, `DemoBanner`); `app/test/home_front_test.dart`; new `app/test/nav_large_text_test.dart`.
 - Acceptance:
-  - [ ] At 320 x 640 with 1.3x text, every role's bottom-bar labels show whole words on one line (no "Timetab/le", "Messag/es", "Allotmen/t"); the test checks each label of each role.
-  - [ ] `fit()` measures with the phone's text scale; the bar clamps text scale at 1.15; if labels still do not fit at 11 px, only the selected label shows.
-  - [ ] Teacher, QC, Coordinator and Admin have no "Quran · Prayer · Dhikr" pill row. An app-bar icon button (`Icons.menu_book_outlined`, tooltip "Quran, Prayer and Dhikr") before the bell opens the same space, shown under the same rule as the pill.
-  - [ ] The demo banner is one line: "Demo: sample data, nothing is saved" (`maxLines: 1`, ellipsis).
-  - [ ] `nav_large_text_test.dart`, `home_front_test.dart`, `qa_phone_fit_test.dart` and `learning_walk_test.dart` pass.
+  - [x] At 320 x 640 with 1.3x text, every role's bottom-bar labels show whole words on one line (no "Timetab/le", "Messag/es", "Allotmen/t"); the test checks each label of each role.
+  - [x] `fit()` measures with the phone's text scale; the bar clamps text scale at 1.15; if labels still do not fit at 11 px, only the selected label shows. (Before hiding labels the bar first tries their text at 1.1x, 1.05x and 1x; only if none fits does only the selected label show. Learner and Coordinator at 320 px need this.)
+  - [x] Teacher, QC, Coordinator and Admin have no "Quran · Prayer · Dhikr" pill row. An app-bar icon button (`Icons.menu_book_outlined`, tooltip "Quran, Prayer and Dhikr") before the bell opens the same space, shown under the same rule as the pill.
+  - [x] The demo banner is one line: "Demo: sample data, nothing is saved" (`maxLines: 1`, ellipsis).
+  - [x] `nav_large_text_test.dart`, `home_front_test.dart`, `qa_phone_fit_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-281 (R4-8) QC Today cards: the main button is never cut, and the counts include "Still to do"
 - Source: UI QC › Today (design #66, #205, #206, #341, #371, P2 and P3 rows), X-9 (QC part: design #254, #255); PM PM4-26 (part); B-245 (Q-26 copy). Priority P1. Size S. Status: **done**. Round: R4, Batch 4, Developer B. Prompt: `dev_prompts/R4-8.md`.
@@ -1105,14 +1105,14 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `academy_missed_check.sql` prints `ACADEMY MISSED CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `academy_missed_test.dart`, `oversight_test.dart` and `learning_walk_test.dart` pass; fits 360 x 780.
 
 ### B-028 (R4-12) Staff vetting checks on record
-- See B-028 above; scheduled now with the criteria below (unchanged, plus the screen words). Source: B-028 (G9); PM PM4-07. Priority P1 (safeguarding). Size M. Status: **todo**. Round: R4, Batch 5, Developer A. Prompt: `dev_prompts/R4-12.md`. B-029 (the placement gate) follows in R5.
-- Files: new migration `supabase/migrations/20261270000400_staff_checks.sql`; new `supabase/tests/staff_checks_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `supabase/demo_people.sql`; `supabase/tests/demo_people_check.sql`; `app/lib/data/admin_repository.dart`; `app/lib/features/admin/staff_person_screen.dart`; new `app/lib/features/admin/staff_checks_screen.dart`; `app/lib/core/demo_people.dart`; new `app/test/staff_checks_test.dart`.
+- See B-028 above; scheduled now with the criteria below (unchanged, plus the screen words). Source: B-028 (G9); PM PM4-07. Priority P1 (safeguarding). Size M. Status: **done**. Round: R4, Batch 5, Developer A. Prompt: `dev_prompts/R4-12.md`. B-029 (the placement gate) follows in R5.
+- Files: new migration `supabase/migrations/20261270000400_staff_checks.sql`; new `supabase/tests/staff_checks_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `supabase/demo_people.sql`; `supabase/tests/demo_people_check.sql`; `app/lib/data/admin_repository.dart`; `app/lib/features/admin/staff_person_screen.dart`; new `app/lib/features/admin/staff_checks_screen.dart`; `app/lib/core/demo_people.dart` (not needed: the demo checks live in `DemoAdminRepository`); new `app/test/staff_checks_test.dart`.
 - Acceptance:
-  - [ ] Admin › Staff › a person › **Checks** records each check (ID seen, reference 1, reference 2, teaching test, police certificate with issue and expiry dates, safeguarding training with date and expiry), each with who recorded it and when, and shows "Probation ends {date}" (start + 3 months) (demo and database).
-  - [ ] SQL: only the Admin writes, through `admin_save_staff_checks`. Direct writes are refused for everyone; a Coordinator, Teacher or QC calling the RPC is refused (42501). A staff member reads only their own checks; the Coordinator reads all; parents, learners and readers read none.
-  - [ ] SQL: the old `staff_profiles.vetting_checked_at` and `vetting_notes` values are moved into the new table, so there is one place.
-  - [ ] Demo and `demo_people.sql`: every demo Teacher and QC has complete checks except one demo Teacher with no safeguarding training, chosen so the demo teams keep working. `demo_people_check.sql` passes.
-  - [ ] The Checks screen fits 360 x 780; `staff_checks_check.sql` prints `STAFF CHECKS CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `staff_checks_test.dart` and `admin_flow_test.dart` pass.
+  - [x] Admin › Staff › a person › **Checks** records each check (ID seen, reference 1, reference 2, teaching test, police certificate with issue and expiry dates, safeguarding training with date and expiry), each with who recorded it and when, and shows "Probation ends {date}" (start + 3 months) (demo and database).
+  - [x] SQL: only the Admin writes, through `admin_save_staff_checks`. Direct writes are refused for everyone; a Coordinator, Teacher or QC calling the RPC is refused (42501). A staff member reads only their own checks; the Coordinator reads all; parents, learners and readers read none.
+  - [x] SQL: the old `staff_profiles.vetting_checked_at` and `vetting_notes` values are moved into the new table, so there is one place.
+  - [x] Demo and `demo_people.sql`: every demo Teacher and QC has complete checks except one demo Teacher with no safeguarding training, chosen so the demo teams keep working. `demo_people_check.sql` passes.
+  - [x] The Checks screen fits 360 x 780; `staff_checks_check.sql` prints `STAFF CHECKS CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `staff_checks_test.dart` and `admin_flow_test.dart` pass.
 
 ### Done by the lead this round
 
