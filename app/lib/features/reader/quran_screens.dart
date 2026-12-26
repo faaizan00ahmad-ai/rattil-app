@@ -18,6 +18,7 @@ import '../companion/quran_extras.dart';
 import 'quran_audio.dart';
 import 'quran_data.dart';
 import 'quran_mushaf_view.dart';
+import 'quran_player_bar.dart';
 
 // ------------------------------------------------------------------ settings
 const _fontKey = 'reader.fontSize';
@@ -174,6 +175,8 @@ class _QuranTabState extends ConsumerState<QuranTab> {
                         builder: _list,
                       ),
               ),
+              // Outside the spaces (which hold their own), the player sits here.
+              if (!QuranPlayerHost.of(context)) const SafeArea(top: false, child: QuranPlayerBar()),
             ]),
     );
   }
@@ -320,7 +323,6 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     _life;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _savePlace(AyahRef(widget.surah, _start));
-      if (mounted) ref.read(openReadersProvider.notifier).add(widget.surah);
     });
   }
 
@@ -328,23 +330,33 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _container = ProviderScope.containerOf(context, listen: false);
+    // Hidden tabs and pages under another page have their tickers off.
+    _setFront(TickerMode.valuesOf(context).enabled);
+  }
+
+  bool _front = false;
+
+  /// Tells the player bar whether this reader is the page in front.
+  void _setFront(bool front) {
+    if (front == _front) return;
+    _front = front;
+    final c = _container, surah = widget.surah;
+    if (c == null) return;
+    Future.microtask(() {
+      try {
+        final readers = c.read(openReadersProvider.notifier);
+        front ? readers.add(surah) : readers.remove(surah);
+      } on StateError {
+        // The app closed with the reader open: nothing to tell.
+      }
+    });
   }
 
   @override
   void dispose() {
     _life.dispose();
     _settle?.cancel();
-    final readers = _container;
-    final surah = widget.surah;
-    if (readers != null) {
-      Future.microtask(() {
-        try {
-          readers.read(openReadersProvider.notifier).remove(surah);
-        } on StateError {
-          // The app closed with the reader open: nothing to tell.
-        }
-      });
-    }
+    _setFront(false);
     // Leaving the surah keeps the place it was read to, even if the last
     // scroll had not settled yet.
     final top = _top, c = _container;
@@ -819,7 +831,9 @@ class _AyahTileState extends State<_AyahTile> {
 
 // ------------------------------------------------------------------ audio bar
 /// Play/pause, previous/next ayah, repeat each ayah N times, reciter, stop.
-/// The surahs open in a reader right now (each shows the full audio bar).
+/// The surahs whose reader is in front right now (each shows the full audio
+/// bar, so the slim QuranPlayerBar stays out of the way). A reader in a
+/// hidden tab or under another page is not in front.
 class OpenReaders extends Notifier<List<int>> {
   @override
   List<int> build() => const [];
@@ -831,63 +845,6 @@ class OpenReaders extends Notifier<List<int>> {
 }
 
 final openReadersProvider = NotifierProvider<OpenReaders, List<int>>(OpenReaders.new);
-
-/// Marks pages inside a space, whose own [MiniAudioBar] sits below them.
-class MiniAudioHost extends InheritedWidget {
-  const MiniAudioHost({super.key, required super.child});
-
-  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<MiniAudioHost>() != null;
-
-  @override
-  bool updateShouldNotify(MiniAudioHost oldWidget) => false;
-}
-
-/// A slim "now playing" row shown on every page of the spaces while a
-/// recitation plays and its surah is not open: pause, stop, or tap to go
-/// back to the surah.
-class MiniAudioBar extends ConsumerWidget {
-  const MiniAudioBar({super.key, required this.onOpen});
-
-  /// Opens the surah being recited at the ayah being recited.
-  final void Function(Widget reader) onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final audio = ref.watch(quranAudioProvider);
-    final open = ref.watch(openReadersProvider);
-    if (!audio.active || open.contains(audio.surah)) return const SizedBox.shrink();
-    final ctrl = ref.read(quranAudioProvider.notifier);
-    final name = ref.watch(quranProvider).value?.surah(audio.surah!).name;
-    return Glass(
-      key: const ValueKey('mini-audio-bar'),
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
-      child: Row(children: [
-        const Icon(Icons.graphic_eq, size: 20, color: RattilColors.ink),
-        const SizedBox(width: 10),
-        Expanded(
-          child: InkWell(
-            key: const ValueKey('mini-audio-open'),
-            onTap: () => onOpen(SurahReaderScreen(surah: audio.surah!, startAyah: audio.ayah!)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text('${name ?? 'Surah ${audio.surah}'} · ${audio.surah}:${audio.ayah}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-            ),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('mini-audio-pause'),
-          tooltip: audio.playing ? 'Pause' : 'Play',
-          icon: Icon(audio.playing ? Icons.pause : Icons.play_arrow),
-          onPressed: ctrl.togglePause,
-        ),
-        IconButton(key: const ValueKey('mini-audio-stop'), tooltip: 'Stop', icon: const Icon(Icons.close), onPressed: ctrl.stop),
-      ]),
-    );
-  }
-}
 
 class AudioBar extends ConsumerWidget {
   const AudioBar({super.key, this.surah});

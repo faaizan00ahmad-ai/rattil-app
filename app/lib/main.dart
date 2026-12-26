@@ -6,6 +6,7 @@ import 'app.dart';
 import 'core/config.dart';
 import 'core/push.dart';
 import 'core/session.dart';
+import 'features/reader/quran_media_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,9 +21,16 @@ Future<void> main() async {
     await PushService.initFirebase();
   }
 
+  // The Quran keeps reciting with the app in the background, with controls
+  // in the notification and on the lock screen (none on the web).
+  final media = await initQuranMediaSession();
+
   final user = await restoreSavedUser();
   runApp(ProviderScope(
-    overrides: [initialUserProvider.overrideWithValue(user)],
+    overrides: [
+      initialUserProvider.overrideWithValue(user),
+      quranMediaSessionProvider.overrideWithValue(media),
+    ],
     child: const RattilApp(),
   ));
 }

@@ -1434,3 +1434,54 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 - `attendance_sheets_test.dart` "class rows name both marks" fails under `TZ=Asia/Karachi`. This happens without these changes too: the test's expected times assume UTC. CI runs in UTC. Fix it in R5.
 - QA's P3s, QA-R4F-03 to -05, go to R5.
 - Re-verify B-037 and B-279 next round, then set them to verified.
+
+## 2026-12-26 · Developer A: B-396 One Quran player (background playback, phone controls, player bar)
+**What changed**
+- The recitation keeps playing when Rattil is left or the phone locks. Android's media notification, the lock screen and headset or Bluetooth buttons show the surah, "Ayah N · reciter", with Previous ayah, Play/Pause, Next ayah and Stop (✕). Stop ends the recitation and removes the notification. Swiping Rattil away while paused also ends it. This uses `audio_service` 0.18.19. The sound still comes from just_audio; the media session only mirrors `QuranAudioController` and sends its buttons back to it. The controller now has `pause()` and `resume()`, and `togglePause()` uses them.
+- `QuranPlayerBar` (new) replaces `MiniAudioBar`. It shows surah · Ayah N, "Read along ›" (or the error), and black ⏯ and ✕ pills. Tapping it opens the reader at the playing ayah. In the Quran space it switches to the Read tab; elsewhere it opens on the tab in front. The spaces show it on every page while a recitation is loaded, playing or paused. It hides only while the playing surah's reader is the page in front, because that reader has the full controls. Readers in a hidden tab or under another page no longer count as open, which fixes a bar that went missing on Listen while a reader was open in Read. `QuranTab` shows the bar too when it is used outside a space.
+- Listen is now "Choose what to hear": a help line, a reciter picker and the surahs. Play stays on Listen and the bar appears below it; it no longer jumps into the reader.
+- The bar is public (`QuranPlayerBar({onReadAlong})`) so the lead can place it on the companion home. `QuranPlayerHost` marks pages that already have one.
+
+**Files**
+- New: `app/lib/features/reader/quran_media_session.dart`, `app/lib/features/reader/quran_player_bar.dart`, `app/test/quran_player_bar_test.dart`, `app/android/app/src/main/res/drawable/ic_stat_quran.xml`, `app/android/app/src/main/res/drawable/ic_media_close.xml`
+- Changed: `app/lib/features/reader/quran_audio.dart`, `app/lib/features/reader/quran_screens.dart` (MiniAudioBar/MiniAudioHost removed, reader "in front" tracking, bar under QuranTab outside spaces), `app/lib/features/companion/quran_extras.dart` (ListenScreen), `app/lib/features/companion/companion_spaces.dart` (bar and `readAlong`), `app/lib/main.dart` (`initQuranMediaSession()`; null on web, desktop and in tests), `app/pubspec.yaml` and `pubspec.lock` (audio_service), `AndroidManifest.xml` (AudioService service and MediaButtonReceiver), `MainActivity.kt` (now extends `AudioServiceActivity`), `res/raw/keep.xml`, `ios/Runner/Info.plist` (`UIBackgroundModes` audio), `app/test/companion_flow_test.dart` (the Listen test follows the new flow)
+
+**Checks**
+- `flutter analyze`: no issues.
+- Full suite, 10 files at a time with `-j 1`: all 8 groups passed (78 files).
+- No database change; `db_checks.sh` not needed.
+
+**See it in the demo**
+- Quran › Listen: tap Al-Faatiha. You stay on "Choose what to hear" and the bar appears above the tabs. ⏯ pauses and plays. Tap the bar to open Read at the ayah being recited, with the full controls. Go to Listen, Saved or Search and the bar is there. ✕ stops it and the bar goes away.
+- On an Android phone: start a surah, press Home or lock the phone. It keeps reciting, and the notification has ⏮ ⏯ ⏭ ✕.
+
+**Left / not verified**
+- No Android SDK here, so `flutter build apk` was not run. Not checked: the Kotlin build with `AudioServiceActivity`, the manifest merge with the alarm plugin's service, and anything on a real phone (notification, lock screen, headset, Android 14 foreground service rules, iPhone background audio). Check these on the next APK.
+- If the phone takes audio focus (a call), just_audio pauses but the player still says "playing" until ⏯ is pressed. This was already true before; it could be fixed in R5 by listening to just_audio's `playingStream`.
+
+## 2026-12-26 · Developer B: B-398 fast dhikr voice counting, B-399 Fajr alarm stands out
+
+**What changed**
+- B-398: counting by words now also counts the microphone level. `BurstCounter` ends a phrase at a pause or at a dip below the midpoint of the learnt quiet level and the recent peak (which decays, half-life 1.2 s) lasting 110 ms; at least 150 ms of voice; 6 s with no break is room noise (as before). New `DhikrTally`: a burst counts only within 4 s of a word match of the chosen phrase (bursts before a match wait 4 s for one, else are dropped); the count is max(word matches, confirmed bursts), so words that catch up add nothing twice. `PhraseMatcher` keeps a place per listening session (a late final from the session that just ended counts once) and a running `total`; a partial rewritten shorter loses nothing. `VoiceCounter` restarts listening at once (200 ms later when a session failed within 300 ms, so a busy recogniser does not loop), `listenFor` is 10 minutes, stale callbacks are ignored by a run id. Sounds-only mode uses the new boundaries. The phrase change (pick or Tasbeeh Fatimah step) resets the tally.
+- B-399: new `FajrAlarmCard` in Prayer › Times right under the next prayer (after the view in Week and Ramadan; replaces the old `FajrAlarmTile` line there; the Alerts page keeps the tile): black round alarm icon, "Fajr alarm", "Wakes you until you take your wake-up photo", then "On · tomorrow 5:12 AM" or a black "Set it up" pill; the whole card opens the Fajr alarm. Companion home: "Fajr alarm · tomorrow 5:12 AM" under the next prayer when on; when off, a one-line glass hint ("Wake for Fajr: an alarm that stops only with your photo") that opens the alarm, with a close button remembered in `fajr_alarm.home_hint_hidden`. Monochrome only.
+- The hub's tile grid grows taller with the text size (it overflowed by 15 px at 320 x 640, 1.3x).
+
+**Files**
+- `app/lib/features/reader/tasbeeh_phrases.dart`, `app/lib/features/reader/voice_counter.dart`
+- `app/lib/features/companion/fajr_alarm/fajr_alarm_card.dart` (new), `app/lib/features/companion/prayer_screen.dart`, `app/lib/features/companion/companion_home_screen.dart`
+- `app/test/fast_dhikr_test.dart` (new, 20 tests), `app/test/fajr_highlight_test.dart` (new, 12 tests), `app/test/home_front_test.dart` (looks for `FajrAlarmCard` instead of `FajrAlarmTile` in Times)
+- `docs/team/backlog.md` (B-398, B-399)
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `test/tasbeeh_test.dart` unchanged: 21 passed. `learning_walk_test.dart`: 12 passed.
+- Full suite in batches of 10 (`flutter test -j 1`): every batch passed. One batch's output once ended mid-run without a result; run again it passed (81), and `prayer_place_alerts_test.dart` alone passed twice.
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Dhikr › Tasbeeh › Voice on a phone, say SubhanAllah fast.
+- Prayer › Times on Android or iPhone: the Fajr alarm card under the next prayer. Explore Islam (More): the hint under Today, or the alarm line once it is on.
+
+**Left**
+- Only a phone can tell whether the thresholds suit real speech and real level callbacks. A risk to check: someone who leaves a clear gap (over 110 ms) inside one phrase while the recogniser is confirming could be counted twice by sound. Another phrase said within 4 s of a real match can also be counted by sound.
+- The card and hint are hidden on the web (no alarm there), as the old tile was.

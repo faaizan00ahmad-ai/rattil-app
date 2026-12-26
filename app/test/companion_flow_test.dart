@@ -218,28 +218,30 @@ void main() {
     expect(find.byKey(const ValueKey('page-ayah-1-1')), findsOneWidget);
   });
 
-  testWidgets('leaving a surah that is playing keeps a small player on the page', (tester) async {
+  testWidgets('Listen plays here with the player bar; the bar opens the text to read along', (tester) async {
     await open(tester);
     await explore(tester);
     await section(tester, 'Listen');
+    expect(find.text('Choose what to hear'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('listen-1')));
     await tester.pumpAndSettle();
+    // Still on Listen, with the player below.
+    expect(find.text('Choose what to hear'), findsOneWidget);
+    expect(find.byKey(const ValueKey('audio-bar')), findsNothing);
+    expect(find.byKey(const ValueKey('quran-player-bar')), findsOneWidget);
+    expect(find.textContaining('Ayah 1'), findsWidgets);
+    // Tap it: the surah, with the full controls, and the slim bar steps aside.
+    await tester.tap(find.byKey(const ValueKey('quran-player-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('1. Al-Faatiha'), findsOneWidget);
     expect(find.byKey(const ValueKey('audio-bar')), findsOneWidget);
-    expect(find.byKey(const ValueKey('mini-audio-bar')), findsNothing);
+    expect(find.byKey(const ValueKey('quran-player-bar')), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mini-audio-bar')), findsOneWidget);
-    expect(find.textContaining('1:1'), findsWidgets);
-    // Tap it: back in the surah, with the full controls.
-    await tester.tap(find.byKey(const ValueKey('mini-audio-open')));
+    expect(find.byKey(const ValueKey('quran-player-bar')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('quran-player-stop')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('audio-bar')), findsOneWidget);
-    expect(find.byKey(const ValueKey('mini-audio-bar')), findsNothing);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('mini-audio-stop')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mini-audio-bar')), findsNothing);
+    expect(find.byKey(const ValueKey('quran-player-bar')), findsNothing);
   });
 
   testWidgets('listen to a whole surah, repeat a range and set a sleep timer', (tester) async {
@@ -252,6 +254,9 @@ void main() {
     player.finishAyah();
     await tester.pumpAndSettle();
     expect(player.urls.last, endsWith('/001002.mp3'));
+    // Read along: the reader holds the range and the sleep timer.
+    await tester.tap(find.byKey(const ValueKey('quran-player-open')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Repeat range and sleep timer'));
     await tester.pumpAndSettle();

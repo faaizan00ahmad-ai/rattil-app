@@ -224,6 +224,11 @@ void main() {
       final plan = planAlerts(prefs(modes: {Prayer.fajr: AdhanMode.full}, muezzin: 'makkah'), now, onPhone: all);
       expect(plan.firstWhere((a) => a.prayer == Prayer.fajr).sound, const DownloadedSound('makkah_fajr.mp3'));
       expect(planAlerts(prefs(muezzin: 'makkah'), now).firstWhere((a) => a.prayer == Prayer.fajr).sound, const BundledSound());
+      // In the app: no download, the short file for Short.
+      final azeez = muezzinById('azeez');
+      expect(adhanSourceFor(prayer: Prayer.asr, mode: AdhanMode.full, muezzin: azeez, onPhone: const {}), const InAppSound('adhan_azeez'));
+      expect(adhanSourceFor(prayer: Prayer.asr, mode: AdhanMode.short, muezzin: azeez, onPhone: const {}), const InAppSound('adhan_azeez_short'));
+      expect(const CompanionPrefs().muezzin, defaultMuezzinId);
     });
 
     test('mode per prayer is saved, and Off switches the alert off', () async {
@@ -445,20 +450,22 @@ void main() {
       expect(scheduler.last.any((a) => a.pre), isTrue);
       expect(scheduler.last.where((a) => a.prayer == Prayer.maghrib && !a.pre).every((a) => a.mode == AdhanMode.vibrate), isTrue);
       expect(scheduler.last.map((a) => a.prayer).toSet(), {Prayer.maghrib});
-      // Makkah is not uploaded: the bundled sound stays.
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('download-makkah')), 100, scrollable: find.byType(Scrollable).first);
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      // The adhan is inside the app: picking it needs no download, and a
+      // voice not uploaded yet is not listed.
+      expect(find.byKey(const ValueKey('download-makkah')), findsNothing);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('voice-chime')), 100, scrollable: find.byType(Scrollable).first);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('download-makkah')));
+      await tester.tap(find.byKey(const ValueKey('voice-chime')));
       await tester.pumpAndSettle();
-      expect(store.asked, contains('makkah_fajr.mp3'));
-      expect(find.textContaining('not available to download yet'), findsOneWidget);
       expect(c.read(companionPrefsProvider).muezzin, 'chime');
-      // Uploaded later: it downloads and is chosen.
-      store.ok = true;
-      await tester.tap(find.byKey(const ValueKey('download-makkah')));
+      await tester.ensureVisible(find.byKey(const ValueKey('voice-azeez')));
       await tester.pumpAndSettle();
-      expect(c.read(companionPrefsProvider).muezzin, 'makkah');
+      await tester.tap(find.byKey(const ValueKey('voice-azeez')));
+      await tester.pumpAndSettle();
+      expect(c.read(companionPrefsProvider).muezzin, 'azeez');
+      expect(store.asked, isEmpty);
+      expect(find.textContaining('In the app'), findsWidgets);
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('alerts-test')));

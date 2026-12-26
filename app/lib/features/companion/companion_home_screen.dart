@@ -25,6 +25,7 @@ import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
 import 'dial_ring.dart';
+import 'fajr_alarm/fajr_alarm_card.dart';
 import 'hijri_screen.dart';
 import 'learn_banner.dart';
 import 'hadith_library_screen.dart';
@@ -184,6 +185,7 @@ class CompanionHub extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 8),
         children: [
           _TodayCard(companion: c),
+          if (c.on(CompanionSection.prayer)) const FajrAlarmHint(),
           if (side.quran) const _ContinueReading(),
           if (tiles.isEmpty)
             const Padding(
@@ -196,7 +198,8 @@ class CompanionHub extends ConsumerWidget {
               crossAxisCount: 3,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.0,
+              // Taller tiles at large text, so two-line labels are never cut.
+              childAspectRatio: 1.0 / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
               children: [for (final t in tiles) _TileCard(t)],
             ),
           ),
@@ -321,6 +324,7 @@ class _TodayCardState extends ConsumerState<_TodayCard> {
             style: text.titleSmall,
           ),
           Text(place.name, style: text.bodySmall),
+          const FajrAlarmBadge(),
         ],
       ],
     );

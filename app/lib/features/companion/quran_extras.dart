@@ -15,6 +15,7 @@ import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import '../reader/quran_audio.dart';
 import '../reader/quran_data.dart';
+import '../reader/quran_player_bar.dart';
 import '../reader/quran_screens.dart';
 
 // ------------------------------------------------------------------ themes
@@ -530,19 +531,17 @@ class _ListenOptionsState extends ConsumerState<_ListenOptions> {
   }
 }
 
-/// Every surah with a play button: whole-surah listening.
+/// Listen: the place to choose what to hear, a reciter and a surah. Play
+/// starts it here and the player bar appears below; the bar opens the text
+/// to read along, and the phone's notification keeps the controls when the
+/// app is left.
 class ListenScreen extends ConsumerWidget {
   const ListenScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Listen')),
-    bottomNavigationBar: MiniAudioHost.of(context)
-        ? null
-        : SafeArea(
-            top: false,
-            child: MiniAudioBar(onOpen: (reader) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => reader))),
-          ),
+    appBar: AppBar(title: const Text('Choose what to hear')),
+    bottomNavigationBar: QuranPlayerHost.of(context) ? null : const SafeArea(top: false, child: QuranPlayerBar()),
     body: AsyncView(
       value: ref.watch(readSideProvider),
       onRetry: () => ref.invalidate(readSideProvider),
@@ -551,25 +550,69 @@ class ListenScreen extends ConsumerWidget {
           : AsyncView(
               value: ref.watch(quranProvider),
               onRetry: () => ref.invalidate(quranProvider),
-              builder: (quran) => ListView(
-                children: [
-                  for (final s in quran.surahs)
-                    ListTile(
-                      key: ValueKey('listen-${s.number}'),
-                      leading: CircleAvatar(child: Text('${s.number}')),
-                      title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${s.ayahCount} ayahs'),
-                      trailing: const Icon(Icons.play_circle_outline),
-                      onTap: () {
-                        unawaited(ref.read(quranAudioProvider.notifier).start(s.number, 1));
-                        unawaited(openSurah(context, s.number));
-                      },
-                    ),
-                ],
-              ),
+              builder: (quran) => _ListenList(quran: quran, reciters: side.reciters),
             ),
     ),
   );
+}
+
+class _ListenList extends ConsumerWidget {
+  const _ListenList({required this.quran, required this.reciters});
+  final QuranText quran;
+  final List<Reciter> reciters;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final audio = ref.watch(quranAudioProvider);
+    final ctrl = ref.read(quranAudioProvider.notifier);
+    final reciter = reciters.where((r) => r.id == audio.reciterId).firstOrNull ?? reciters.firstOrNull;
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: bottomRoom(context),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(pageGutter, 4, pageGutter, 4),
+          child: Text(
+            'Pick a reciter and a surah. It keeps playing when you leave the app; '
+            'stop it from the bar below or the phone\'s notification. Tap the bar to read along.',
+            key: const ValueKey('listen-help'),
+            style: text.bodyMedium?.copyWith(color: RattilColors.ink2),
+          ),
+        ),
+        if (reciters.length > 1)
+          PopupMenuButton<String>(
+            key: const ValueKey('listen-reciter'),
+            tooltip: 'Choose the reciter',
+            onSelected: ctrl.chooseReciter,
+            itemBuilder: (_) => [
+              for (final r in reciters) CheckedPopupMenuItem(value: r.id, checked: r.id == reciter?.id, child: Text(r.name)),
+            ],
+            child: ListTile(
+              leading: const Icon(Icons.record_voice_over_outlined, color: RattilColors.ink),
+              title: const Text('Reciter'),
+              subtitle: Text(reciter?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.expand_more),
+            ),
+          )
+        else if (reciter != null)
+          ListTile(
+            leading: const Icon(Icons.record_voice_over_outlined, color: RattilColors.ink),
+            title: const Text('Reciter'),
+            subtitle: Text(reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        const Divider(height: 1),
+        for (final s in quran.surahs)
+          ListTile(
+            key: ValueKey('listen-${s.number}'),
+            leading: CircleAvatar(child: Text('${s.number}')),
+            title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${s.ayahCount} ayahs'),
+            trailing: Icon(audio.surah == s.number ? Icons.graphic_eq : Icons.play_circle_outline, color: RattilColors.ink),
+            onTap: () => unawaited(ctrl.start(s.number, 1)),
+          ),
+      ],
+    );
+  }
 }
 
 /// A one-field dialog that owns its controller (so it stays valid while the

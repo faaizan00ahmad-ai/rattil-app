@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/clock.dart';
 import '../../data/reader_repository.dart';
 import 'quran_data.dart';
+import 'quran_media_session.dart';
 
 /// Plays one ayah's recitation at a time. The real one streams with
 /// just_audio; tests use a fake (no network in tests).
@@ -136,20 +137,44 @@ const _reciterKey = 'reader.reciter';
 /// Listening: plays a surah ayah by ayah from any ayah, repeats each ayah
 /// N times if asked, and moves on by itself. The reader highlights
 /// [QuranAudioState.ayah].
-class QuranAudioController extends Notifier<QuranAudioState> {
+class QuranAudioController extends Notifier<QuranAudioState> implements QuranMediaCommands {
   AyahAudioPlayer? _player;
   StreamSubscription<void>? _sub;
   Timer? _sleep;
 
   @override
   QuranAudioState build() {
+    // The phone's media controls (notification, lock screen, headset):
+    // they mirror this player and send their buttons here.
+    final media = ref.read(quranMediaSessionProvider);
+    media?.attach(this);
+    if (media != null) listenSelf((_, now) => _publish(media, now));
     ref.onDispose(() {
+      media?.detach(this);
+      media?.show(null);
       _sleep?.cancel();
       _sub?.cancel();
       _player?.dispose();
     });
     unawaited(_loadReciter());
     return const QuranAudioState();
+  }
+
+  void _publish(QuranMediaSession media, QuranAudioState now) {
+    final s = now.surah, a = now.ayah;
+    if (s == null || a == null) {
+      media.show(null);
+      return;
+    }
+    final reciters = ref.read(readSideProvider).value?.reciters ?? const <Reciter>[];
+    media.show(QuranNowPlaying(
+      surah: s,
+      ayah: a,
+      surahName: ref.read(quranProvider).value?.surah(s).name ?? 'Surah $s',
+      lastAyah: now.lastAyah,
+      playing: now.playing,
+      reciter: reciters.isEmpty ? null : _reciter(reciters)?.name,
+    ));
   }
 
   Future<void> _loadReciter() async {
@@ -253,29 +278,37 @@ class QuranAudioController extends Notifier<QuranAudioState> {
     }
   }
 
-  Future<void> togglePause() async {
-    if (!state.active) return;
-    if (state.playing) {
-      state = state.copyWith(playing: false);
-      await _p.pause();
-    } else {
-      state = state.copyWith(playing: true);
-      await _p.resume();
-    }
+  Future<void> togglePause() => state.playing ? pause() : resume();
+
+  @override
+  Future<void> pause() async {
+    if (!state.active || !state.playing) return;
+    state = state.copyWith(playing: false);
+    await _p.pause();
   }
 
+  @override
+  Future<void> resume() async {
+    if (!state.active || state.playing) return;
+    state = state.copyWith(playing: true);
+    await _p.resume();
+  }
+
+  @override
   Future<void> next() async {
     if (!state.active || state.ayah! >= state.lastAyah) return;
     state = state.copyWith(ayah: state.ayah! + 1, played: 0);
     await _playCurrent();
   }
 
+  @override
   Future<void> previous() async {
     if (!state.active || state.ayah! <= 1) return;
     state = state.copyWith(ayah: state.ayah! - 1, played: 0);
     await _playCurrent();
   }
 
+  @override
   Future<void> stop() async {
     _sleep?.cancel();
     _sleep = null;

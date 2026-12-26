@@ -7,6 +7,8 @@
 /// person says; they are never shown as dhikr text.
 library;
 
+import 'dart:math' as math;
+
 class TasbeehPhrase {
   const TasbeehPhrase({required this.id, required this.label, required this.arabic, this.meaning = '', this.spoken = const [], this.spokenArabic = const []});
   final String id;
@@ -206,62 +208,105 @@ int _editDistance(String a, String b, int max) {
   return prev[b.length];
 }
 
-/// Counts new matches as a recogniser's words for one listening session
-/// grow ("subhanallah" then "subhanallah subhanallah" is +1 then +1).
+/// Counts new matches as a recogniser's words grow ("subhanallah" then
+/// "subhanallah subhanallah" is +1 then +1).
+///
+/// Recognisers often rewrite a partial result shorter ("سبحان الله سبحان الله"
+/// then "سبحان الله") before it grows again: what was counted stays counted,
+/// and only matches past the most seen are new. Each listening session (an
+/// [utterance]) keeps its own place, so a late result from the session that
+/// just ended is still counted once, and [total] carries on across sessions.
 class PhraseMatcher {
   PhraseMatcher(this.keys);
   List<String> keys;
-  int _seen = 0;
+  final _seen = <int, int>{};
 
-  /// The words so far in this session; returns how many new matches.
-  int heard(String words, {bool done = false}) {
+  /// Every match counted since the start (or the last [restart]).
+  int total = 0;
+
+  /// The words so far in listening session [utterance]; returns how many
+  /// new matches. A final result ([done]) ends that session's words.
+  int heard(String words, {bool done = false, int utterance = 0}) {
     final n = countPhrase(words, keys);
-    final added = n > _seen ? n - _seen : 0;
-    _seen = done ? 0 : (n > _seen ? n : _seen);
+    final seen = _seen[utterance] ?? 0;
+    final added = n > seen ? n - seen : 0;
+    _seen[utterance] = done ? 0 : math.max(n, seen);
+    // Only this session and the one before it can still send words.
+    _seen.removeWhere((k, _) => k < utterance - 1);
+    total += added;
     return added;
   }
 
-  void restart() => _seen = 0;
+  /// A new phrase to listen for: start from nothing.
+  void restart() {
+    _seen.clear();
+    total = 0;
+  }
 }
 
 // ------------------------------------------------------------------ bursts
 
-/// Counts phrases by sound: a stretch of voice followed by a short pause is
-/// one phrase. Levels are the recogniser's microphone levels (any scale);
-/// the quiet level is learnt as it goes.
+/// Counts phrases by sound. Levels are the recogniser's microphone levels
+/// (any scale); the quiet level ("floor") is learnt as it goes.
+///
+/// A phrase ends at a pause, or, when phrases are said fast with no real
+/// pause, at a clear dip: the level stays below the midpoint between the
+/// floor and the recent peak for [minPause]. A phrase must have at least
+/// [minSpeech] of voice, so a click or a cough is not one.
 class BurstCounter {
   BurstCounter({
     this.margin = 4,
-    this.minSpeech = const Duration(milliseconds: 180),
-    this.minPause = const Duration(milliseconds: 260),
+    this.minSpeech = const Duration(milliseconds: 150),
+    this.minPause = const Duration(milliseconds: 110),
     this.maxSpeech = const Duration(seconds: 6),
+    this.peakHalfLife = const Duration(milliseconds: 1200),
   });
+
+  /// How far above the floor counts as voice at all.
   final double margin;
   final Duration minSpeech;
 
-  /// A gap this long ends a phrase: short, so a fast "Alhamdulillah,
-  /// Alhamdulillah" counts each one.
+  /// A pause or a dip this long ends a phrase: short, so a fast
+  /// "Alhamdulillah, Alhamdulillah" counts each one.
   final Duration minPause;
 
-  /// Voice that goes on longer than this with no pause is talk in the room
-  /// (a TV, people chatting), not one phrase, and is not counted.
+  /// Voice that goes on longer than this with no pause or dip is talk in
+  /// the room (a TV, people chatting), not one phrase, and is not counted.
   final Duration maxSpeech;
 
+  /// The recent peak falls back towards the floor this fast, so a quieter
+  /// voice after a loud one still has its dips seen.
+  final Duration peakHalfLife;
+
   double? _floor;
+  double _peak = double.negativeInfinity;
   bool _speaking = false;
-  DateTime? _start, _lastLoud;
+  DateTime? _start, _lastLoud, _lastT;
+
+  /// Where the last counted phrase started and ended.
+  DateTime? lastStart, lastEnd;
 
   /// Feeds one level at time [t]; true when a phrase has just ended.
   bool add(double level, DateTime t) {
     final floor = _floor ??= level;
+    if (_peak < floor) _peak = floor;
+    final last = _lastT;
+    if (last != null && t.isAfter(last)) {
+      final dt = t.difference(last).inMicroseconds / peakHalfLife.inMicroseconds;
+      _peak = floor + (_peak - floor) * math.pow(0.5, dt);
+    }
+    _lastT = t;
     if (level < floor) {
       _floor = level;
-    } else if (!_speaking) {
+    } else if (!_speaking && level <= floor + margin) {
       // The quiet level follows steady room noise up, so a hum or far-off
       // voices stop looking like speech.
       _floor = floor + (level - floor) * 0.05;
     }
-    final loud = level > (_floor ?? level) + margin;
+    final f = _floor!;
+    if (level > _peak) _peak = level;
+    final mid = f + (_peak - f) / 2;
+    final loud = level > f + margin && level >= mid;
     if (loud) {
       if (!_speaking) {
         _speaking = true;
@@ -271,6 +316,7 @@ class BurstCounter {
       if (t.difference(_start!) > maxSpeech) {
         // Constant noise: learn it as the new quiet level.
         _floor = level;
+        _peak = level;
         _speaking = false;
         _start = _lastLoud = null;
       }
@@ -278,13 +324,88 @@ class BurstCounter {
     }
     if (_speaking && t.difference(_lastLoud!) >= minPause) {
       _speaking = false;
-      return _lastLoud!.difference(_start!) >= minSpeech;
+      if (_lastLoud!.difference(_start!) < minSpeech) return false;
+      lastStart = _start;
+      lastEnd = _lastLoud;
+      return true;
     }
     return false;
   }
 
   void reset() {
     _speaking = false;
-    _start = _lastLoud = null;
+    _start = _lastLoud = _lastT = null;
+    _peak = double.negativeInfinity;
+  }
+}
+
+/// Counting by words and by sound together, for fast dhikr.
+///
+/// The recogniser is sure of the words but, at a fast pace, often writes
+/// three quick "SubhanAllah"s as one, or drops words while it restarts.
+/// The sound bursts keep up with any pace but cannot tell one phrase from
+/// another. So a burst counts only while the recogniser has heard the
+/// chosen phrase within [confirmWindow] of it ("confirmed"); a burst before
+/// any such match waits that long for one, and is dropped without it. The
+/// count is the larger of the word matches and the confirmed bursts, so a
+/// phrase heard both ways counts once, and words that catch up later add
+/// nothing twice.
+class DhikrTally {
+  DhikrTally({this.confirmWindow = const Duration(seconds: 4)});
+  final Duration confirmWindow;
+
+  int _words = 0, _bursts = 0, _given = 0;
+  DateTime? _lastMatch;
+  final _waiting = <DateTime>[];
+
+  /// What has been counted so far.
+  int get count => _given;
+
+  /// Word matches so far, and confirmed bursts so far (for tests).
+  int get words => _words;
+  int get bursts => _bursts;
+
+  bool _near(DateTime a, DateTime b) => a.difference(b).abs() <= confirmWindow;
+
+  /// [added] new word matches at [now]; returns how many to count now.
+  int heardWords(int added, DateTime now) {
+    if (added <= 0) return 0;
+    _words += added;
+    _lastMatch = now;
+    // Bursts waiting for the words are confirmed by them.
+    _bursts += _waiting.where((t) => _near(now, t)).length;
+    _waiting.clear();
+    return _settle();
+  }
+
+  /// A phrase of voice that ended at [end] (seen at [now]); returns how
+  /// many to count now.
+  int heardBurst(DateTime end, DateTime now) {
+    drop(now);
+    final m = _lastMatch;
+    if (m != null && _near(end, m)) {
+      _bursts++;
+      return _settle();
+    }
+    _waiting.add(end);
+    return 0;
+  }
+
+  /// Drops bursts that waited too long for the words.
+  void drop(DateTime now) => _waiting.removeWhere((t) => now.difference(t) > confirmWindow);
+
+  /// A new phrase to listen for.
+  void reset() {
+    _words = _bursts = _given = 0;
+    _lastMatch = null;
+    _waiting.clear();
+  }
+
+  int _settle() {
+    final n = math.max(_words, _bursts);
+    final add = n - _given;
+    if (add <= 0) return 0;
+    _given = n;
+    return add;
   }
 }

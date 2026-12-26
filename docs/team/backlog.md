@@ -1716,6 +1716,34 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 - Acceptance:
   - [ ] Goldens for Parent Home, Teacher Today, QC Start class, Billing and Chat, run on Linux only.
 
+### B-396 One Quran player: background recitation, phone controls and the player bar
+- Source: the owner (2026-12-26): "Listening and reading feel like two separate things, and when I leave the screen while it recites I cannot stop it." Priority P1. Size M. Status: **done** (Developer A, 2026-12-26; not yet tried on a phone).
+- Acceptance:
+  - [x] Recitation goes on when the app is left or the phone locks; the media notification (and lock screen, headset and Bluetooth buttons) shows the surah, "Ayah N" and the reciter, with Previous ayah, Play/Pause, Next ayah and Stop (✕), which ends it and removes the notification. Monochrome icons. (audio_service 0.18.19; `quran_media_session.dart`.)
+  - [x] `QuranPlayerBar` (`lib/features/reader/quran_player_bar.dart`): surah · ayah, ⏯ and ✕, Style A; tapping it opens Read at the playing ayah. On every page of the spaces while a recitation is loaded, playing or paused; it steps aside while that surah's reader is in front.
+  - [x] Listen is "Choose what to hear" (reciter and surah, with a help line); Play stays there and shows the bar.
+  - [x] `test/quran_player_bar_test.dart`: the bar appears after start, ⏯ toggles, ✕ stops and hides, tapping opens Read at that ayah (alone and in the Quran space), fits 320x640 at 1.3x, the notification's buttons drive the player.
+  - [ ] On a phone (Android and iPhone): leave the app and lock the phone while it recites; use the notification's buttons and a headset button.
+
+### Owner requests 2026-12-26 (Developer B)
+
+### B-398 Dhikr voice counting keeps up with fast repetition
+- Source: owner ("if I say SubhanAllah SubhanAllah SubhanAllah quickly it doesn't count"). Priority P2. Size M. Status: **done** (2026-12-26, Developer B).
+- Acceptance:
+  - [x] Counting by words also listens to the microphone level; a phrase ends at a pause or a clear dip (below the midpoint between the quiet level and the recent peak) of 110 ms; a phrase has at least 150 ms of voice; 6 s of voice with no break is room noise and is not counted.
+  - [x] A burst counts only within 4 s of the recogniser hearing the chosen phrase; earlier bursts wait 4 s for a match, else are dropped. The count is the larger of word matches and confirmed bursts, so nothing counts twice.
+  - [x] Partials rewritten shorter lose nothing; a late result from the session that just ended counts once; the word count carries over across restarts; the recogniser restarts at once (200 ms after a session that failed at once) and listens for up to 10 minutes.
+  - [x] Sounds-only mode uses the same boundaries.
+  - [x] `app/test/fast_dhikr_test.dart`: 33 at about 1.2, 2 and 3 a second count 33 exactly; 3 bursts written once count 3; a TV, talk and other words count 0; rewritten partials and late finals count once. `tasbeeh_test.dart` unchanged and passing.
+  - [ ] On a phone (Android and iPhone): 33 SubhanAllah and 34 Allahu Akbar said fast count right; a slow "Subhaan ... Allah" with a gap inside is not counted twice; the TV on counts nothing. Tune the 110 ms dip, 150 ms minimum and 4 s window if not.
+
+### B-399 The Fajr photo alarm stands out
+- Source: owner ("the Fajr alarm that stops only with the picture is good; make it highlighted"). Priority P2. Size S. Status: **done** (2026-12-26, Developer B).
+- Acceptance:
+  - [x] Prayer › Times: a glass card right under the next prayer (Today view; after the view in Week and Ramadan): "Fajr alarm", "Wakes you until you take your wake-up photo", and "On · tomorrow 5:12 AM" when on, or a black "Set it up" pill when off. It opens the Fajr alarm screen. Monochrome; no yellow, amber, gold or orange.
+  - [x] Companion home: "Fajr alarm · tomorrow 5:12 AM" under the next prayer when on; when off, a one-line hint that opens the alarm, with a close button remembered on the phone.
+  - [x] `app/test/fajr_highlight_test.dart`: off and on, tap opens the alarm screen, home badge and hint, fits 320 x 640 at 1.3x.
+
 ### Round 4 changes to earlier items
 
 | Item | Change in R4 | Source |

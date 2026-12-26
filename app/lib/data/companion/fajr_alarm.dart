@@ -32,6 +32,9 @@ enum WakeStrictness {
 
 enum AlarmSound {
   chime('Soft chime', 'assets/sounds/fajr_chime.wav'),
+
+  /// The adhan inside the app (assets/adhan/SOURCE.md).
+  adhan('Adhan', 'assets/adhan/adhan_azeez.mp3'),
   phone("Phone's alarm sound", null),
 
   /// A sound file the person chose on their phone (an adhan, say), copied

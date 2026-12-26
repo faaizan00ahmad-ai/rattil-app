@@ -13,7 +13,7 @@ import '../../data/companion/prayer_adhan.dart';
 import '../../data/companion/prayer_alerts.dart';
 import 'adhan_settings_screen.dart';
 import 'dial_ring.dart';
-import 'fajr_alarm/fajr_alarm_screen.dart';
+import 'fajr_alarm/fajr_alarm_card.dart';
 import 'hijri_screen.dart';
 import 'place_picker.dart';
 
@@ -115,11 +115,14 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
             ),
           ),
           ...switch (_view) {
-            PrayerView.today => _todayView(context, prefs, next, now, today),
+            // The Fajr alarm stands out right under the next prayer.
+            PrayerView.today => [
+                for (final (i, w) in _todayView(context, prefs, next, now, today).indexed) ...[w, if (i == 0) const FajrAlarmCard()],
+              ],
             PrayerView.week => [_WeekView(prefs: prefs, today: today)],
             PrayerView.ramadan => [_RamadanView(prefs: prefs, today: today, adjust: adjust)],
           },
-          const FajrAlarmTile(),
+          if (_view != PrayerView.today) const FajrAlarmCard(),
           const PlaceCard(),
           if (place.latitude.abs() >= 45) _NightRuleCard(prefs: prefs),
           ListTile(

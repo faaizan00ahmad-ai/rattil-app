@@ -77,7 +77,8 @@ class PluginRecognizer implements DhikrRecognizer {
         partialResults: true,
         listenMode: ListenMode.dictation,
         cancelOnError: true,
-        listenFor: const Duration(minutes: 1),
+        // Long, so the recogniser restarts (and may drop a word) rarely.
+        listenFor: const Duration(minutes: 10),
         pauseFor: const Duration(seconds: 8),
       ),
     );
@@ -113,9 +114,14 @@ class VoiceState {
 
 /// Counts the chosen phrase by voice: by words (an Arabic recogniser) or,
 /// where the phone has none, by sound ("Count each phrase I say").
+///
+/// By words, the microphone levels are counted too ([DhikrTally]): a fast
+/// "SubhanAllah SubhanAllah SubhanAllah" that the recogniser writes once
+/// still counts three, as long as it has heard the chosen phrase lately.
 class VoiceCounter extends Notifier<VoiceState> {
   PhraseMatcher? _matcher;
   final _bursts = BurstCounter();
+  final _tally = DhikrTally();
   String? _locale;
   void Function()? _onCount;
   DateTime _lastHeard = DateTime(0);
@@ -123,11 +129,23 @@ class VoiceCounter extends Notifier<VoiceState> {
   /// Voice counting stops by itself after this long without a count.
   static const quietLimit = Duration(minutes: 2);
 
-  void _counted() {
-    _lastHeard = clock.now();
-    _onCount?.call();
+  /// A listening session that ends sooner than this (the recogniser was
+  /// busy or failed) is started again after [retryAfter], not at once.
+  static const shortListen = Duration(milliseconds: 300);
+  static const retryAfter = Duration(milliseconds: 200);
+
+  void _give(int n) {
+    for (var i = 0; i < n; i++) {
+      _lastHeard = clock.now();
+      _onCount?.call();
+    }
   }
-  int _session = 0;
+
+  /// Changes on each start and stop: callbacks from an earlier run are ignored.
+  int _run = 0;
+
+  /// Numbers each listening session within a run.
+  int _listenNo = 0;
 
   /// The recogniser once voice counting has been used.
   DhikrRecognizer? _active;
@@ -152,6 +170,7 @@ class VoiceCounter extends Notifier<VoiceState> {
   void listenFor(List<String> keys) {
     _matcher?.keys = keys;
     _matcher?.restart();
+    _tally.reset();
   }
 
   /// Starts counting by words; falls back to asking about sounds when the
@@ -159,76 +178,101 @@ class VoiceCounter extends Notifier<VoiceState> {
   Future<void> start({required List<String> keys, required void Function() onCount}) async {
     if (state.on) return;
     _onCount = onCount;
+    final run = ++_run;
     state = const VoiceState(mode: VoiceMode.starting);
     final ready = await _recognizer.prepare();
-    if (!ref.mounted) return;
+    if (!ref.mounted || run != _run) return;
     if (ready != VoiceReady.ready) {
       state = VoiceState(problem: ready == VoiceReady.denied ? VoiceProblem.denied : VoiceProblem.unavailable);
       return;
     }
     _locale = await _recognizer.arabicLocale();
-    if (!ref.mounted) return;
+    if (!ref.mounted || run != _run) return;
     if (_locale == null) {
       state = const VoiceState(problem: VoiceProblem.noArabic);
       return;
     }
     _matcher = PhraseMatcher(keys);
+    _tally.reset();
+    _bursts.reset();
     _lastHeard = clock.now();
     state = const VoiceState(mode: VoiceMode.words);
-    await _listen();
+    await _listen(run);
   }
 
   /// "Count each phrase I say": one burst of voice and a pause is +1.
   Future<void> startSounds({required void Function() onCount}) async {
     _onCount = onCount;
+    final run = ++_run;
     state = const VoiceState(mode: VoiceMode.starting);
     final ready = await _recognizer.prepare();
-    if (!ref.mounted) return;
+    if (!ref.mounted || run != _run) return;
     if (ready != VoiceReady.ready) {
       state = VoiceState(problem: ready == VoiceReady.denied ? VoiceProblem.denied : VoiceProblem.unavailable);
       return;
     }
     _bursts.reset();
+    _matcher = null;
     _locale = null;
     _lastHeard = clock.now();
     state = const VoiceState(mode: VoiceMode.sounds);
-    await _listen();
+    await _listen(run);
   }
 
-  Future<void> _listen() async {
-    final session = ++_session;
+  bool _live(int run) => run == _run && ref.mounted && state.on;
+
+  Future<void> _listen(int run) async {
+    if (!_live(run)) return;
+    final no = ++_listenNo;
+    final started = clock.now();
     final words = state.mode == VoiceMode.words;
-    await _recognizer.listen(
-      localeId: _locale,
-      onWords: (text, done) {
-        if (session != _session || !words) return;
-        final added = _matcher?.heard(text, done: done) ?? 0;
-        for (var i = 0; i < added; i++) {
-          _counted();
-        }
-      },
-      onLevel: (level) {
-        if (session != _session || words) return;
-        if (_bursts.add(level, clock.now())) _counted();
-      },
-      onStopped: () {
+    var ended = false;
+    void again() {
+      if (ended || no != _listenNo || !_live(run)) return;
+      ended = true;
+      if (clock.now().difference(_lastHeard) >= quietLimit) {
+        unawaited(stop());
+        return;
+      }
+      // Straight back to listening, so little is missed between sessions;
+      // a session that failed at once waits a moment (the phone is busy).
+      final quick = clock.now().difference(started) < shortListen;
+      Timer(quick ? retryAfter : Duration.zero, () => unawaited(_listen(run)));
+    }
+
+    try {
+      await _recognizer.listen(
+        localeId: _locale,
+        onWords: (text, done) {
+          // Words from the session that just ended still count (once).
+          if (!words || !_live(run)) return;
+          final added = _matcher?.heard(text, done: done, utterance: no) ?? 0;
+          _give(_tally.heardWords(added, clock.now()));
+        },
+        onLevel: (level) {
+          if (!_live(run)) return;
+          final now = clock.now();
+          final phrase = _bursts.add(level, now);
+          if (!words) {
+            if (phrase) _give(1);
+            return;
+          }
+          if (phrase) {
+            _give(_tally.heardBurst(_bursts.lastEnd!, now));
+          } else {
+            _tally.drop(now);
+          }
+        },
         // The recogniser stops after a pause: listen again while on.
-        if (session != _session || !ref.mounted || !state.on) return;
-        if (clock.now().difference(_lastHeard) >= quietLimit) {
-          unawaited(stop());
-          return;
-        }
-        _matcher?.restart();
-        // Straight back to listening, so little is missed between sessions.
-        Timer(const Duration(milliseconds: 40), () {
-          if (session == _session && ref.mounted && state.on) unawaited(_listen());
-        });
-      },
-    );
+        onStopped: again,
+      );
+    } catch (_) {
+      again();
+    }
   }
 
   Future<void> stop() async {
-    _session++;
+    _run++;
     _onCount = null;
     final r = _active;
     if (r == null) return;

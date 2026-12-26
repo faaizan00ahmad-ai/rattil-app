@@ -9,6 +9,22 @@
 It is the closed-app sound for "Full adhan" and "Short adhan" on Android, and the
 fallback whenever a downloaded recording is missing.
 
+## Adhan recordings inside the app
+
+Downloaded from Wikimedia Commons on 2026-12-26 and checked against the SHA-1
+Commons lists for the original. Converted to mono MP3, 64 kbps, with ffmpeg;
+the recitation itself is not edited. `*_short.mp3` is the start of the same
+recording up to its first pause (the opening takbir), with a 0.8 s fade-out.
+Each file is also in `android/app/src/main/res/raw/` (the closed-app sound),
+kept in release builds by `res/raw/keep.xml`.
+
+| File | Voice | Source (URL) | Licence and author | Original SHA-1 | SHA-256 of the app file |
+|---|---|---|---|---|---|
+| `adhan_azeez.mp3` | Aaqib Azeez, full adhan (86 s) | https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3 | CC0 1.0 (public domain dedication); uploaded by Atcovi, recited by Aaqib Azeez | `971bced4b0bf6067358afc78cac6e9d219226c19` | `b0ea0e259a7dbeec4d9945ee72b63498cce69649689d8539b87be8cd38af299b` |
+| `adhan_azeez_short.mp3` | Aaqib Azeez, opening takbir (first 27.6 s) | same | same | same | `dc994e58f05a6fbb937cfc8747be4a58c57336a23c188f33e0fa79f6a6ea50f9` |
+
+The owner should listen to each file once on a phone before the live launch.
+
 ## Adhan recordings (one-time download)
 
 No adhan recording is bundled or uploaded yet. We looked for recordings with a

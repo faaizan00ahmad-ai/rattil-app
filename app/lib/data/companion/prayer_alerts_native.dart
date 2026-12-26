@@ -61,10 +61,28 @@ const _preChannel = AndroidNotificationDetails(
   category: AndroidNotificationCategory.reminder,
 );
 
+/// One channel per in-app recording (a channel's sound cannot change).
+AndroidNotificationDetails _adhanChannel(String raw) {
+  final voice = muezzins.where((m) => m.inApp && m.files.contains(raw)).firstOrNull;
+  final what = raw == inAppFajr ? 'Fajr adhan' : raw.endsWith('_short') ? 'short adhan, ${voice?.name}' : 'adhan, ${voice?.name}';
+  return AndroidNotificationDetails(
+    'prayer_adhan_$raw',
+    'Prayer alerts ($what)',
+    channelDescription: 'At prayer time, with the adhan',
+    importance: Importance.max,
+    priority: Priority.high,
+    sound: RawResourceAndroidNotificationSound(raw),
+    category: AndroidNotificationCategory.reminder,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+  );
+}
+
 NotificationDetails _details(ScheduledAlert a) {
+  final sound = a.sound;
   final android = a.pre
       ? (a.mode == AdhanMode.vibrate ? _vibrateChannel : _preChannel)
       : switch (a.mode) {
+          AdhanMode.full || AdhanMode.short when sound is InAppSound => _adhanChannel(sound.name),
           AdhanMode.full || AdhanMode.short => _chimeChannel,
           AdhanMode.vibrate => _vibrateChannel,
           _ => _beepChannel,
@@ -242,6 +260,8 @@ class JustAudioAdhanPlayer implements AdhanPlayer {
           } else {
             await p.setFilePath(local);
           }
+        case InAppSound(:final asset):
+          await p.setAsset(asset);
         case BundledSound():
           await p.setAsset(bundledSoundAsset);
       }

@@ -21,7 +21,7 @@ class CompanionPrefs {
     this.placeChosen = false,
     this.modes = const {},
     this.preAlerts = const {},
-    this.muezzin = 'chime',
+    this.muezzin = defaultMuezzinId,
     this.askedForAlerts = false,
   });
   final Place place;

@@ -72,6 +72,9 @@ dependencies:
   http: ^1.6.0
   crypto: ^3.0.6
   file_picker: ^13.6.3
+  # The Quran recites in the background, with controls in the notification,
+  # on the lock screen and on headset buttons (works alongside just_audio).
+  audio_service: ^0.18.19
 
 dev_dependencies:
   flutter_test:
@@ -112,6 +115,11 @@ flutter:
     # Fajr alarm: the wake-up photo model and the alarm chime (assets/models/SOURCE.md).
     - assets/models/wake_object.tflite
     - assets/sounds/fajr_chime.wav
+    # Prayer alerts: the chime and the adhan recordings inside the app
+    # (sources and licences in assets/adhan/SOURCE.md).
+    - assets/adhan/prayer_chime.mp3
+    - assets/adhan/adhan_azeez.mp3
+    - assets/adhan/adhan_azeez_short.mp3
     # The checksums and page index for the downloaded mushaf pages and
     # translations (the files themselves are downloaded, not bundled).
     - assets/quran_mushaf/

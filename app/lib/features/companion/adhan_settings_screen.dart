@@ -294,6 +294,14 @@ class _VoicesState extends ConsumerState<_Voices> {
     }
   }
 
+  void _choose(Muezzin m, Set<String> onPhone) {
+    if (m.readyWith(onPhone)) {
+      ref.read(companionPrefsProvider.notifier).setMuezzin(m.id);
+    } else {
+      _download(m);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = ref.watch(companionPrefsProvider);
@@ -305,29 +313,26 @@ class _VoicesState extends ConsumerState<_Voices> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: RadioGroup<String>(
         groupValue: prefs.muezzin,
-        onChanged: (id) {
-          final m = muezzinById(id);
-          if (m.bundled || m.files.every(onPhone.contains)) {
-            ref.read(companionPrefsProvider.notifier).setMuezzin(m.id);
-          } else {
-            _download(m);
-          }
-        },
+        onChanged: (id) => _choose(muezzinById(id), onPhone),
         child: Column(
           children: [
             for (final m in offeredMuezzins(live: AppConfig.hasBackend))
               Builder(
                 builder: (context) {
-                  final have = m.bundled || m.files.every(onPhone.contains);
+                  final have = m.readyWith(onPhone);
                   final busy = _busy.contains(m.id);
                   return ListTile(
                     key: ValueKey('voice-${m.id}'),
+                    // The whole row chooses the voice, not only the radio.
+                    onTap: busy ? null : () => _choose(m, onPhone),
                     contentPadding: const EdgeInsets.only(left: 4, right: 8),
                     leading: Radio<String>(value: m.id),
                     title: Text(m.name),
                     subtitle: Text(
                       m.bundled
                           ? 'On this phone · works offline'
+                          : m.inApp
+                          ? (m.credit ?? 'In the app · works offline')
                           : have
                           ? 'Downloaded'
                           : !m.licensed

@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../data/companion/companion_repository.dart';
 import '../../shared/pill_nav_bar.dart';
 import '../reader/adhkar_screens.dart';
+import '../reader/quran_player_bar.dart';
 import '../reader/quran_screens.dart';
 import '../reader/tasbeeh_screen.dart';
 import 'about_content_screen.dart';
@@ -215,6 +216,20 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
   /// Opens [label] if this space has it.
   void openTab(String label) => setState(() => _tab = label);
 
+  /// "Read along": the Quran space opens its Read tab at [surah] and
+  /// [ayah]; the other spaces open the reader on the tab in front.
+  void readAlong(int surah, int ayah) {
+    final tabs = (ref.read(companionOfferProvider).value ?? CompanionOffer.none).tabsOf(widget.kind);
+    final read = widget.kind == CompanionSpaceKind.quran && tabs.any((t) => t.label == 'Read');
+    if (read) setState(() => _tab = 'Read');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = _current;
+      if (!mounted || nav == null) return;
+      if (read) nav.popUntil((r) => r.isFirst);
+      nav.push(MaterialPageRoute<void>(builder: (_) => SurahReaderScreen(surah: surah, startAyah: ayah)));
+    });
+  }
+
   NavigatorState? get _current => _tab == null ? null : _navs[_tab]?.currentState;
 
   /// Whether a page is open on top of the current tab's first page.
@@ -251,7 +266,7 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: MiniAudioHost(child: IndexedStack(
+                child: QuranPlayerHost(child: IndexedStack(
                   index: index,
                   children: [
                     // A tab is built when first opened and then kept; only
@@ -279,8 +294,8 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
           ]),
         ),
         bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
-          // While a recitation plays, its controls stay on every page.
-          MiniAudioBar(onOpen: (reader) => _current?.push(MaterialPageRoute<void>(builder: (_) => reader))),
+          // While a recitation is loaded, its player stays on every page.
+          QuranPlayerBar(onReadAlong: readAlong),
           if (tabs.length >= 2)
             PillNavBar(
               items: [for (final t in tabs) PillNavItem(label: t.label, icon: t.icon)],
