@@ -214,6 +214,12 @@ abstract class ReportsRepository {
   /// QC's attendance sheet: the mark, and for the learner when they joined and left.
   Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt});
 
+  /// The QC's sheet in one call (R5-1): the learner's mark with when they
+  /// joined and left, and the Teacher's mark when given. Both save or
+  /// neither does.
+  Future<void> recordClassAttendance(String sessionId,
+      {required String learnerMark, DateTime? joinedAt, DateTime? leftAt, String? teacherMark});
+
   /// Every class of the month with its attendance, for the QC's sheet;
   /// only [teamId]'s classes when given (the Admin's sheet per team, B-279).
   Future<List<ClassReport>> month(DateTime month, {String? teamId});
@@ -300,6 +306,17 @@ class SupabaseReportsRepository implements ReportsRepository {
         'p_mark': mark,
         'p_joined_at': joinedAt?.toUtc().toIso8601String(),
         'p_left_at': leftAt?.toUtc().toIso8601String(),
+      });
+
+  @override
+  Future<void> recordClassAttendance(String sessionId,
+          {required String learnerMark, DateTime? joinedAt, DateTime? leftAt, String? teacherMark}) =>
+      _db.rpc('record_class_attendance', params: {
+        'p_session_id': sessionId,
+        'p_student_mark': learnerMark,
+        'p_joined_at': joinedAt?.toUtc().toIso8601String(),
+        'p_left_at': leftAt?.toUtc().toIso8601String(),
+        'p_teacher_mark': teacherMark,
       });
 
   @override
@@ -577,6 +594,27 @@ class DemoReportsRepository implements ReportsRepository {
       throw StateError('The leaving time is before the joining time');
     }
     _reports[sessionId] = r.copyWith(studentMark: mark, joinedAt: joinedAt, leftAt: leftAt, clearTimes: noTimes);
+  }
+
+  @override
+  Future<void> recordClassAttendance(String sessionId,
+      {required String learnerMark, DateTime? joinedAt, DateTime? leftAt, String? teacherMark}) async {
+    // As the server: every check first, then both marks, so a refused call
+    // saves neither.
+    final r = _ensure(sessionId);
+    _requireStarted(r);
+    if (_locked(r)) {
+      throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
+    }
+    final noTimes = learnerMark == 'absent' || learnerMark == 'excused';
+    if (!noTimes && joinedAt != null && leftAt != null && leftAt.isBefore(joinedAt)) {
+      throw StateError('The leaving time is before the joining time');
+    }
+    // The times are exactly what was sent (none clears them), as the server.
+    final saved = r
+        .copyWith(studentMark: learnerMark, clearTimes: true)
+        .copyWith(joinedAt: noTimes ? null : joinedAt, leftAt: noTimes ? null : leftAt);
+    _reports[sessionId] = teacherMark == null ? saved : saved.copyWith(teacherMark: teacherMark);
   }
 
   @override

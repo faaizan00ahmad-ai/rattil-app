@@ -259,12 +259,12 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
           ),
           // B-125: which time comes first (both always show).
           PopupMenuButton<String>(
-            tooltip: 'Show office times in',
+            tooltip: officeTimeMenuTooltip,
             icon: const Icon(Icons.schedule),
             initialValue: timeFirst,
             onSelected: (v) => ref.read(officeTimeFirstProvider.notifier).set(v),
             itemBuilder: (_) => [
-              const PopupMenuItem<String>(enabled: false, child: Text('Show office times in')),
+              const PopupMenuItem<String>(enabled: false, child: Text(officeTimeMenuHeading)),
               for (final e in officeTimeChoices.entries) CheckedPopupMenuItem(value: e.key, checked: e.key == timeFirst, child: Text(e.value)),
             ],
           ),
@@ -300,7 +300,7 @@ class _ClassMonitorScreenState extends ConsumerState<ClassMonitorScreen> {
                   const SizedBox(width: 8),
                   Expanded(child: tile(MonitorFilter.live, 'Live')),
                   const SizedBox(width: 8),
-                  Expanded(child: tile(MonitorFilter.lateOrMissed, 'Late or missed', color: late > 0 ? RattilColors.bad : null)),
+                  Expanded(child: tile(MonitorFilter.lateOrMissed, 'Late', color: late > 0 ? RattilColors.bad : null)),
                   const SizedBox(width: 8),
                   Expanded(child: tile(MonitorFilter.done, 'Done')),
                 ]),
@@ -366,7 +366,13 @@ class CountTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('$value', style: text.titleLarge?.copyWith(color: color)),
-              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(height: 1.2)),
+              // R5-2: one line, never cut mid-word ("Classe/s"); a long label
+              // shrinks a little at large text, the number keeps its size.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(label, maxLines: 1, softWrap: false, style: text.bodySmall?.copyWith(height: 1.2)),
+              ),
             ]),
           ),
         ),
@@ -379,7 +385,8 @@ String _hm(DateTime? t) => t == null ? '–' : localTime(t);
 
 /// One class in the monitor.
 class MonitorCard extends ConsumerWidget {
-  const MonitorCard({super.key, required this.item, required this.stage, this.time, this.lateMinutes, this.nudge, this.now, this.day});
+  const MonitorCard(
+      {super.key, required this.item, required this.stage, this.time, this.lateMinutes, this.nudge, this.now, this.day, this.showRemind = true});
   final MonitorClass item;
   final MonitorStage stage;
 
@@ -395,6 +402,9 @@ class MonitorCard extends ConsumerWidget {
 
   /// The monitor's day, to refresh its reminders after sending one.
   final DateTime? day;
+
+  /// R5-2: false on a QC's own page, where the app bar has "Remind {QC}".
+  final bool showRemind;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -461,7 +471,7 @@ class MonitorCard extends ConsumerWidget {
                 onPressed: () => _openResult(context),
                 child: Text(c.isAssessment ? 'Result' : 'Report'),
               ),
-            if (suggestion != null && c.qcName != null)
+            if (showRemind && suggestion != null && c.qcName != null)
               TextButton.icon(
                 // B-159: greyed for 10 minutes after anyone reminds.
                 onPressed: quiet
@@ -649,7 +659,15 @@ class QcScoreCard extends ConsumerWidget {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: color.withValues(alpha: 0.12),
-                child: Text(s.score == null ? '–' : '${s.score}', style: text.titleMedium?.copyWith(color: color)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(s.score == null ? '–' : '${s.score}', style: text.titleMedium?.copyWith(color: color, height: 1.0)),
+                  // R5-2: say what the number is.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('score', maxLines: 1, softWrap: false,
+                        style: text.bodySmall?.copyWith(color: RattilColors.ink2, height: 1.0)),
+                  ),
+                ]),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -741,7 +759,7 @@ class QcDetailScreen extends ConsumerWidget {
           TextButton.icon(
             onPressed: () => remindQc(context, ref, teamId: s.teamId, qcName: s.qcName!),
             icon: const Icon(Icons.notifications_active_outlined, size: 18),
-            label: const Text('Remind'),
+            label: Text('Remind ${s.qcName}'),
           ),
       ]),
       body: GutterList(top: 8, children: [
@@ -776,7 +794,10 @@ class QcDetailScreen extends ConsumerWidget {
               MonitorCard(
                 item: c,
                 stage: c.stage(now, lateMinutes: lateAfter),
+                // R5-2: "Wed 23 Dec · 3:15 PM"; the learner is on the next line.
+                time: '${dayDate(c.startsAt)} · ${localTime(c.startsAt)}',
                 lateMinutes: now.difference(c.startsAt).inMinutes,
+                showRemind: false,
               ),
           ]),
         ),

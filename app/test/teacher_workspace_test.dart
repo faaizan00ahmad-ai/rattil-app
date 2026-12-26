@@ -153,7 +153,9 @@ void main() {
     await tester.pumpAndSettle();
     final sheet = find.byType(AttendanceSheet);
     expect(find.descendant(of: sheet, matching: find.textContaining('Accepted ')), findsOneWidget);
-    expect(find.descendant(of: sheet, matching: find.textContaining('Joined ')), findsOneWidget);
+    // R5-1: until the QC chooses, the Teacher's line is the suggestion.
+    expect(find.descendant(of: sheet, matching: find.textContaining(RegExp(r'^Suggested: (Present|Late) \(joined'))),
+        findsOneWidget);
     // B-132: QC Today's card shows the same, behind the sheet.
     expect(find.textContaining('Teacher: accepted · joined'), findsWidgets);
     expect(find.text('Has not tapped Join class in the app'), findsOneWidget);

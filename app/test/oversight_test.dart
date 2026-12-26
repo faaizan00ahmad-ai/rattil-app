@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.text('Usman'));
     await tester.pumpAndSettle();
     expect(find.text('Started late'), findsOneWidget);
-    expect(find.text('Remind'), findsOneWidget);
+    expect(find.text('Remind Usman'), findsOneWidget);
   });
 
   testWidgets('admin has Classes, QCs and the reports link', (tester) async {

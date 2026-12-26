@@ -10,6 +10,7 @@ import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
+import 'qc_reports_lists.dart' show WritePill;
 
 /// The QC's weekly reports: one per learner, built from the week's
 /// attendance, lesson logs and ratings, plus a short summary and next
@@ -40,18 +41,26 @@ class _WeeklyReportsQcState extends ConsumerState<WeeklyReportsQc> {
         final _ = await ref.refresh(studentProgressProvider.future);
       },
       child: ListView(padding: const EdgeInsets.all(12), children: [
-        Row(children: [
-          Expanded(
-            child: Text('Week of ${d.format(_week)} – ${d.format(_week.add(const Duration(days: 6)))}',
-                style: Theme.of(context).textTheme.titleMedium),
-          ),
-          SegmentedButton<bool>(
+        // R5-2 (design #67): the heading on its own line, the switch under it.
+        // Each date is kept whole ("27 Dec", "– 27 Dec"), so a wrapped
+        // heading never ends with one word alone.
+        Text('Week of ${_nb(d.format(_week))} –\u00a0${_nb(d.format(_week.add(const Duration(days: 6))))}',
+            key: const ValueKey('weekly-heading'),
+            maxLines: 2,
+            textAlign: TextAlign.start,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<bool>(
+            key: const ValueKey('weekly-switch'),
             showSelectedIcon: false,
             segments: const [ButtonSegment(value: true, label: Text('Last week')), ButtonSegment(value: false, label: Text('This week'))],
             selected: {_lastWeek},
             onSelectionChanged: (s) => setState(() => _lastWeek = s.first),
           ),
-        ]),
+        ),
         const SizedBox(height: 8),
         ...learners.when(
           loading: () => [const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
@@ -71,6 +80,9 @@ class _WeeklyReportsQcState extends ConsumerState<WeeklyReportsQc> {
     );
   }
 }
+
+/// "21 Dec" with a no-break space, so a date never splits across lines.
+String _nb(String s) => s.replaceAll(' ', '\u00a0');
 
 class _LearnerWeek extends ConsumerWidget {
   const _LearnerWeek({required this.studentId, required this.name, required this.week});
@@ -93,7 +105,7 @@ class _LearnerWeek extends ConsumerWidget {
           subtitle: Text('${r.attended} of ${plural(r.classesHeld, 'class')} · ${r.late} late · ${r.absent} absent'),
           trailing: r.isSent
               ? const Chip(label: Text('Sent'), avatar: Icon(Icons.check, size: 16))
-              : FilledButton.tonal(onPressed: () => WeeklyReportScreen.open(context, r), child: const Text('Write')),
+              : WritePill(onTap: () => WeeklyReportScreen.open(context, r)),
           onTap: () => r.isSent
               ? Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WeeklyReportView(report: r, forFamily: false)))
               : WeeklyReportScreen.open(context, r),

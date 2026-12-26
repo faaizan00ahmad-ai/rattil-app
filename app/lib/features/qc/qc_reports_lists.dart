@@ -40,6 +40,39 @@ ClassItem _itemOf(ClassReport r, {String status = 'scheduled'}) => ClassItem(
       status: status,
     );
 
+/// R5-2: the one "Write" style for Daily and Weekly: a small black pill.
+/// With [onTap] it is the row's action, at least 44 px high to tap.
+class WritePill extends StatelessWidget {
+  const WritePill({super.key, this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: RattilColors.ink, borderRadius: BorderRadius.circular(999)),
+      child: Text('Write',
+          maxLines: 1,
+          softWrap: false,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+    );
+    if (onTap == null) return pill;
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: 'Write',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Center(widthFactor: 1, child: pill),
+        ),
+      ),
+    );
+  }
+}
+
 class QcDailyReports extends ConsumerWidget {
   const QcDailyReports({super.key});
 
@@ -62,12 +95,13 @@ class QcDailyReports extends ConsumerWidget {
           Widget tile(ClassReport r) => Card(
                 child: ListTile(
                   leading: Icon(r.isSent ? Icons.description_outlined : Icons.edit_note),
-                  title: Text('${r.studentName} · ${dayLabel(r.startsAt)}, ${localTime(r.startsAt)}'),
+                  // R5-2: one date format in lists: "Thu 24 Dec, 4:00 PM".
+                  title: Text('${r.studentName} · ${dateTime(r.startsAt)}'),
                   subtitle: Text([
                     attendanceMarks[r.studentMark] ?? 'Attendance not marked',
                     r.covered ?? courseLabel(r.course),
                   ].join(' · ')),
-                  trailing: r.isSent ? const Icon(Icons.chevron_right) : const StatusPill('Write', tone: PillTone.warn),
+                  trailing: r.isSent ? const Icon(Icons.chevron_right) : const WritePill(),
                   onTap: () => r.isSent
                       ? Navigator.of(context).push(MaterialPageRoute<void>(
                           builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: false)))
@@ -91,7 +125,7 @@ class QcDailyReports extends ConsumerWidget {
   }
 }
 
-/// B-146: "Maryam · Today, 3:10 AM · not scored" with Score, above the
+/// B-146: "Maryam · Thu 24 Dec, 3:10 AM · not scored" with Score, above the
 /// scored assessments.
 class QcPendingAssessments extends ConsumerWidget {
   const QcPendingAssessments({super.key});
@@ -112,7 +146,7 @@ class QcPendingAssessments extends ConsumerWidget {
             child: ListTile(
               leading: const Icon(Icons.assignment_ind_outlined),
               title: Text(r.studentName),
-              subtitle: Text('${dayLabel(r.startsAt)}, ${localTime(r.startsAt)} · not scored'),
+              subtitle: Text('${dateTime(r.startsAt)} · not scored'),
               trailing: FilledButton.tonal(
                 onPressed: () => AssessmentScreen.open(context, _itemOf(r, status: 'assessment')),
                 child: const Text('Score'),

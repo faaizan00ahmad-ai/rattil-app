@@ -117,7 +117,7 @@ class VoiceState {
 ///
 /// By words, the microphone levels are counted too ([DhikrTally]): a fast
 /// "SubhanAllah SubhanAllah SubhanAllah" that the recogniser writes once
-/// still counts three, as long as it has heard the chosen phrase lately.
+/// still counts three, once it writes the chosen phrase after them.
 class VoiceCounter extends Notifier<VoiceState> {
   PhraseMatcher? _matcher;
   final _bursts = BurstCounter();
@@ -254,10 +254,13 @@ class VoiceCounter extends Notifier<VoiceState> {
           final now = clock.now();
           final phrase = _bursts.add(level, now);
           if (!words) {
-            if (phrase) _give(1);
+            // B-398: the second half of a slow phrase is not another one.
+            if (phrase && !_bursts.lastJoined) _give(1);
             return;
           }
-          if (phrase) {
+          if (phrase && _bursts.lastJoined) {
+            _tally.joinedBurst(_bursts.lastEnd!, now);
+          } else if (phrase) {
             _give(_tally.heardBurst(_bursts.lastEnd!, now));
           } else {
             _tally.drop(now);

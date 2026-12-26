@@ -43,12 +43,16 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
   String? _error;
   DateTime? _selfJoined;
   bool _teacherSuggested = false;
+  // The Teacher's mark was saved before or tapped by the QC (not only the
+  // suggestion): the Teacher line then states only the facts.
+  bool _teacherChosen = false;
 
   void _load(ClassReport r) {
     if (_loaded) return;
     _loaded = true;
     _learner = r.studentMark;
     _teacher = r.teacherMark;
+    _teacherChosen = r.teacherMark != null;
     _joined = r.joinedAt?.toLocal();
     _left = r.leftAt?.toLocal();
     _start = r.startsAt.toLocal();
@@ -101,18 +105,22 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
     final navigator = Navigator.of(context);
     final repo = ref.read(reportsRepositoryProvider);
     try {
-      await repo.recordAttendance(widget.sessionId, 'student', _learner!, joinedAt: _joined, leftAt: _left);
-      if (_teacher != null) await repo.recordAttendance(widget.sessionId, 'teacher', _teacher!);
+      // One call: both marks save, or neither does (R5-1).
+      await repo.recordClassAttendance(widget.sessionId,
+          learnerMark: _learner!, joinedAt: _joined, leftAt: _left, teacherMark: _teacher);
       ref.invalidate(reportProvider(widget.sessionId));
       ref.invalidate(recentReportsProvider);
       ref.invalidate(monthSheetProvider);
       ref.invalidate(attendanceMonthProvider);
       navigator.pop();
     } on PostgrestException catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.message);
     } on StateError catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.message);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = 'Could not save. ${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -147,14 +155,15 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
               _teacher = suggested;
             }
             final late = _joined != null && _start != null ? _joined!.difference(_start!).inMinutes : null;
-            return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Scrolls on a small phone with large text (R5-1).
+            return SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Attendance · ${widget.title}', style: text.titleLarge),
               Text('Class ${time.format(r.startsAt.toLocal())}${r.endsAt == null ? '' : ' – ${time.format(r.endsAt!.toLocal())}'}'),
               const SizedBox(height: 16),
               Text('Learner', style: text.titleSmall),
-              Text(learnerJoined == null
-                  ? 'Has not tapped Join class in the app'
-                  : 'Tapped Join class at ${time.format(learnerJoined.toLocal())}', style: text.bodySmall),
+              Text(learnerHint(joined: _joined, left: _left, tappedJoin: learnerJoined),
+                  key: const ValueKey('learner-hint'), style: text.bodySmall),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 for (final m in attendanceMarks.entries)
@@ -167,7 +176,9 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.login),
                       onPressed: () => _pickTime(true),
-                      label: Text(_joined == null ? 'Joined at' : 'Joined ${time.format(_joined!)}'),
+                      label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(_joined == null ? 'In' : 'In ${time.format(_joined!)}', maxLines: 1)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -175,7 +186,9 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.logout),
                       onPressed: () => _pickTime(false),
-                      label: Text(_left == null ? 'Left at' : 'Left ${time.format(_left!)}'),
+                      label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(_left == null ? 'Out' : 'Out ${time.format(_left!)}', maxLines: 1)),
                     ),
                   ),
                 ]),
@@ -192,16 +205,24 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
               const SizedBox(height: 12),
               Text('Teacher', style: text.titleSmall),
               Text(accepted == null ? 'Not accepted' : 'Accepted ${time.format(accepted.toLocal())}', style: text.bodySmall),
-              // B-051: the join with its minutes and the suggested mark.
+              // B-051: the suggested mark until the QC chooses one, then the
+              // join with its minutes (R5-1).
               Text(
                   teacherJoinLine(
-                      startsAt: r.startsAt, joinedAt: teacherJoined, suggested: suggested, absentAfter: absentAfter),
+                      startsAt: r.startsAt,
+                      joinedAt: teacherJoined,
+                      suggested: suggested,
+                      chosen: _teacherChosen ? _teacher : null,
+                      absentAfter: absentAfter),
                   key: const ValueKey('teacher-join-line'),
                   style: text.bodySmall),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
                 for (final m in attendanceMarks.entries)
-                  ChoiceChip(label: Text(m.value), selected: _teacher == m.key, onSelected: (_) => setState(() => _teacher = m.key)),
+                  ChoiceChip(label: Text(m.value), selected: _teacher == m.key, onSelected: (_) => setState(() {
+                            _teacher = m.key;
+                            _teacherChosen = true;
+                          })),
               ]),
               if (_error != null) ...[
                 const SizedBox(height: 10),
@@ -209,7 +230,7 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
               ],
               const SizedBox(height: 16),
               FilledButton(onPressed: _saving ? null : _save, child: const Text('Save attendance')),
-            ]);
+            ]));
           },
         ),
       ),
@@ -217,14 +238,39 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
   }
 }
 
-/// B-051: "Joined 2:13 AM · 8 min after start → Present", or "Not joined
-/// yet", or "Not joined 20 min after start → Absent".
-String teacherJoinLine({required DateTime startsAt, required DateTime? joinedAt, required String? suggested, required int absentAfter}) {
-  final mark = suggested == null ? '' : ' → ${attendanceMarks[suggested]}';
-  if (joinedAt == null) {
-    return suggested == 'absent' ? 'Not joined $absentAfter min after start$mark' : 'Has not tapped Join class yet';
+/// R5-1: the learner's line. The recorded times when there are any
+/// ("Joined 4:47 PM · left 5:15 PM"), else when they tapped Join class in
+/// the app, else that they have not.
+String learnerHint({required DateTime? joined, required DateTime? left, required DateTime? tappedJoin}) {
+  if (joined != null) {
+    final inAt = 'Joined ${timeFormat.format(joined.toLocal())}';
+    return left == null ? inAt : '$inAt · left ${timeFormat.format(left.toLocal())}';
   }
-  final m = joinedAt.difference(startsAt).inMinutes;
-  final when = m <= 0 ? 'on time' : '$m min after start';
-  return 'Joined ${timeFormat.format(joinedAt.toLocal())} · $when$mark';
+  if (left != null) return 'Left ${timeFormat.format(left.toLocal())}';
+  if (tappedJoin == null) return 'Has not tapped Join class in the app';
+  return 'Tapped Join class at ${timeFormat.format(tappedJoin.toLocal())}';
+}
+
+/// B-051, R5-1: the Teacher's line. While no mark is [chosen], the
+/// suggestion with its reason ("Suggested: Absent (not joined 20 min after
+/// start)"); once one is, only the facts ("Joined 2:13 AM · 8 min after
+/// start", "Has not tapped Join class yet").
+String teacherJoinLine(
+    {required DateTime startsAt,
+    required DateTime? joinedAt,
+    required String? suggested,
+    required String? chosen,
+    required int absentAfter}) {
+  final m = joinedAt?.difference(startsAt).inMinutes;
+  if (chosen == null && suggested != null) {
+    final why = switch (suggested) {
+      'absent' => 'not joined $absentAfter min after start',
+      'late' => 'joined ${m ?? 0} min after start',
+      _ => 'joined on time',
+    };
+    return 'Suggested: ${attendanceMarks[suggested]} ($why)';
+  }
+  if (joinedAt == null) return 'Has not tapped Join class yet';
+  final when = m! <= 0 ? 'on time' : '$m min after start';
+  return 'Joined ${timeFormat.format(joinedAt.toLocal())} · $when';
 }

@@ -100,11 +100,20 @@ void main() {
       expect(mark(null, nowAfter: 15), isNull, reason: 'not yet 20 minutes: nothing to suggest');
     });
 
-    test('the line shows the join, the minutes and the suggestion', () {
-      final line = teacherJoinLine(startsAt: s, joinedAt: s.add(const Duration(minutes: 8)), suggested: 'present', absentAfter: 20);
-      expect(line, matches(RegExp(r'^Joined \d{1,2}:\d\d.[AP]M · 8 min after start → Present$')));
-      expect(teacherJoinLine(startsAt: s, joinedAt: null, suggested: 'absent', absentAfter: 20),
-          'Not joined 20 min after start → Absent');
+    test('the line shows the suggestion until a mark is chosen, then the facts', () {
+      final joined = s.add(const Duration(minutes: 8));
+      expect(teacherJoinLine(startsAt: s, joinedAt: joined, suggested: 'present', chosen: null, absentAfter: 20),
+          'Suggested: Present (joined on time)');
+      expect(
+          teacherJoinLine(
+              startsAt: s, joinedAt: s.add(const Duration(minutes: 12)), suggested: 'late', chosen: null, absentAfter: 20),
+          'Suggested: Late (joined 12 min after start)');
+      expect(teacherJoinLine(startsAt: s, joinedAt: null, suggested: 'absent', chosen: null, absentAfter: 20),
+          'Suggested: Absent (not joined 20 min after start)');
+      final line = teacherJoinLine(startsAt: s, joinedAt: joined, suggested: 'present', chosen: 'late', absentAfter: 20);
+      expect(line, matches(RegExp(r'^Joined \d{1,2}:\d\d.[AP]M · 8 min after start$')));
+      expect(teacherJoinLine(startsAt: s, joinedAt: null, suggested: 'absent', chosen: 'present', absentAfter: 20),
+          'Has not tapped Join class yet');
     });
 
     test('the demo settings say 10 and 20, and the report is due in 2 hours', () async {
@@ -126,8 +135,8 @@ void main() {
         at(s.add(Duration(minutes: minutes == 21 ? 21 : minutes + 1)));
         await _sheet(tester, s, teacherJoin: minutes == 21 ? null : s.add(Duration(minutes: minutes)));
         final line = tester.widget<Text>(find.byKey(const ValueKey('teacher-join-line'))).data!;
-        expect(line, endsWith('→ ${expected ?? 'Absent'}'));
-        if (expected != null) expect(line, contains('$minutes min after start'));
+        expect(line, startsWith('Suggested: ${expected ?? 'Absent'} ('));
+        if (expected == 'Late') expect(line, contains('$minutes min after start'));
         // The Teacher's chip (the second row of marks) is the suggestion.
         bool chosen(String m) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, m).last).selected;
         expect(chosen(expected ?? 'Absent'), isTrue);
@@ -140,7 +149,7 @@ void main() {
       at(s.add(const Duration(minutes: 12)));
       await DemoAdminRepository().saveSetting('late_after_minutes', 15);
       await _sheet(tester, s, teacherJoin: s.add(const Duration(minutes: 11)));
-      expect(tester.widget<Text>(find.byKey(const ValueKey('teacher-join-line'))).data, endsWith('→ Present'));
+      expect(tester.widget<Text>(find.byKey(const ValueKey('teacher-join-line'))).data, 'Suggested: Present (joined on time)');
     });
 
     testWidgets('B-139 choosing Late for the learner asks the join time and shows the minutes', (tester) async {

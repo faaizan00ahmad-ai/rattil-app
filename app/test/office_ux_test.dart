@@ -219,7 +219,7 @@ void main() {
     await tester.tap(find.text('Classes').last);
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp(r', Team (Bilal|Amina), ')), findsWidgets);
-    expect(find.bySemanticsLabel(RegExp(r'^Late or missed: \d+$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Late: \d+$')), findsOneWidget);
     await tester.tap(find.text('QCs').last);
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp(r'^Usman, Team Bilal, score ')), findsOneWidget);

@@ -1485,3 +1485,82 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - Only a phone can tell whether the thresholds suit real speech and real level callbacks. A risk to check: someone who leaves a clear gap (over 110 ms) inside one phrase while the recogniser is confirming could be counted twice by sound. Another phrase said within 4 s of a real match can also be counted by sound.
 - The card and hint are hidden on the web (no alarm there), as the old tile was.
+
+## 2026-12-26 · Developer A: R5-1 attendance sheet hints and one call
+
+**What changed**
+- B-378: new RPC `public.record_class_attendance(p_session_id, p_student_mark, p_joined_at, p_left_at, p_teacher_mark default null)` (security definer, revoked from public/anon, granted to authenticated and service_role). It runs `record_attendance` for the learner and then, when given, for the Teacher, in one call: both save or neither does. Every rule of `record_attendance` still applies (class started, QC only, month lock, academy credit for an absent Teacher). App: `ReportsRepository.recordClassAttendance(...)`. Supabase calls the RPC with UTC times; the demo checks everything first (started, month lock, leaving before joining) and then saves both, with the times exactly as sent, as the server does. `recordAttendance` stays for its other callers.
+- B-288: the QC's attendance sheet makes one save call. Learner line: "Joined 4:47 PM · left 5:15 PM" (or "Joined 4:47 PM") when a time is recorded; "Tapped Join class at …" when the learner tapped Join but no time is set; "Has not tapped Join class in the app" only when neither. Time buttons read "In 4:47 PM" / "Out 5:15 PM" (or "In" / "Out"), one line, scaled down in a `FittedBox`. Teacher line: "Suggested: Absent (not joined 20 min after start)", "Suggested: Late (joined 12 min after start)" or "Suggested: Present (joined on time)" while the QC has not chosen a mark; once a mark is chosen (tapped, or saved before), only the facts: "Joined 4:52 PM · 7 min after start" or "Has not tapped Join class yet". The suggestion still pre-selects the Teacher chip as before. In this sheet, a mark is "chosen" when the QC taps a chip or the mark was saved before. A pre-selected suggestion does not count. `teacherJoinLine()` takes `chosen`; new `learnerHint()`. `if (!mounted) return;` before each `setState` in `_save`'s catch blocks (`_pickTime` already had it). The sheet now scrolls: at 320 x 640 with 1.3x text it overflowed by 11 px.
+- B-405: `private.give_academy_makeup` gives an assessment class no credit and returns false. Instead, the new `private.tell_assessment_missed` tells the family (parent and learner login: "Assessment class did not run" / "{Learner}'s assessment class on Thu 24 Dec, 4:00 PM did not run. We're sorry. A coordinator will book a new time with you.") and every Coordinator ("Book a new assessment time", time from `private.time_for`). Kind `assessment_missed`. Once per class: the miss is recorded in the new table `public.assessment_misses` (primary key `session_id`, with the reason; RLS on, the office can read it, clients cannot write it), and nothing is sent when the row already exists. Lead decision: `private.academy_missed()` now reads this table as well as the `academy_*` credit. So payroll (`staff_month_activity`) does not count a missed assessment as taught, and the cooling-off refund (`private.class_held`) does not count it as held, as for any class the academy misses. `mark_academy_missed` is unchanged: an assessment that never started still becomes missed, with these notices and no "free makeup" notice. `cancel_by_academy` refuses an assessment with 22023 "An assessment is moved by booking a new time, not cancelled by the academy."
+- B-403: `qa_verify_r2_probe.sql` probe 27 moves `aisha_class` an hour into the past first, so it reaches the module check again (`insufficient_privilege`); no `inconclusive 27`.
+
+**Files**
+- `supabase/migrations/20261270000500_attendance_one_call.sql` (new; also the table `public.assessment_misses` and a new `private.academy_missed()`)
+- `supabase/tests/attendance_one_call_check.sql` (new), `supabase/tests/qa_verify_r2_probe.sql`
+- `docs/team/db_checks.sh`, `.github/workflows/ci.yml` (step "Check attendance is saved in one call (R5-1)"), `dist/rattil_database.sql` (rebuilt)
+- `app/lib/data/reports_repository.dart`, `app/lib/features/qc/attendance_sheet.dart`
+- `app/test/attendance_sheet_hints_test.dart` (new, 12 tests), `app/test/teaching_fixes_test.dart` (the Teacher line texts), `app/test/teacher_workspace_test.dart` (the sheet's Teacher line is now "Suggested: Present/Late (joined …)")
+- `docs/team/backlog.md` (R5-1, B-288, B-378, B-403, B-405 done)
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `ATTENDANCE ONE CALL CHECK PASSED`, `DB CHECKS OK` (68 tables in the one-file install), no `inconclusive` in the output. The check also asserts that each missed assessment is recorded once with its reason, `academy_missed()` is true, `class_held` is false (including an absent Teacher with a present learner), and the Teacher's and the QC's classes taken drop by the two assessments. With the old `academy_missed()` the check reports 4 holes. The check forces the Teacher part to fail with a test-only trigger on `attendance` (the month lock and another team's QC would also stop the learner part, so they cannot show that the learner part is undone).
+- `flutter analyze`: no issues.
+- `flutter test -j 1` on the named files (attendance_sheet_hints, teaching_fixes, attendance_rules, qc_workspace, ux_batch2, academy_missed, learning_walk, teacher_workspace): 100 passed.
+- Full suite, 10 files at a time: every group passed except QA's new `qa_verify_r5_test.dart` (2 failures, both B-398 dhikr counting: "a slow Subhaan … Allah with a gap inside counts once" and "two words of other talk just after 3 SubhanAllah add nothing"). Those are not R5-1 files.
+
+**See it in the demo**
+- Sign in as QC, Today, open a class that has started, Attendance. Choose Present: the learner line reads "Joined …" and the buttons "In …" / "Out". Tap "Left now", save, reopen: "Joined … · left …". The Teacher line shows "Suggested: …" until you tap a Teacher chip, then only the join time and minutes.
+
+**Left**
+- `qc_workspace_test.dart` does not read any old text of the sheet; nothing to hand to Developer B.
+- B-405 follows the prompt and the lead's decision on payroll and refunds; the owner's answer to Q5-6 is still open.
+
+## 2026-12-26 · Developer B: R5-2 dates and times in office and QC lists
+
+**What changed**
+- Coordinator › QCs › a QC (`QcDetailScreen`): each class card's first line is "Wed 23 Dec · 3:15 PM" (the learner's name stays on the line under it, so it is not shown twice). The rows have no "Remind QC" (new `MonitorCard.showRemind`, default true, false here); the app bar reads "Remind {QC name}". `QcScoreCard`'s circle has a small "score" label (bodySmall, ink2) under the number.
+- Classes monitor: the tiles read "Classes", "Live", "Late", "Done" (the filter and the Late empty text are unchanged). `CountTile`'s label is one line, `softWrap: false`, in a `FittedBox(scaleDown)`, so it never breaks mid-word; the number keeps its size. This also covers the Admin dashboard and Requests tiles (same widget; the Admin's own "Late or missed" label in `admin_screens.dart` was outside my files and is left as it is, now on one line).
+- Time menu (`office_time.dart`): "Show first" heading, items "Automatic", "Pakistan time first", "Family's time first", tooltip "Which time shows first". The stored keys ('device', 'pk', 'family') are unchanged. Card times still name their place ("8:05 PM UK · 1:05 AM PKT").
+- QC and Admin › Reports: rows use `dateTime()` ("Thu 24 Dec, 4:00 PM"), never Today/Yesterday (Daily rows and the "To score" assessments). New `WritePill` (black pill, white w600 "Write", radius 999, 10 x 4 padding; with `onTap` it is a 44 px tap target) replaces the orange-toned `StatusPill('Write', warn)` on Daily and the tonal Write button on Weekly.
+- Weekly: "Week of 21 Dec – 27 Dec" on its own line (maxLines 2, start-aligned; each date kept whole with no-break spaces, so a wrapped heading ends with "– 27 Dec", never one word), the Last week / This week switch on its own line under it.
+
+**Files**
+- `app/lib/features/office/oversight_screens.dart`, `app/lib/core/office_time.dart`
+- `app/lib/features/qc/qc_reports_lists.dart`, `app/lib/features/qc/weekly_report_screen.dart`
+- `app/test/office_dates_test.dart` (new, 13 tests, fixed clock Thu 24 Dec 2026 12:00 UTC)
+- Test updates: `oversight_test.dart` ("Remind Usman"), `office_ux_test.dart` (semantics "Late: n"), `batch1_class_flow_test.dart` (new menu labels and tooltip)
+- `docs/team/backlog.md` (R5-2, B-289, B-312, B-315, B-317)
+
+**Checks**
+- `flutter analyze`: no issues.
+- `flutter test -j 1` on office_dates, oversight, office_ux, qc_workspace, admin_flow, coordinator_flow, learning_walk, nav_large_text, batch1_class_flow, no_amber: 119 passed.
+- Full suite, 10 files at a time with `-j 1`: all 9 groups passed (82 files, after the B-398 fix below).
+- Sizes in tests: QC detail, monitor, Admin dashboard, Requests, Reports Daily and Weekly at 360 x 780 1.0x and 320 x 640 1.3x: no overflow, tile labels on one line, weekly heading's last line has more than one word.
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Staff › Coordinator › QCs › Usman: day and time on each class, "score" in the circle, "Remind Usman" at the top.
+- Coordinator › Classes: tiles Classes / Live / Late / Done; the clock icon shows "Show first".
+- Staff › QC › Reports › Daily and Weekly: dated rows and the black Write pill.
+
+**Left**
+- B-317's backlog line suggested "your time" for the first time; I followed the R5-2 prompt and kept the place names (UK, PKT, Toronto).
+- The Admin dashboard's own tile label "Late or missed" (admin_screens.dart) was not renamed; it is outside this batch's files.
+
+## 2026-12-26 · Developer B: B-398 reopened (QA-R5-02), slow phrases and talk after dhikr
+
+**What changed**
+- `DhikrTally`: a burst is confirmed only by a match of the chosen phrase written after it (or up to 300 ms before it ends), within 4 s. A match before a burst no longer confirms it, so talk right after the dhikr waits for a match that never comes and is dropped. Bursts before a match are confirmed by it as before, so "3 quick phrases written once" still count 3.
+- `BurstCounter.lastJoined`: a phrase that starts after a pause of 250 to 600 ms that is at least 0.7 of the part before it is the second half of that phrase ("Subhaan … Allah"). By words the tally does not count it (`joinedBurst` moves a waiting half's end); sounds-only does not count it either. A half is joined at most once. Fast counting is untouched: dips between fast phrases are under 250 ms, and an even 1.2/s pace (540 ms of voice, 300 ms pause) is under 0.7.
+- I did not learn the phrase length from matched bursts (the suggested first option): with one match there is nothing to learn from, which is exactly QA's case, so the fixed pause rule is used.
+
+**Files**
+- `app/lib/features/reader/tasbeeh_phrases.dart`, `app/lib/features/reader/voice_counter.dart`
+- `app/test/fast_dhikr_test.dart` (2 new tests: the join, and a burst after the last match waits for the next one)
+
+**Checks**
+- `flutter test -j 1 test/fast_dhikr_test.dart test/qa_verify_r5_test.dart`: 31 passed (including QA's two B-398 tests and all earlier fast-dhikr tests).
+- Full suite in groups of 10: all passed.
+
+**Left**
+- Phone check still open: the 250 ms / 0.7 join and the "match after the burst" rule need real speech. Risk: the very last phrase of a session counts by sound only if the recogniser writes the phrase after it (it normally does, as it lags).

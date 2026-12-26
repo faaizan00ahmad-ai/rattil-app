@@ -229,7 +229,13 @@ begin
   exception when insufficient_privilege then null; end;
 end $$;
 
--- Sana (QC) with Team attendance off marks attendance.
+-- Sana (QC) with Team attendance off marks attendance. Since R4-5 a class
+-- is marked only once it starts, so the class moves an hour into the past
+-- first (QA-R4F-03): the probe then reaches the module check again.
+reset role;
+update public.class_sessions set starts_at = now() - interval '1 hour', ends_at = now() - interval '30 minutes'
+ where id = (select v from qa_ids where k = 'aisha_class');
+set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000012', true);
 do $$ begin
   begin

@@ -1106,7 +1106,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] Demo: the demo repositories refuse the same two things with the same messages (test in `attendance_rules_test.dart`).
 
 ### B-279 (R4-6) Attendance sheets: one per team for the Admin, no early Submit, a table that fits
-- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **todo** (reopened by QA verify r4, final; see below). Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
+- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **verified** (QA R5-0, 2026-12-26; reopened by QA verify r4, final, then fixed by the lead). Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
 - Files: `app/lib/features/qc/team_attendance_screen.dart`; `app/lib/data/reports_repository.dart` (`month()` with a team, `ClassReport.teamId`); `app/lib/data/qc_repository.dart` (`monthSheetProvider` key); new `app/test/attendance_sheets_test.dart`; `qc_workspace_test.dart`, `admin_flow_test.dart` and `office_batch1_test.dart` if their texts change.
 - QA verify r4 (final): reopened. The Team screen picks the current month from the phone's clock (`team_attendance_screen.dart:40,165-166`), while the server and the demo refuse a month until it ends in UTC (`submit_attendance_month`, `DemoQcRepository.submitMonth`). A QC in Pakistan finishing the night shift between 00:00 and 05:00 PKT on the 1st sees Submit for the month just ended; tapping it gives "This month can be submitted from 1 January." on 1 January. Repro: `TZ=Asia/Karachi flutter test test/qa_verify_r4_final_test.dart --plain-name R4-6` (fails). Fix: use UTC months on the screen (as the lock does), and say when Submit opens in the phone's time ("Submit opens at 5:00 AM"). Everything else verified. See docs/team/qa_verify_r4.md, Round 4 verification.
 - Acceptance:
@@ -1161,7 +1161,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `teacher_card_actions_test.dart`, `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-037 (R4-11) A class the academy misses gives a makeup credit and tells the family
-- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **todo** (reopened by QA verify r4, final; see below). Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
+- See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **verified** (QA R5-0, 2026-12-26; reopened by QA verify r4, final, then fixed by the lead). Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.
 - QA verify r4 (final): reopened for the one open criterion. QC Today now shows tonight's academy-cancelled classes greyed (R4-8), but the Learner's Today does not skip them, as the dev log says: `LearnerHomeTab` (`learner_tabs.dart:102-107`) takes today's first class that has not ended whatever its status, so the learner's card shows the cancelled class as a normal class with **Join class**. Repro: `flutter test test/qa_verify_r4_final_test.dart --plain-name R4-11` (fails). Fix: skip `isNotRunning` classes there, or show the label as on Parent Today. All SQL criteria (cancel_by_academy, the job, Teacher Excused/Absent, payroll, refund), the Coordinator/Admin button, Parent/Teacher/QC Today, every Timetable and the Account line verified.
 - Files: new migration `supabase/migrations/20261270000300_academy_missed_class.sql`; new `supabase/tests/academy_missed_check.sql`; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; `app/lib/data/oversight_repository.dart`; `app/lib/features/office/oversight_screens.dart`; `app/lib/data/class_item.dart`; `app/lib/data/classes_repository.dart` (`classStatusOf`, `DemoClassChanges`); `app/lib/features/parent/account_screen.dart`; `app/lib/data/account_repository.dart`; demo data in `app/lib/data/sample_data.dart` if needed; new `app/test/academy_missed_test.dart`.
 - Acceptance:
@@ -1170,8 +1170,8 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] SQL: when the QC marks the Teacher Excused or Absent, the family gets the same credit and notice once (Q-27). Teacher pay rules are unchanged.
   - [x] SQL: classes cancelled or missed by the academy are not paid in payroll and not counted as taken in a cooling-off refund (B-021).
   - [x] App: Coordinator and Admin › Classes › a card that is late, not started or without the Teacher shows **Cancel by academy**; the confirm and messages use the words in the prompt.
-  - [ ] App: such a class shows "Cancelled by the academy · free makeup" on every role's Today and Timetable.
-    - Met for the Parent Today, the Teacher Today and every role's Timetable. Not on the QC's Today (`qc_today_screen.dart` hides classes that will not run and was Developer B's in this batch) or the Learner's Today (its next-class card skips them); small follow-ups.
+  - [x] App: such a class shows "Cancelled by the academy · free makeup" on every role's Today and Timetable. (QA R5-0: the Learner's Today now shows it greyed under the next class, and the QC's Today shows it; `qa_verify_r5_test.dart`.)
+    - Before the lead's fix: met for the Parent Today, the Teacher Today and every role's Timetable. Not on the QC's Today (`qc_today_screen.dart` hides classes that will not run and was Developer B's in this batch) or the Learner's Today (its next-class card skips them); small follow-ups.
   - [x] Parent › Account › learner card shows "Free makeup classes to book: 1" while an academy credit is unused (demo and database).
   - [x] The late alert (`alert_late_classes`) no longer says "Send a cover QC"; it says "Remind the QC, or cancel by the academy."
   - [x] `academy_missed_check.sql` prints `ACADEMY MISSED CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `academy_missed_test.dart`, `oversight_test.dart` and `learning_walk_test.dart` pass; fits 360 x 780.
@@ -1189,7 +1189,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 ### Done by the lead this round
 
 ### B-284 (R4-13) Demo Messages works after opening an empty chat
-- Source: UI X-12 (design #312, #661). Priority P0. Size S. Status: **done** (lead: `.lastOrNull` in `DemoChatRepository.inbox()`, `app/lib/data/chat_repository.dart`).
+- Source: UI X-12 (design #312, #661). Priority P0. Size S. Status: **verified** (QA R5-0, 2026-12-26: Parent, Teacher and QC, `qa_verify_r5_test.dart`) (lead: `.lastOrNull` in `DemoChatRepository.inbox()`, `app/lib/data/chat_repository.dart`).
 - Acceptance:
   - [x] Demo, Parent › Messages › Maryam (no messages) › Back: the list still shows; no "No element".
 
@@ -1199,7 +1199,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `Info.plist` has `NSAppleMusicUsageDescription` in plain English.
 
 ### B-286 (R4-15) CI cancels superseded runs and skips docs-only pushes
-- Source: TECH A2 (part) (#674). Priority P1 (GitHub minutes). Size S. Status: **done** (lead: `concurrency` with `cancel-in-progress: true`, `paths-ignore` for docs, `*.md` and `.claude`). The rest of A2 is R4-114 and the owner's budget alerts.
+- Source: TECH A2 (part) (#674). Priority P1 (GitHub minutes). Size S. Status: **verified** (QA R5-0, 2026-12-26; the file parses) (lead: `concurrency` with `cancel-in-progress: true`, `paths-ignore` for docs, `*.md` and `.claude`). The rest of A2 is R4-114 and the owner's budget alerts.
 - Acceptance:
   - [x] `ci.yml` has `concurrency` with `cancel-in-progress: true` and `paths-ignore: ['docs/**', '**/*.md', '.claude/**']`.
 
@@ -1211,7 +1211,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 ### Later rounds: P1
 
 ### B-288 (R4-17) The QC attendance sheet hints match what was recorded
-- Source: UI QC › Attendance (design #304, #396; P1, plus the P3 "In/Out" labels); CODE F-25 (attendance sheet part). Priority P1 (pay comes from these marks). Size S. Status: **todo** (first in line for R5). Scheduled in R5-1 (`dev_prompts/R5-1.md`).
+- Source: UI QC › Attendance (design #304, #396; P1, plus the P3 "In/Out" labels); CODE F-25 (attendance sheet part). Priority P1 (pay comes from these marks). Size S. Status: **done** (Developer A, 2026-12-26, in R5-1). Scheduled in R5-1 (`dev_prompts/R5-1.md`).
 - Files: `app/lib/features/qc/attendance_sheet.dart`.
 - Acceptance:
   - [ ] When join or leave times exist, the sheet shows "Joined 4:47 PM · left 5:15 PM" and not "Has not tapped Join class in the app"; that hint shows only when no time is recorded.
@@ -1219,11 +1219,11 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] Time buttons read "In 4:47 PM" and "Out 5:15 PM" and do not wrap at 360 px; `if (!mounted) return;` before each `setState` after an `await`.
 
 ### B-289 (R4-18) Coordinator QC detail: class rows show the day
-- Source: UI Coordinator › QCs (design #393, P1; P3 score label and Remind). Priority P1. Size S. Status: **todo**. Scheduled in R5-2 (`dev_prompts/R5-2.md`).
+- Source: UI Coordinator › QCs (design #393, P1; P3 score label and Remind). Priority P1. Size S. Status: **done** (R5-2, Developer B, 2026-12-26). Scheduled in R5-2 (`dev_prompts/R5-2.md`).
 - Files: `app/lib/features/office/oversight_screens.dart`.
 - Acceptance:
-  - [ ] Each class row on the QC detail page reads "Wed 23 Dec · 3:15 PM · Ibrahim".
-  - [ ] The score circle has a small "score" label under the number; only the app-bar "Remind {QC}" remains on that page.
+  - [x] Each class row on the QC detail page reads "Wed 23 Dec · 3:15 PM · Ibrahim".
+  - [x] The score circle has a small "score" label under the number; only the app-bar "Remind {QC}" remains on that page.
 
 ### B-290 (R4-19) Admin Payroll: Build is the main button; "Approve anyway" asks why
 - Source: UI Admin › Payroll (design #101, #260; P1); B-167 (Q-20 decided: approval is allowed with a reason). Priority P1. Size S. Status: **todo**. Closes B-167. Scheduled in R5-5 (`dev_prompts/R5-5.md`).
@@ -1358,9 +1358,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `confirmDialog`/`showTextDialog` take `destructive: true` (red filled confirm), used for Delete account, Withdraw consent, End employment and Cancel a class; Delete stays disabled until "DELETE" is typed.
 
 ### B-312 (R4-41) Dates in lists use one format
-- Source: UI X-11 (design #393, #394). Priority P2. Size S. Status: **todo**. Scheduled in R5-2 (`dev_prompts/R5-2.md`).
+- Source: UI X-11 (design #393, #394). Priority P2. Size S. Status: **done** (R5-2, Developer B, 2026-12-26). Scheduled in R5-2 (`dev_prompts/R5-2.md`).
 - Acceptance:
-  - [ ] QC and Admin report rows always read "Thu 24 Dec, 4:00 PM"; "Today" and "Yesterday" appear only as section headings.
+  - [x] QC and Admin report rows always read "Thu 24 Dec, 4:00 PM"; "Today" and "Yesterday" appear only as section headings.
 
 ### B-313 (R4-42) Plain error messages, chosen by error code
 - Source: UI X-13 (design #304, #314, #324); CODE F-40 (code #38, #84, #155). Priority P2. Size S. Status: **todo**. Scheduled in R5-4 (`dev_prompts/R5-4.md`).
@@ -1374,9 +1374,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] "Remarks due N" and "Still to do" count every class without remarks, newest first.
 
 ### B-315 (R4-44) QC Reports: one "Write" pill; weekly heading fits
-- Source: UI QC › Reports (P2, P3). Priority P2. Size S. Status: **todo**. Scheduled in R5-2 (`dev_prompts/R5-2.md`).
+- Source: UI QC › Reports (P2, P3). Priority P2. Size S. Status: **done** (R5-2, Developer B, 2026-12-26). Scheduled in R5-2 (`dev_prompts/R5-2.md`).
 - Acceptance:
-  - [ ] Daily and Weekly use one small black "Write" pill; the Last week / This week switch sits on its own line under "Week of …".
+  - [x] Daily and Weekly use one small black "Write" pill; the Last week / This week switch sits on its own line under "Week of …".
 
 ### B-316 (R4-45) Coordinator class card opens a class sheet
 - Source: UI Coordinator › Classes (design #262). Priority P2. Size M. Status: **todo**.
@@ -1384,9 +1384,9 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] Tapping a monitor card opens a sheet with times, people and facts, plus "Message Sana (QC)" and, while live, "Observe".
 
 ### B-317 (R4-46) Coordinator times say whose time; tiles fit at large text
-- Source: UI Coordinator › Classes (P2 rows). Priority P2. Size S. Status: **todo**. Scheduled in R5-2 (`dev_prompts/R5-2.md`).
+- Source: UI Coordinator › Classes (P2 rows). Priority P2. Size S. Status: **done** (R5-2, Developer B, 2026-12-26; the card keeps "8:05 PM UK · 1:05 AM PKT" as the R5-2 prompt says: each time names its place). Scheduled in R5-2 (`dev_prompts/R5-2.md`).
 - Acceptance:
-  - [ ] The first time on a card names its place ("8:05 PM your time · 1:05 AM PKT") to match the time menu; tile labels "Classes", "Live", "Late", "Done" break only between words at 1.3x.
+  - [x] The first time on a card names its place ("8:05 PM your time · 1:05 AM PKT") to match the time menu; tile labels "Classes", "Live", "Late", "Done" break only between words at 1.3x.
 
 ### B-318 (R4-47) Admin Staff small fixes
 - Source: UI Admin › Staff (P2, P3 rows), G-11 (design #247); Q-17 (US dollars). Priority P2. Size S. Status: **todo**.
@@ -1696,7 +1696,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] Empty minutes are sent as null; the form allows 1 to 180; the column checks 0 to 300; "Send after" uses the QC's time.
 
 ### B-378 (R4-107) Attendance marks in one call
-- Source: CODE F-26 (code #96, #436). Priority P3. Size S. Status: **todo**. Scheduled in R5-1 (`dev_prompts/R5-1.md`).
+- Source: CODE F-26 (code #96, #436). Priority P3. Size S. Status: **done** (Developer A, 2026-12-26, in R5-1). Scheduled in R5-1 (`dev_prompts/R5-1.md`).
 - Acceptance:
   - [ ] RPC `record_class_attendance` saves the learner's and the Teacher's marks in one transaction.
 
@@ -1786,7 +1786,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] Goldens for Parent Home, Teacher Today, QC Start class, Billing and Chat, run on Linux only.
 
 ### B-396 One Quran player: background recitation, phone controls and the player bar
-- Source: the owner (2026-12-26): "Listening and reading feel like two separate things, and when I leave the screen while it recites I cannot stop it." Priority P1. Size M. Status: **done** (Developer A, 2026-12-26; not yet tried on a phone).
+- Source: the owner (2026-12-26): "Listening and reading feel like two separate things, and when I leave the screen while it recites I cannot stop it." Priority P1. Size M. Status: **verified (code and tests; phone check with the owner)** (QA R5-0, 2026-12-26; Developer A; phone steps in `phone_test_checklist.md`, R5.1).
 - Acceptance:
   - [x] Recitation goes on when the app is left or the phone locks; the media notification (and lock screen, headset and Bluetooth buttons) shows the surah, "Ayah N" and the reciter, with Previous ayah, Play/Pause, Next ayah and Stop (✕), which ends it and removes the notification. Monochrome icons. (audio_service 0.18.19; `quran_media_session.dart`.)
   - [x] `QuranPlayerBar` (`lib/features/reader/quran_player_bar.dart`): surah · ayah, ⏯ and ✕, Style A; tapping it opens Read at the playing ayah. On every page of the spaces while a recitation is loaded, playing or paused; it steps aside while that surah's reader is in front.
@@ -1797,17 +1797,20 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 ### Owner requests 2026-12-26 (Developer B)
 
 ### B-398 Dhikr voice counting keeps up with fast repetition
-- Source: owner ("if I say SubhanAllah SubhanAllah SubhanAllah quickly it doesn't count"). Priority P2. Size M. Status: **done** (2026-12-26, Developer B).
+- Source: owner ("if I say SubhanAllah SubhanAllah SubhanAllah quickly it doesn't count"). Priority P2. Size M. Status: **done** (reopened by QA R5-0, 2026-12-26; fixed by Developer B in Round 5 Batch 1, QA-R5-02; see below).
+- QA R5-0: reopened. A phrase said with a gap inside it counts twice: the level splits it at any dip of 110 ms or more into two bursts, and one word match within 4 s confirms both (the count is the larger of words and confirmed bursts). The same window counts other talk just after the dhikr. Repro: `flutter test test/qa_verify_r5_test.dart --plain-name B-398` (two fail): a slow "Subhaan ... Allah" (400 ms, a 300 ms gap, 400 ms) written once counts 2, not 1; 3 SubhanAllah then two short words of other talk half a second later count 5, not 3. Expected: a burst counts only when the words also grow (or the bursts confirmed by one match are capped, e.g. by the phrase's length in syllables), so bursts never outrun the words by more than the recogniser can lag. Everything else verified (code and tests: the 110 ms dip, 150 ms minimum, 6 s noise limit, 4 s window, max of words and bursts, partials, late finals, restarts, sounds-only). See docs/team/qa_verify_r5.md, QA-R5-02.
+- Fix (R5 Batch 1, Developer B): a burst now counts only when the chosen phrase is written after it (within 4 s, or up to 300 ms before it ends), so talk after the last match is never confirmed; and `BurstCounter` joins the second half of a slow phrase (a pause of 250 to 600 ms that is at least 0.7 of the part before it) to the first, in both voice modes. Fast counting (dips of 110 ms) is unchanged. QA's two B-398 tests and all of `fast_dhikr_test.dart` pass.
 - Acceptance:
   - [x] Counting by words also listens to the microphone level; a phrase ends at a pause or a clear dip (below the midpoint between the quiet level and the recent peak) of 110 ms; a phrase has at least 150 ms of voice; 6 s of voice with no break is room noise and is not counted.
   - [x] A burst counts only within 4 s of the recogniser hearing the chosen phrase; earlier bursts wait 4 s for a match, else are dropped. The count is the larger of word matches and confirmed bursts, so nothing counts twice.
   - [x] Partials rewritten shorter lose nothing; a late result from the session that just ended counts once; the word count carries over across restarts; the recogniser restarts at once (200 ms after a session that failed at once) and listens for up to 10 minutes.
   - [x] Sounds-only mode uses the same boundaries.
   - [x] `app/test/fast_dhikr_test.dart`: 33 at about 1.2, 2 and 3 a second count 33 exactly; 3 bursts written once count 3; a TV, talk and other words count 0; rewritten partials and late finals count once. `tasbeeh_test.dart` unchanged and passing.
+  - [x] QA-R5-02: a slow "Subhaan ... Allah" (400 ms, 300 ms gap, 400 ms) written once counts 1; 3 SubhanAllah then two words of other talk 0.5 s later count 3 (`qa_verify_r5_test.dart`, B-398). A burst is confirmed only by a match written after it.
   - [ ] On a phone (Android and iPhone): 33 SubhanAllah and 34 Allahu Akbar said fast count right; a slow "Subhaan ... Allah" with a gap inside is not counted twice; the TV on counts nothing. Tune the 110 ms dip, 150 ms minimum and 4 s window if not.
 
 ### B-399 The Fajr photo alarm stands out
-- Source: owner ("the Fajr alarm that stops only with the picture is good; make it highlighted"). Priority P2. Size S. Status: **done** (2026-12-26, Developer B).
+- Source: owner ("the Fajr alarm that stops only with the picture is good; make it highlighted"). Priority P2. Size S. Status: **verified** (QA R5-0, 2026-12-26; Developer B).
 - Acceptance:
   - [x] Prayer › Times: a glass card right under the next prayer (Today view; after the view in Week and Ramadan): "Fajr alarm", "Wakes you until you take your wake-up photo", and "On · tomorrow 5:12 AM" when on, or a black "Set it up" pill when off. It opens the Fajr alarm screen. Monochrome; no yellow, amber, gold or orange.
   - [x] Companion home: "Fajr alarm · tomorrow 5:12 AM" under the next prayer when on; when off, a one-line hint that opens the alarm, with a close button remembered on the phone.
@@ -1858,16 +1861,16 @@ Each R5 task bundles backlog items that touch the same screens. Each task has on
 The new items B-400 to B-411 are below the tasks.
 
 ### R5-0 (QA) Re-verify the lead's R4 fixes and check the owner requests of 26 Dec
-- Source: `qa_verify_r4.md` (QA-R4F-01, -02), `dev_log.md` (lead's fixes, B-396, B-398, B-399), commit df1638c (adhan). Priority P1. Size S. Owner: qa-engineer. Round: R5, Batch 0 (beside Batch 1). Prompt: `dev_prompts/R5-0-qa.md`. Status: **todo**.
+- Source: `qa_verify_r4.md` (QA-R4F-01, -02), `dev_log.md` (lead's fixes, B-396, B-398, B-399), commit df1638c (adhan). Priority P1. Size S. Owner: qa-engineer. Round: R5, Batch 0 (beside Batch 1). Prompt: `dev_prompts/R5-0-qa.md`. Status: **done** (QA, 2026-12-26; results in `qa_verify_r5.md`; B-398 reopened).
 - Files: `docs/team/qa_verify_r4.md`, `docs/team/phone_test_checklist.md`, `docs/team/backlog.md`, and test files only.
 - Acceptance:
-  - [ ] B-279 and B-037: verified or reopened with the reason. `TZ=Asia/Karachi flutter test test/qa_verify_r4_final_test.dart` passes.
-  - [ ] B-284 (design #312, #661) and B-286: verified or reopened.
-  - [ ] B-396, B-398, B-399, B-400: verified on code and tests, or reopened. The phone-only steps are in `phone_test_checklist.md` under "Round 5: owner requests of 26 Dec".
-  - [ ] The whole suite passes in groups of 10. `DB CHECKS OK` on the base.
+  - [x] B-279 and B-037: verified or reopened with the reason. `TZ=Asia/Karachi flutter test test/qa_verify_r4_final_test.dart` passes.
+  - [x] B-284 (design #312, #661) and B-286: verified or reopened.
+  - [x] B-396, B-398, B-399, B-400: verified on code and tests, or reopened. The phone-only steps are in `phone_test_checklist.md` under "Round 5: owner requests of 26 Dec".
+  - [x] The whole suite passes in groups of 10. `DB CHECKS OK` on the base.
 
 ### R5-1 The QC's attendance sheet tells the truth, and saves both marks at once
-- Source: B-288 (R4-17; UI QC › Attendance; code F-25), B-378 (R4-107; code F-26), B-403 (QA-R4F-03), B-405 (QA-R4F-05). Priority P1 (pay comes from these marks). Size M. Round: R5, Batch 1, Developer A. Prompt: `dev_prompts/R5-1.md`. Status: **todo**.
+- Source: B-288 (R4-17; UI QC › Attendance; code F-25), B-378 (R4-107; code F-26), B-403 (QA-R4F-03), B-405 (QA-R4F-05). Priority P1 (pay comes from these marks). Size M. Round: R5, Batch 1, Developer A. Prompt: `dev_prompts/R5-1.md`. Status: **done** (Developer A, 2026-12-26).
 - Checklist: closes code #96 and #436; closes design #304 together with R5-4.
 - Files:
   - new `supabase/migrations/20261270000500_attendance_one_call.sql`;
@@ -1886,18 +1889,18 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] `attendance_one_call_check.sql` passes in `db_checks.sh` and `ci.yml`. `DB CHECKS OK`. `attendance_sheet_hints_test.dart` passes. It fits 360 x 780 and 320 x 640 at 1.3x.
 
 ### R5-2 Dates and times that say which day and whose time
-- Source: B-289 (R4-18), B-312 (R4-41; UI X-11), B-315 (R4-44), B-317 (R4-46, with the carried-over "Coordinator Classes tiles break mid-word at 320 px/1.3x" from `qa_verify_r4.md` R4-7). Priority P1. Size M. Round: R5, Batch 1, Developer B. Prompt: `dev_prompts/R5-2.md`. Status: **todo**.
+- Source: B-289 (R4-18), B-312 (R4-41; UI X-11), B-315 (R4-44), B-317 (R4-46, with the carried-over "Coordinator Classes tiles break mid-word at 320 px/1.3x" from `qa_verify_r4.md` R4-7). Priority P1. Size M. Round: R5, Batch 1, Developer B. Prompt: `dev_prompts/R5-2.md`. Status: **done** (Developer B, 2026-12-26; see dev_log).
 - Checklist: closes design #393 (P1), #394 and #67.
 - Files:
   - `app/lib/features/office/oversight_screens.dart`, `app/lib/core/office_time.dart`;
   - `app/lib/features/qc/qc_reports_lists.dart`, `app/lib/features/qc/weekly_report_screen.dart`;
   - new `app/test/office_dates_test.dart`.
 - Acceptance:
-  - [ ] Coordinator › QCs › a QC: class rows read "Wed 23 Dec · 3:15 PM · Ibrahim". The score circle has a "score" label. Only the app-bar "Remind {QC}" remains.
-  - [ ] QC and Admin report rows always read "Thu 24 Dec, 4:00 PM" (never "Today"/"Yesterday" in a row).
-  - [ ] Daily and Weekly use one small black "Write" pill. The week switch sits on its own line under "Week of …", and the heading never ends with a lone word at 320 x 640 with 1.3x text.
-  - [ ] Monitor tiles read "Classes", "Live", "Late", "Done", whole on one line at 320 x 640 with 1.3x text (and the shared tiles on Admin and Requests). The time menu reads "Show first: Automatic / Pakistan time first / Family's time first".
-  - [ ] `office_dates_test.dart` and the office tests pass. `flutter analyze` is clean.
+  - [x] Coordinator › QCs › a QC: class rows read "Wed 23 Dec · 3:15 PM · Ibrahim". The score circle has a "score" label. Only the app-bar "Remind {QC}" remains.
+  - [x] QC and Admin report rows always read "Thu 24 Dec, 4:00 PM" (never "Today"/"Yesterday" in a row).
+  - [x] Daily and Weekly use one small black "Write" pill. The week switch sits on its own line under "Week of …", and the heading never ends with a lone word at 320 x 640 with 1.3x text.
+  - [x] Monitor tiles read "Classes", "Live", "Late", "Done", whole on one line at 320 x 640 with 1.3x text (and the shared tiles on Admin and Requests). The time menu reads "Show first: Automatic / Pakistan time first / Family's time first".
+  - [x] `office_dates_test.dart` and the office tests pass. `flutter analyze` is clean.
 
 ### R5-3 The Admin is told when payments, pushes or jobs fail
 - Source: B-301 (R4-30; tech 8.2, A1). Priority P1. Size M. Round: R5, Batch 2, Developer A. Prompt: `dev_prompts/R5-3.md`. Status: **todo**.
@@ -2050,12 +2053,12 @@ The new items B-400 to B-411 are below the tasks.
 ### New items (B-400 to B-411)
 
 ### B-400 Adhan inside the app
-- Source: the owner (26 Dec: "fetch it and put the adhan inside, already in"). Done by the lead in commit df1638c: Aaqib Azeez (Wikimedia Commons, CC0), full and short, as a Flutter asset and an Android raw sound; the default voice; an "Adhan" Fajr alarm sound. Priority P1. Size S. Status: **done (lead), QA in R5-0**.
+- Source: the owner (26 Dec: "fetch it and put the adhan inside, already in"). Done by the lead in commit df1638c: Aaqib Azeez (Wikimedia Commons, CC0), full and short, as a Flutter asset and an Android raw sound; the default voice; an "Adhan" Fajr alarm sound. Priority P1. Size S. Status: **verified** (QA R5-0, 2026-12-26; the closed-app sound on a phone is on the owner's checklist, R5.4).
 - Acceptance:
-  - [ ] `app/assets/adhan/SOURCE.md` names the recording, its source and the CC0 licence; the files match.
-  - [ ] Adhan settings list only the voices in the app; Aaqib Azeez is the default; the preview plays the asset with no download.
-  - [ ] The adhan plays at a prayer time with the app closed (Android raw sound; on a phone, owner checklist).
-  - [ ] The Fajr alarm offers "Adhan". Nothing generates religious text.
+  - [x] `app/assets/adhan/SOURCE.md` names the recording, its source and the CC0 licence; the files match.
+  - [x] Adhan settings list only the voices in the app; Aaqib Azeez is the default; the preview plays the asset with no download.
+  - [x] The adhan plays at a prayer time with the app closed (Android raw sound; on a phone, owner checklist). (QA R5-0: the alert's Android channel uses the raw sound `adhan_azeez`, kept by `keep.xml`; the phone check is `phone_test_checklist.md` R5.4.)
+  - [x] The Fajr alarm offers "Adhan". Nothing generates religious text.
 
 ### B-401 Office recovery codes (split from B-299)
 - Source: B-299 (design #765). Priority P1. Size M. Status: **todo (R6, first in line)**.
@@ -2070,7 +2073,7 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] Names are at most 120 characters. Refs are at most 200. Lesson notes, QC notes, and complaint and request text are at most 4000. Homework is at most 2000. The concern context is under 8 KB with "Please keep this under 8,000 characters." These are checked on the server (`input_limits_check.sql`).
 
 ### B-403 The r2 probe tests B-068 again (QA-R4F-03)
-- Source: QA-R4F-03. Priority P3. Size S. Round: R5-1. Status: **todo**.
+- Source: QA-R4F-03. Priority P3. Size S. Round: R5-1. Status: **done** (Developer A, 2026-12-26).
 - Acceptance:
   - [ ] `qa_verify_r2_probe.sql` probe 27 uses a class in the past and catches `insufficient_privilege`; `db_checks.sh` prints no `inconclusive 27`.
 
@@ -2081,7 +2084,7 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] Onboarding shows "Home time zone · {place} · Change", with the country's zones. A phone zone outside the list is flagged with "Check this is where you live. Class times use it."
 
 ### B-405 Assessment classes get no academy makeup credit (QA-R4F-05)
-- Source: QA-R4F-05 (B-037). Priority P3. Size S. Round: R5-1. Status: **todo**. The owner is asked to confirm (Q5-6).
+- Source: QA-R4F-05 (B-037). Priority P3. Size S. Round: R5-1. Status: **done** (Developer A, 2026-12-26; the owner's answer to Q5-6 is still open). Lead decision: a missed assessment is kept in `public.assessment_misses`, and `private.academy_missed()` reads it, so payroll does not count it as taught and the cooling-off refund does not count it as held. The owner is asked to confirm (Q5-6).
 - Acceptance:
   - [ ] SQL: a missed assessment, or one with an absent Teacher, gets no credit. The family gets "{Learner}'s assessment class on {day, time} did not run. We're sorry. A coordinator will book a new time with you." The Coordinators get "Book a new assessment time". Each is sent once. `cancel_by_academy` refuses an assessment (22023).
 

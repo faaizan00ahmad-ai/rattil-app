@@ -253,14 +253,14 @@ void main() {
     // 19:30 UTC on a computer in any zone: "Updated" and the time.
     expect(find.textContaining('Updated '), findsOneWidget);
     // Both times on each card, Pakistan first when asked.
-    await tester.tap(find.byTooltip('Show office times in'));
+    await tester.tap(find.byTooltip('Which time shows first'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pakistan'), warnIfMissed: false); // the menu item, not its label, takes the tap
+    await tester.tap(find.text('Pakistan time first'), warnIfMissed: false); // the menu item, not its label, takes the tap
     await tester.pumpAndSettle();
     expect(find.textContaining(RegExp(r'^\d+:\d\d.[AP]M PKT · \d+:\d\d.[AP]M UK$')), findsWidgets);
-    await tester.tap(find.byTooltip('Show office times in'));
+    await tester.tap(find.byTooltip('Which time shows first'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('UK (family)'), warnIfMissed: false);
+    await tester.tap(find.text("Family's time first"), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.textContaining(RegExp(r'^\d+:\d\d.[AP]M UK · \d+:\d\d.[AP]M PKT$')), findsWidgets);
     expect(tester.takeException(), isNull);

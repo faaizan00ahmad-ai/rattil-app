@@ -201,6 +201,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/academy_missed_check.sql
       - name: Check staff vetting checks (R4-12)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/staff_checks_check.sql
+      - name: Check attendance is saved in one call (R5-1)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/attendance_one_call_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

@@ -286,6 +286,23 @@ class BurstCounter {
   /// Where the last counted phrase started and ended.
   DateTime? lastStart, lastEnd;
 
+  /// B-398: true when the phrase that just ended is the second half of the
+  /// one before ("Subhaan … Allah" said slowly, with a real pause inside).
+  /// It is still reported, so a caller counting bursts can join the two.
+  bool lastJoined = false;
+
+  /// A pause inside one slow phrase is at least this long; fast dhikr has
+  /// shorter dips between phrases, so it is never joined.
+  static const joinMinGap = Duration(milliseconds: 250);
+
+  /// The pause must also be long next to the part before it (at least
+  /// [joinRatio] of it): phrases said at an even pace (560 ms of voice,
+  /// 280 ms apart) keep shorter pauses than that.
+  static const joinRatio = 0.7;
+
+  /// And no longer than this: past it, it is a new phrase.
+  static const joinMaxGap = Duration(milliseconds: 600);
+
   /// Feeds one level at time [t]; true when a phrase has just ended.
   bool add(double level, DateTime t) {
     final floor = _floor ??= level;
@@ -325,7 +342,16 @@ class BurstCounter {
     if (_speaking && t.difference(_lastLoud!) >= minPause) {
       _speaking = false;
       if (_lastLoud!.difference(_start!) < minSpeech) return false;
-      lastStart = _start;
+      // B-398: a long pause right after a short part joins the two parts.
+      final prevStart = lastStart, prevEnd = lastEnd;
+      var joined = false;
+      if (!lastJoined && prevStart != null && prevEnd != null) {
+        final gap = _start!.difference(prevEnd);
+        final part = prevEnd.difference(prevStart);
+        joined = gap >= joinMinGap && gap <= joinMaxGap && gap.inMicroseconds >= part.inMicroseconds * joinRatio;
+      }
+      lastJoined = joined;
+      lastStart = joined ? prevStart : _start;
       lastEnd = _lastLoud;
       return true;
     }
@@ -335,6 +361,8 @@ class BurstCounter {
   void reset() {
     _speaking = false;
     _start = _lastLoud = _lastT = null;
+    lastStart = lastEnd = null;
+    lastJoined = false;
     _peak = double.negativeInfinity;
   }
 }
@@ -344,18 +372,22 @@ class BurstCounter {
 /// The recogniser is sure of the words but, at a fast pace, often writes
 /// three quick "SubhanAllah"s as one, or drops words while it restarts.
 /// The sound bursts keep up with any pace but cannot tell one phrase from
-/// another. So a burst counts only while the recogniser has heard the
-/// chosen phrase within [confirmWindow] of it ("confirmed"); a burst before
-/// any such match waits that long for one, and is dropped without it. The
-/// count is the larger of the word matches and the confirmed bursts, so a
-/// phrase heard both ways counts once, and words that catch up later add
-/// nothing twice.
+/// another. So a burst counts only once the recogniser writes the chosen
+/// phrase after it (B-398: a match before it is not enough, so talk just
+/// after the dhikr, "OK, done", is not counted), within [confirmWindow]
+/// ("confirmed"). A burst waits that long for such a match, and is dropped
+/// without it. The count is the larger of the word matches and the
+/// confirmed bursts, so a phrase heard both ways counts once, and words
+/// that catch up later add nothing twice.
 class DhikrTally {
   DhikrTally({this.confirmWindow = const Duration(seconds: 4)});
   final Duration confirmWindow;
 
+  /// A match this soon before a burst ends still confirms it: the
+  /// recogniser can write a phrase just before its last sound fades.
+  static const matchGrace = Duration(milliseconds: 300);
+
   int _words = 0, _bursts = 0, _given = 0;
-  DateTime? _lastMatch;
   final _waiting = <DateTime>[];
 
   /// What has been counted so far.
@@ -365,30 +397,39 @@ class DhikrTally {
   int get words => _words;
   int get bursts => _bursts;
 
-  bool _near(DateTime a, DateTime b) => a.difference(b).abs() <= confirmWindow;
-
   /// [added] new word matches at [now]; returns how many to count now.
   int heardWords(int added, DateTime now) {
     if (added <= 0) return 0;
     _words += added;
     _lastMatch = now;
     // Bursts waiting for the words are confirmed by them.
-    _bursts += _waiting.where((t) => _near(now, t)).length;
+    _bursts += _waiting.where((t) => now.difference(t) <= confirmWindow && !t.isAfter(now.add(matchGrace))).length;
     _waiting.clear();
     return _settle();
   }
 
+  DateTime? _lastMatch;
+
   /// A phrase of voice that ended at [end] (seen at [now]); returns how
-  /// many to count now.
+  /// many to count now. A burst that ends just after a match is confirmed
+  /// by it; any later one waits for the next match.
   int heardBurst(DateTime end, DateTime now) {
     drop(now);
     final m = _lastMatch;
-    if (m != null && _near(end, m)) {
+    if (m != null && !end.isAfter(m.add(matchGrace)) && m.difference(end) <= confirmWindow) {
       _bursts++;
       return _settle();
     }
     _waiting.add(end);
     return 0;
+  }
+
+  /// B-398: the burst that ended at [end] is the second half of the one
+  /// before (see [BurstCounter.lastJoined]): it is not another phrase. A
+  /// half still waiting for the words now ends at [end].
+  void joinedBurst(DateTime end, DateTime now) {
+    drop(now);
+    if (_waiting.isNotEmpty) _waiting.last = end;
   }
 
   /// Drops bursts that waited too long for the words.

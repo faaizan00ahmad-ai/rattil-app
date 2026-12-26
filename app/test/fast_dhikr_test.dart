@@ -143,6 +143,23 @@ void main() {
       expect(run([...loud, ...quiet, ...List.filled(30, 0.5)]), 10);
     });
 
+    test('B-398: a slow phrase with a pause inside is joined; an even pace is not', () {
+      final b = BurstCounter();
+      final t0 = DateTime.utc(2027, 1, 1);
+      var joined = 0;
+      // 400 ms, a 300 ms pause, 400 ms: one slow "Subhaan … Allah".
+      for (final (i, l) in phrases(2, voice: 20, gap: 15).$1.indexed) {
+        if (b.add(l, t0.add(Duration(milliseconds: 20 * i))) && b.lastJoined) joined++;
+      }
+      expect(joined, 1);
+      b.reset();
+      joined = 0;
+      for (final (i, l) in phrases(6, voice: 28, gap: 14).$1.indexed) {
+        if (b.add(l, t0.add(Duration(milliseconds: 20 * i + 60000))) && b.lastJoined) joined++;
+      }
+      expect(joined, 0, reason: '1.2 a second keeps every phrase');
+    });
+
     test('steady noise (a TV) is not counted', () {
       final rnd = Random(7);
       expect(run([...List.filled(10, 0.5), for (var i = 0; i < 600; i++) 7 + rnd.nextDouble() * 3, ...List.filled(30, 0.5)]), 0);
@@ -173,6 +190,21 @@ void main() {
       expect(t.heardBurst(at(11000), at(11100)), 0, reason: '5 s after the last match');
       expect(t.count, 1);
     });
+  });
+
+  test('B-398: a burst after the last match waits for the next one', () {
+    final t0 = DateTime.utc(2027, 1, 1);
+    DateTime at(int ms) => t0.add(Duration(milliseconds: ms));
+    final t = DhikrTally();
+    expect(t.heardWords(1, at(1000)), 1);
+    expect(t.heardBurst(at(900), at(1100)), 0, reason: 'ended before the match: confirmed, already counted');
+    expect(t.heardBurst(at(2000), at(2100)), 0, reason: 'after the match: waits');
+    expect(t.heardBurst(at(2600), at(2700)), 0);
+    t.drop(at(7000));
+    expect(t.count, 1, reason: 'no match came after them');
+    expect(t.heardBurst(at(7500), at(7600)), 0);
+    expect(t.heardWords(1, at(8000)), 1);
+    expect(t.count, 2);
   });
 
   group('the matcher', () {

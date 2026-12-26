@@ -6,8 +6,8 @@
 |---|---|---|---|---|
 | `prayer_chime.mp3` (also `android/app/src/main/res/raw/prayer_chime.mp3`) | A neutral three-note chime, 4.2 s, mono MP3 48 kbps, 25,775 bytes | Generated for Rattil with ffmpeg (sine tones, no recording) | Rattil's own; no third-party rights | `40c27b8f12bf756913490333d62fe6690e2f67d3b462695e318004ddd8d39f3c` |
 
-It is the closed-app sound for "Full adhan" and "Short adhan" on Android, and the
-fallback whenever a downloaded recording is missing.
+It is the "Gentle chime" voice, and the fallback whenever a downloaded
+recording is missing. The adhan voices inside the app are listed next.
 
 ## Adhan recordings inside the app
 
@@ -27,8 +27,10 @@ The owner should listen to each file once on a phone before the live launch.
 
 ## Adhan recordings (one-time download)
 
-No adhan recording is bundled or uploaded yet. We looked for recordings with a
-clear free or redistributable licence and found none we could use:
+Optional extra voices, downloaded once from the academy's storage. None is
+uploaded yet (the in-app voices above need no download). Earlier, before the
+Wikimedia Commons recordings were found, we looked for recordings with a clear
+free or redistributable licence and found none we could use:
 
 - Several open-source prayer apps on GitHub ship adhan MP3s (Makkah, Madinah,
   Abdul Basit and others), but their licences (MIT, AGPL) cover their code. None

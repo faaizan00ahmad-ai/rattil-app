@@ -39,7 +39,7 @@ class AdhanSettingsScreen extends ConsumerWidget {
             text:
                 'Alerts are set on this phone for the next 7 days and renewed each time you open Rattil, so they arrive with the app closed. '
                 'After a restart the phone sets them again by itself.\n\n'
-                'With the app closed the phone plays the bundled adhan sound. A downloaded voice plays in full while Rattil is open. '
+                'The adhan is inside the app: it plays offline, and with the app closed too. '
                 'Some phones (Xiaomi, Huawei, Oppo, Samsung battery saver) stop alerts for closed apps: allow Rattil to run in the background there.\n\n'
                 'On iPhone the alert uses the phone\'s notification sound.',
           ),
@@ -123,7 +123,7 @@ class AdhanSettingsScreen extends ConsumerWidget {
             child: Text(
               Theme.of(context).platform == TargetPlatform.iOS
                   ? 'iPhone alerts play up to 30 seconds; the full adhan plays while Rattil is open.'
-                  : 'App closed: the alert\'s adhan sound. App open: the full downloaded voice.',
+                  : 'The adhan plays whether Rattil is open or closed, with no internet needed.',
               style: text.bodySmall,
             ),
           ),
