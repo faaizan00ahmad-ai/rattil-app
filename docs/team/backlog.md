@@ -1279,7 +1279,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] Withdrawing "Terms, privacy and use of details" for a learner does what the owner decides (classes stop at once, at month end, or after the Admin's call), and the team is told in neutral words.
 
 ### B-299 (R4-28) Office accounts sign in with two factors
-- Source: CODE F-37 (code #507); PM checklist design #764, #765. Priority P1. Size M. Status: **todo** (Supabase TOTP has no cost). Part 1 scheduled in R5-7 (`dev_prompts/R5-7.md`); recovery codes are B-401.
+- Source: CODE F-37 (code #507); PM checklist design #764, #765. Priority P1. Size M. Status: **done (part 1; recovery codes are B-401)** (Supabase TOTP has no cost). Part 1 done in R5-7 (`dev_prompts/R5-7.md`); recovery codes are B-401.
 - Acceptance:
   - [ ] Admin and Coordinator must set up an authenticator app at their next sign-in and enter a code at each sign-in; recovery codes are shown once.
   - [ ] SQL: `private.is_office()` also needs `aal2` once the switch `office_mfa_required` is on (default on in live, off in demo).
@@ -1312,7 +1312,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] A **Monthly** switch lists the built monthly reports with a PDF.
 
 ### B-304 (R4-33) Reports load in pages; homework checks are scoped
-- Source: CODE F-16 (code #158, #160, #431, #449); UI Parent › Reports (paging, month headings). Priority P2. Size M. Status: **todo**. The child chips are B-149. Scheduled in R5-8 (`dev_prompts/R5-8.md`).
+- Source: CODE F-16 (code #158, #160, #431, #449); UI Parent › Reports (paging, month headings). Priority P2. Size M. Status: **done** (R5-8). The child chips are B-149. Scheduled in R5-8 (`dev_prompts/R5-8.md`).
 - Acceptance:
   - [ ] `recent()` pages by `starts_at` with "Show older"; the list has month headings ("December 2026").
   - [ ] `checks()` asks only for the classes on screen; the QC's "last homework" has its own one-row query.
@@ -1964,7 +1964,7 @@ The new items B-400 to B-411 are below the tasks.
   - [x] `join_state_test.dart` and the family tests pass. It fits both sizes.
 
 ### R5-7 Office accounts sign in with an authenticator code
-- Source: B-299 (R4-28; code F-37; design #764, #765), part 1. Recovery codes are B-401. Priority P1. Size M. Round: R5, Batch 4, Developer A. Prompt: `dev_prompts/R5-7.md`. Status: **todo**.
+- Source: B-299 (R4-28; code F-37; design #764, #765), part 1. Recovery codes are B-401. Priority P1. Size M. Round: R5, Batch 4, Developer A. Prompt: `dev_prompts/R5-7.md`. Status: **done** (Developer A, 2026-12-26).
 - Checklist: closes design #764 and code #507.
 - Files:
   - new `supabase/migrations/20261270000800_office_mfa.sql`;
@@ -1976,13 +1976,13 @@ The new items B-400 to B-411 are below the tasks.
   - `settings_screens.dart`;
   - new `second_step_test.dart`.
 - Acceptance:
-  - [ ] Live mode: the Admin and the Coordinators set up an authenticator app at their next sign-in, and enter a code at each sign-in after that. Until then the app shows only the second-step screen (with Sign out). No other role is asked.
-  - [ ] SQL: `private.is_office()` and `private.is_admin()` also need `aal2` once `office_mfa_required` is on. It is **off by default** (the owner is asked to confirm, Q5-5); the Admin turns it on in Settings, with a confirm.
-  - [ ] The go-live checklist explains setup, the switch, and how the owner resets a lost phone until B-401.
-  - [ ] `office_mfa_check.sql` and `second_step_test.dart` pass. `DB CHECKS OK`.
+  - [x] Live mode: the Admin and the Coordinators set up an authenticator app at their next sign-in, and enter a code at each sign-in after that. Until then the app shows only the second-step screen (with Sign out). No other role is asked.
+  - [x] SQL: `private.is_office()` and `private.is_admin()` also need `aal2` once `office_mfa_required` is on. It is **off by default** (the owner is asked to confirm, Q5-5); the Admin turns it on in Settings, with a confirm.
+  - [x] The go-live checklist explains setup, the switch, and how the owner resets a lost phone until B-401.
+  - [x] `office_mfa_check.sql` and `second_step_test.dart` pass. `DB CHECKS OK`.
 
 ### R5-8 Reports load in pages, with month headings and a chip per child
-- Source: B-304 (R4-33; code F-16), B-149 (the child chips only; the rest is B-411). Priority P2. Size M. Round: R5, Batch 4, Developer B. Prompt: `dev_prompts/R5-8.md`. Status: **todo**.
+- Source: B-304 (R4-33; code F-16), B-149 (the child chips only; the rest is B-411). Priority P2. Size M. Round: R5, Batch 4, Developer B. Prompt: `dev_prompts/R5-8.md`. Status: **done**.
 - Checklist: closes design #201, #212 and #213; code #158, #160, #431 and #449; design #19 together with R5-10.
 - Files:
   - `app/lib/data/reports_repository.dart`, `homework_repository.dart`;

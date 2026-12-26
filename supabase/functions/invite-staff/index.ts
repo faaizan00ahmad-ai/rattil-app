@@ -1,7 +1,7 @@
 // Admin invites a staff member by email: creates the login (Supabase sends
 // the invite email), then sets role, gender and pay in the database. A
 // scholar gets a scholar profile (no pay; B-071).
-import { admin, callingUser, json } from "../_shared/clients.ts";
+import { admin, callingUser, json, officeCodeMissing } from "../_shared/clients.ts";
 
 const ROLES = ["teacher", "qc", "coordinator", "admin", "scholar"];
 
@@ -13,6 +13,8 @@ Deno.serve(async (req) => {
   const db = admin();
   const { data: me } = await db.from("profiles").select("role").eq("id", user.id).single();
   if (me?.role !== "admin") return json({ error: "Only an admin can invite staff" }, 403);
+  // R5-7: once office sign-in codes are on, only a session with the code.
+  if (await officeCodeMissing(req, db)) return json({ error: "Enter your sign-in code first" }, 403);
 
   const body = await req.json().catch(() => ({}));
   const { email, full_name, role, gender, pay_type = "monthly", pay_rate_cents = 0 } = body;

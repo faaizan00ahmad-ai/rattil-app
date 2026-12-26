@@ -18,6 +18,12 @@ Made on 23 Dec 2026 from the owner's decisions (`docs/team/reviews/owner_questio
 - [ ] **Function logs**: after the first real payments and pushes, search the Edge Function logs (Dashboard → Edge Functions → Logs) for `"level":"error"`. Each failure is one JSON line with the function, the event id and the status.
 - [ ] Create the **storage buckets** for the Mushaf pages (B-248) and Hadith books (B-263): public read, written only by the service role; upload the licensed files with their `manifest.json`.
 
+### Accounts: office sign-in codes (R5-7)
+- [ ] Admin and each Coordinator sign in once and set up sign-in codes (Rattil asks for it). They need an authenticator app, such as Google Authenticator or Microsoft Authenticator.
+- [ ] Then turn on Admin › Settings › Office sign-in needs a code. Until it is on, a stolen office password is enough to see every family.
+- [ ] Until recovery codes exist (B-401), a lost phone is reset by the owner in Supabase › Authentication › Users › the user › delete the factor. The person then sets up codes again at their next sign-in.
+- [ ] Authentication › Multi-Factor: **TOTP (app authenticator)** on, for enrolment and verification (`supabase/config.toml` has the same for local runs).
+
 ## 2. Payments
 - [ ] **Stripe**: tick the webhook events in test mode (`customer.subscription.updated`, `refund.created`, `refund.updated`, `checkout.session.expired`, and the donation events in the README), then again in live mode at launch (Q-07).
 - [ ] **Stripe**: do the five test-mode runs in `dev_log.md` and send the results (Q-08). Do not upgrade the `stripe` package past 17.7.0.

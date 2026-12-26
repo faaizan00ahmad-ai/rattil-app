@@ -48,7 +48,7 @@ const settingHelp = {
 enum SettingsGroup {
   classes('Classes', Icons.video_call_outlined, 'Google Meet or in-app video, class recordings'),
   money('Money', Icons.payments_outlined, 'Plans and prices, refunds, donations'),
-  people('People and access', Icons.admin_panel_settings_outlined, 'Safeguarding lead, modules and permissions, consent records'),
+  people('People and access', Icons.admin_panel_settings_outlined, 'Safeguarding lead, modules and permissions, consent records, sign-in codes'),
   quran('Quran and companion', Icons.menu_book_outlined, 'Read side, Islamic companion, scholars'),
   rules('Rules', Icons.rule_outlined, 'Lateness, cancelling, makeups, complaints and other numbers');
 
@@ -71,6 +71,7 @@ const settingsIndex = <String, SettingsGroup>{
   'Safeguarding lead': SettingsGroup.people,
   'Modules & permissions': SettingsGroup.people,
   'Consent records': SettingsGroup.people,
+  'Office sign-in needs a code': SettingsGroup.people,
   'Read side (free Quran, Adhkar, Tasbeeh)': SettingsGroup.quran,
   'Islamic companion': SettingsGroup.quran,
   'Scholars': SettingsGroup.quran,
@@ -239,6 +240,8 @@ class SettingsGroupScreen extends ConsumerWidget {
         return ListView(padding: const EdgeInsets.all(12), children: [
           // B-026: who reads reported concerns.
           const SafeguardingSettingsCard(),
+          // R5-7: office accounts sign in with a code.
+          const OfficeCodeSwitch(),
           ListTile(
             leading: const Icon(Icons.toggle_on_outlined),
             title: const Text('Modules & permissions'),

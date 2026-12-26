@@ -10,6 +10,7 @@ import 'config.dart';
 import 'demo_people.dart';
 import 'push.dart';
 import 'roles.dart';
+import 'second_step.dart';
 
 /// The signed-in user, as the app needs it.
 class AppUser {
@@ -19,6 +20,7 @@ class AppUser {
     required this.role,
     this.demo = false,
     this.needsOnboarding = false,
+    this.needsSecondStep = SecondStep.none,
   });
   final String id;
   final String name;
@@ -28,12 +30,17 @@ class AppUser {
   /// A parent who has not added a family and learners yet.
   final bool needsOnboarding;
 
-  AppUser copyWith({bool? needsOnboarding, AppRole? role}) => AppUser(
+  /// R5-7: an Admin or Coordinator who still has to set up, or enter, the
+  /// code from an authenticator app. Live mode only; never saved.
+  final SecondStep needsSecondStep;
+
+  AppUser copyWith({bool? needsOnboarding, AppRole? role, SecondStep? needsSecondStep}) => AppUser(
         id: id,
         name: name,
         role: role ?? this.role,
         demo: demo,
         needsOnboarding: needsOnboarding ?? this.needsOnboarding,
+        needsSecondStep: needsSecondStep ?? this.needsSecondStep,
       );
 }
 
@@ -69,12 +76,15 @@ Future<AppUser?> restoreSavedUser() async {
       if (!AppConfig.hasBackend) return null;
       if (Supabase.instance.client.auth.currentUser?.id != id) return null;
     }
+    final role = AppRole.fromName(m['role'] as String);
     return AppUser(
       id: id,
       name: m['name'] as String? ?? '',
-      role: AppRole.fromName(m['role'] as String),
+      role: role,
       demo: demo,
       needsOnboarding: m['needs_onboarding'] == true,
+      // R5-7: read again from the restored session, never from the save.
+      needsSecondStep: demo ? SecondStep.none : secondStepFor(role, SupabaseSecondStepAuth()),
     );
   } catch (_) {
     return null;
@@ -150,8 +160,24 @@ class SessionController extends Notifier<AppUser?> {
       name: profile['full_name'] as String? ?? '',
       role: role,
       needsOnboarding: needsOnboarding,
+      needsSecondStep: secondStepFor(role, ref.read(secondStepAuthProvider)),
     );
     unawaited(ref.read(pushServiceProvider).register());
+  }
+
+  /// R5-7: reads the session's level again (after the code was entered, or
+  /// when Supabase says a challenge was verified).
+  void refreshSecondStep() {
+    final user = state;
+    if (user == null || user.demo) return;
+    final next = secondStepFor(user.role, ref.read(secondStepAuthProvider));
+    if (next != user.needsSecondStep) state = user.copyWith(needsSecondStep: next);
+  }
+
+  /// R5-7: the code was accepted on the second-step screen.
+  void secondStepDone() {
+    final user = state;
+    if (user != null && user.needsSecondStep != SecondStep.none) state = user.copyWith(needsSecondStep: SecondStep.none);
   }
 
   /// B-114: emails a link to set a new password. Supabase says nothing about

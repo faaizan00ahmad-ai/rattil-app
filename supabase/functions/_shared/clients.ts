@@ -26,6 +26,28 @@ export async function callingUser(req: Request): Promise<User | null> {
   return data.user;
 }
 
+/** The `aal` claim of the caller's access token ('aal2' after the
+ * authenticator code). Read only after callingUser() has checked the token
+ * with Supabase Auth. */
+export function callerAal(req: Request): string {
+  try {
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const part = token.split(".")[1] ?? "";
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    return typeof payload.aal === "string" ? payload.aal : "aal1";
+  } catch {
+    return "aal1";
+  }
+}
+
+/** R5-7: true when the Admin has turned on office sign-in codes and this
+ * session has not passed the code. For service-role office actions, which
+ * private.is_admin() does not see. */
+export async function officeCodeMissing(req: Request, db: SupabaseClient): Promise<boolean> {
+  const { data } = await db.from("app_settings").select("value").eq("key", "office_mfa_required").maybeSingle();
+  return data?.value === true && callerAal(req) !== "aal2";
+}
+
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 

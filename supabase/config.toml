@@ -27,3 +27,12 @@ verify_jwt = false
 # Authentication > Sign In / Providers > "Allow anonymous sign-ins".
 [auth]
 enable_anonymous_sign_ins = true
+
+# R5-7: office accounts (Admin, Coordinators) add a code from an
+# authenticator app (TOTP). A second factor is allowed for a new phone.
+[auth.mfa]
+max_enrolled_factors = 2
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

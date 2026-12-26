@@ -8,12 +8,11 @@ import '../data/qc_repository.dart';
 import '../data/homework_repository.dart';
 import '../data/modules_repository.dart';
 import '../data/reports_repository.dart';
+import '../data/account_repository.dart';
 import '../core/roles.dart';
 import '../core/learner_focus.dart';
 import '../core/session.dart';
-import '../data/class_item.dart';
 import '../features/qc/assessment_screen.dart';
-import '../features/qc/class_report_screen.dart';
 import '../features/qc/qc_reports_lists.dart';
 import '../features/qc/weekly_report_screen.dart';
 import 'arabic_text.dart';
@@ -72,7 +71,7 @@ class _ReportsListState extends ConsumerState<ReportsList> {
         Expanded(
           child: switch (kind) {
             // B-146: the QC's daily reports are grouped To send, then Sent.
-            _Kind.daily => widget.forParent ? const _DailyList(forParent: true) : const QcDailyReports(),
+            _Kind.daily => widget.forParent ? const _DailyList() : const QcDailyReports(),
             _Kind.weekly => widget.forParent ? const _FamilyWeeklyList() : const WeeklyReportsQc(),
             _Kind.assessment => widget.forParent
                 ? const _AssessmentList(forParent: true)
@@ -83,68 +82,193 @@ class _ReportsListState extends ConsumerState<ReportsList> {
   }
 }
 
-class _DailyList extends ConsumerWidget {
-  const _DailyList({required this.forParent});
-  final bool forParent;
+/// R5-8: [rows] (newest first) as builders under month headings
+/// ("December 2026"), for a `ListView.builder` over one flat list.
+List<Widget Function()> withMonthHeadings(BuildContext context, List<ClassReport> rows, Widget Function(ClassReport r) tile) {
+  final out = <Widget Function()>[];
+  String? month;
+  for (final r in rows) {
+    final m = monthYear(r.startsAt.toLocal());
+    if (m != month) {
+      month = m;
+      out.add(() => ReportsMonthHeading(m));
+    }
+    out.add(() => tile(r));
+  }
+  return out;
+}
+
+/// R5-8: "December 2026" above that month's reports.
+class ReportsMonthHeading extends StatelessWidget {
+  const ReportsMonthHeading(this.month, {super.key});
+  final String month;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reports = ref.watch(recentReportsProvider(forParent));
-    final qc = ref.watch(sessionProvider)?.role == AppRole.qc;
-    const date = dayFormat;
-    return RefreshIndicator(
-      onRefresh: () => ref.refresh(recentReportsProvider(forParent).future),
-      child: reports.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => LoadError(what: 'reports', error: e),
-        data: (items) => items.isEmpty
-            ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('No reports yet. A report arrives here after each class.'))])
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: items.length,
-                itemBuilder: (context, i) {
-                  final r = items[i];
-                  final unread = forParent && r.readAt == null;
-                  return Card(
-                    child: ListTile(
-                      leading: Icon(unread
-                          ? Icons.mark_email_unread_outlined
-                          : r.isSent
-                              ? Icons.description_outlined
-                              : Icons.edit_note),
-                      title: Text('${r.studentName} · ${date.format(r.startsAt.toLocal())}',
-                          style: unread ? const TextStyle(fontWeight: FontWeight.w600) : null),
-                      subtitle: Text([
-                        _markLabels[r.studentMark] ?? 'Attendance not marked',
-                        r.covered ?? courseLabel(r.course),
-                        if (!forParent) r.isSent ? 'Sent' : 'Draft',
-                      ].join(' · ')),
-                      trailing: r.recitation == null
-                          ? null
-                          : Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.star, size: 16, color: RattilColors.ink),
-                              Text('${r.recitation}'),
-                            ]),
-                      // The QC's own draft opens the report form, so it can be
-                      // finished and sent; everything else opens read-only.
-                      onTap: () => !forParent && !r.isSent && !r.isAssessment && qc
-                          ? ClassReportScreen.open(
-                              context,
-                              ClassItem(
-                                id: r.sessionId,
-                                studentName: r.studentName,
-                                course: r.course,
-                                startsAt: r.startsAt,
-                                endsAt: r.endsAt ?? r.startsAt.add(const Duration(minutes: 30)),
-                                status: 'scheduled',
-                              ))
-                          : Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: forParent),
-                            )),
-                    ),
-                  );
-                },
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(month, key: ValueKey('month-$month'), style: Theme.of(context).textTheme.labelLarge),
+      );
+}
+
+/// R5-8: the end of a paged Reports list: "Show older reports" while older
+/// ones may exist, a small spinner while they load, then "That's every
+/// report."
+class ReportsPageFooter extends StatelessWidget {
+  const ReportsPageFooter({super.key, required this.page, required this.onMore});
+  final ReportsPage page;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      key: const ValueKey('reports-end'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (page.moreError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Could not load older reports. ${userMessage(page.moreError!)}', style: text.bodyMedium),
+          ),
+        if (page.loadingMore)
+          const Center(
+            child: SizedBox(
+                key: ValueKey('reports-loading-more'), width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (page.hasMore)
+          OutlinedButton(key: const ValueKey('reports-older'), onPressed: onMore, child: const Text('Show older reports'))
+        else
+          Center(child: Text("That's every report.", style: text.bodyMedium)),
+      ]),
+    );
+  }
+}
+
+/// Classes of [items] with homework set: the only ones whose marks are asked.
+String homeworkKeyOf(Iterable<ClassReport> items) =>
+    homeworkKey(items.where((r) => (r.homework ?? '').trim().isNotEmpty).map((r) => r.sessionId));
+
+/// The family's daily reports (parent, and a learner's own view). R5-8: in
+/// pages under month headings, with a chip per child for a parent with two
+/// or more learners.
+class _DailyList extends ConsumerStatefulWidget {
+  const _DailyList();
+
+  @override
+  ConsumerState<_DailyList> createState() => _DailyListState();
+}
+
+class _DailyListState extends ConsumerState<_DailyList> {
+  /// The chosen child's id (null: All).
+  String? _child;
+
+  @override
+  Widget build(BuildContext context) {
+    final focus = ref.watch(focusedLearnerProvider);
+    final parent = ref.watch(sessionProvider)?.role == AppRole.parent;
+    final learners = parent || focus != null ? ref.watch(myLearnersProvider) : const AsyncData(<MyLearner>[]);
+    // A parent's Learner view: that child's reports (the server filters by
+    // id; the name filter in the pager covers a learner not in the list).
+    if (focus != null && learners.isLoading && !learners.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final family = learners.value ?? const <MyLearner>[];
+    final chips = parent && focus == null && family.length >= 2;
+    final chosen = chips ? family.where((l) => l.studentId == _child).firstOrNull : null;
+    final studentId = focus != null ? family.where((l) => l.fullName == focus).firstOrNull?.studentId : chosen?.studentId;
+    final key = (true, studentId);
+    final pager = reportsPagerProvider(key);
+    final reports = ref.watch(pager);
+    String first(String name) => name.trim().split(' ').first;
+    return Column(children: [
+      if (chips)
+        SingleChildScrollView(
+          key: const ValueKey('child-chips'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(pageGutter, 10, pageGutter, 0),
+          child: Row(children: [
+            for (final l in [null, ...family])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(l == null ? 'All' : first(l.fullName)),
+                  selected: l?.studentId == chosen?.studentId,
+                  onSelected: (_) => setState(() => _child = l?.studentId),
+                ),
               ),
+          ]),
+        ),
+      Expanded(
+        child: RefreshIndicator(
+          onRefresh: () {
+            ref.invalidate(homeworkChecksForProvider);
+            return ref.read(pager.notifier).refresh();
+          },
+          child: reports.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => LoadError(what: 'reports', error: e, onRetry: () => ref.invalidate(pager)),
+            data: (page) => _rows(context, page, pager, chosen == null ? null : first(chosen.fullName)),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _rows(BuildContext context, ReportsPage page, AsyncNotifierProvider<ReportsPager, ReportsPage> pager, String? child) {
+    final items = page.items;
+    if (items.isEmpty && !page.hasMore) {
+      return ListView(children: [
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(child == null
+              ? 'No reports yet. A report arrives here after each class.'
+              : 'No reports for $child yet. A report arrives here after each class.'),
+        ),
+      ]);
+    }
+    final checks = ref.watch(homeworkChecksForProvider(homeworkKeyOf(items))).value ?? const <String, HomeworkCheck>{};
+    Widget tile(ClassReport r) {
+      final unread = r.readAt == null;
+      return Card(
+        child: ListTile(
+          leading: Icon(unread ? Icons.mark_email_unread_outlined : Icons.description_outlined),
+          title: Text('${r.studentName} · ${dayFormat.format(r.startsAt.toLocal())}',
+              style: unread ? const TextStyle(fontWeight: FontWeight.w600) : null),
+          subtitle: Text([
+            _markLabels[r.studentMark] ?? 'Attendance not marked',
+            r.covered ?? courseLabel(r.course),
+            if (checks.containsKey(r.sessionId)) 'Homework done',
+          ].join(' · ')),
+          trailing: r.recitation == null
+              ? null
+              : Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.star, size: 16, color: RattilColors.ink),
+                  Text('${r.recitation}'),
+                ]),
+          onTap: () async {
+            await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: true),
+            ));
+            // Read now: no longer bold.
+            await ref.read(pager.notifier).reloadOne(r.sessionId);
+          },
+        ),
+      );
+    }
+
+    final rows = [
+      ...withMonthHeadings(context, items, tile),
+      () => ReportsPageFooter(page: page, onMore: () => ref.read(pager.notifier).loadMore()),
+    ];
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(cardTheme: theme.cardTheme.copyWith(margin: const EdgeInsets.symmetric(vertical: 6))),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(pageGutter, 4, pageGutter, 24),
+        itemCount: rows.length,
+        itemBuilder: (context, i) => rows[i](),
       ),
     );
   }
@@ -317,7 +441,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             section('Homework', r.homework),
             if ((r.homework ?? '').isNotEmpty)
               Builder(builder: (context) {
-                final check = ref.watch(homeworkChecksProvider).value?[r.sessionId];
+                final check = ref.watch(homeworkChecksForProvider(r.sessionId)).value?[r.sessionId];
                 return check == null
                     ? const SizedBox.shrink()
                     : Padding(

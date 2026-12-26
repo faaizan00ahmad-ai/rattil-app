@@ -6,6 +6,7 @@ import '../../core/domain.dart';
 import '../../core/formats.dart';
 import '../../core/theme.dart';
 import '../../data/class_item.dart';
+import '../../data/homework_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/async_view.dart';
@@ -73,25 +74,36 @@ class WritePill extends StatelessWidget {
   }
 }
 
+/// The QC's daily reports. R5-8: loaded in pages; "To send (n)" is built
+/// from the loaded pages, then "Sent" under month headings, then "Show
+/// older reports".
 class QcDailyReports extends ConsumerWidget {
   const QcDailyReports({super.key});
 
+  static const (bool, String?) _key = (false, null);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reports = ref.watch(recentReportsProvider(false));
+    final pager = reportsPagerProvider(_key);
+    final reports = ref.watch(pager);
     final text = Theme.of(context).textTheme;
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(recentReportsProvider(false).future),
+      onRefresh: () {
+        ref.invalidate(homeworkChecksForProvider);
+        return ref.read(pager.notifier).refresh();
+      },
       child: reports.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => LoadError(what: 'reports', error: e, onRetry: () => ref.invalidate(recentReportsProvider)),
-        data: (items) {
-          final g = qcDailyGroups(items, clock.now().toUtc());
-          if (g.toSend.isEmpty && g.sent.isEmpty) {
+        error: (e, _) => LoadError(what: 'reports', error: e, onRetry: () => ref.invalidate(pager)),
+        data: (page) {
+          final g = qcDailyGroups(page.items, clock.now().toUtc());
+          if (g.toSend.isEmpty && g.sent.isEmpty && !page.hasMore) {
             return ListView(children: const [
               Padding(padding: EdgeInsets.all(24), child: Text('No reports yet. A class shows here once it has ended.')),
             ]);
           }
+          final checks =
+              ref.watch(homeworkChecksForProvider(homeworkKeyOf(page.items))).value ?? const <String, HomeworkCheck>{};
           Widget tile(ClassReport r) => Card(
                 child: ListTile(
                   leading: Icon(r.isSent ? Icons.description_outlined : Icons.edit_note),
@@ -100,25 +112,43 @@ class QcDailyReports extends ConsumerWidget {
                   subtitle: Text([
                     attendanceMarks[r.studentMark] ?? 'Attendance not marked',
                     r.covered ?? courseLabel(r.course),
+                    if (checks.containsKey(r.sessionId)) 'Homework done',
                   ].join(' · ')),
                   trailing: r.isSent ? const Icon(Icons.chevron_right) : const WritePill(),
-                  onTap: () => r.isSent
-                      ? Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: false)))
-                      : ClassReportScreen.open(context, _itemOf(r)),
+                  onTap: () async {
+                    if (r.isSent) {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ReportDetailScreen(sessionId: r.sessionId, forParent: false)));
+                      return;
+                    }
+                    await Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => ClassReportScreen(item: _itemOf(r))));
+                    // Sent now: it moves from To send to Sent.
+                    await ref.read(pager.notifier).reloadOne(r.sessionId);
+                  },
                 ),
               );
-          return GutterList(children: [
-            Text('To send (${g.toSend.length})', key: const ValueKey('to-send'), style: text.titleSmall),
-            if (g.toSend.isEmpty)
-              Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('All sent.', style: text.bodyMedium)),
-            for (final r in g.toSend) tile(r),
-            const SizedBox(height: 12),
-            Text('Sent', style: text.titleSmall),
-            if (g.sent.isEmpty)
-              Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('None sent yet.', style: text.bodyMedium)),
-            for (final r in g.sent) tile(r),
-          ]);
+          Widget note(String s) =>
+              Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(s, style: text.bodyMedium));
+          final rows = <Widget Function()>[
+            () => Text('To send (${g.toSend.length})', key: const ValueKey('to-send'), style: text.titleSmall),
+            if (g.toSend.isEmpty) () => note('All sent.'),
+            for (final r in g.toSend) () => tile(r),
+            () => Padding(padding: const EdgeInsets.only(top: 12), child: Text('Sent', style: text.titleSmall)),
+            if (g.sent.isEmpty) () => note('None sent yet.'),
+            ...withMonthHeadings(context, g.sent, tile),
+            () => ReportsPageFooter(page: page, onMore: () => ref.read(pager.notifier).loadMore()),
+          ];
+          final theme = Theme.of(context);
+          return Theme(
+            data: theme.copyWith(cardTheme: theme.cardTheme.copyWith(margin: const EdgeInsets.symmetric(vertical: 6))),
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(pageGutter, 12, pageGutter, 24),
+              itemCount: rows.length,
+              itemBuilder: (context, i) => rows[i](),
+            ),
+          );
         },
       ),
     );

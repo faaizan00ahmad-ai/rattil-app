@@ -31,9 +31,11 @@ class _RattilAppState extends ConsumerState<RattilApp> {
   void initState() {
     super.initState();
     // B-114: a reset-password link opens "Set a new password".
+    // R5-7: after the sign-in code is accepted, the level is read again.
     if (AppConfig.hasBackend) {
       _auth = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
         if (s.event == AuthChangeEvent.passwordRecovery) ref.read(routerProvider).go(resetPasswordPath);
+        if (s.event == AuthChangeEvent.mfaChallengeVerified) ref.read(sessionProvider.notifier).refreshSecondStep();
       }, onError: (_) {});
     }
     // A tapped push notification opens its screen; the router's redirect

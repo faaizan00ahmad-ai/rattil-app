@@ -205,6 +205,15 @@ class StudentProgress {
 abstract class ReportsRepository {
   /// Recent classes with reports. [sentOnly] for parents.
   Future<List<ClassReport>> recent({bool sentOnly = false});
+
+  /// R5-8: one page of held classes, newest first: those that started
+  /// before [before] (else up to now), [studentId]'s only when given, sent
+  /// ones only with [sentOnly]. [limit] is capped at [reportsPageMax].
+  Future<List<ClassReport>> page({DateTime? before, int limit = reportsPageSize, String? studentId, bool sentOnly = false});
+
+  /// R5-8: the learner's last class before [before] with homework set (the
+  /// QC's "last homework"), or null. One small query.
+  Future<ClassReport?> lastHomework(String studentName, DateTime before);
   Future<ClassReport> get(String sessionId);
   Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes});
   Future<void> markAttendance(String sessionId, String attendee, String mark);
@@ -231,8 +240,36 @@ abstract class ReportsRepository {
   Future<List<ClassReport>> history(String sessionId);
 }
 
+/// R5-8: rows per page of the Reports lists, and the most one page may ask.
+const reportsPageSize = 30;
+const reportsPageMax = 50;
+
 class SupabaseReportsRepository implements ReportsRepository {
   SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  Future<List<ClassReport>> page({DateTime? before, int limit = reportsPageSize, String? studentId, bool sentOnly = false}) async {
+    var q = _db.from('class_reports').select().lte('starts_at', clock.now().toUtc().toIso8601String());
+    if (before != null) q = q.lt('starts_at', before.toUtc().toIso8601String());
+    if (studentId != null) q = q.eq('student_id', studentId);
+    if (sentOnly) q = q.not('sent_at', 'is', null);
+    final rows = await q.order('starts_at', ascending: false).limit(limit.clamp(1, reportsPageMax));
+    return rows.map(ClassReport.fromJson).toList();
+  }
+
+  @override
+  Future<ClassReport?> lastHomework(String studentName, DateTime before) async {
+    final rows = await _db
+        .from('class_reports')
+        .select()
+        .eq('student_name', studentName)
+        .lt('starts_at', before.toUtc().toIso8601String())
+        .not('homework', 'is', null)
+        .neq('homework', '')
+        .order('starts_at', ascending: false)
+        .limit(1);
+    return rows.isEmpty ? null : ClassReport.fromJson(rows.first);
+  }
 
   @override
   Future<List<ClassReport>> recent({bool sentOnly = false}) async {
@@ -538,6 +575,31 @@ class DemoReportsRepository implements ReportsRepository {
   }
 
   @override
+  Future<List<ClassReport>> page({DateTime? before, int limit = reportsPageSize, String? studentId, bool sentOnly = false}) async {
+    final now = clock.now().toUtc();
+    // Demo learners' ids are "demo-<name>" (DemoAccountRepository).
+    final list = _reports.values
+        .where((r) =>
+            _mine(r) &&
+            (!sentOnly || r.isSent) &&
+            !r.startsAt.isAfter(now) &&
+            (before == null || r.startsAt.isBefore(before)) &&
+            (studentId == null || 'demo-${r.studentName}' == studentId))
+        .toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    return list.take(limit.clamp(1, reportsPageMax)).toList();
+  }
+
+  @override
+  Future<ClassReport?> lastHomework(String studentName, DateTime before) async {
+    final list = _reports.values
+        .where((r) => r.studentName == studentName && r.startsAt.isBefore(before) && (r.homework ?? '').trim().isNotEmpty)
+        .toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    return list.firstOrNull;
+  }
+
+  @override
   Future<ClassReport> get(String sessionId) async => _ensure(sessionId);
 
   @override
@@ -665,6 +727,107 @@ final recentReportsProvider = FutureProvider.family<List<ClassReport>, bool>((re
   final items = await ref.watch(reportsRepositoryProvider).recent(sentOnly: sentOnly);
   return learner == null ? items : items.where((r) => r.studentName == learner).toList();
 });
+
+/// R5-8: what a Reports list holds: the pages loaded so far, newest first.
+class ReportsPage {
+  const ReportsPage({this.items = const [], this.hasMore = false, this.loadingMore = false, this.moreError});
+  final List<ClassReport> items;
+
+  /// The last page was full, so older reports may exist.
+  final bool hasMore;
+  final bool loadingMore;
+
+  /// Why the last "Show older reports" failed, if it did.
+  final Object? moreError;
+
+  ReportsPage copyWith({List<ClassReport>? items, bool? hasMore, bool? loadingMore, Object? moreError}) => ReportsPage(
+        items: items ?? this.items,
+        hasMore: hasMore ?? this.hasMore,
+        loadingMore: loadingMore ?? this.loadingMore,
+        moreError: moreError,
+      );
+}
+
+/// R5-8: the Reports lists load in pages of [reportsPageSize] by start
+/// time, with "Show older reports". Keyed by (sentOnly, studentId). Like
+/// [recentReportsProvider], a parent's Learner view keeps only the focused
+/// learner's rows.
+class ReportsPager extends AsyncNotifier<ReportsPage> {
+  ReportsPager(this.key);
+  final (bool sentOnly, String? studentId) key;
+
+  bool get _sentOnly => key.$1;
+  String? get _studentId => key.$2;
+
+  Future<List<ClassReport>> _fetch(DateTime? before) async {
+    final items = await ref
+        .read(reportsRepositoryProvider)
+        .page(before: before, limit: reportsPageSize, studentId: _studentId, sentOnly: _sentOnly);
+    return items;
+  }
+
+  List<ClassReport> _focus(List<ClassReport> items) {
+    final learner = ref.read(focusedLearnerProvider);
+    return learner == null ? items : items.where((r) => r.studentName == learner).toList();
+  }
+
+  /// The oldest start time fetched, the cursor for the next page.
+  DateTime? _oldest;
+
+  @override
+  Future<ReportsPage> build() async {
+    ref.watch(reportsRepositoryProvider);
+    ref.watch(focusedLearnerProvider);
+    final first = await _fetch(null);
+    _oldest = first.isEmpty ? null : first.last.startsAt;
+    return ReportsPage(items: _focus(first), hasMore: first.length >= reportsPageSize);
+  }
+
+  /// The next, older page.
+  Future<void> loadMore() async {
+    final now = state.value;
+    if (now == null || !now.hasMore || now.loadingMore || _oldest == null) return;
+    state = AsyncData(now.copyWith(loadingMore: true));
+    try {
+      final more = await _fetch(_oldest);
+      if (more.isNotEmpty) _oldest = more.last.startsAt;
+      final seen = {for (final r in now.items) r.sessionId};
+      state = AsyncData(ReportsPage(
+        items: [...now.items, ..._focus(more).where((r) => !seen.contains(r.sessionId))],
+        hasMore: more.length >= reportsPageSize,
+      ));
+    } catch (e) {
+      state = AsyncData(now.copyWith(loadingMore: false, moreError: e));
+    }
+  }
+
+  /// Back to the first page (pull to refresh).
+  Future<void> refresh() async {
+    ref.invalidateSelf();
+    await future;
+  }
+
+  /// One row fetched again in place (a report written or read), keeping
+  /// the pages loaded.
+  Future<void> reloadOne(String sessionId) async {
+    final now = state.value;
+    if (now == null) return;
+    try {
+      final fresh = await ref.read(reportsRepositoryProvider).get(sessionId);
+      final current = state.value ?? now;
+      state = AsyncData(current.copyWith(
+        items: [for (final r in current.items) r.sessionId == sessionId ? fresh : r],
+        hasMore: current.hasMore,
+        loadingMore: current.loadingMore,
+      ));
+    } catch (_) {
+      // Pull to refresh still reloads it.
+    }
+  }
+}
+
+final reportsPagerProvider =
+    AsyncNotifierProvider.autoDispose.family<ReportsPager, ReportsPage, (bool, String?)>(ReportsPager.new);
 
 final reportProvider = FutureProvider.family<ClassReport, String>((ref, id) => ref.watch(reportsRepositoryProvider).get(id));
 

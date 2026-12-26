@@ -6,6 +6,7 @@ import '../features/admin/admin_home_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/password_reset_screens.dart';
 import '../features/auth/role_picker_screen.dart';
+import '../features/auth/second_step_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/parent/onboarding/enrol_who.dart';
 import '../features/parent/onboarding/onboarding_screen.dart';
@@ -36,6 +37,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final user = ref.read(sessionProvider);
       final loc = state.matchedLocation;
+      // R5-7: an office account without its sign-in code sees only the
+      // second step (with Sign out), and nobody else sees that page.
+      if (user != null && user.needsSecondStep != SecondStep.none) return loc == secondStepPath ? null : secondStepPath;
+      if (loc == secondStepPath) return user == null ? '/' : user.role.homePath;
       // B-114: the reset link's page works signed in or not.
       if (loc == resetPasswordPath) return null;
       // Donations v2: the Donate page works signed in or not (guests give
@@ -64,6 +69,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/signup', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: donatePath, builder: (_, _) => const DonateScreen()),
       GoRoute(path: resetPasswordPath, builder: (_, _) => const SetNewPasswordScreen()),
+      GoRoute(path: secondStepPath, builder: (_, _) => const SecondStepScreen()),
       GoRoute(path: '/signup/reader', builder: (_, _) => const ReaderSignUpScreen()),
       // A reader who is enrolling keeps "Back to reading" on top (B-118).
       GoRoute(

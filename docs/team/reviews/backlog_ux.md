@@ -569,10 +569,11 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] SQL: only the named role can save the assessment.
 
 ### B-149 · P2 · M · todo — Parent reports: filter by child; report detail in cards with names
+- Status: chips done in R5-8; the rest is B-411.
 - Source: R1 §7, §8. Roles: Parent, Learner. Decision: none.
 - Files: `shared/reports_list.dart`.
 - Acceptance:
-  - [ ] Chips at the top: All · Aisha · Yusuf · Maryam.
+  - [x] Chips at the top: All · Aisha · Yusuf · Maryam. (R5-8)
   - [ ] Detail in glass cards: Attendance, How it went, Lesson and homework, From the QC.
   - [ ] "Teacher: Ustadha Amina · QC: Sana" under the date.
   - [ ] "Ask about this report" opens the child's chat with the report date filled in.

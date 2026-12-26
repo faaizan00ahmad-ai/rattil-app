@@ -12,7 +12,7 @@
 //                     after a failed cancel never refunds twice.
 // No status is written here: Stripe's events come back through
 // stripe-webhook, which stores cancel_at, the end and the refund result.
-import { admin, callingUser, json, returnUrl, stripe } from "../_shared/clients.ts";
+import { admin, callingUser, json, officeCodeMissing, returnUrl, stripe } from "../_shared/clients.ts";
 
 // deno-lint-ignore no-explicit-any
 type Loose = any;
@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
 
   if (action === "refund") {
     if (!body.refund_id) return json({ error: "Which refund?" }, 400);
+    // R5-7: once office sign-in codes are on, only a session with the code.
+    if (await officeCodeMissing(req, db)) return json({ error: "Enter your sign-in code first" }, 403);
     // refund_to_issue checks the caller is an Admin, marks it pending and
     // returns the parts and the steps still to do (the amount was fixed when
     // the family asked).

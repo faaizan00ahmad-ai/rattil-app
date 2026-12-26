@@ -896,6 +896,7 @@ class DemoAdminRepository implements AdminRepository {
     'late_start_minutes': 5,
     'team_hold_hours': 48,
     'team_wait_days': 7,
+    'office_mfa_required': false, // R5-7: not used in the demo
   };
 
   /// Teams with a learner who asked for a female Teacher or QC (the Khan

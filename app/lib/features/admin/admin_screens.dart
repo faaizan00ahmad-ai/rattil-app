@@ -20,6 +20,7 @@ import 'consents_screen.dart';
 import 'modules_screen.dart';
 import 'staff_person_screen.dart';
 import 'recordings_switch.dart';
+import 'office_code_switch.dart';
 import 'video_settings_card.dart';
 import '../scholars/scholars_admin_screen.dart';
 import 'package:flutter/services.dart';

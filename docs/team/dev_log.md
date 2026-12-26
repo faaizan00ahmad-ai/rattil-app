@@ -1687,3 +1687,93 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 - B-129's layout (bold name, time on its own line, course chip) is not done.
 - `TodayClassesList.actionLabel` is kept for its callers but the Join rule now names the button.
 - In the demo every today class waits for the QC until one is started, so a fresh demo never shows a black Join until the QC starts a class.
+
+## 2026-12-26 · Developer B: R5-8 reports in pages and child chips
+
+**What changed**
+- `ReportsRepository.page({before, limit = 30, studentId, sentOnly})`: held classes (`starts_at <= now`), older than `before` when given, `eq('student_id', …)` when given (the `class_reports` view has `student_id`), newest first; the limit is clamped to 1..50 (`reportsPageSize = 30`, `reportsPageMax = 50`). Demo: the same over its rows (demo learner ids are `demo-<name>`).
+- `ReportsRepository.lastHomework(studentName, before)`: one row, the learner's last class before `before` with homework set (`eq student_name`, `lt starts_at`, `homework` not null and not empty, `limit(1)`).
+- `ReportsPager` (`AsyncNotifier`, `reportsPagerProvider`, autoDispose family keyed by `(sentOnly, studentId)`) in `reports_repository.dart`: `ReportsPage` has `items`, `hasMore` (the last page was full), `loadingMore`, `moreError`; `loadMore()` asks the next 30 older than the oldest fetched, `refresh()` goes back to the first page, `reloadOne(id)` fetches one row again in place (a report just sent or read) so the loaded pages are kept. A parent's Learner view keeps only the focused learner's rows, as `recentReportsProvider` does. `recent()` and `recentReportsProvider` are unchanged for their other callers.
+- `HomeworkRepository.checks({sessionIds})`: with ids, `inFilter('session_id', …)` in chunks of 100; without, as before. New `homeworkKey()` and `homeworkChecksForProvider` (autoDispose, keyed by the sorted comma-joined ids). The report rows ask only for the loaded rows that have homework set and add "Homework done" to a row's line; `ReportDetailScreen` asks for its one class.
+- `previousHomeworkProvider`: `lastHomework()` then `checks(sessionIds: [id])`; same key and return type, so `class_report_screen.dart` is unchanged.
+- Parent Reports › Daily (`_DailyList`, `reports_list.dart`): pages under month headings ("December 2026", `monthYear()`), one `ListView.builder` over a flat list of headings and rows; at the end a full-width "Show older reports", a small spinner while loading, then "That's every report.". Pull to refresh reloads from the first page. A parent with two or more learners gets `ChoiceChip`s "All · Aisha · Yusuf · Maryam" (first names from `myLearnersProvider`, no checkmark, selected black with white text from the theme) in a sideways scroll above the list; the chosen chip passes `studentId` to the pager. Empty with a child chosen: "No reports for Yusuf yet. A report arrives here after each class." Returning from a report re-reads that row, so it is no longer bold.
+- QC Reports › Daily (`QcDailyReports`): the same pager; "To send (n)" stays on top, built and counted from the loaded pages; then "Sent" under month headings; then the same footer. After writing a report the row is re-read, so it moves to Sent without losing the loaded pages.
+- Shared in `reports_list.dart`: `withMonthHeadings()`, `ReportsMonthHeading`, `ReportsPageFooter` (key `reports-end`), `homeworkKeyOf()`.
+
+**Files**
+- `app/lib/data/reports_repository.dart`, `app/lib/data/homework_repository.dart`, `app/lib/shared/reports_list.dart`, `app/lib/features/qc/qc_reports_lists.dart`.
+- New `app/test/reports_paging_test.dart` (14 tests, fixed clock Sat 26 Dec 2026 12:00 UTC, a fake repository with 75 reports over December, November and October): 30 → 60 → 75 and "That's every report."; month headings in order; page size capped at 50 (fake and demo) and the pager asks 30; child chips filter (Yusuf's chip asks `demo-Yusuf`, only his rows); the empty text for Yusuf; no chips for one learner; homework marks asked only for loaded rows with homework; `homeworkKey`; last homework is one `lastHomework` call plus one `checks([id])` and no list query; the QC's daily report still shows "Read page …"; the QC's To send (6) / Sent / Show older; Parent and QC fit 360 x 780 (1.0x) and 320 x 640 (1.3x).
+- `ux_batch2_test.dart`, `qc_workspace_test.dart`, `learner_flow_test.dart`, `r3_fixes_test.dart` needed no change (none read the old list's words).
+
+**Checks**
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/reports_paging_test.dart test/ux_batch2_test.dart test/qc_workspace_test.dart test/learner_flow_test.dart test/r3_fixes_test.dart test/class_day_flow_test.dart test/learning_walk_test.dart` (+ office_dates, learner_app): all passed.
+- Full suite in groups of 10: every group passes except `second_step_test.dart` (Developer A's R5-7 file, being changed at the same time: "Key copied." not found and timeouts; nothing in it touches Reports).
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Parent (Ahmed) › Reports › Daily: chips All · Aisha · Yusuf · Maryam; Maryam shows "No reports for Maryam yet. …". Scroll to the end: "Show older reports" (the demo has classes from the start of last month, at least 35 days, more than one page; the oldest is reached with it), then "That's every report."
+- QC (Sana) › Reports › Daily: "To send (n)" on top, then Sent under "December 2026" and "November 2026", then "Show older reports".
+
+**Left**
+- `QcPendingAssessments`, the Learner's Homework and Progress (`learner_tabs.dart`), the Teacher's Students and Lesson log still use `recentReportsProvider` (30 days, 100 rows) and `homeworkChecksProvider` (all marks), as the prompt says; R5-10 changes the learner's homework.
+- "To send" counts only the loaded pages: a draft older than the loaded pages shows after "Show older reports".
+- `lastHomework` on Supabase matches the learner by name (as the prompt says); two learners with the same name in one QC's teams would share it.
+
+## 2026-12-26 · Developer A: R5-7 office sign-in codes
+
+**What changed**
+- Database (`20261270000800_office_mfa.sql`): `private.session_aal()` reads `aal` from `request.jwt.claims` (none counts as `aal1`); `private.office_mfa_ok()` is true when `office_mfa_required` is off or the session is `aal2`. `private.is_office()` and `private.is_admin()` now also need `office_mfa_ok()` (still `stable security definer set search_path = ''`). `office_mfa_required` is added **off** (`false`), so a fresh install and every earlier check work as before (owner question Q5-5 is open). Only the Admin writes it (the existing "admin writes settings" policy, which uses `is_admin()`): once it is on, even the Admin turns it off only from a session with the code. The helpers are revoked from public/anon and granted to authenticated and service_role.
+- Direct role checks found with grep, and what was done:
+  - `meeting_rooms` "own meeting rooms" (`20261222000300`): the insert check named coordinator/admin directly. Redefined as `my_role() = 'qc' or is_office()`.
+  - `requests` "staff handles request" (`20261219000100`): already dropped in `20261223000400`. Nothing to do.
+  - `request_action` / `handle_request` (`20261223000400`): they also need `can_see_family()` / `can_handle_request()`, which go through `is_office()`. Covered; not changed.
+  - `refund_to_issue(p_refund_id, p_admin_id)` and `invite-staff` check the role with the service role, which `is_admin()` cannot see. New `officeCodeMissing(req, db)` and `callerAal(req)` in `supabase/functions/_shared/clients.ts` (the `aal` claim of the caller's token, read after `callingUser()` has checked it). `billing-portal` (refund) and `invite-staff` answer 403 "Enter your sign-in code first" when the setting is on and the session is not `aal2`. `deactivate-staff` runs its RPC as the caller, so it is covered.
+  - The "notify every Admin" lookups (`p.role = 'admin'`) choose who is told, not who may act. Not changed.
+- `supabase/config.toml`: `[auth.mfa] max_enrolled_factors = 2`, `[auth.mfa.totp] enroll_enabled = true, verify_enabled = true`.
+- App: `AppUser.needsSecondStep` (`SecondStep.none | enrol | verify`, never saved). `SecondStepAuth` (with `SupabaseSecondStepAuth` and `secondStepAuthProvider`) and `secondStepFor(role, auth)` are in `app/lib/core/second_step.dart`, exported from `second_step_screen.dart`. They sit in `core` because `session.dart` needs them, and core should not import a screen. Only the Admin and the Coordinator are asked: `aal2` → none, a verified TOTP factor → verify, else enrol. If the level cannot be read the app does not ask, and the database still refuses office actions. `_useSignedIn` and `restoreSavedUser` both set it. `refreshSecondStep()` runs on `AuthChangeEvent.mfaChallengeVerified` (`app.dart`), and `secondStepDone()` runs after a right code.
+- Router: a signed-in user with `needsSecondStep != none` goes to `/second-step` and nowhere else (before the reset-password and Donate exceptions). `/second-step` sends anyone else home, or to `/` when signed out.
+- New `SecondStepScreen` (Style A, `ListView`, so it scrolls at 320 x 640 1.3x):
+  - Enrol: "Set up sign-in codes". Step 1 has the black pill "Open authenticator app" (`launchUrl(totp.uri)`, external application) and the setup key in groups of four in monospace, with "Copy key" ("Key copied."). Step 2 has the 6-digit number field (digits only, 6 at most, one-time-code autofill). A black "Turn on" stays disabled until 6 digits are typed.
+  - Verify: "Enter your sign-in code", the same field, a black "Continue", "Sign out" and "Lost your phone? …".
+  - Errors: a wrong code shows the asked-for text, 429 shows "Too many tries…", and anything else shows `userMessage()`.
+  - Starting a set-up first removes earlier unfinished factors, so the 2-factor limit is not hit. The secret stays in the screen's memory only. No QR image, as the prompt asks.
+- Admin › Settings › People and access: `OfficeCodeSwitch` (`app/lib/features/admin/office_code_switch.dart`), "Office sign-in needs a code from an authenticator app". Turning it on asks first ("Turn on sign-in codes?" / "Office accounts without a code can no longer use office screens." / "Turn on"); turning it off does not ask. It saves through `adminRepositoryProvider.saveSetting('office_mfa_required', bool)`. In the demo the subtitle is "Not used in the demo." Also added: it is in the settings search index, the People group summary ends "sign-in codes", and the demo settings have `office_mfa_required: false` (it is not a number, so it is not listed on Rules).
+- `go_live_checklist.md`: a new "Accounts: office sign-in codes (R5-7)" part in section 1 covers set-up first, then the switch, the owner's reset of a lost phone until B-401, and TOTP on in the dashboard.
+
+**Files**
+- New `supabase/migrations/20261270000800_office_mfa.sql`, `supabase/tests/office_mfa_check.sql`, `supabase/functions/_shared/office_code_test.ts`.
+- `supabase/config.toml`, `supabase/functions/_shared/clients.ts`, `supabase/functions/billing-portal/index.ts`, `supabase/functions/invite-staff/index.ts`, `docs/team/db_checks.sh`, `.github/workflows/ci.yml`, `dist/rattil_database.sql`, `docs/team/go_live_checklist.md`.
+- New `app/lib/core/second_step.dart`, `app/lib/features/auth/second_step_screen.dart`, `app/lib/features/admin/office_code_switch.dart`, `app/test/second_step_test.dart`.
+- `app/lib/core/session.dart`, `app/lib/core/router.dart`, `app/lib/app.dart`, `app/lib/features/admin/admin_screens.dart` (import), `app/lib/features/admin/settings_screens.dart`, `app/lib/data/admin_repository.dart` (demo default).
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: every check passes, then `OFFICE MFA CHECK PASSED`, `ONE-FILE INSTALL PASSED (69 tables)`, `DB CHECKS OK`.
+  - The check covers: off by default; with it off the Admin reads families with no claim; with it on at `aal1` (and with no claim) the Admin and a Coordinator read 0 families, `approve_payroll` and `build_payroll` raise 42501, and the Admin still reads their own profile; with `aal2` both read every family again and the Admin builds a payroll; a parent (1 family) and a Teacher read the same either way.
+  - Only the Admin can turn the setting on. Without the code the Admin cannot turn it off; with the code they can. A Coordinator's update changes nothing.
+- `deno check billing-portal/index.ts invite-staff/index.ts` passes; `deno test _shared/` gives 22 passed (3 new `callerAal` tests).
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/second_step_test.dart test/app_flow_test.dart test/admin_flow_test.dart test/password_reset_test.dart test/demo_accounts_test.dart test/learning_walk_test.dart test/office_batch1_test.dart`: all passed (68).
+- Full suite in groups of 10 (9 groups): all passed. No existing test needed a change, because demo sign-in has no second step.
+- `second_step_test.dart` has 16 tests:
+  - an Admin without a factor stays on `/second-step` for the Admin and Coordinator homes, `/`, `/login/admin` and `/donate`, and Copy key copies the key;
+  - Turn on is disabled until 6 digits;
+  - a wrong code shows the message;
+  - a right code goes home;
+  - with a factor, the code is asked;
+  - which roles are asked;
+  - a parent, a Teacher and a QC never see it;
+  - demo Admin sign-in has no step;
+  - Sign out works;
+  - the Settings switch asks first and saves;
+  - enrol and verify fit 360 x 780 1.0x and 320 x 640 1.3x.
+
+**See it in the demo**
+- Admin › profile › Settings › People and access: the switch "Office sign-in needs a code from an authenticator app" with "Not used in the demo." Turning it on asks first.
+- The second-step screen itself shows only in live mode (demo has no MFA). In live mode, sign in as the Admin: "Set up sign-in codes" opens.
+
+**Left**
+- Recovery codes (B-401, design #765). Until then the owner deletes a lost phone's factor in Supabase.
+- The switch stays off until the owner answers Q5-5 and every office account has set up codes.
+- Live sign-in against a real Supabase project (enrol, verify, the 403 from `billing-portal` and `invite-staff`) was not run here; it belongs on the phone test list.
+- The Admin home is not re-read after the code. It opens after the step, so its first load is already `aal2`.
