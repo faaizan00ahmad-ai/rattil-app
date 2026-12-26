@@ -92,17 +92,20 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
     final _ = await ref.refresh(shiftClassesProvider(shift).future);
   }
 
+  /// B-283: accepts each class in turn; one failure does not stop the rest.
   Future<void> _acceptAll(List<ClassItem> items) async {
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      for (final c in items) {
-        await ref.read(checkInRepositoryProvider).accept(c.id);
-        ref.invalidate(acceptedAtProvider(c.id));
+    final repo = ref.read(checkInRepositoryProvider);
+    final failed = <String>[];
+    for (final c in items) {
+      try {
+        await repo.accept(c.id);
+      } catch (_) {
+        failed.add(c.studentName);
       }
-      showMessage(messenger, 'Accepted ${plural(items.length, 'class')}.');
-    } catch (e) {
-      showMessage(messenger, e is PostgrestException ? e.message : e is StateError ? e.message : friendlyError(e));
+      if (mounted) ref.invalidate(acceptedAtProvider(c.id));
     }
+    showMessage(messenger, acceptAllMessage(items.length, failed));
   }
 
   @override
@@ -317,8 +320,17 @@ class TeacherClassCard extends ConsumerWidget {
     final ended = !item.endsAt.isAfter(now);
     final live = !now.isBefore(item.startsAt.subtract(const Duration(minutes: 10))) && !ended;
     final waiting = !ended && !started && !now.isBefore(item.startsAt);
-    final offerAccept = accepted == null && !ended && item.startsAt.difference(now) > acceptAhead && access.on('teacher_accept');
     final qcName = report?.qcName ?? 'the QC';
+    // B-283: one main button that matches the status. Joining accepts
+    // (B-130), so a join on record counts as accepted.
+    final canAccept = access.on('teacher_accept');
+    final isAccepted = accepted != null || joined != null || !canAccept;
+    final far = item.startsAt.difference(now) > acceptAhead;
+    final action = ended
+        ? _Main.remarks
+        : !isAccepted
+            ? (far || !started ? _Main.accept : _Main.acceptAndJoin)
+            : (started ? _Main.join : _Main.waiting);
     final assessment = item.status == 'assessment';
     final remarksOpen = access.on('teacher_remarks') && !now.isBefore(item.startsAt);
     // B-140: the class is on, 5 minutes in, and the learner has not joined.
@@ -332,20 +344,34 @@ class TeacherClassCard extends ConsumerWidget {
     // B-128: short labels, on their own line.
     if (ended) {
       state = remarks ? 'Done' : 'Remarks due';
+    } else if (action == _Main.accept || action == _Main.acceptAndJoin) {
+      // B-283: "To accept" only beside Accept or Accept and join.
+      state = 'To accept';
     } else if (started) {
       state = joined == null ? 'Join now' : 'In class';
-    } else if (accepted == null) {
-      // Join accepts too (B-130), so the chip names the step, not a button.
-      state = 'To accept';
     } else {
-      state = live ? 'Waiting for QC' : 'Accepted';
+      state = live ? 'Waiting for $qcName' : 'Accepted';
     }
     // B-101: things to do are warn, not errors (bad stays for real
     // problems); good only for a finished class.
-    final tone = switch (state) {
-      'Done' => PillTone.good,
-      'Remarks due' || 'To accept' || 'Waiting for QC' => PillTone.warn,
-      _ => PillTone.neutral,
+    final tone = state == 'Done'
+        ? PillTone.good
+        : state == 'Remarks due' || state == 'To accept' || state.startsWith('Waiting for ')
+            ? PillTone.warn
+            : PillTone.neutral;
+    void openRemarks() => LessonLogScreen.open(context, item);
+    final mainButton = switch (action) {
+      _Main.accept => _mainButton(const ValueKey('main-accept'), Icons.check, 'Accept', () => _accept(context, ref)),
+      _Main.acceptAndJoin => _mainButton(const ValueKey('main-accept-join'), Icons.video_call, 'Accept and join',
+          () => join(context, ref, accepted: false)),
+      _Main.waiting => _mainButton(const ValueKey('main-waiting'), Icons.hourglass_top, 'Waiting for $qcName', null),
+      _Main.join => _mainButton(const ValueKey('main-join'), Icons.video_call, 'Join class',
+          () => join(context, ref, accepted: accepted != null)),
+      _Main.remarks => remarksOpen
+          ? (remarks
+              ? _mainButton(const ValueKey('main-remarks'), null, 'Edit remarks', openRemarks)
+              : _mainButton(const ValueKey('main-remarks'), Icons.edit_note, 'Remarks', openRemarks))
+          : null,
     };
 
     return Card(
@@ -361,11 +387,15 @@ class TeacherClassCard extends ConsumerWidget {
             ),
             const Spacer(),
             // B-026: always on (the safeguarding module is locked).
-            ReportConcernButton(studentId: item.studentId, learnerName: item.studentName, source: 'teacher_class'),
+            // B-283: both icon buttons are at least 44 x 44.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: ReportConcernButton(studentId: item.studentId, learnerName: item.studentName, source: 'teacher_class'),
+            ),
             if (access.on('teacher_messages'))
               IconButton(
                 tooltip: 'Message ${item.studentName} and family',
-                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => _message(context, ref),
                 icon: const Icon(Icons.chat_bubble_outline),
               ),
@@ -398,35 +428,37 @@ class TeacherClassCard extends ConsumerWidget {
             ]),
           if (waiting)
             // B-131: from the start time, remind a QC who has not started.
-            Row(children: [
-              const Icon(Icons.hourglass_top, size: 16, color: RattilColors.warn),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text('${qcName[0].toUpperCase()}${qcName.substring(1)} has not started the class yet.',
-                    style: text.bodySmall, maxLines: 2),
-              ),
-              TextButton.icon(
-                onPressed: () => remindQcToStart(context, ref, item, qcName),
-                icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                label: const Text('Remind QC'),
-              ),
-            ])
+            // B-283: the line and "Remind Sana" share a row when they fit;
+            // else the button wraps under the line, never cut.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.hourglass_top, size: 16, color: RattilColors.warn),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text('${qcName[0].toUpperCase()}${qcName.substring(1)} has not started the class yet.',
+                        style: text.bodySmall),
+                  ),
+                ]),
+                TextButton.icon(
+                  key: const ValueKey('remind-qc'),
+                  onPressed: () => remindQcToStart(context, ref, item, qcName),
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: Text(remindLabel(qcName), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            )
           else
             const SizedBox(height: 6),
           Row(children: [
-            if (offerAccept)
-              Expanded(child: FilledButton.icon(onPressed: () => _accept(context, ref), icon: const Icon(Icons.check), label: const Text('Accept')))
-            else if (!ended)
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => join(context, ref, accepted: accepted != null),
-                  icon: const Icon(Icons.video_call),
-                  label: const Text('Join class', maxLines: 1),
-                ),
-              ),
-            // B-136: Remarks from the class start, not before.
+            if (mainButton != null) Expanded(child: mainButton),
+            // B-136: Remarks from the class start, not before; after the
+            // class it is the main button.
             if (!ended && remarksOpen) const SizedBox(width: 8),
-            if (remarksOpen)
+            if (!ended && remarksOpen)
               Expanded(
                 // B-128: "Edit remarks" without the icon, so it is never cut.
                 child: remarks
@@ -443,6 +475,31 @@ class TeacherClassCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+enum _Main { accept, acceptAndJoin, waiting, join, remarks }
+
+/// The card's filled main button; a null [onPressed] shows it disabled.
+/// The label stays on one line and shrinks to fit rather than being cut.
+Widget _mainButton(Key key, IconData? icon, String label, VoidCallback? onPressed) {
+  final text = FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1));
+  return icon == null
+      ? FilledButton(key: key, onPressed: onPressed, child: text)
+      : FilledButton.icon(key: key, onPressed: onPressed, icon: Icon(icon), label: text);
+}
+
+/// "Remind Sana", or "Remind the QC" when the QC is not known (B-283).
+String remindLabel(String qcName) => 'Remind $qcName';
+
+/// B-283: what "Accept all" says: "Accepted 5 classes." or "Accepted 4 of
+/// 5. Aisha's class could not be accepted."
+String acceptAllMessage(int total, List<String> failed) {
+  if (failed.isEmpty) return 'Accepted ${plural(total, 'class', 'classes')}.';
+  final names = failed.length == 1
+      ? failed.single
+      : '${failed.sublist(0, failed.length - 1).join(', ')} and ${failed.last}';
+  final whose = failed.length == 1 ? '$names\'s class' : '$names\'s classes';
+  return 'Accepted ${total - failed.length} of $total. $whose could not be accepted.';
 }
 
 /// B-140: the message ready to send when the learner has not joined.

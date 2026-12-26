@@ -1353,3 +1353,66 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - At 320 px with 1.3x text the banner ends in "nothing is ..." (one line with ellipsis, as asked).
 - Coordinator Classes at 320 px, 1.3x: the summary tiles above the list ("Classe/s", "Late or ...") still break mid-word. That is the class monitor's stat row, not the bar; a later item.
+
+## 2026-12-28 · R4-6 (B-279) Attendance sheets per team
+
+**What changed**
+- Data: `ClassReport.teamId` (from `team_id`, empty when missing; kept by `copyWith`). Demo rows get it from `DemoAttendanceMonths.teamOfLearner`. `ReportsRepository.month(month, {teamId})`: Supabase adds `.eq('team_id', teamId)`; the demo, given a team, returns that team's classes from every team's (so the Admin sees Team Bilal too), otherwise as before. `monthSheetProvider` is now a family keyed by `({DateTime month, String? teamId})`; the two `ref.invalidate(monthSheetProvider)` calls (whole family) are unchanged.
+- Admin: `openForAdmin(context)` is unchanged. Its page lists the team cards (Reopen for submitted months, a chevron otherwise) and no sheet. Tapping a card pushes `TeamAttendanceScreen(admin: true, teamId:, teamName:, month:)`, which builds its own app bar "Team Amina · December 2026" (follows the month arrows) and shows only that team's card, Learners table, Quran Teacher card and Every class.
+- QC, current month: no Submit. Unmarked classes: "Mark 7 classes" (was "... to submit"); all marked: "Submit opens on 1 January." (next month's name). Past months: Submit as before. Tapping "Mark N classes" also scrolls Every class into view (it is lower now; the list is lazy, so it steps down until the heading is built).
+- Learners table: five flex columns (Learner, Classes, Present, Late, Absent), no sideways scroll; headings and numbers sit in `FittedBox(scaleDown)` so 320 px at 1.3x never cuts. Under each name a `bodySmall` line with the non-zero parts of "Excused 1 · Not marked 2 · Avg late 6m". Tabular figures kept.
+- Every class: subtitle "Learner: Present · Teacher: not marked", then in/out times; no lone "-". Built lazily: the page is a `CustomScrollView` (16 px gutter, 6 px card margins as `GutterList`, pull-to-refresh) with `SliverList.list` for the top and `SliverList.builder` over day headings and class rows.
+
+**Files**
+- `app/lib/features/qc/team_attendance_screen.dart`
+- `app/lib/data/reports_repository.dart`
+- `app/lib/data/qc_repository.dart`
+- `app/test/attendance_sheets_test.dart` (new, 6 tests: one sheet per team for the Admin with the heading and the month arrows; `month(teamId:)` and `fromJson` team id; no Submit in the current month, "Submit opens on 1 January.", Submit in November; the table at 360 x 780 1.0x and 320 x 640 1.3x; class rows name both marks and the list is lazy). Fixed clock, Tue 22 Dec 2026 19:00 UTC.
+- `app/test/ux_batch2_test.dart` (B-152 test: the Excused and Not marked columns moved under the name; button text "Mark N classes")
+- `docs/team/backlog.md`
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/attendance_sheets_test.dart test/qc_workspace_test.dart test/admin_flow_test.dart test/office_batch1_test.dart test/attendance_rules_test.dart test/learning_walk_test.dart test/ux_batch2_test.dart`: all passed after the B-152 fix (the first run failed only that test: the chip was below the screen after tapping "Mark N classes", hence the scroll).
+- Full `flutter test`: 718 passed.
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Admin › Overview › Attendance sheets: Team Amina and Team Bilal cards; tap Team Amina for "Team Amina · December 2026" with Aisha and Yusuf only; Team Bilal shows Ibrahim only.
+- QC Sana › Team: "Mark 3 classes" scrolls to the unmarked classes; once all are marked the card says "Submit opens on 1 January."; previous month shows Submit.
+
+**Left**
+- `qc_workspace_test.dart`, `admin_flow_test.dart` and `office_batch1_test.dart` needed no text changes.
+- At 320 px with 1.3x text the headings scale down slightly to fit, and a long learner name ends in an ellipsis.
+- QC mode still calls `month(month)` without a team (the server's rules limit a QC to their team, as before).
+
+## 2026-12-28 · R4-10 (B-283) Teacher Today: one main action per card
+
+**What changed**
+- Each `TeacherClassCard` now picks one filled main button from its state (`_Main` enum): "Accept" (not accepted, and more than 30 minutes away or the QC has not started), "Accept and join" (not accepted, QC started; calls `join(accepted: false)`, so B-130 still accepts on the way in), a disabled "Waiting for Sana" (accepted, QC not started), "Join class" (accepted and started), and after the class a filled "Remarks" / "Edit remarks" that opens `LessonLogScreen.open`. While the class is on, the outlined Remarks stays beside the main button (B-136); after the class there is only the filled one. A join on record, or the `teacher_accept` module being off, counts as accepted.
+- Labels sit in `FittedBox(scaleDown)` with `maxLines: 1`, so "Accept and join" and "Waiting for Sana" are never cut.
+- Pill: "To accept" only beside Accept / Accept and join; "Waiting for QC" is now "Waiting for Sana" ("Waiting for the QC" when the QC is unknown), still the warn tone.
+- Waiting row: the button reads `remindLabel(qcName)` ("Remind Sana", "Remind the QC"). The line and the button are now in a `Wrap`, so at 320 px the button drops under the line instead of being cut.
+- Tap targets: the chat `IconButton` loses `VisualDensity.compact` and gets 44 x 44 min constraints; `ReportConcernButton` (40 x 40, compact) is wrapped in a 44 x 44 `ConstrainedBox` here (its file is untouched).
+- `_acceptAll` accepts each class in turn, catching each failure, then shows `acceptAllMessage`: "Accepted 5 classes." or "Accepted 4 of 5. Aisha's class could not be accepted." (several names joined with commas and "and").
+
+**Files**
+- `app/lib/features/teacher/teacher_today_screen.dart`
+- `app/test/teacher_card_actions_test.dart` (new, 13 tests, fixed clock Tue 22 Dec 2026 18:00 UTC, classes built from it: each main button, the near-but-not-started Accept, Remind names the QC and "Remind the QC", Accept all with a fake check-in repository that fails for Aisha, the message wording, 44 x 44 buttons, every state at 360 x 780 1.0x and 320 x 640 1.3x with no label cut)
+- `app/test/teacher_workspace_test.dart` (the card now shows Accept and "Remind Sana" before the QC starts; the "Please wait" dialog is reached from the Next hero's Join; "Waiting for Sana" in the pill and the disabled button; waits for the 15-second link reload after the QC starts)
+- `app/test/batch1_class_flow_test.dart` (15 minutes before a class the QC has not started: Accept, not Join)
+- `docs/team/backlog.md`
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/teacher_card_actions_test.dart test/teacher_workspace_test.dart test/batch1_class_flow_test.dart test/any_time_of_day_test.dart test/learning_walk_test.dart`: 55 passed.
+- Also `teaching_fixes_test.dart` and `class_room_test.dart` (they read the card's words): passed unchanged.
+- Full `flutter test -j 1`: 717 passed, 1 failed (`ux_batch2_test.dart` B-152, the team attendance sheet, which Developer A was changing at the same time); run again on its own it passed (31 of 31).
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Teacher (Ustadha Amina) › Today, each card: a class later tonight shows "Accept" and "To accept"; after Accept, from the start time, a disabled "Waiting for Sana" with "Remind Sana" above it; once QC Sana starts the class, "Join class" beside the outlined "Remarks"; after the class, a filled "Remarks". The banner's "Accept all N" reports how many were accepted.
+
+**Left**
+- `_NextHero` keeps its "Join" button (enabled before the QC starts; it shows the "Please wait" dialog, which is now the only way to it); the prompt asked only to reuse the Remind label there and it has none. Worth matching the card in a later round.
+- `any_time_of_day_test.dart` needed no change.

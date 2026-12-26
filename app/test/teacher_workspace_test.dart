@@ -85,33 +85,43 @@ void main() {
   testWidgets('teacher accepts, waits for the QC, joins and writes remarks; the QC sees both sides', (tester) async {
     await start(tester, teacher);
     expect(find.text('1 class to accept'), findsOneWidget);
-    // B-130: the class is on now, so the card offers Join class (no Accept
-    // button); joining accepts it.
-    expect(find.widgetWithText(FilledButton, 'Accept'), findsNothing);
-    expect(find.text('Remind QC'), findsOneWidget);
-
-    // Before the QC starts the meeting: please wait, and no join recorded.
-    await tester.tap(find.text('Join class'));
+    // B-283: the QC has not started the class, so the card's one main
+    // button is Accept, and Remind names the QC.
+    expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+    expect(find.text('Join class'), findsNothing);
+    expect(find.text('Remind Sana'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
     await tester.pumpAndSettle();
     expect(DemoClassCheckInRepository.acceptedFor('today-Aisha'), isNotNull);
+
+    // Before the QC starts the meeting: the hero's Join says please wait,
+    // and no join is recorded.
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('next-hero')), matching: find.text('Join')));
+    await tester.pumpAndSettle();
     expect(find.text('Please wait'), findsOneWidget);
     expect(find.text('Sana hasn\'t started Aisha\'s class yet. We\'ll open it as soon as Sana does.'), findsOneWidget);
     // B-131: remind the QC from the dialog (once per 5 minutes).
-    await tester.tap(find.text('Remind Sana'));
+    final remindInDialog = find.descendant(of: find.byType(Dialog), matching: find.text('Remind Sana'));
+    await tester.tap(remindInDialog);
     await tester.pumpAndSettle();
     expect(find.text('Reminder sent to Sana.'), findsOneWidget);
     expect(DemoClassFlowRepository.sentAt('teacher_waiting', 'today-Aisha'), isNotNull);
-    await tester.tap(find.text('Remind Sana'));
+    await tester.tap(remindInDialog);
     await tester.pumpAndSettle();
     expect(find.text('You reminded Sana less than 5 minutes ago.'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNull);
-    expect(find.text('Waiting for QC'), findsOneWidget);
+    // B-283: the pill and the disabled main button both name the QC.
+    expect(find.text('Waiting for Sana'), findsNWidgets(2));
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('main-waiting'))).onPressed, isNull);
 
     // The QC starts it; the Teacher joins and the join is recorded.
     await DemoClassLinkRepository('qc').setLink('today-Aisha', 'https://meet.google.com/abc-defg-hij');
     await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    // The screen reloads class links every 15 seconds (B-157).
+    await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Join class'));
     await tester.pumpAndSettle();

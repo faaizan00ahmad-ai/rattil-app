@@ -216,12 +216,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('B-130 15 minutes before the class there is Join, not Accept', (tester) async {
+    testWidgets('B-283 15 minutes before a class the QC has not started there is Accept, not Join', (tester) async {
       at(DateTime.utc(2026, 12, 22, 19, 45));
       await start(tester, teacher);
       await tester.scrollUntilVisible(find.text('Yusuf'), 200, scrollable: list());
-      expect(find.widgetWithText(FilledButton, 'Accept'), findsNothing);
-      expect(find.text('Join class'), findsWidgets);
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+      expect(find.text('Join class'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

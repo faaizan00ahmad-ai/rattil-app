@@ -405,26 +405,22 @@ void main() {
   });
 
   group('B-152 team attendance sheet', () {
-    testWidgets('Excused and Not marked columns, one Unmarked chip, Submit says what is missing', (tester) async {
+    testWidgets('small column headings, one Unmarked chip, the button says what is missing', (tester) async {
       at(DateTime.utc(2026, 12, 22, 19));
       await start(tester, qc);
       await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Team')));
       await tester.pumpAndSettle();
-      expect(find.text('Excused'), findsOneWidget);
-      expect(find.text('Not marked'), findsOneWidget);
-      expect(tester.widget<Text>(find.text('Excused')).style?.fontSize, 11);
+      // B-279: Excused and Not marked moved to a line under each name.
+      expect(find.text('Present'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Present')).style?.fontSize, 11);
       expect(find.byIcon(Icons.error_outline), findsNothing);
-      final mark = find.textContaining(RegExp(r'^Mark \d+ class(es)? to submit$'));
+      final mark = find.textContaining(RegExp(r'^Mark \d+ class(es)?$'));
       expect(mark, findsOneWidget);
-      if (mark.evaluate().isNotEmpty) {
-        final n = RegExp(r'\d+').firstMatch(tester.widget<Text>(mark).data!)!.group(0);
-        await tester.tap(mark);
-        await tester.pumpAndSettle();
-        expect(find.text('Unmarked ($n)'), findsOneWidget);
-        expect(tester.widget<FilterChip>(find.byKey(const ValueKey('unmarked-chip'))).selected, isTrue);
-      } else {
-        expect(find.widgetWithText(FilledButton, 'Submit'), findsOneWidget);
-      }
+      final n = RegExp(r'\d+').firstMatch(tester.widget<Text>(mark).data!)!.group(0);
+      await tester.tap(mark);
+      await tester.pumpAndSettle();
+      expect(find.text('Unmarked ($n)'), findsOneWidget);
+      expect(tester.widget<FilterChip>(find.byKey(const ValueKey('unmarked-chip'))).selected, isTrue);
       expect(tester.takeException(), isNull);
     });
   });

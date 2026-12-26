@@ -16,10 +16,18 @@ import '../../core/formats.dart';
 /// The QC is the team's HR: the month's attendance for every class (the
 /// learner's mark with join and leave times, and the Teacher's mark), totals
 /// per learner and for the Teacher, then Submit to Admin, which locks the
-/// month for payroll. The Admin sees the same screen and can reopen a month.
+/// month for payroll. The Admin sees the teams first and opens one team's
+/// sheet at a time (B-279), and can reopen a month.
 class TeamAttendanceScreen extends ConsumerStatefulWidget {
-  const TeamAttendanceScreen({super.key, this.admin = false});
+  const TeamAttendanceScreen({super.key, this.admin = false, this.teamId, this.teamName, this.month});
   final bool admin;
+
+  /// The Admin's sheet for one team (B-279); null shows the team cards.
+  final String? teamId;
+  final String? teamName;
+
+  /// The month to open on (the current month when null).
+  final DateTime? month;
 
   static void openForAdmin(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(appBar: AppBar(title: const Text('Attendance sheets')), body: const TeamAttendanceScreen(admin: true))));
@@ -29,15 +37,50 @@ class TeamAttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
-  late DateTime _month = DateTime.utc(clock.now().year, clock.now().month);
+  late DateTime _month = widget.month ?? DateTime.utc(clock.now().year, clock.now().month);
 
   /// B-152: "Every class" shows only the classes still to mark.
   bool _onlyUnmarked = false;
+
+  final _scroll = ScrollController();
+  final _everyClassKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// "Mark N classes" shows the classes still to mark, scrolled into view.
+  void _showUnmarked() {
+    setState(() => _onlyUnmarked = true);
+    void reveal(int tries) => WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final target = _everyClassKey.currentContext;
+          if (target != null) {
+            Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 250));
+          } else if (tries > 0 && _scroll.hasClients) {
+            // Not built yet (the list is lazy): move down and look again.
+            final p = _scroll.position;
+            _scroll.jumpTo((p.pixels + p.viewportDimension / 2).clamp(0, p.maxScrollExtent));
+            reveal(tries - 1);
+          }
+        });
+    reveal(6);
+  }
+
+  /// The Admin's first page lists the teams with no sheet below (B-279).
+  bool get _teamList => widget.admin && widget.teamId == null;
+
+  ({DateTime month, String? teamId}) get _sheetKey => (month: _month, teamId: widget.teamId);
 
   void _shift(int by) => setState(() {
         _month = DateTime.utc(_month.year, _month.month + by);
         _onlyUnmarked = false;
       });
+
+  void _openTeam(AttendanceMonth m) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TeamAttendanceScreen(admin: true, teamId: m.teamId, teamName: m.teamName, month: _month)));
 
   Future<void> _submit(AttendanceMonth m) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -75,81 +118,168 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final status = ref.watch(attendanceMonthProvider(_month));
-    final sheet = ref.watch(monthSheetProvider(_month));
-    final text = Theme.of(context).textTheme;
-    final now = clock.now();
-    final isCurrent = _month.year == now.year && _month.month == now.month;
-    return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(attendanceMonthProvider(_month));
-        final _ = await ref.refresh(monthSheetProvider(_month).future);
-      },
-      child: GutterList(top: 8, children: [
-        if (!widget.admin)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.payments_outlined),
-              title: const Text('My pay'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(appBar: AppBar(title: const Text('My pay')), body: const MyPayScreen()))),
-            ),
-          ),
-        Row(children: [
-          IconButton(tooltip: 'Previous month', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
-          Expanded(child: Text(monthYear(_month), style: text.titleLarge, textAlign: TextAlign.center)),
-          IconButton(tooltip: 'Next month', onPressed: isCurrent ? null : () => _shift(1), icon: const Icon(Icons.chevron_right)),
-        ]),
-        ...status.when(
-          loading: () => [const LinearProgressIndicator()],
-          error: (e, _) => [LoadError(what: 'the month', error: e, onRetry: () => ref.invalidate(attendanceMonthProvider(_month)))],
-          data: (teams) => [
-            for (final m in teams)
-              Card(
-                color: m.submitted ? const Color(0x1F2F7D57) : null,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  ListTile(
-                    leading: Icon(m.submitted ? Icons.lock_outline : Icons.fact_check_outlined),
-                    title: Text(m.teamName),
-                    // B-152: a closed month says how many classes it had.
-                    subtitle: Text(m.submitted
-                        ? '${plural(m.classes, 'class')} · submitted ${whenLabel(m.submittedAt!.toLocal())}'
-                        : '${plural(m.classes, 'class')} so far · ${m.unmarked == 0 ? 'all marked' : '${m.unmarked} not marked'}'),
-                    trailing: widget.admin && m.submitted
-                        ? OutlinedButton(onPressed: () => _reopen(m), child: const Text('Reopen'))
-                        : null,
-                  ),
-                  if (!widget.admin && !m.submitted)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      // B-152: says what is missing, and shows those classes.
-                      child: m.unmarked > 0
-                          ? FilledButton(
-                              onPressed: () => setState(() => _onlyUnmarked = true),
-                              child: Text('Mark ${plural(m.unmarked, 'class')} to submit'))
-                          : FilledButton(onPressed: () => _submit(m), child: const Text('Submit')),
-                    ),
-                ]),
-              ),
-          ],
+  /// What the QC's card offers (B-279): no Submit before the month ends.
+  Widget? _action(AttendanceMonth m, bool isCurrent) {
+    if (widget.admin || m.submitted) return null;
+    if (m.unmarked > 0) {
+      // B-152: says what is missing, and shows those classes.
+      return FilledButton(onPressed: _showUnmarked, child: Text('Mark ${plural(m.unmarked, 'class')}'));
+    }
+    if (isCurrent) {
+      return Text('Submit opens on 1 ${monthName(DateTime.utc(_month.year, _month.month + 1))}.',
+          style: Theme.of(context).textTheme.bodyMedium);
+    }
+    return FilledButton(onPressed: () => _submit(m), child: const Text('Submit'));
+  }
+
+  Widget _teamCard(AttendanceMonth m, bool isCurrent) {
+    final action = _action(m, isCurrent);
+    return Card(
+      key: ValueKey('team-sheet-${m.teamId}'),
+      color: m.submitted ? const Color(0x1F2F7D57) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          leading: Icon(m.submitted ? Icons.lock_outline : Icons.fact_check_outlined),
+          title: Text(m.teamName),
+          // B-152: a closed month says how many classes it had.
+          subtitle: Text(m.submitted
+              ? '${plural(m.classes, 'class')} · submitted ${whenLabel(m.submittedAt!.toLocal())}'
+              : '${plural(m.classes, 'class')} so far · ${m.unmarked == 0 ? 'all marked' : '${m.unmarked} not marked'}'),
+          trailing: widget.admin && m.submitted
+              ? OutlinedButton(onPressed: () => _reopen(m), child: const Text('Reopen'))
+              : _teamList
+                  ? const Icon(Icons.chevron_right)
+                  : null,
+          onTap: _teamList ? () => _openTeam(m) : null,
         ),
-        ...sheet.when(
-          loading: () => [const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
-          error: (e, _) => [LoadError(what: 'the sheet', error: e, onRetry: () => ref.invalidate(monthSheetProvider(_month)))],
-          data: (rows) => _sheet(context, rows.where((r) => r.startsAt.isBefore(clock.now().toUtc())).toList()),
-        ),
+        if (action != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: action),
       ]),
     );
   }
 
-  List<Widget> _sheet(BuildContext context, List<ClassReport> rows) {
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(attendanceMonthProvider(_month));
+    final sheet = _teamList ? null : ref.watch(monthSheetProvider(_sheetKey));
+    final text = Theme.of(context).textTheme;
+    final now = clock.now();
+    final isCurrent = _month.year == now.year && _month.month == now.month;
+    final head = <Widget>[
+      if (!widget.admin)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.payments_outlined),
+            title: const Text('My pay'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => Scaffold(appBar: AppBar(title: const Text('My pay')), body: const MyPayScreen()))),
+          ),
+        ),
+      Row(children: [
+        IconButton(tooltip: 'Previous month', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
+        Expanded(child: Text(monthYear(_month), style: text.titleLarge, textAlign: TextAlign.center)),
+        IconButton(tooltip: 'Next month', onPressed: isCurrent ? null : () => _shift(1), icon: const Icon(Icons.chevron_right)),
+      ]),
+      ...status.when(
+        loading: () => [const LinearProgressIndicator()],
+        error: (e, _) => [LoadError(what: 'the month', error: e, onRetry: () => ref.invalidate(attendanceMonthProvider(_month)))],
+        data: (teams) => [
+          for (final m in teams)
+            if (widget.teamId == null || m.teamId == widget.teamId) _teamCard(m, isCurrent),
+        ],
+      ),
+    ];
+    var items = const <_Item>[];
+    if (sheet != null) {
+      sheet.when(
+        loading: () => head.add(const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))),
+        error: (e, _) => head.add(LoadError(what: 'the sheet', error: e, onRetry: () => ref.invalidate(monthSheetProvider(_sheetKey)))),
+        data: (rows) {
+          final past = rows.where((r) => r.startsAt.isBefore(clock.now().toUtc())).toList();
+          head.addAll(_summary(context, past));
+          items = _classItems(past);
+        },
+      );
+    }
+    final body = RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(attendanceMonthProvider(_month));
+        if (!_teamList) {
+          final _ = await ref.refresh(monthSheetProvider(_sheetKey).future);
+        }
+      },
+      child: Theme(
+        data: Theme.of(context).copyWith(cardTheme: Theme.of(context).cardTheme.copyWith(margin: const EdgeInsets.symmetric(vertical: 6))),
+        // B-279: "Every class" is built as it scrolls into view.
+        child: CustomScrollView(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(pageGutter, 8, pageGutter, items.isEmpty ? 24 : 0),
+              sliver: SliverList.list(children: head),
+            ),
+            if (items.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(pageGutter, 0, pageGutter, 24),
+                sliver: SliverList.builder(itemCount: items.length, itemBuilder: (context, i) => _classTile(context, items[i])),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (widget.admin && widget.teamId != null) {
+      return Scaffold(appBar: AppBar(title: Text('${widget.teamName ?? 'Team'} · ${monthYear(_month)}')), body: body);
+    }
+    return body;
+  }
+
+  /// "Every class", newest first, with a heading for each day.
+  List<_Item> _classItems(List<ClassReport> rows) {
+    final unmarked = rows.where((r) => r.studentMark == null).length;
+    final out = <_Item>[];
+    String? lastDay;
+    for (final r in rows.reversed) {
+      if (_onlyUnmarked && unmarked > 0 && r.studentMark != null) continue;
+      final d = dayFormat.format(r.startsAt.toLocal());
+      if (d != lastDay) {
+        out.add((day: d, report: null));
+        lastDay = d;
+      }
+      out.add((day: null, report: r));
+    }
+    return out;
+  }
+
+  Widget _classTile(BuildContext context, _Item item) {
+    const time = timeFormat;
+    final r = item.report;
+    if (r == null) {
+      return Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 2), child: Text(item.day!, style: Theme.of(context).textTheme.labelLarge));
+    }
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      child: ListTile(
+        dense: true,
+        leading: Text(time.format(r.startsAt.toLocal())),
+        title: Text(r.studentName),
+        // B-279: both marks are named; no lone "-".
+        subtitle: Text([
+          'Learner: ${attendanceMarks[r.studentMark] ?? 'not marked'}',
+          'Teacher: ${attendanceMarks[r.teacherMark] ?? 'not marked'}',
+          if (r.joinedAt != null) 'in ${time.format(r.joinedAt!.toLocal())}',
+          if (r.leftAt != null) 'out ${time.format(r.leftAt!.toLocal())}',
+        ].join(' · ')),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => AttendanceSheet.open(context, r.sessionId, r.studentName),
+      ),
+    );
+  }
+
+  List<Widget> _summary(BuildContext context, List<ClassReport> rows) {
     if (rows.isEmpty) return [const Padding(padding: EdgeInsets.all(24), child: Text('No classes this month yet.'))];
     final text = Theme.of(context).textTheme;
-    const time = timeFormat;
-    const day = dayFormat;
 
     // Totals per learner, and for the Teacher.
     final learners = <String, List<ClassReport>>{};
@@ -159,50 +289,68 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
     int count(Iterable<ClassReport> xs, String mark, {bool teacher = false}) =>
         xs.where((r) => (teacher ? r.teacherMark : r.studentMark) == mark).length;
     final unmarked = rows.where((r) => r.studentMark == null).length;
+    const figures = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
+    const cell = EdgeInsets.symmetric(horizontal: 4, vertical: 4);
 
-    final out = <Widget>[
+    /// B-279: the rest of the row under the name, only what is not zero.
+    String details(List<ClassReport> xs) {
+      final lates = xs.map((r) => r.lateMinutes).whereType<int>().where((m) => m > 0).toList();
+      final excused = count(xs, 'excused');
+      final notMarked = xs.where((r) => r.studentMark == null).length;
+      return [
+        if (excused > 0) 'Excused $excused',
+        if (notMarked > 0) 'Not marked $notMarked',
+        if (lates.isNotEmpty) 'Avg late ${(lates.reduce((a, b) => a + b) / lates.length).round()}m',
+      ].join(' · ');
+    }
+
+    return [
       const SizedBox(height: 8),
       Text('Learners', style: text.titleMedium),
-      // B-152: every class is in one column, so the row adds up; scrolls
-      // sideways on a narrow phone rather than shrinking the text.
+      // B-279: five columns that fit a 360 px phone with no sideways scroll;
+      // the rest of each row is a line under the name.
       Card(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: Padding(
           padding: const EdgeInsets.all(8),
           child: Table(
-            defaultColumnWidth: const IntrinsicColumnWidth(),
+            key: const ValueKey('learners-table'),
+            columnWidths: const {0: FlexColumnWidth(1.8)},
+            defaultColumnWidth: const FlexColumnWidth(),
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             children: [
               TableRow(children: [
-                for (final (i, h) in ['', 'Classes', 'Present', 'Late', 'Absent', 'Excused', 'Not marked', 'Avg late'].indexed)
+                for (final (i, h) in ['Learner', 'Classes', 'Present', 'Late', 'Absent'].indexed)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Text(h, style: text.labelSmall, textAlign: i == 0 ? TextAlign.start : TextAlign.end),
+                    padding: cell,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: i == 0 ? Alignment.centerLeft : Alignment.centerRight,
+                      child: Text(h, style: text.labelSmall, maxLines: 1),
+                    ),
                   ),
               ]),
               for (final e in learners.entries)
                 TableRow(children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 120),
-                        child: Text(e.key, style: text.titleSmall, overflow: TextOverflow.ellipsis)),
+                    padding: cell,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(e.key, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      if (details(e.value).isNotEmpty) Text(details(e.value), style: text.bodySmall),
+                    ]),
                   ),
                   for (final v in [
-                    '${e.value.length}',
-                    '${count(e.value, 'present')}',
-                    '${count(e.value, 'late')}',
-                    '${count(e.value, 'absent')}',
-                    '${count(e.value, 'excused')}',
-                    '${e.value.where((r) => r.studentMark == null).length}',
-                    () {
-                      final lates = e.value.map((r) => r.lateMinutes).whereType<int>().where((m) => m > 0).toList();
-                      return lates.isEmpty ? '-' : '${(lates.reduce((a, b) => a + b) / lates.length).round()}m';
-                    }(),
+                    e.value.length,
+                    count(e.value, 'present'),
+                    count(e.value, 'late'),
+                    count(e.value, 'absent'),
                   ])
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      child: Text(v, textAlign: TextAlign.end, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+                      padding: cell,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text('$v', textAlign: TextAlign.end, style: figures, maxLines: 1),
+                      ),
                     ),
                 ]),
             ],
@@ -220,7 +368,7 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
         ),
       ),
       const SizedBox(height: 6),
-      Row(children: [
+      Row(key: _everyClassKey, children: [
         Expanded(child: Text('Every class', style: text.titleMedium)),
         // B-152: one chip for the classes still to mark.
         if (unmarked > 0)
@@ -232,31 +380,8 @@ class _TeamAttendanceScreenState extends ConsumerState<TeamAttendanceScreen> {
           ),
       ]),
     ];
-    String? lastDay;
-    for (final r in rows.reversed) {
-      if (_onlyUnmarked && unmarked > 0 && r.studentMark != null) continue;
-      final d = day.format(r.startsAt.toLocal());
-      if (d != lastDay) {
-        out.add(Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 2), child: Text(d, style: text.labelLarge)));
-        lastDay = d;
-      }
-      out.add(Card(
-        margin: const EdgeInsets.symmetric(vertical: 2),
-        child: ListTile(
-          dense: true,
-          leading: Text(time.format(r.startsAt.toLocal())),
-          title: Text(r.studentName),
-          subtitle: Text([
-            'Learner: ${attendanceMarks[r.studentMark] ?? 'not marked'}',
-            if (r.joinedAt != null) 'in ${time.format(r.joinedAt!.toLocal())}',
-            if (r.leftAt != null) 'out ${time.format(r.leftAt!.toLocal())}',
-            'Teacher: ${attendanceMarks[r.teacherMark] ?? '-'}',
-          ].join(' · ')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => AttendanceSheet.open(context, r.sessionId, r.studentName),
-        ),
-      ));
-    }
-    return out;
   }
 }
+
+/// A row of "Every class": a day heading or one class.
+typedef _Item = ({String? day, ClassReport? report});

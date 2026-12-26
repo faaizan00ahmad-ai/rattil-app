@@ -1036,15 +1036,15 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] Demo: the demo repositories refuse the same two things with the same messages (test in `attendance_rules_test.dart`).
 
 ### B-279 (R4-6) Attendance sheets: one per team for the Admin, no early Submit, a table that fits
-- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **todo**. Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
+- Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **done**. Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.
 - Files: `app/lib/features/qc/team_attendance_screen.dart`; `app/lib/data/reports_repository.dart` (`month()` with a team, `ClassReport.teamId`); `app/lib/data/qc_repository.dart` (`monthSheetProvider` key); new `app/test/attendance_sheets_test.dart`; `qc_workspace_test.dart`, `admin_flow_test.dart` and `office_batch1_test.dart` if their texts change.
 - Acceptance:
-  - [ ] Admin › Overview › Attendance sheets lists one card per team; tapping a card opens that team's sheet with the heading "Team Amina · December 2026"; its Learners table and Every class list hold only that team's classes (demo, and `month(month, teamId:)` filters on `team_id` against Supabase).
-  - [ ] QC › Team in the current month shows no Submit; the card says "Submit opens on 1 January." (the next month's name). "Mark 7 classes" still shows while classes are unmarked. Past months submit as today.
-  - [ ] Learners table columns: Learner, Classes, Present, Late, Absent; "Excused 1 · Not marked 2" on a second line under each name; nothing is cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
-  - [ ] Class rows read "Learner: Present · Teacher: not marked" (never a lone "-").
-  - [ ] "Every class" is built lazily (a builder), not all at once.
-  - [ ] `attendance_sheets_test.dart`, `qc_workspace_test.dart`, `admin_flow_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
+  - [x] Admin › Overview › Attendance sheets lists one card per team; tapping a card opens that team's sheet with the heading "Team Amina · December 2026"; its Learners table and Every class list hold only that team's classes (demo, and `month(month, teamId:)` filters on `team_id` against Supabase).
+  - [x] QC › Team in the current month shows no Submit; the card says "Submit opens on 1 January." (the next month's name). "Mark 7 classes" still shows while classes are unmarked. Past months submit as today. (Tapping "Mark N classes" now also scrolls to Every class, which is lower on the page since the table rows got a second line.)
+  - [x] Learners table columns: Learner, Classes, Present, Late, Absent; "Excused 1 · Not marked 2" on a second line under each name; nothing is cut at 360 x 780 (1.0x) or 320 x 640 (1.3x).
+  - [x] Class rows read "Learner: Present · Teacher: not marked" (never a lone "-").
+  - [x] "Every class" is built lazily (a builder), not all at once.
+  - [x] `attendance_sheets_test.dart`, `qc_workspace_test.dart`, `admin_flow_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-280 (R4-7) Bottom bar and staff header fit at large text
 - Source: UI X-2, X-3, X-4 (part) (design #65, #75, #161, #162, #272, #551, #686). Priority P1. Size M. Status: **done**. Round: R4, Batch 5, Developer B. Prompt: `dev_prompts/R4-7.md`.
@@ -1079,15 +1079,15 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] Both workflow files parse as YAML (`python3 -I -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" <file>`), and job and step names that exist today are unchanged.
 
 ### B-283 (R4-10) Teacher Today: one main action per card
-- Source: UI Teacher › Today (design #253, P1, P2 and P3 rows), X-9 (Teacher part: design #254, #255); CODE code #214 (`_acceptAll`). Keeps B-130 (joining accepts). Priority P1. Size S. Status: **todo**. Round: R4, Batch 6, Developer B. Prompt: `dev_prompts/R4-10.md`.
+- Source: UI Teacher › Today (design #253, P1, P2 and P3 rows), X-9 (Teacher part: design #254, #255); CODE code #214 (`_acceptAll`). Keeps B-130 (joining accepts). Priority P1. Size S. Status: **done**. Round: R4, Batch 6, Developer B. Prompt: `dev_prompts/R4-10.md`.
 - Files: `app/lib/features/teacher/teacher_today_screen.dart`; new `app/test/teacher_card_actions_test.dart`; `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` if their texts change.
 - Acceptance:
-  - [ ] Each class card has one filled main button: "Accept" (not accepted, and the class is more than 30 minutes away or the QC has not started it); "Accept and join" (not accepted and the QC has started it; it accepts, then joins, as B-130); a disabled "Waiting for Sana" (accepted, the QC has not started), with a "Remind Sana" text button from the start time; "Join class" (accepted and started); "Remarks" or "Edit remarks" (after the class). During the class the outlined "Remarks" button stays beside the main one (B-136).
-  - [ ] The pill agrees with the button: "To accept" shows only with "Accept" or "Accept and join".
-  - [ ] Every "Remind QC" label reads "Remind {QC's name}".
-  - [ ] The card's icon buttons (Report a concern, Message) are at least 44 x 44.
-  - [ ] "Accept all N" accepts each class even if one fails, then says "Accepted 4 of 5. Aisha's class could not be accepted." (or "Accepted 5 classes.").
-  - [ ] `teacher_card_actions_test.dart`, `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` and `learning_walk_test.dart` pass.
+  - [x] Each class card has one filled main button: "Accept" (not accepted, and the class is more than 30 minutes away or the QC has not started it); "Accept and join" (not accepted and the QC has started it; it accepts, then joins, as B-130); a disabled "Waiting for Sana" (accepted, the QC has not started), with a "Remind Sana" text button from the start time; "Join class" (accepted and started); "Remarks" or "Edit remarks" (after the class). During the class the outlined "Remarks" button stays beside the main one (B-136).
+  - [x] The pill agrees with the button: "To accept" shows only with "Accept" or "Accept and join".
+  - [x] Every "Remind QC" label reads "Remind {QC's name}".
+  - [x] The card's icon buttons (Report a concern, Message) are at least 44 x 44.
+  - [x] "Accept all N" accepts each class even if one fails, then says "Accepted 4 of 5. Aisha's class could not be accepted." (or "Accepted 5 classes.").
+  - [x] `teacher_card_actions_test.dart`, `teacher_workspace_test.dart`, `batch1_class_flow_test.dart`, `any_time_of_day_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-037 (R4-11) A class the academy misses gives a makeup credit and tells the family
 - See B-037 above for the round 1 criteria; these replace them. Source: B-037 (G10), PM PM4-02 (part), PM4-05; B-169 and Q-27 (Excused means a makeup within 7 days). Priority P1. Size M. Status: **done**. Round: R4, Batch 4, Developer A. Prompt: `dev_prompts/R4-11.md`.

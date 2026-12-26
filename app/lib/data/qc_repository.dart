@@ -538,8 +538,9 @@ final qcRepositoryProvider = Provider<QcRepository>((ref) {
 final attendanceMonthProvider =
     FutureProvider.family<List<AttendanceMonth>, DateTime>((ref, month) => ref.watch(qcRepositoryProvider).monthStatus(month));
 
-final monthSheetProvider =
-    FutureProvider.family<List<ClassReport>, DateTime>((ref, month) => ref.watch(reportsRepositoryProvider).month(month));
+/// A month's classes; one team's when [teamId] is given (the Admin, B-279).
+final monthSheetProvider = FutureProvider.family<List<ClassReport>, ({DateTime month, String? teamId})>(
+    (ref, key) => ref.watch(reportsRepositoryProvider).month(key.month, teamId: key.teamId));
 
 final assessmentProvider =
     FutureProvider.family<Assessment?, String>((ref, sessionId) => ref.watch(qcRepositoryProvider).assessment(sessionId));

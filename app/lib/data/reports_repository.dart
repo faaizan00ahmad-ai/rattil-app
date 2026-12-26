@@ -39,6 +39,7 @@ class ClassReport {
     this.homeworkStatus,
     this.teacherName,
     this.qcName,
+    this.teamId = '',
   });
 
   final String sessionId;
@@ -73,6 +74,10 @@ class ClassReport {
   final String? homeworkStatus;
   final String? teacherName;
   final String? qcName;
+
+  /// The class's team (`team_id`; empty when not known). B-279: the Admin's
+  /// attendance sheets open one team at a time.
+  final String teamId;
 
   bool get isSent => sentAt != null;
 
@@ -118,6 +123,7 @@ class ClassReport {
       homeworkStatus: j['homework_status'] as String?,
       teacherName: j['teacher_name'] as String?,
       qcName: j['qc_name'] as String?,
+      teamId: j['team_id'] as String? ?? '',
     );
   }
 
@@ -169,6 +175,7 @@ class ClassReport {
         homeworkStatus: homeworkStatus ?? this.homeworkStatus,
         teacherName: teacherName,
         qcName: qcName,
+        teamId: teamId,
       );
 }
 
@@ -207,8 +214,9 @@ abstract class ReportsRepository {
   /// QC's attendance sheet: the mark, and for the learner when they joined and left.
   Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt});
 
-  /// Every class of the month with its attendance, for the QC's sheet.
-  Future<List<ClassReport>> month(DateTime month);
+  /// Every class of the month with its attendance, for the QC's sheet;
+  /// only [teamId]'s classes when given (the Admin's sheet per team, B-279).
+  Future<List<ClassReport>> month(DateTime month, {String? teamId});
   Future<void> markRead(String sessionId);
   Future<List<StudentProgress>> students();
 
@@ -295,12 +303,12 @@ class SupabaseReportsRepository implements ReportsRepository {
       });
 
   @override
-  Future<List<ClassReport>> month(DateTime month) async {
+  Future<List<ClassReport>> month(DateTime month, {String? teamId}) async {
     final from = DateTime.utc(month.year, month.month);
     final to = DateTime.utc(month.year, month.month + 1);
-    final rows = await _db
-        .from('class_reports')
-        .select()
+    var query = _db.from('class_reports').select();
+    if (teamId != null) query = query.eq('team_id', teamId);
+    final rows = await query
         .gte('starts_at', from.toIso8601String())
         .lt('starts_at', to.toIso8601String())
         .not('status', 'in', '(cancelled,rescheduled)')
@@ -382,6 +390,7 @@ class DemoReportsRepository implements ReportsRepository {
         homeworkStatus: done && mark != 'absent' ? const ['done', 'partly', 'done', 'not_done'][i % 4] : null,
         teacherName: _teacherOf(c.studentName),
         qcName: _qcOf(c.studentName),
+        teamId: DemoAttendanceMonths.teamOfLearner(c.studentName),
       );
     }
     // The newest sent report for Aisha is still unread by the parent.
@@ -413,6 +422,7 @@ class DemoReportsRepository implements ReportsRepository {
         homeworkStatus: 'done',
         teacherName: r.teacherName,
         qcName: r.qcName,
+        teamId: r.teamId,
       );
     }
   }
@@ -439,6 +449,7 @@ class DemoReportsRepository implements ReportsRepository {
           isAssessment: item?.status == 'assessment',
           teacherName: _teacherOf(item?.studentName ?? ''),
           qcName: _qcOf(item?.studentName ?? ''),
+          teamId: item == null ? '' : DemoAttendanceMonths.teamOfLearner(item.studentName),
         );
       });
 
@@ -569,10 +580,16 @@ class DemoReportsRepository implements ReportsRepository {
   }
 
   @override
-  Future<List<ClassReport>> month(DateTime month) async {
+  Future<List<ClassReport>> month(DateTime month, {String? teamId}) async {
     final from = DateTime.utc(month.year, month.month);
     final to = DateTime.utc(month.year, month.month + 1);
     final now = clock.now().toUtc();
+    if (teamId != null) {
+      // One team's classes, whoever is signed in (the Admin, B-279).
+      return everyoneInMonth(month)
+          .where((r) => r.teamId == teamId && r.startsAt.isBefore(now.add(const Duration(days: 1))))
+          .toList();
+    }
     for (final c in [...SampleData.recentClasses(), ...SampleData.todayClasses()]) {
       if (!c.startsAt.isBefore(from) && c.startsAt.isBefore(to)) _ensure(c.id);
     }
