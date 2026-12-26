@@ -1162,3 +1162,50 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - Hiding Submit for the current month on the Team screen is R4-6 (Batch 6); until then the screen shows the server's message.
 - Developer C's `supabase/tests/uk_billing_r4_check.sql` is not in `db_checks.sh` or `ci.yml` yet (their log asks the lead to add it); I did not add it, as it was not in this prompt.
+
+## 2026-12-26 · R4-9 (B-282) Release workflow, CI clock test, go-live checklist
+
+**What changed**
+- `release.yml` (Play bundle) is level with CI: top-level `permissions: contents: read`; the same "Free disk space" step first; a new "Check the build settings" step that stops with "Set the repository variable <NAME> before a Play build." when `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` or `LEARNER_EMAIL_DOMAIN` is empty; `flutter analyze` before `flutter test`; "Build app bundle" now passes `RATTIL_APP_VERSION="$VERSION+$BUILD_NUMBER"` (so consents store the real store version, not `1.0.0+1`), `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `LEARNER_EMAIL_DOMAIN`, all read from `vars.*` through `env:` (no `${{ }}` in the shell text for these). The top comment lists the three variables. Gradle memory caps live in `app/android/gradle.properties`, which both workflows share, so nothing else was needed there.
+- `ci.yml`: top-level `permissions: contents: read`; new step "Timetable and clock tests in UK time" after `flutter test` (`TZ=Europe/London flutter test test/timetable_week_dst_test.dart test/any_time_of_day_test.dart`); "Build release APK" is now a `run: |` block with `\` line ends and adds `${LEARNER_EMAIL_DOMAIN:+--dart-define=LEARNER_EMAIL_DOMAIN=$LEARNER_EMAIL_DOMAIN}` from `env: LEARNER_EMAIL_DOMAIN: ${{ vars.LEARNER_EMAIL_DOMAIN }}`, so the app default stays when the variable is unset. The arm64 split build, free-disk step, concurrency, paths-ignore and the database job (including family_timezone_check, attendance_month_check, uk_billing_r4_check) are unchanged; no job or step was renamed.
+- `go_live_checklist.md` section 1: CAPTCHA line replaced with "Keep CAPTCHA off for now" (Q4-25); new line forbidding `supabase/demo_people.sql` on the live project with the check query; `deactivate-staff`, `payment-status`, `pk-webhook` added to the deploy list; new learner login domain line (null MX); the backups line merged into a new first line "Pro plan in the London region ... daily backups on". Section 7: new line to set the three repository variables before the first Play build.
+
+**Files**
+- `.github/workflows/release.yml`, `.github/workflows/ci.yml`, `docs/team/go_live_checklist.md`, `docs/team/backlog.md`.
+
+**Checks**
+- `python3 -I -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))"` on both workflow files: both parse; `permissions` is `{contents: read}` in each; step names listed and compared with before.
+- `grep -n "permissions\|Free disk space\|flutter analyze\|RATTIL_APP_VERSION\|LEARNER_EMAIL_DOMAIN\|TZ=Europe/London" .github/workflows/*.yml`: every new line shows.
+- The optional define was tried in bash with the variable empty (no argument added) and set (one `--dart-define=LEARNER_EMAIL_DOMAIN=...` argument).
+- `flutter analyze`: No issues found. No app or database file changed, so `flutter test` and `db_checks.sh` were not run.
+
+**For the owner**
+- Set the repository variables (GitHub → Settings → Secrets and variables → Actions → Variables): `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL`, `LEARNER_EMAIL_DOMAIN`. The Play build stops until all three are set; CI passes `LEARNER_EMAIL_DOMAIN` when it is set.
+
+**Left**
+- The new CI step needs `app/test/timetable_week_dst_test.dart`, which Developer B creates in this batch (R4-4, renamed from `zz_review_code_timetable_dst_test.dart`). The new file was present in the worktree when this entry was written; commit it with this change, or CI fails at that step.
+- Real GitHub Actions runs were not possible from here.
+
+## 2026-12-25 · R4-4 (B-277) Timetable weeks across clock changes
+
+**What changed**
+- New public helper `calendarDays(d, days)` in `classes_repository.dart`: moves a date by calendar days at the same wall-clock time (a UTC date stays UTC, built with `DateTime.utc`). Adding `Duration(days: 7)` to a local midnight landed at 23:00 the day before (autumn) or 01:00 (spring) across a clock change.
+- Used in the Timetable: the local Monday, Previous week (-7), Next week (+7) and the seven day pills; and in `weekClassesProvider` (+7), `staffWeekClassesProvider` (+7, +1) and `upcomingClassesProvider` (+28). So in the UK, Next week across 31 Oct 2027 now reaches 1 Nov, Previous week from 29 Mar 2027 reaches 22 Mar, and the week's class range ends at next Monday's midnight (a Sunday 23:00 class is in its week). Nothing on screen changed.
+- The proof test is renamed to `timetable_week_dst_test.dart` with a new header, and a third test checks the range `weekClassesProvider` asks of `between` ends at 1 Nov 2027 00:00 (a recording fake repository).
+
+**Files**
+- `app/lib/data/classes_repository.dart`, `app/lib/shared/timetable_list.dart`, `app/test/timetable_week_dst_test.dart` (was `app/test/zz_review_code_timetable_dst_test.dart`, moved with `mv`), `docs/team/backlog.md`.
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `TZ=Europe/London flutter test -j 1 test/timetable_week_dst_test.dart test/any_time_of_day_test.dart`: all 11 passed. Same with `TZ=America/New_York`: all 11 passed.
+- `flutter test -j 1 test/timetable_week_dst_test.dart test/any_time_of_day_test.dart test/ux_batch2_test.dart test/learning_walk_test.dart` (no `TZ`): all 54 passed.
+- With the helper briefly switched back to `d.add(Duration(days: n))`, all three new tests fail under `TZ=Europe/London` (Monday 25 stays 25; 29 goes to 15; range ends 2027-10-31 23:00), so they catch the bug. Helper restored and re-run: 3 passed.
+- `grep -n "Duration(days" lib/shared/timetable_list.dart lib/data/classes_repository.dart`: only the helper's comment and `today()` (`from.add(const Duration(days: 1))`, on a UTC instant; not in this item's list).
+
+**See it in the demo**
+- Sign in as the demo Parent › Timetable; tap Next week and Previous week. The Monday moves one week each tap. The clock-change case only shows on a phone set to UK (or US/CA) time in the weeks of 28 Mar or 31 Oct 2027; the test covers it with a fixed clock.
+
+**Left**
+- `ClassesRepository.today()` still adds 24 hours to the UTC instant of local midnight, so on a clock-change day "today" runs one hour short or long. Not in this prompt's list; a one-line follow-up (`calendarDays(localMidnight, 1).toUtc()`) if the lead wants it.
+- The CI step running this file under `TZ=Europe/London` is R4-9's (Developer A); the file name is exactly `app/test/timetable_week_dst_test.dart`.

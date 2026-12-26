@@ -18,7 +18,7 @@ import '../core/formats.dart';
 
 DateTime _mondayLocal(DateTime d) {
   final day = DateTime(d.year, d.month, d.day);
-  return day.subtract(Duration(days: day.weekday - 1));
+  return calendarDays(day, 1 - day.weekday);
 }
 
 DateTime _dateOf(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -76,16 +76,16 @@ class _TimetableListState extends ConsumerState<TimetableList> {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
             child: Row(children: [
-              IconButton(tooltip: 'Previous week', onPressed: () => _go(_day.subtract(const Duration(days: 7))), icon: const Icon(Icons.chevron_left)),
+              IconButton(tooltip: 'Previous week', onPressed: () => _go(calendarDays(_day, -7)), icon: const Icon(Icons.chevron_left)),
               Expanded(child: Text(monthYear(_day), style: text.titleMedium, textAlign: TextAlign.center)),
               if (!_sameDay(_day, today)) TextButton(onPressed: () => _go(today), child: const Text('Today')),
-              IconButton(tooltip: 'Next week', onPressed: () => _go(_day.add(const Duration(days: 7))), icon: const Icon(Icons.chevron_right)),
+              IconButton(tooltip: 'Next week', onPressed: () => _go(calendarDays(_day, 7)), icon: const Icon(Icons.chevron_right)),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(children: [
-              for (var i = 0; i < 7; i++) _dayPill(context, _monday.add(Duration(days: i)), items, today, dayOf),
+              for (var i = 0; i < 7; i++) _dayPill(context, calendarDays(_monday, i), items, today, dayOf),
             ]),
           ),
           Padding(

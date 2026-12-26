@@ -1015,14 +1015,14 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `no_amber_test.dart` (warn equals ink2; every pill tone except bad and good has no orange hue; the warn pill's text is ink with 4.5:1 on white), `ux_batch2_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-277 (R4-4) Timetable weeks move by calendar days across clock changes
-- Source: CODE F-03 (code #62, #793). Priority P1 (UK, IE, US and CA families meet it twice a year; next on 14 and 28 Mar 2027). Size S. Status: **todo**. Round: R4, Batch 3, Developer B. Prompt: `dev_prompts/R4-4.md`.
+- Source: CODE F-03 (code #62, #793). Priority P1 (UK, IE, US and CA families meet it twice a year; next on 14 and 28 Mar 2027). Size S. Status: **done**. Round: R4, Batch 3, Developer B. Prompt: `dev_prompts/R4-4.md`.
 - Files: `app/lib/shared/timetable_list.dart` (Previous week, Next week, the seven day pills); `app/lib/data/classes_repository.dart` (`weekClassesProvider`, `staffWeekClassesProvider`, `upcomingClassesProvider`); `app/test/zz_review_code_timetable_dst_test.dart` renamed to `app/test/timetable_week_dst_test.dart`. The CI step is added by R4-9 in the same batch.
 - Acceptance:
-  - [ ] Under `TZ=Europe/London`, Next week across the autumn change lands on the next Monday, and Previous week across the spring change lands on the Monday one week back (the two tests of the renamed file pass).
-  - [ ] The week's classes include a class on Sunday from 23:00 to 24:00 local time in the week of a clock change (a third test).
-  - [ ] All three tests pass with and without `TZ=Europe/London`; `zz_review_code_timetable_dst_test.dart` no longer exists.
-  - [ ] No `add(const Duration(days: 7))` or `add(Duration(days: i))` on a local-midnight date is left in the two files; a calendar-day helper is used.
-  - [ ] `any_time_of_day_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass; `flutter analyze` is clean.
+  - [x] Under `TZ=Europe/London`, Next week across the autumn change lands on the next Monday, and Previous week across the spring change lands on the Monday one week back (the two tests of the renamed file pass).
+  - [x] The week's classes include a class on Sunday from 23:00 to 24:00 local time in the week of a clock change (a third test).
+  - [x] All three tests pass with and without `TZ=Europe/London`; `zz_review_code_timetable_dst_test.dart` no longer exists.
+  - [x] No `add(const Duration(days: 7))` or `add(Duration(days: i))` on a local-midnight date is left in the two files; a calendar-day helper is used.
+  - [x] `any_time_of_day_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass; `flutter analyze` is clean.
 
 ### B-278 (R4-5) Attendance month rules on the server
 - Source: CODE F-04, F-05, F-06 (code #36, #529, #541, #756; probe holes 1, 2, 2b, 3). Priority P1 (payroll; a QC can lock December before it ends). Size M. Status: **done**. Round: R4, Batch 2, Developer A. Prompt: `dev_prompts/R4-5.md`.
@@ -1069,13 +1069,13 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `qc_today_cards_test.dart`, `qc_workspace_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-282 (R4-9) Release workflow level with CI; DST test step; go-live checklist fixes
-- Source: TECH 7.2, 5.6, 6.1 (dev part), 6.2 (checklist part), A1 (checklist part) (code #623, #867, #849, #960); CODE F-03 CI step (#793). Priority P1 (consents in Play builds store the wrong version; the checklist's CAPTCHA line would stop every sign-in). Size S. Status: **todo**. Round: R4, Batch 3, Developer A. Prompt: `dev_prompts/R4-9.md`.
+- Source: TECH 7.2, 5.6, 6.1 (dev part), 6.2 (checklist part), A1 (checklist part) (code #623, #867, #849, #960); CODE F-03 CI step (#793). Priority P1 (consents in Play builds store the wrong version; the checklist's CAPTCHA line would stop every sign-in). Size S. Status: **done**. Round: R4, Batch 3, Developer A. Prompt: `dev_prompts/R4-9.md`.
 - Files: `.github/workflows/release.yml`; `.github/workflows/ci.yml`; `docs/team/go_live_checklist.md`.
 - Acceptance:
-  - [ ] `release.yml` frees disk space as `ci.yml` does, runs `flutter analyze` before `flutter test`, and passes `RATTIL_APP_VERSION` (`<version>+<run number>`), `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `LEARNER_EMAIL_DOMAIN` from repository variables; it stops early with "Set the repository variable <NAME> before a Play build." when one is empty. It has `permissions: contents: read`.
-  - [ ] `ci.yml` passes `LEARNER_EMAIL_DOMAIN` to the APK build only when the variable is set, and runs `TZ=Europe/London flutter test test/timetable_week_dst_test.dart test/any_time_of_day_test.dart` after `flutter test`; it has `permissions: contents: read`. The database steps are unchanged.
-  - [ ] `go_live_checklist.md`: the CAPTCHA line says to keep CAPTCHA off until the app sends CAPTCHA tokens; a line forbids running `supabase/demo_people.sql` on the live project, with the check query that must return 0; the deploy list has `deactivate-staff`, `payment-status` and `pk-webhook`; a line sets the learner login domain (an academy-owned subdomain with a null MX) in the `learner-login` secret and the `LEARNER_EMAIL_DOMAIN` variable.
-  - [ ] Both workflow files parse as YAML (`python3 -I -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" <file>`), and job and step names that exist today are unchanged.
+  - [x] `release.yml` frees disk space as `ci.yml` does, runs `flutter analyze` before `flutter test`, and passes `RATTIL_APP_VERSION` (`<version>+<run number>`), `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `LEARNER_EMAIL_DOMAIN` from repository variables; it stops early with "Set the repository variable <NAME> before a Play build." when one is empty. It has `permissions: contents: read`.
+  - [x] `ci.yml` passes `LEARNER_EMAIL_DOMAIN` to the APK build only when the variable is set, and runs `TZ=Europe/London flutter test test/timetable_week_dst_test.dart test/any_time_of_day_test.dart` after `flutter test`; it has `permissions: contents: read`. The database steps are unchanged.
+  - [x] `go_live_checklist.md`: the CAPTCHA line says to keep CAPTCHA off until the app sends CAPTCHA tokens; a line forbids running `supabase/demo_people.sql` on the live project, with the check query that must return 0; the deploy list has `deactivate-staff`, `payment-status` and `pk-webhook`; a line sets the learner login domain (an academy-owned subdomain with a null MX) in the `learner-login` secret and the `LEARNER_EMAIL_DOMAIN` variable.
+  - [x] Both workflow files parse as YAML (`python3 -I -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" <file>`), and job and step names that exist today are unchanged.
 
 ### B-283 (R4-10) Teacher Today: one main action per card
 - Source: UI Teacher › Today (design #253, P1, P2 and P3 rows), X-9 (Teacher part: design #254, #255); CODE code #214 (`_acceptAll`). Keeps B-130 (joining accepts). Priority P1. Size S. Status: **todo**. Round: R4, Batch 6, Developer B. Prompt: `dev_prompts/R4-10.md`.

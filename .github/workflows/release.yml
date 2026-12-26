@@ -5,6 +5,13 @@ name: Release (Play Store bundle)
 #   ANDROID_KEYSTORE_BASE64   base64 of the upload keystore (.jks)
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   SUPABASE_URL, SUPABASE_ANON_KEY, FIREBASE_* (as in CI)
+# and these repository variables (Settings -> Secrets and variables ->
+# Actions -> Variables); the build stops if one is empty:
+#   RATTIL_TERMS_URL      link to the terms page, shown and stored with consents
+#   RATTIL_PRIVACY_URL    link to the privacy notice (Play requires one)
+#   LEARNER_EMAIL_DOMAIN  the learner login domain (same value as the
+#                         learner-login function secret)
+# Gradle memory is capped in app/android/gradle.properties (shared with CI).
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +20,9 @@ on:
         required: true
         default: '1.0.0'
 
+permissions:
+  contents: read
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -20,6 +30,17 @@ jobs:
       run:
         working-directory: app
     steps:
+      # As in CI: the bundle carries three chip types and needs more disk than
+      # the runner leaves free. Remove toolchains this job never uses; the
+      # Android SDK stays.
+      - name: Free disk space
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift /usr/local/lib/node_modules /usr/local/share/powershell
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -48,16 +69,35 @@ jobs:
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
             "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
 
+      - name: Check the build settings
+        env:
+          RATTIL_TERMS_URL: ${{ vars.RATTIL_TERMS_URL }}
+          RATTIL_PRIVACY_URL: ${{ vars.RATTIL_PRIVACY_URL }}
+          LEARNER_EMAIL_DOMAIN: ${{ vars.LEARNER_EMAIL_DOMAIN }}
+        run: |
+          if [ -z "$RATTIL_TERMS_URL" ]; then echo "Set the repository variable RATTIL_TERMS_URL before a Play build."; exit 1; fi
+          if [ -z "$RATTIL_PRIVACY_URL" ]; then echo "Set the repository variable RATTIL_PRIVACY_URL before a Play build."; exit 1; fi
+          if [ -z "$LEARNER_EMAIL_DOMAIN" ]; then echo "Set the repository variable LEARNER_EMAIL_DOMAIN before a Play build."; exit 1; fi
+
       - run: flutter pub get
+      - run: flutter analyze
       - run: flutter test
 
+      # Consents store RATTIL_APP_VERSION, so it must match the store version.
       - name: Build app bundle
         env:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
+          RATTIL_TERMS_URL: ${{ vars.RATTIL_TERMS_URL }}
+          RATTIL_PRIVACY_URL: ${{ vars.RATTIL_PRIVACY_URL }}
+          LEARNER_EMAIL_DOMAIN: ${{ vars.LEARNER_EMAIL_DOMAIN }}
         run: >
           flutter build appbundle --release
           --build-name="$VERSION" --build-number="$BUILD_NUMBER"
+          --dart-define=RATTIL_APP_VERSION="$VERSION+$BUILD_NUMBER"
+          --dart-define=RATTIL_TERMS_URL="$RATTIL_TERMS_URL"
+          --dart-define=RATTIL_PRIVACY_URL="$RATTIL_PRIVACY_URL"
+          --dart-define=LEARNER_EMAIL_DOMAIN="$LEARNER_EMAIL_DOMAIN"
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
           --dart-define=FIREBASE_API_KEY=${{ secrets.FIREBASE_API_KEY }}

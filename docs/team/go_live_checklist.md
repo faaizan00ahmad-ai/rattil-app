@@ -4,15 +4,17 @@ Everything we need from outside the app before launch. The team cannot do these 
 Made on 23 Dec 2026 from the owner's decisions (`docs/team/reviews/owner_questions.md`). Item numbers (B-nnn) are in the backlogs.
 
 ## 1. Supabase project settings
+- [ ] Use the **Pro plan in the London region** (the Free plan pauses and has no backups), with daily backups on (point-in-time recovery if the plan allows).
 - [ ] Run the database file (`dist/rattil_database.sql`) and `supabase/seed.sql` on the live project; turn on **pg_cron** and **pg_net** first (README).
 - [ ] Turn on **anonymous sign-ins** (Authentication → Sign In / Providers) for guest donations (B-268).
-- [ ] Turn on **CAPTCHA** for sign-ups and anonymous sign-ins, and check the Auth rate limits, so guest sign-ins cannot be abused.
+- [ ] Keep **CAPTCHA off** for now. The app does not send CAPTCHA tokens yet, so turning it on stops every sign-in, sign-up, password reset and guest gift. Check the Auth rate limits instead. (Building CAPTCHA into the app is the owner's choice, Q4-25.)
+- [ ] **Never run `supabase/demo_people.sql` on the live project.** It creates demo staff with a known password. Check after setup: `select count(*) from auth.users where email like '%@rattil.demo';` must return 0.
 - [ ] Add these **redirect URLs** (Authentication → URL Configuration): `rattil://app/reset-password` (password reset, B-114, B-115) and `rattil://app/parent` (Stripe return), plus the Pakistani gateway's return once chosen (B-270).
 - [ ] Set **custom SMTP** in Authentication to the email provider (section 3), so reset emails send at real volume.
-- [ ] **Deploy the edge functions**: billing-portal, billing-return, create-checkout, create-donation, delete-account, invite-staff, learner-login, push-dispatch, stop-monthly-gift, stripe-webhook (and the new Pakistani gateway functions from B-270). LiveKit functions are not needed for launch (Meet only).
+- [ ] **Deploy the edge functions**: billing-portal, billing-return, create-checkout, create-donation, deactivate-staff, delete-account, invite-staff, learner-login, payment-status, pk-webhook, push-dispatch, stop-monthly-gift, stripe-webhook (and the new Pakistani gateway functions from B-270). LiveKit functions are not needed for launch (Meet only).
 - [ ] **Set the secrets** (`supabase secrets set`): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `FIREBASE_SERVICE_ACCOUNT`, `PUSH_DISPATCH_SECRET` (and the same value in the vault, README), `LEARNER_EMAIL_DOMAIN`, the email provider key, and the Pakistani gateway keys. Never put them in the repo.
+- [ ] **Learner login domain**: an academy-owned subdomain with a null MX record (`MX 0 .`), so nobody can receive mail for learner logins. Set it as the `LEARNER_EMAIL_DOMAIN` function secret and as the repository variable `LEARNER_EMAIL_DOMAIN` (both workflows read it).
 - [ ] Create the **storage buckets** for the Mushaf pages (B-248) and Hadith books (B-263): public read, written only by the service role; upload the licensed files with their `manifest.json`.
-- [ ] Turn on daily backups (point-in-time recovery if the plan allows).
 
 ## 2. Payments
 - [ ] **Stripe**: tick the webhook events in test mode (`customer.subscription.updated`, `refund.created`, `refund.updated`, `checkout.session.expired`, and the donation events in the README), then again in live mode at launch (Q-07).
@@ -51,6 +53,7 @@ Made on 23 Dec 2026 from the owner's decisions (`docs/team/reviews/owner_questio
 - [ ] **Android alarms**: declare the exact-alarm and full-screen alarm use in the Play Console for the Fajr alarm and adhan (B-253, B-255).
 - [ ] Permission texts for camera (classes and the Fajr alarm photo), microphone (classes and voice counting), location and notifications are checked in both stores.
 - [ ] Push notifications: the Firebase project and keys (README step 7).
+- [ ] Set the repository variables `RATTIL_TERMS_URL`, `RATTIL_PRIVACY_URL` and `LEARNER_EMAIL_DOMAIN` (GitHub → Settings → Secrets and variables → Actions → Variables) before the first Play build.
 
 ## 8. Not needed for launch
 - LiveKit video server: we stay on Google Meet (Q-13).

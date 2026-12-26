@@ -12,6 +12,14 @@ import 'local/app_database.dart';
 import 'local/database_provider.dart';
 import 'sample_data.dart';
 
+/// [d] moved by [days] calendar days, at the same wall-clock time (B-277).
+/// Safe across clock changes, unlike adding `Duration(days: n)`, which adds
+/// 24-hour blocks and lands an hour off on the day the clocks change. A UTC
+/// [d] gives a UTC result (built with `DateTime.utc`); a local [d] a local one.
+DateTime calendarDays(DateTime d, int days) => d.isUtc
+    ? DateTime.utc(d.year, d.month, d.day + days, d.hour, d.minute, d.second, d.millisecond, d.microsecond)
+    : DateTime(d.year, d.month, d.day + days, d.hour, d.minute, d.second, d.millisecond, d.microsecond);
+
 /// Reads classes for the signed-in user. Row level security on the server
 /// already limits rows to what this user may see (a parent's own learners,
 /// a teacher's or QC's team), so the same query serves every role.
@@ -23,8 +31,9 @@ class ClassesRepository {
   Future<List<ClassItem>> today() async {
     if (_user.demo) return DemoClassChanges.apply(SampleData.todayClasses());
     final now = clock.now();
-    final from = DateTime(now.year, now.month, now.day).toUtc();
-    return between(from, from.add(const Duration(days: 1)));
+    final midnight = DateTime(now.year, now.month, now.day);
+    // To the next local midnight: 23 or 25 hours on a clock-change day.
+    return between(midnight.toUtc(), calendarDays(midnight, 1).toUtc());
   }
 
   /// The staff's night shift (B-122): 12:00 noon Pakistan time to 11:59
@@ -202,8 +211,8 @@ DateTime shiftDayOf(DateTime startsAt) {
 final staffWeekClassesProvider = FutureProvider.family<List<ClassItem>, DateTime>((ref, monday) async {
   final repo = ref.watch(classesRepositoryProvider);
   if (repo == null) return const [];
-  final next = monday.add(const Duration(days: 7));
-  final items = await repo.between(monday, next.add(const Duration(days: 1)));
+  final next = calendarDays(monday, 7);
+  final items = await repo.between(monday, calendarDays(next, 1));
   return [
     for (final c in items)
       if (!shiftDayOf(c.startsAt).isBefore(monday) && shiftDayOf(c.startsAt).isBefore(next)) c,
@@ -224,7 +233,7 @@ final upcomingClassesProvider = FutureProvider<List<ClassItem>>((ref) async {
   if (repo == null) return const [];
   final now = clock.now();
   final from = DateTime(now.year, now.month, now.day);
-  return _forLearner(await repo.between(from, from.add(const Duration(days: 28))), learner);
+  return _forLearner(await repo.between(from, calendarDays(from, 28)), learner);
 });
 
 /// One week of classes (Monday to Sunday, local time), for the Timetable.
@@ -232,5 +241,5 @@ final weekClassesProvider = FutureProvider.family<List<ClassItem>, DateTime>((re
   final repo = ref.watch(classesRepositoryProvider);
   final learner = ref.watch(focusedLearnerProvider);
   if (repo == null) return const [];
-  return _forLearner(await repo.between(monday, monday.add(const Duration(days: 7))), learner);
+  return _forLearner(await repo.between(monday, calendarDays(monday, 7)), learner);
 });
