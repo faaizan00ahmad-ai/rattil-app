@@ -1226,11 +1226,11 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] The score circle has a small "score" label under the number; only the app-bar "Remind {QC}" remains on that page.
 
 ### B-290 (R4-19) Admin Payroll: Build is the main button; "Approve anyway" asks why
-- Source: UI Admin › Payroll (design #101, #260; P1); B-167 (Q-20 decided: approval is allowed with a reason). Priority P1. Size S. Status: **todo**. Closes B-167. Scheduled in R5-5 (`dev_prompts/R5-5.md`).
+- Source: UI Admin › Payroll (design #101, #260; P1); B-167 (Q-20 decided: approval is allowed with a reason). Priority P1. Size S. Status: **done** (Developer A, 2026-12-26, in R5-5; see dev_log). Closes B-167. Scheduled in R5-5 (`dev_prompts/R5-5.md`).
 - Files: `app/lib/features/admin/admin_screens.dart` (Payroll), the B-167 RPC change.
 - Acceptance:
-  - [ ] "Build payroll" is a black filled button.
-  - [ ] After building, while any sheet is not submitted, the main button is "Approve anyway", with the line "Approve after both QCs submit their sheets, or give a reason." It asks for a reason, which is stored (B-167 criteria).
+  - [x] "Build payroll" is a black filled button.
+  - [x] After building, while any sheet is not submitted, the main button is "Approve anyway", with the line "Approve after both QCs submit their sheets, or give a reason." It asks for a reason, which is stored (B-167 criteria).
 
 ### B-291 (R4-20) Families: search and a family page (read only)
 - Source: PM PM4-03 (part 1; reviewer's P0, judged P1: a new screen, not a broken one). Priority P1. Size M. Status: **todo**. Depends on Q4-13 for contact details (until then none are shown).
@@ -1298,12 +1298,12 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
 ### Later rounds: P2
 
 ### B-302 (R4-31) Waiting for the QC: Join shows the real state on Home and Today
-- Source: PM PM4-16 (extends B-129); UI Parent › Today (design #260, P2 rows), Learner › Today (design #387). Priority P2. Size M. Status: **todo**. Pairs with B-129. Scheduled in R5-6 (`dev_prompts/R5-6.md`).
+- Source: PM PM4-16 (extends B-129); UI Parent › Today (design #260, P2 rows), Learner › Today (design #387). Priority P2. Size M. Status: **done** (R5-6). Pairs with B-129. Scheduled in R5-6 (`dev_prompts/R5-6.md`).
 - Files: `app/lib/shared/join_class.dart`, `app/lib/shared/today_classes_list.dart`, `app/lib/shared/next_class_card.dart`, `app/lib/shared/home_front.dart`.
 - Acceptance:
-  - [ ] While waiting for the QC: a disabled button "Waiting for the QC" with "Opens when the QC starts the class." under it; it turns into a black "Join class" by itself when the class starts. Home and Today show the same state (a test compares them).
-  - [ ] Only the live or next class has the black button; later ones are tonal.
-  - [ ] The learner's waiting dialog says "Not started yet" / "Your class starts soon. The Join class button works as soon as your QC opens the class."
+  - [x] While waiting for the QC: a disabled button "Waiting for the QC" with "Opens when the QC starts the class." under it; it turns into a black "Join class" by itself when the class starts. Home and Today show the same state (a test compares them).
+  - [x] Only the live or next class has the black button; later ones are tonal.
+  - [x] The learner's waiting dialog says "Not started yet" / "Your class starts soon. The Join class button works as soon as your QC opens the class."
 
 ### B-303 (R4-32) Per-child progress and monthly reports for parents
 - Source: PM PM4-17 (extends B-149). Priority P2. Size M. Status: **todo**. Timing is Q4-9.
@@ -1325,11 +1325,11 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] "Withdraw" is a small red text button; the "Login for Aisha" dialog uses the UI review's copy.
 
 ### B-306 (R4-35) Complaint page: one main action; family words
-- Source: UI QC › Inbox, Parent › Account, Coordinator › Complaints, Admin › Overview (design #253, #261, #384). Priority P2. Size S. Status: **todo**. Scheduled in R5-5 (`dev_prompts/R5-5.md`).
+- Source: UI QC › Inbox, Parent › Account, Coordinator › Complaints, Admin › Overview (design #253, #261, #384). Priority P2. Size S. Status: **done** (Developer A, 2026-12-26, in R5-5; see dev_log). Scheduled in R5-5 (`dev_prompts/R5-5.md`).
 - Files: `app/lib/shared/complaints_screen.dart`.
 - Acceptance:
-  - [ ] One black main button for the next step ("Acknowledge" when new, then "Reply"); under it one left-aligned row of text buttons "Note", "Escalate", "Resolve"; for the Coordinator "Escalate to Admin".
-  - [ ] Parents see "With a senior team member" in place of "Escalated", and no "With …" owner or "Due in …" pill. Admin's first tab is "Escalated".
+  - [x] One black main button for the next step ("Acknowledge" when new, then "Reply"); under it one left-aligned row of text buttons "Note", "Escalate", "Resolve"; for the Coordinator "Escalate to Admin".
+  - [x] Parents see "With a senior team member" in place of "Escalated", and no "With …" owner or "Due in …" pill. Admin's first tab is "Escalated".
 
 ### B-307 (R4-36) Chat header names who is in it; learner titles
 - Source: UI Parent › Messages (design #796), Learner › Timetable, Learner › Messages. Priority P2. Size S. Status: **todo**.
@@ -1933,7 +1933,7 @@ The new items B-400 to B-411 are below the tasks.
   - [x] `error_messages_test.dart` and the named tests pass. `flutter analyze` is clean.
 
 ### R5-5 One main action: Admin Payroll and the complaint page
-- Source: B-290 (R4-19; closes B-167, Q-20), B-306 (R4-35). Priority P1. Size M. Round: R5, Batch 3, Developer A. Prompt: `dev_prompts/R5-5.md`. Status: **todo**.
+- Source: B-290 (R4-19; closes B-167, Q-20), B-306 (R4-35). Priority P1. Size M. Round: R5, Batch 3, Developer A. Prompt: `dev_prompts/R5-5.md`. Status: **done** (Developer A, 2026-12-26; see dev_log).
 - Checklist: closes design #101, #253 (the rest), #261 and #384; design #260 together with R5-6.
 - Files:
   - new `supabase/migrations/20261270000700_payroll_approve_reason.sql`;
@@ -1942,14 +1942,14 @@ The new items B-400 to B-411 are below the tasks.
   - `app/lib/features/admin/admin_screens.dart`, `app/lib/data/admin_repository.dart`, `app/lib/shared/complaints_screen.dart`;
   - new `payroll_actions_test.dart` and `complaint_actions_test.dart`.
 - Acceptance:
-  - [ ] "Build payroll" is a black filled button. While a sheet is missing, the main button is "Approve anyway", with the line "Approve after both QCs submit their sheets, or give a reason." The reason (3 to 200 characters) is required, stored in `payroll_runs.approve_reason` and shown on the month's page.
-  - [ ] SQL: `approve_payroll(p_month, p_reason)` is Admin only (42501), and raises 22023 without a reason while a sheet is missing. `payroll_reason_check.sql` passes.
-  - [ ] The complaint page has one black main button for the next step ("Acknowledge", then "Reply"), and under it one left-aligned row of text buttons "Note", "Escalate", "Resolve". The Coordinator sees "Escalate to Admin".
-  - [ ] Parents see "With a senior team member" in place of "Escalated", and no "With …" or "Due in …" pill. The Admin's first tab is "Escalated".
-  - [ ] The new tests pass. Both screens fit 360 x 780 and 320 x 640 at 1.3x.
+  - [x] "Build payroll" is a black filled button. While a sheet is missing, the main button is "Approve anyway", with the line "Approve after both QCs submit their sheets, or give a reason." The reason (3 to 200 characters) is required, stored in `payroll_runs.approve_reason` and shown on the month's page.
+  - [x] SQL: `approve_payroll(p_month, p_reason)` is Admin only (42501), and raises 22023 without a reason while a sheet is missing. `payroll_reason_check.sql` passes.
+  - [x] The complaint page has one black main button for the next step ("Acknowledge", then "Reply"), and under it one left-aligned row of text buttons "Note", "Escalate", "Resolve". The Coordinator sees "Escalate to Admin".
+  - [x] Parents see "With a senior team member" in place of "Escalated", and no "With …" or "Due in …" pill. The Admin's first tab is "Escalated".
+  - [x] The new tests pass. Both screens fit 360 x 780 and 320 x 640 at 1.3x.
 
 ### R5-6 Join class shows the real state, the same on Home and Today
-- Source: B-302 (R4-31; PM4-16), B-129 (the "Live now / Starts at" copy and the minute refresh). Priority P2. Size M. Round: R5, Batch 3, Developer B. Prompt: `dev_prompts/R5-6.md`. Status: **todo**.
+- Source: B-302 (R4-31; PM4-16), B-129 (the "Live now / Starts at" copy and the minute refresh). Priority P2. Size M. Round: R5, Batch 3, Developer B. Prompt: `dev_prompts/R5-6.md`. Status: **done**.
 - Checklist: closes design #387; design #260 (P1) together with R5-5.
 - Files:
   - new `app/lib/shared/join_state.dart`;
@@ -1957,11 +1957,11 @@ The new items B-400 to B-411 are below the tasks.
   - `learner_tabs.dart`, `parent_home_screen.dart`;
   - new `app/test/join_state_test.dart`.
 - Acceptance:
-  - [ ] While waiting for the QC: a disabled "Waiting for the QC" with "Opens when the QC starts the class." under it. It turns into a black "Join class" by itself. Home and Today agree (a test compares them).
-  - [ ] Only the live or next class has the black button. Later ones are tonal.
-  - [ ] "Live now", "Starts in 8 min", "Starts at 10:10 PM". Before Join opens, a tap says "Maryam's class starts at 10:10 PM. Join opens 10 minutes before." The list rebuilds every minute and on resume.
-  - [ ] The learner's dialog reads "Not started yet" / "Your class starts soon. The Join class button works as soon as your QC opens the class." No warn colour on the waiting state.
-  - [ ] `join_state_test.dart` and the family tests pass. It fits both sizes.
+  - [x] While waiting for the QC: a disabled "Waiting for the QC" with "Opens when the QC starts the class." under it. It turns into a black "Join class" by itself. Home and Today agree (a test compares them).
+  - [x] Only the live or next class has the black button. Later ones are tonal.
+  - [x] "Live now", "Starts in 8 min", "Starts at 10:10 PM". Before Join opens, a tap says "Maryam's class starts at 10:10 PM. Join opens 10 minutes before." The list rebuilds every minute and on resume.
+  - [x] The learner's dialog reads "Not started yet" / "Your class starts soon. The Join class button works as soon as your QC opens the class." No warn colour on the waiting state.
+  - [x] `join_state_test.dart` and the family tests pass. It fits both sizes.
 
 ### R5-7 Office accounts sign in with an authenticator code
 - Source: B-299 (R4-28; code F-37; design #764, #765), part 1. Recovery codes are B-401. Priority P1. Size M. Round: R5, Batch 4, Developer A. Prompt: `dev_prompts/R5-7.md`. Status: **todo**.
@@ -2131,8 +2131,8 @@ The new items B-400 to B-411 are below the tasks.
 | B-289, B-312, B-315, B-317 | Scheduled in R5-2. B-317 also covers the monitor tiles at 1.3x carried from R4-7. | qa_verify_r4.md |
 | B-301 | Done in R5-3 (Developer A, 2026-12-26). | dev_log |
 | B-313, B-311 | Scheduled in R5-4. | |
-| B-290, B-167 | Scheduled in R5-5. B-167 is closed by it. | |
-| B-306 | Scheduled in R5-5. | |
+| B-290, B-167 | Done in R5-5 (Developer A, 2026-12-26). B-167 is closed by it. | dev_log |
+| B-306 | Done in R5-5 (Developer A, 2026-12-26). | dev_log |
 | B-302, B-129 | Scheduled in R5-6. Only B-129's copy and refresh are done there; its layout (bold name, course chip) stays. | |
 | B-299 | Split: part 1 (setup, the code at sign-in, the server rule off by default) in R5-7; recovery codes are B-401. The criterion "default on in live" becomes "off by default; the Admin turns it on", pending Q5-5. | Q5-5 |
 | B-304, B-149 | B-304 in R5-8. B-149 split: the chips in R5-8, the rest is B-411. | |

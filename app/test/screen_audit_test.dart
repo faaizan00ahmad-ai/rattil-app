@@ -68,10 +68,11 @@ void main() {
   testWidgets('parent Today names the time zone and says where each class stands', (tester) async {
     await start(tester, 'I am a Parent', 'Parent');
     expect(find.textContaining('Times are in your time zone'), findsOneWidget);
-    expect(find.text('Join class'), findsWidgets);
-    // Every class shows a status line: started, starts in, waiting, finished.
+    // R5-6: each class has its Join, enabled or waiting for the QC.
+    expect(find.byWidgetPredicate((w) => w is Text && (w.data == 'Join class' || w.data == 'Waiting for the QC')), findsWidgets);
+    // Every class shows a status line: live, starts in, waiting, finished (R5-6).
     expect(
-      find.byWidgetPredicate((w) => w is Text && RegExp(r'^(Started|Class room open|Starts in|Waiting for the QC|Finished)').hasMatch(w.data ?? '')),
+      find.byWidgetPredicate((w) => w is Text && RegExp(r'^(Live now|Class room open|Starts in|Starts at|Waiting for the QC|Finished)').hasMatch(w.data ?? '')),
       findsWidgets,
     );
     expect(tester.takeException(), isNull);

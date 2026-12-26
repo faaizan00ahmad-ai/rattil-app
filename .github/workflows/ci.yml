@@ -205,6 +205,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/attendance_one_call_check.sql
       - name: Check the failure alerts (R5-3)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/health_alerts_check.sql
+      - name: Check payroll approval needs a reason (R5-5)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/payroll_reason_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

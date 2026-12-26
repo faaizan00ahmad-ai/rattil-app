@@ -365,6 +365,7 @@ class PayLine {
     this.classes = 0,
     this.builtAt,
     this.approvedAt,
+    this.approveReason,
     this.payType = 'monthly',
     this.rateCents = 0,
   });
@@ -381,6 +382,10 @@ class PayLine {
   /// When the draft was last built and when the month was approved (B-166, B-168).
   final DateTime? builtAt;
   final DateTime? approvedAt;
+
+  /// B-167: why the Admin approved before every attendance sheet was in.
+  /// Only the Admin reads it (null for staff).
+  final String? approveReason;
 
   /// B-162: the classes on the team's attendance sheet (taken, absent or
   /// excused); 0 from an older server, which only counted [classesTaken].
@@ -416,14 +421,17 @@ class PayLine {
         classes: (j['classes'] as num?)?.toInt() ?? 0,
         builtAt: j['built_at'] == null ? null : DateTime.parse(j['built_at'] as String),
         approvedAt: j['approved_at'] == null ? null : DateTime.parse(j['approved_at'] as String),
+        approveReason: j['approve_reason'] as String?,
         payType: j['pay_type'] as String? ?? 'monthly',
         rateCents: (j['pay_rate_cents'] as num?)?.toInt() ?? 0,
       );
 
-  PayLine withStatus(String newStatus, {DateTime? approvedAt}) => PayLine(month: month, status: newStatus, name: name, role: role,
+  PayLine withStatus(String newStatus, {DateTime? approvedAt, String? approveReason}) => PayLine(month: month, status: newStatus,
+      name: name, role: role,
       classesTaken: classesTaken, absences: absences, makeups: makeups, amountCents: amountCents, staffId: staffId,
       baseCents: baseCents, deductionCents: deductionCents, adjustmentCents: adjustmentCents, classes: classes,
-      builtAt: builtAt, approvedAt: approvedAt ?? this.approvedAt, payType: payType, rateCents: rateCents);
+      builtAt: builtAt, approvedAt: approvedAt ?? this.approvedAt, approveReason: approveReason ?? this.approveReason,
+      payType: payType, rateCents: rateCents);
 
   /// Missed classes not made up (what the deduction is for).
   int get missedNotMadeUp => (absences - makeups).clamp(0, 1 << 30);
@@ -554,7 +562,9 @@ abstract class AdminRepository {
   Future<void> buildPayroll(DateTime month);
   /// Fails while a team's attendance sheet for the month is not submitted,
   /// unless [force] is set.
-  Future<void> approvePayroll(DateTime month, {bool force = false});
+  /// Approves the month. While a team's attendance sheet is missing, a
+  /// [reason] of 3 to 200 characters is needed; it is stored and shown.
+  Future<void> approvePayroll(DateTime month, {String? reason});
   Future<List<SettingItem>> settings();
   Future<void> saveSetting(String key, Object value);
   Future<List<OverdueFamily>> overdue();
@@ -706,8 +716,8 @@ class SupabaseAdminRepository implements AdminRepository {
   Future<void> removeAdjustment(String id) => _db.rpc('remove_pay_adjustment', params: {'p_id': id});
 
   @override
-  Future<void> approvePayroll(DateTime month, {bool force = false}) =>
-      _db.rpc('approve_payroll', params: {'p_month': _monthIso(month), 'p_force': force});
+  Future<void> approvePayroll(DateTime month, {String? reason}) =>
+      _db.rpc('approve_payroll', params: {'p_month': _monthIso(month), 'p_reason': ?reason});
 
   @override
   Future<List<SettingItem>> settings() async =>
@@ -1071,14 +1081,20 @@ class DemoAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> approvePayroll(DateTime month, {bool force = false}) async {
-    // As the server: every team with classes that month has submitted its sheet.
+  Future<void> approvePayroll(DateTime month, {String? reason}) async {
+    // As the server: while a team with classes that month has not submitted
+    // its sheet, a reason of 3 or more characters is needed.
     final missing = [for (final s in DemoSheets.sheets(month)) if (s.classes > 0 && !s.submitted) s.teamName];
-    if (!force && missing.isNotEmpty) throw StateError('Attendance not submitted yet: ${missing.join(', ')}');
+    final why = reason?.trim() ?? '';
+    if (why.length > 200) throw StateError('Keep the reason under 200 characters.');
+    if (missing.isNotEmpty && why.length < 3) throw StateError('Give a reason to approve before every sheet is in.');
     if (_status[_m(month)] != 'draft') throw StateError('Build the payroll first');
     _status[_m(month)] = 'approved';
     final at = clock.now();
-    _lines[_m(month)] = [for (final l in _lines[_m(month)] ?? const <PayLine>[]) l.withStatus('approved', approvedAt: at)];
+    _lines[_m(month)] = [
+      for (final l in _lines[_m(month)] ?? const <PayLine>[])
+        l.withStatus('approved', approvedAt: at, approveReason: why.length >= 3 ? why : null),
+    ];
   }
 
   @override

@@ -18,6 +18,7 @@ import '../../data/reports_repository.dart';
 import '../../data/teacher_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/join_class.dart';
+import '../../shared/join_state.dart';
 import '../../shared/reports_list.dart';
 import '../../shared/text_dialog.dart';
 import '../../core/formats.dart';
@@ -244,40 +245,47 @@ class StarRow extends StatelessWidget {
       ]);
 }
 
-/// The line at the top of the next-class card. With Google Meet the QC
-/// starts the meeting and Join opens it; the in-app room opens on its own 10
-/// minutes before the start (or when the QC starts it early).
-String nextClassStatus({required ClassLink? link, required bool isToday, required int minutesToStart}) {
-  final mins = minutesToStart;
-  if (link?.started ?? false) return 'Your class has started. Join now!';
+/// The line at the top of the next-class card, in the second person, from
+/// the same Join rule as Home and the Parent's Today ([joinStateFor], R5-6).
+String nextClassStatus(ClassItem item, ClassLink? link, DateTime now, {required bool isToday}) {
   if (!isToday) return 'Your next class';
-  final inApp = link != null && !link.isMeet;
-  if (inApp && link.canJoin) return 'Your class room is open. Join now!';
-  if (mins > 60) return 'Starts in ${mins ~/ 60} h ${mins % 60} min';
-  if (inApp) {
-    return mins > 0 ? 'Starts in $mins min. The class room opens 10 minutes before.' : 'Waiting for the class room to open';
-  }
-  return mins > 0 ? 'Starts in $mins min. Your QC will start it.' : 'Waiting for your QC to start the class';
+  final join = joinStateFor(item, link, now, own: true);
+  return switch (join.kind) {
+    JoinKind.live => join.status == 'Live now' ? 'Your class has started. Join now!' : 'Your class room is open. Join now!',
+    JoinKind.waitingForQc => 'Waiting for your QC to start the class.',
+    JoinKind.later => '${join.status}. Join opens 10 minutes before.',
+    JoinKind.finished => 'Your class has finished.',
+  };
 }
 
-/// The next class: when, whether the QC has started it, and Join.
+/// The next class: when, whether the QC has started it, and Join (the same
+/// button and hint as Home, R5-6). It refreshes by itself.
 class NextClassCard extends ConsumerWidget {
   const NextClassCard({super.key, required this.item, required this.isToday});
   final ClassItem item;
   final bool isToday;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => JoinRefresher(
+        sessionIds: [if (isToday) item.id],
+        onResume: () {
+          ref.invalidate(todayClassesProvider);
+          ref.invalidate(upcomingClassesProvider);
+        },
+        builder: (context) => _card(context, ref),
+      );
+
+  Widget _card(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final now = clock.now().toUtc();
     final link = isToday ? ref.watch(classLinkProvider(item.id)).value : null;
     final mine = isToday ? ref.watch(checkInsProvider(item.id)).value?.where((c) => c.role == 'learner' || c.role == 'parent').firstOrNull : null;
-    final started = link?.started ?? false;
-    final mins = item.startsAt.difference(now).inMinutes;
+    final join = joinStateFor(item, link, now, own: true);
+    final started = isToday && join.isLive;
     final when = !isToday
         ? whenLabel(item.startsAt.toLocal())
         : 'Today, ${localTime(item.startsAt)}';
-    final status = nextClassStatus(link: link, isToday: isToday, minutesToStart: mins);
+    final status = nextClassStatus(item, link, now, isToday: isToday);
     return Card(
       color: started ? const Color(0x1F2F7D57) : null,
       child: Padding(
@@ -286,7 +294,7 @@ class NextClassCard extends ConsumerWidget {
           Row(children: [
             Icon(started ? Icons.videocam : Icons.schedule, color: started ? RattilColors.good : null),
             const SizedBox(width: 8),
-            Expanded(child: Text(status, style: text.titleMedium)),
+            Expanded(child: Text(status, key: const ValueKey('learner-next-status'), style: text.titleMedium)),
           ]),
           const SizedBox(height: 6),
           Text(when, style: text.headlineSmall),
@@ -294,20 +302,12 @@ class NextClassCard extends ConsumerWidget {
           if (mine != null) Text('You joined at ${localTime(mine.firstJoinedAt)}'),
           if (isToday) ...[
             const SizedBox(height: 12),
-            // The main black button once the class can be joined; before
-            // that a lighter one (tapping it says when the class opens).
-            if (started || (link != null && !link.isMeet && link.canJoin))
-              FilledButton.icon(
-                onPressed: () => joinClass(context, item),
-                icon: const Icon(Icons.video_call),
-                label: const Text('Join class'),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: () => joinClass(context, item),
-                icon: const Icon(Icons.video_call_outlined),
-                label: const Text('Join class'),
-              ),
+            JoinButton(
+              state: join,
+              onJoin: () => joinClass(context, item),
+              buttonKey: const ValueKey('learner-next-join'),
+              hintKey: const ValueKey('learner-next-hint'),
+            ),
           ],
         ]),
       ),

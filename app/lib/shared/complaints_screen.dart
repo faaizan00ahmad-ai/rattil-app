@@ -55,11 +55,11 @@ class _Pill extends StatelessWidget {
 enum _Box { mine, escalated, closed }
 
 /// B-179: the inbox tabs by role. Coordinator "For me (3) · With others ·
-/// Closed"; Admin "Escalated to me (1) · All open · Closed"; the QC keeps
+/// Closed"; Admin "Escalated (1) · All open · Closed" (B-306); the QC keeps
 /// "To handle · Escalated · Closed".
 (String, String, String) complaintBoxLabels(AppRole role, int mine) => switch (role) {
       AppRole.coordinator => ('For me ($mine)', 'With others', 'Closed'),
-      AppRole.admin => ('Escalated to me ($mine)', 'All open', 'Closed'),
+      AppRole.admin => ('Escalated ($mine)', 'All open', 'Closed'),
       _ => ('To handle', 'Escalated', 'Closed'),
     };
 
@@ -84,6 +84,23 @@ List<TimelineRow> timelineRows(List<ComplaintEvent> events) {
   }
   return rows;
 }
+
+/// B-306 (design #384): a complaint's status in words. Families see plain
+/// words, not the office's ("Escalated").
+String complaintStatusText(String status, {bool forFamily = false}) =>
+    forFamily && status == 'escalated' ? 'With a senior team member' : complaintStatuses[status] ?? status;
+
+/// A timeline row's words; for families an escalation is "With a senior team
+/// member" too.
+String complaintActionText(String action, {bool forFamily = false}) =>
+    forFamily && (action == 'escalated' || action == 'auto_escalated')
+        ? 'With a senior team member'
+        : complaintActionLabels[action] ?? action;
+
+/// B-306: the Escalate button's words. The Coordinator's next level is the
+/// Admin, so it says so.
+String complaintEscalateLabel(AppRole role, Complaint c) =>
+    role == AppRole.coordinator && c.level == 2 ? 'Escalate to Admin' : 'Escalate';
 
 /// B-180: the one next step: Acknowledge, then Reply, then Resolve.
 String complaintNextStep(Complaint c, List<ComplaintEvent> events) {
@@ -206,7 +223,7 @@ class ComplaintCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(c.details ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
             Wrap(children: [
-              _Pill(complaintStatuses[c.status] ?? c.status, c.isClosed ? PillTone.good : PillTone.neutral),
+              _Pill(complaintStatusText(c.status, forFamily: forFamily), c.isClosed ? PillTone.good : PillTone.neutral),
               if (!forFamily) _Pill(complaintPriorities[c.priority]!, priorityTone(c.priority)),
               if (!forFamily && !c.isClosed) _Pill('With ${complaintLevels[c.level]}'),
               if (!forFamily && due.isNotEmpty) _Pill(due, complaintDueTone(c)),
@@ -337,7 +354,7 @@ class ComplaintDetailScreen extends ConsumerWidget {
                   'priority' => Icons.flag_outlined,
                   _ => Icons.circle_outlined,
                 }),
-                title: Text([complaintActionLabels[event.action] ?? event.action, if (!event.isPublic) '(staff only)'].join(' ')),
+                title: Text([complaintActionText(event.action, forFamily: forFamily), if (!event.isPublic) '(staff only)'].join(' ')),
                 subtitle: Text([
                   if (event.note != null) event.note!,
                   if (staffNote != null && !forFamily) 'Staff note: $staffNote',
@@ -357,26 +374,31 @@ class ComplaintDetailScreen extends ConsumerWidget {
               : !canWrite
                   ? const SizedBox.shrink()
                   : Builder(builder: (context) {
+                      // B-306 (design #101, #253, #261): one black button for the
+                      // next step, the other actions as text buttons under it.
                       final next = canAct ? complaintNextStep(c, events.value ?? const []) : 'reply';
-                      Widget button(String action, String label, VoidCallback onPressed) => action == next
-                          ? FilledButton(onPressed: onPressed, child: Text(label))
-                          : OutlinedButton(onPressed: onPressed, child: Text(label));
-                      return Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
-                        if (canAct && c.acknowledgedAt == null)
-                          button('acknowledge', 'Acknowledge', () => _act(context, ref, 'acknowledge', needsText: false)),
-                        button('reply', 'Reply',
-                            () => _act(context, ref, 'reply', title: 'Reply to the family', label: 'The family sees this')),
-                        TextButton(
-                            onPressed: () => _act(context, ref, 'note', title: 'Staff note', label: 'Only staff see this'),
-                            child: const Text('Note')),
-                        if (canAct && c.level < 3)
+                      void reply() => _act(context, ref, 'reply', title: 'Reply to the family', label: 'The family sees this');
+                      void resolve() => _act(context, ref, 'resolve', title: 'Resolve', label: 'What was done (the family sees this)');
+                      final (mainLabel, mainAction) = switch (next) {
+                        'acknowledge' => ('Acknowledge', () => _act(context, ref, 'acknowledge', needsText: false)),
+                        'resolve' => ('Resolve', resolve),
+                        _ => ('Reply', reply),
+                      };
+                      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        FilledButton(key: const Key('complaint-main-action'), onPressed: mainAction, child: Text(mainLabel)),
+                        const SizedBox(height: 4),
+                        Wrap(key: const Key('complaint-more-actions'), alignment: WrapAlignment.start, spacing: 4, children: [
+                          if (next != 'reply') TextButton(onPressed: reply, child: const Text('Reply')),
                           TextButton(
-                              onPressed: () => _act(context, ref, 'escalate',
-                                  title: 'Escalate to the ${complaintLevels[c.level + 1]}', label: 'Why does it need escalating?'),
-                              child: const Text('Escalate')),
-                        if (canAct)
-                          button('resolve', 'Resolve',
-                              () => _act(context, ref, 'resolve', title: 'Resolve', label: 'What was done (the family sees this)')),
+                              onPressed: () => _act(context, ref, 'note', title: 'Staff note', label: 'Only staff see this'),
+                              child: const Text('Note')),
+                          if (canAct && c.level < 3)
+                            TextButton(
+                                onPressed: () => _act(context, ref, 'escalate',
+                                    title: 'Escalate to the ${complaintLevels[c.level + 1]}', label: 'Why does it need escalating?'),
+                                child: Text(complaintEscalateLabel(role, c))),
+                          if (canAct && next != 'resolve') TextButton(onPressed: resolve, child: const Text('Resolve')),
+                        ]),
                       ]);
                     }),
         ),

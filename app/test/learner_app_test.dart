@@ -53,7 +53,8 @@ void main() {
     for (final t in ['Today', 'Homework', 'Progress', 'Timetable', 'Messages']) {
       expect(tab(t), findsOneWidget);
     }
-    expect(find.text('Join class'), findsOneWidget);
+    // R5-6: the demo class waits for the QC to start it.
+    expect(find.text('Waiting for the QC'), findsOneWidget);
     expect(find.text('My homework'), findsOneWidget);
     expect(find.textContaining('This month:'), findsOneWidget);
     expect(find.textContaining('Last class'), findsOneWidget);

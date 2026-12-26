@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:rattil/app.dart';
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/core/formats.dart';
+import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/class_link_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
@@ -265,14 +267,21 @@ void main() {
     const inAppShut = ClassLink(provider: inAppVideo, role: 'family');
     const inAppOpen = ClassLink(provider: inAppVideo, role: 'family', canJoin: true);
     const inAppLive = ClassLink(provider: inAppVideo, role: 'family', canJoin: true, started: true);
-    expect(nextClassStatus(link: meet, isToday: true, minutesToStart: 20), 'Starts in 20 min. Your QC will start it.');
-    expect(nextClassStatus(link: meet, isToday: true, minutesToStart: -2), 'Waiting for your QC to start the class');
-    expect(nextClassStatus(link: inAppShut, isToday: true, minutesToStart: 20), 'Starts in 20 min. The class room opens 10 minutes before.');
-    expect(nextClassStatus(link: inAppShut, isToday: true, minutesToStart: 20), isNot(contains('QC')));
-    expect(nextClassStatus(link: inAppOpen, isToday: true, minutesToStart: 8), 'Your class room is open. Join now!');
-    expect(nextClassStatus(link: inAppLive, isToday: true, minutesToStart: 25), 'Your class has started. Join now!');
-    expect(nextClassStatus(link: inAppShut, isToday: true, minutesToStart: 90), 'Starts in 1 h 30 min');
-    expect(nextClassStatus(link: null, isToday: false, minutesToStart: 3000), 'Your next class');
+    // R5-6: the same rule as Home and Today ([joinStateFor]), built around a
+    // fixed instant.
+    final now = DateTime(2026, 12, 22, 12);
+    ClassItem c(int mins) => ClassItem(
+        id: 'x$mins', studentName: 'Aisha', course: 'Noorani Qaida',
+        startsAt: now.add(Duration(minutes: mins)).toUtc(), endsAt: now.add(Duration(minutes: mins + 30)).toUtc(), status: 'scheduled');
+    String line(int mins, ClassLink? link, {bool isToday = true}) => nextClassStatus(c(mins), link, now, isToday: isToday);
+    expect(line(20, meet), 'Starts in 20 min. Join opens 10 minutes before.');
+    expect(line(-2, meet), 'Waiting for your QC to start the class.');
+    expect(line(20, inAppShut), 'Starts in 20 min. Join opens 10 minutes before.');
+    expect(line(20, inAppShut), isNot(contains('QC')));
+    expect(line(8, inAppOpen), 'Your class room is open. Join now!');
+    expect(line(25, inAppLive), 'Your class has started. Join now!');
+    expect(line(90, inAppShut), 'Starts at ${localTime(now.add(const Duration(minutes: 90)))}. Join opens 10 minutes before.');
+    expect(line(3000, null, isToday: false), 'Your next class');
   });
 
   test('the office monitor counts an in-app start as started', () {

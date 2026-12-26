@@ -969,7 +969,7 @@ begin
     raise exception 'FAIL: approved without attendance sheets';
   exception when invalid_parameter_value then null;
   end;
-  perform public.approve_payroll(v_month, true);
+  perform public.approve_payroll(v_month, 'Approving before the sheets for the check');
   begin
     perform public.build_payroll(v_month);
     raise exception 'FAIL: rebuilt an approved payroll';

@@ -253,7 +253,7 @@ void main() {
   });
   test('B-179: inbox tabs by role; an escalation is one row with the staff note', () {
     expect(complaintBoxLabels(AppRole.coordinator, 3), ('For me (3)', 'With others', 'Closed'));
-    expect(complaintBoxLabels(AppRole.admin, 1), ('Escalated to me (1)', 'All open', 'Closed'));
+    expect(complaintBoxLabels(AppRole.admin, 1), ('Escalated (1)', 'All open', 'Closed'));
     final at = DateTime.utc(2026, 12, 22, 9);
     final rows = timelineRows([
       ComplaintEvent(action: 'raised', at: at, note: 'Late again'),
@@ -274,11 +274,11 @@ void main() {
     expect(complaintWeek(DateTime(2026, 12, 23, 10)), (DateTime(2026, 12, 21), DateTime(2026, 12, 28)));
   });
 
-  testWidgets('B-179: the Admin sees "Escalated to me", "All open" and a priority pill', (tester) async {
+  testWidgets('B-179, B-306: the Admin sees "Escalated", "All open" and a priority pill', (tester) async {
     await start(tester);
     await tester.tap(find.byKey(const ValueKey('dash-complaints')));
     await tester.pumpAndSettle();
-    expect(find.textContaining(RegExp(r'^Escalated to me \(\d+\)$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Escalated \(\d+\)$')), findsOneWidget);
     await tester.tap(find.text('All open'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Aisha ·').first);

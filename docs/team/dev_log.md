@@ -1630,3 +1630,60 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 **Left**
 - `e.message` still shown, on purpose: `AuthException` messages on sign-in, sign-up, password reset and guest scholar sign-in (Auth's own short English, not Postgres; login already maps them with `signInErrorText`), and the demo-only `RoomAttach.reason` in `class_link_repository.dart` (demo StateErrors). `userMessage` is the only place a `PostgrestException.message` is shown.
 - The server raises 218 messages with errcode `42501`; these now all read the one 42501 sentence, as the prompt asks. If any of them should show its own words, the server should raise it as `22023` instead.
+
+## 2026-12-26 · Developer A: R5-5 payroll reason and complaint actions
+
+**What changed**
+- Database (`20261270000700_payroll_approve_reason.sql`): `payroll_runs.approve_reason` (null or 3 to 200 characters). `approve_payroll(date, boolean)` is replaced by `approve_payroll(p_month date, p_reason text default null)`: Admin only (42501); while a team with classes has not submitted its sheet, a trimmed reason of 3 or more characters is needed, else 22023 "Give a reason to approve before every sheet is in."; the reason is stored with `approved_by` and `approved_at`; with every sheet in, a reason is optional. Revoked from public/anon, granted to authenticated and service_role.
+- The reason is the Admin's note ("staff do not see this"), but staff can read their own `payroll_runs` rows. So clients now get column grants on `payroll_runs` for every column but `approve_reason` (the `class_sessions.meet_url` pattern), and `payroll_sheet` gains `approve_reason` through `private.payroll_approve_reason(run_id)` (security definer, returns the reason only to an Admin, null for everyone else).
+- App, Payroll: `approvePayroll(month, {String? reason})` replaces `force` (Supabase sends `p_reason`; the Demo needs the reason while a sheet is missing, with the server's words, and stores it). `PayLine.approveReason`. One black button at a time: "Build payroll" when not built; "Approve" with an outlined "Rebuild" when every sheet is in; "Approve anyway" with the line "Approve after both QCs submit their sheets, or give a reason." (or "…every QC submits their sheet…" when there are not exactly two teams with classes) and an outlined "Rebuild" while a sheet is missing. "Copy CSV" stays a text button. "Approve anyway" opens `showTextDialog` ("Approve without every sheet?", "Not submitted yet: … An approved month cannot be rebuilt.", label "Reason (staff do not see this)"); a reason under 3 characters shows "Give a reason to approve." and does not approve. "Approve" keeps "Approve payroll?" (now `confirmAction`). After approval: "Approved Fri 15 Jan" and, with a reason, "Approved before every sheet was in: {reason}" (`Key('payroll-reason')`).
+- App, complaint page: one full-width black `FilledButton` for the next step (`complaintNextStep`: Acknowledge, Reply, Resolve; Reply when the person can write but not act), and under it one `Wrap(alignment: start)` of `TextButton`s with the other actions (Reply when not main, Note, Escalate, Resolve when not main). Dialogs and words unchanged. The Coordinator on a level-2 complaint sees "Escalate to Admin". Families: the status "Escalated" (and the timeline's escalation rows) read "With a senior team member"; the owner and due pills were already hidden for families and stay so. The Admin's first tab is "Escalated (n)".
+
+**Files**
+- `supabase/migrations/20261270000700_payroll_approve_reason.sql` (new), `supabase/tests/payroll_reason_check.sql` (new), `supabase/tests/rls_check.sql` (the override now passes a reason), `docs/team/db_checks.sh`, `.github/workflows/ci.yml`, `dist/rattil_database.sql`
+- `app/lib/data/admin_repository.dart`, `app/lib/features/admin/admin_screens.dart`, `app/lib/shared/complaints_screen.dart`
+- Tests: new `app/test/payroll_actions_test.dart` (fixed clock 15 Jan 2027: Build is black, Approve anyway needs a reason, all sheets in approves with no reason, fits 360 x 780 1.0x and 320 x 640 1.3x), new `app/test/complaint_actions_test.dart` (QC Acknowledge then Reply, the left-aligned text row, Coordinator "Escalate to Admin", parent words with no Due pill, Admin's "Escalated" tab, fits 320 x 640 1.3x); updated `admin_flow_test.dart`, `office_ux_test.dart`, `requests_flow_test.dart`. `office_batch1_test.dart` and `r3_safeguarding_test.dart` needed no change.
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `PAYROLL REASON CHECK PASSED`, `ONE-FILE INSTALL PASSED (69 tables)`, `DB CHECKS OK`.
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/payroll_actions_test.dart test/complaint_actions_test.dart test/admin_flow_test.dart test/office_batch1_test.dart test/r3_safeguarding_test.dart test/requests_flow_test.dart test/office_ux_test.dart test/learning_walk_test.dart`: 86 passed.
+- Full suite in groups of 10: 8 of 9 groups pass. The one failure is `app_flow_test.dart` ("demo parent signs in, sees today, signs out": expects 3 "Join class", finds 1), in Developer B's R5-6 join files, which were being changed at the same time.
+
+**See it in the demo**
+- Admin › Payroll › Build payroll, then "Approve anyway": empty reason → "Give a reason to approve."; with a reason the month reads "Approved …" and the reason under it.
+- QC › Inbox › Complaints › Aisha: a black "Acknowledge", then "Reply"; Note, Escalate, Resolve as text under it. Coordinator › Complaints › Yusuf: "Escalate to Admin". Parent › Account › Complaints: Yusuf's reads "With a senior team member".
+
+**Left**
+- `text_dialog.dart` has `mustType` but no minimum-length check, so the reason is checked after the dialog (as the prompt allows) rather than keeping the button off until 3 characters. A `minLength` option there would be a small follow-up.
+- In `admin_flow_test.dart` the payroll part still runs at the real time (as before): very early on the 1st of a month neither team may have classes yet, and the button would be "Approve". `payroll_actions_test.dart` covers the same flow on a fixed clock.
+
+## 2026-12-26 · Developer B: R5-6 Join shows the real state
+
+**What changed**
+- New `shared/join_state.dart`: `joinStateFor(item, link, now, {own})` is the one Join rule for the Parent's and Learner's Home and Today. Kinds `finished`, `live` (started, or an in-app room open), `waitingForQc` (a Meet class from 10 minutes before its start, not started), `later`. Status words: "Live now", "Class room open", "Starts in 25 min" / "Starts at 10:10 PM", "Waiting for the QC to start", "Finished". Button "Join class" or "Waiting for the QC"; hint "Opens when the QC starts the class."; `tapMessage` "Maryam's class starts at 10:10 PM. Join opens 10 minutes before." ("Your class …" for the learner). Colours: live `good`, waiting `ink` with a 7 px dot, the rest `ink2` (no warn colour).
+- Shared widgets there: `JoinStatusText`, `JoinButton` (black `FilledButton.icon` only for the live main class; disabled `FilledButton` "Waiting for the QC" with the hint under it; tonal otherwise; a later tap shows the snackbar and never opens a dialog; the label is a one-line `FittedBox(scaleDown)`), and `JoinRefresher` (listens to `liveTickProvider('class_sessions')` and invalidates `classLinkProvider` for the shown classes, rebuilds every minute with `Timer.periodic`, refetches on resume with `AppLifecycleListener`; all cancelled in `dispose`).
+- Parent Today (`today_classes_list.dart`): status and button from `joinStateFor`; only the first not-finished running class can be black, every later class is tonal. The old 30-second timer is replaced by `JoinRefresher`. Greyed not-running cards unchanged.
+- Home `NextClassCard` (`next_class_card.dart`): `NextClassView.of(..., link:)` carries the `JoinState`; the line reads "Live now · until 8:30 PM" only when live, "Waiting for the QC · from 8:05 PM" while waiting, else as before. The same `JoinButton` and hint as Today replace "Join opens at …".
+- Learner Today (`learner_tabs.dart`): `nextClassStatus(item, link, now, isToday:)` now comes from `joinStateFor` in the second person ("Your class has started. Join now!", "Waiting for your QC to start the class.", "Starts in 8 min. Join opens 10 minutes before."); the learner's `NextClassCard` uses `JoinButton` and `JoinRefresher`.
+- `join_class.dart`: the family's Meet dialog is "Not started yet" with one OK ("Aisha's class starts soon. The Join class button works as soon as the QC opens the class." / learner: "Your class starts soon. The Join class button works as soon as your QC opens the class."); "Check again" is gone. The in-app dialog is titled "Not open yet" (same meaning; "Your class room …" for the learner). `TeacherWaitingDialog` unchanged.
+
+**Files**
+- New `app/lib/shared/join_state.dart`; `app/lib/shared/today_classes_list.dart`, `next_class_card.dart`, `join_class.dart`; `app/lib/features/learner/learner_tabs.dart`.
+- Tests: new `app/test/join_state_test.dart` (19 tests on a fixed clock: the rule's cases, Home and Today agree by key, turns black on the tick, only the next class is black, the later-tap snackbar, the learner's line and dialog, the parent's dialog, both sizes for the widgets and for the demo Parent and Learner Home and Today). Updated: `guest_side_test.dart` (NextClassView and the Home card: waiting, then the QC starts it in the demo and Join opens Meet), `learner_flow_test.dart`, `learner_app_test.dart`, `any_time_of_day_test.dart`, `app_flow_test.dart`, `class_room_test.dart`, `class_sheet_actions_test.dart` ("Not started yet"), `video_options_test.dart` (the new `nextClassStatus` signature), `screen_audit_test.dart` (the status words). `home_front_test.dart`, `ux_batch2_test.dart` and `meet_start_test.dart` needed no change (none read the old words).
+
+**Checks**
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/join_state_test.dart test/home_front_test.dart test/ux_batch2_test.dart test/learner_flow_test.dart test/learner_app_test.dart test/any_time_of_day_test.dart test/meet_start_test.dart test/learning_walk_test.dart` (+ app_flow, screen_audit, no_amber): 112 passed.
+- Full suite in groups of 10: one failure (`app_flow_test.dart`, the old three "Join class"), fixed and re-run green; every other group passed.
+- The family tests also pass with `--dart-define=RATTIL_TEST_CLOCK` at 00:03, 08:00, 16:45 and 23:50 UTC.
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Parent › Home: "Waiting for the QC · from …" with a disabled "Waiting for the QC" and "Opens when the QC starts the class." Classes › Today shows the same for Aisha; Yusuf's waiting button is tonal; Maryam's tonal "Join class" says when Join opens. Sign in as the QC, start Aisha's class with a Meet link, sign back in as the Parent: Join is black ("Live now"). Within 30 seconds it turns black by itself while the screen is open.
+- Learner › Today: "Waiting for your QC to start the class." with the same button.
+
+**Left**
+- B-129's layout (bold name, time on its own line, course chip) is not done.
+- `TodayClassesList.actionLabel` is kept for its callers but the Join rule now names the button.
+- In the demo every today class waits for the QC until one is started, so a fresh demo never shows a black Join until the QC starts a class.

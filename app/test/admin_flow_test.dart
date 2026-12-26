@@ -54,17 +54,20 @@ void main() {
     expect(find.text(r'$248.86'), findsOneWidget); // 250 less 250/220 for one absence not made up
     // B-166: the line says how: salary, missed classes and what each cost.
     expect(find.textContaining(r'Salary $250.00 · 1 missed × $1.14 = −$1.14'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Approve')), isNotNull);
-    expect(find.widgetWithText(OutlinedButton, 'Rebuild'), findsOneWidget);
-
-    // Neither QC has submitted the attendance sheet yet: both teams are listed (B-161).
+    // B-290: neither QC has submitted the attendance sheet yet (B-161: both
+    // teams are listed), so the black button is "Approve anyway".
     expect(find.text('Attendance sheets: 0 of 2 submitted'), findsOneWidget);
-    await tester.tap(find.text('Approve'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Attendance not submitted yet: Team Amina, Team Bilal'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Approve anyway'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Rebuild'), findsOneWidget);
+    expect(find.text('Approve after both QCs submit their sheets, or give a reason.'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve anyway'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Not submitted yet: Team Amina, Team Bilal'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Paying on the plan');
+    await tester.tap(find.widgetWithText(FilledButton, 'Approve anyway').last);
+    await tester.pumpAndSettle();
     expect(find.textContaining(RegExp(r'^Approved \w{3} \d{1,2} \w{3}$')), findsOneWidget);
+    expect(find.text('Approved before every sheet was in: Paying on the plan'), findsOneWidget);
     expect(find.text('Rebuild'), findsNothing);
   });
 

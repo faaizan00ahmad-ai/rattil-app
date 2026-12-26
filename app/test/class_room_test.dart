@@ -84,12 +84,15 @@ void main() {
   testWidgets('Google Meet: wait, QC starts the class, then everyone joins the link', (tester) async {
     await start(tester);
 
-    // Parent before the QC starts the class: please wait.
+    // Parent before the QC starts the class (R5-6): Join is disabled and
+    // says why; reached another way, the dialog says it has not started.
     await signIn(tester, 'I am a Parent', 'Parent');
-    await tester.tap(find.text('Join class').first);
+    expect(find.text('Waiting for the QC'), findsWidgets);
+    expect(find.text('Opens when the QC starts the class.'), findsWidgets);
+    unawaited(joinClass(tester.element(find.byType(NavigationBar)), SampleData.todayClasses().first));
     await tester.pumpAndSettle();
-    expect(find.text('Please wait'), findsOneWidget);
-    expect(find.textContaining('will be started soon'), findsOneWidget);
+    expect(find.text('Not started yet'), findsOneWidget);
+    expect(find.textContaining('class starts soon'), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await signOut(tester);

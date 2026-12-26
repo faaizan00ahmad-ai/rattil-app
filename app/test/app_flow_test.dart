@@ -29,7 +29,12 @@ void main() {
 
     expect(find.text('Demo: sample data, nothing is saved'), findsOneWidget);
     expect(find.text('Aisha'), findsOneWidget);
-    expect(find.text('Join class'), findsNWidgets(3));
+    // R5-6: Aisha's and Yusuf's classes wait for the QC (disabled); Maryam's,
+    // later, has a tonal Join that says when it opens (just before midnight
+    // it waits for the QC too).
+    final waiting = find.text('Waiting for the QC').evaluate().length;
+    expect(waiting, greaterThanOrEqualTo(2));
+    expect(waiting + find.text('Join class').evaluate().length, 3);
 
     await signOut(tester);
     await tester.pumpAndSettle();

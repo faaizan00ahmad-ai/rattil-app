@@ -98,9 +98,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Staff note (staff only)'), findsOneWidget);
 
-    // B-180: after Acknowledge the next step is Reply (black); Resolve is outlined.
+    // B-180, B-306: after Acknowledge the next step is Reply (black); Resolve is a text button.
     expect(find.widgetWithText(FilledButton, 'Reply'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Resolve'));
+    await tester.tap(find.widgetWithText(TextButton, 'Resolve'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'We have spoken to the teacher.');
     await tester.tap(find.text('Save'));

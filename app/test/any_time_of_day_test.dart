@@ -77,7 +77,9 @@ void main() {
         await tester.pumpAndSettle();
         await enterClasses(tester);
         await expectHomeGreets(tester, 'Aisha');
-        expect(find.text('Join class'), findsOneWidget);
+        // R5-6: Aisha's class is under way and waits for the QC to start it.
+        expect(find.text('Waiting for the QC'), findsOneWidget);
+        expect(find.text('Waiting for your QC to start the class.'), findsOneWidget);
         // The app read the faked time: the card shows Aisha's class built around it.
         final aisha = at(t, SampleData.todayClasses).firstWhere((c) => c.studentName == 'Aisha');
         expect(find.text('Today, ${localTime(aisha.startsAt)}'), findsOneWidget);

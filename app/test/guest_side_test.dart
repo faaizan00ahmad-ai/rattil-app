@@ -22,6 +22,7 @@ import 'package:rattil/features/scholars/scholars_screen.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:rattil/shared/join_state.dart';
 import 'package:rattil/shared/next_class_card.dart';
 
 import 'package:go_router/go_router.dart';
@@ -292,18 +293,24 @@ void main() {
           status: 'scheduled',
         );
 
-    test('Join is allowed from 10 minutes before the start', () {
+    test('R5-6: Join is live once the QC starts; from 10 minutes before it waits for the QC', () {
       // Built around today's local noon, so "today" holds at any hour.
       final noon = DateTime(now.year, now.month, now.day, 12);
       ClassItem c(int mins) => ClassItem(
             id: 'x$mins', studentName: 'Aisha Khan', course: 'Noorani Qaida',
             startsAt: noon.add(Duration(minutes: mins)).toUtc(), endsAt: noon.add(Duration(minutes: mins + 30)).toUtc(), status: 'scheduled');
       final soon = NextClassView.of([c(5)], noon);
-      expect(soon.canJoin, isTrue);
-      expect(soon.when, 'in 5 min');
+      expect(soon.canJoin, isFalse);
+      expect(soon.join?.kind, JoinKind.waitingForQc);
+      expect(soon.when, 'Waiting for the QC · from ${localTime(noon.add(const Duration(minutes: 5)))}');
+      const started = ClassLink(provider: googleMeet, role: 'family', meetUrl: 'https://meet.google.com/abc-defg-hij', canJoin: true);
+      final live = NextClassView.of([c(-5)], noon, link: started);
+      expect(live.canJoin, isTrue);
+      expect(live.when, 'Live now · until ${localTime(noon.add(const Duration(minutes: 25)))}');
       expect(soon.title, 'Aisha · Noorani Qaida');
       final later = NextClassView.of([c(25), c(120)], noon);
       expect(later.canJoin, isFalse);
+      expect(later.when, 'in 25 min');
       expect(later.opensAt, noon.add(const Duration(minutes: 15)).toUtc());
       expect(later.more, 1);
       final evening = NextClassView.of([c(6 * 60)], noon);
@@ -327,15 +334,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('before the window: "Join opens at …" and no button', (tester) async {
+    testWidgets('before the window: a tonal Join that says when it opens', (tester) async {
       // Far enough ahead that the class cannot be in the window, still today
       // unless it is late: then the card shows the next day instead.
       final c = at(const Duration(minutes: 40));
       await pumpCard(tester, [c]);
       final v = NextClassView.of([c], clock.now());
-      expect(find.byKey(const ValueKey('next-class-join')), findsNothing);
       if (v.item != null) {
-        expect(find.text('Join opens at ${localTime(c.startsAt.subtract(const Duration(minutes: 10)))}'), findsOneWidget);
+        // R5-6: the same tonal Join as Classes · Today; tapping says when it opens.
+        expect(find.descendant(of: find.byKey(const ValueKey('next-class-join')), matching: find.byIcon(Icons.videocam)), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('next-class-join')));
+        await tester.pump();
+        expect(find.text('Aisha\'s class starts at ${localTime(c.startsAt)}. Join opens 10 minutes before.'), findsOneWidget);
       } else {
         expect(find.text('No class today'), findsOneWidget);
       }
@@ -363,11 +373,18 @@ void main() {
       expect(join, findsOneWidget);
       expect(find.textContaining('more today'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      // R5-6: until the QC starts it, Join is disabled and says why.
+      expect(tester.widget<ButtonStyleButton>(join).onPressed, isNull);
+      expect(find.descendant(of: join, matching: find.text('Waiting for the QC')), findsOneWidget);
+      expect(find.text('Opens when the QC starts the class.'), findsOneWidget);
+      // The QC starts the class: at the next tick Join turns black by itself.
+      await DemoClassLinkRepository('qc').setLink('today-Aisha', 'https://meet.google.com/abc-defg-hij');
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: join, matching: find.text('Join class')), findsOneWidget);
       await tester.tap(join);
       await tester.pumpAndSettle();
-      // The same action as Classes · Today: the Meet link, or the wait message.
-      expect(launcher.opened.isNotEmpty || find.byType(AlertDialog).evaluate().isNotEmpty || find.byType(Dialog).evaluate().isNotEmpty,
-          isTrue);
+      expect(launcher.opened, isNotEmpty);
     });
   });
 

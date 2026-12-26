@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:rattil/core/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +8,7 @@ import '../data/classes_repository.dart';
 import '../data/class_link_repository.dart';
 import '../core/theme.dart';
 import 'async_view.dart';
+import 'join_state.dart';
 import '../core/formats.dart';
 
 /// Today's classes in the user's local time, with one action per card
@@ -23,6 +22,8 @@ class TodayClassesList extends ConsumerStatefulWidget {
     this.onSecondary,
     this.empty,
   });
+  /// The button's name; the Join rule (R5-6) names it "Join class" or
+  /// "Waiting for the QC".
   final String actionLabel;
   final void Function(BuildContext context, ClassItem item)? onAction;
 
@@ -38,31 +39,12 @@ class TodayClassesList extends ConsumerStatefulWidget {
 }
 
 class _TodayClassesListState extends ConsumerState<TodayClassesList> {
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    // Every 30 seconds: re-check which classes the QC has started, so Join
-    // turns on without pulling to refresh.
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) ref.invalidate(classLinkProvider);
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final actionLabel = widget.actionLabel, onAction = widget.onAction;
+    final onAction = widget.onAction;
     final secondaryLabel = widget.secondaryLabel, onSecondary = widget.onSecondary;
     final classes = ref.watch(todayClassesProvider);
     final text = Theme.of(context).textTheme;
-    final now = clock.now();
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(classLinkProvider);
@@ -74,49 +56,63 @@ class _TodayClassesListState extends ConsumerState<TodayClassesList> {
           Padding(padding: const EdgeInsets.all(24), child: Text('Could not load classes. ${friendlyError(e)}')),
           Center(child: OutlinedButton(onPressed: () => ref.invalidate(todayClassesProvider), child: const Text('Try again'))),
         ]),
-        data: (items) => ListView(
-          padding: const EdgeInsets.only(top: 8, bottom: 16),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(dayFormat.format(now), style: text.headlineMedium),
-                Text('Times are in your time zone (${zoneTag(now)}).', style: text.bodySmall),
-              ]),
-            ),
-            if (items.isEmpty && widget.empty != null)
-              widget.empty!
-            else if (items.isEmpty)
-              const Card(
-                child: ListTile(
-                  leading: Icon(Icons.event_available),
-                  title: Text('No classes today'),
-                  subtitle: Text('Your next classes are in the Timetable tab.'),
+        // R5-6: the list re-reads the links when the QC starts a class,
+        // rebuilds every minute and refetches on app resume, so Join turns
+        // black by itself.
+        data: (items) => JoinRefresher(
+          sessionIds: [for (final c in items) c.id],
+          onResume: () => ref.invalidate(todayClassesProvider),
+          builder: (context) {
+            // Only the live or next class (the first that has not ended)
+            // may have the black button.
+            final now = clock.now();
+            final main = items.where((c) => !c.isNotRunning && c.endsAt.isAfter(now)).firstOrNull;
+            return ListView(
+              padding: const EdgeInsets.only(top: 8, bottom: 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(dayFormat.format(now), style: text.headlineMedium),
+                    Text('Times are in your time zone (${zoneTag(now)}).', style: text.bodySmall),
+                  ]),
                 ),
-              ),
-            for (final c in items)
-              _TodayClassCard(
-                item: c,
-                actionLabel: actionLabel,
-                onAction: onAction,
-                secondaryLabel: secondaryLabel,
-                onSecondary: onSecondary,
-              ),
-          ],
+                if (items.isEmpty && widget.empty != null)
+                  widget.empty!
+                else if (items.isEmpty)
+                  const Card(
+                    child: ListTile(
+                      leading: Icon(Icons.event_available),
+                      title: Text('No classes today'),
+                      subtitle: Text('Your next classes are in the Timetable tab.'),
+                    ),
+                  ),
+                for (final c in items)
+                  _TodayClassCard(
+                    item: c,
+                    main: c.id == main?.id,
+                    onAction: onAction,
+                    secondaryLabel: secondaryLabel,
+                    onSecondary: onSecondary,
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// One of today's classes: when, whether it has started, and the action.
-/// The action is the main black button once the class has started (or its
-/// in-app room is open); before that it is a lighter button, and tapping it
-/// says when the class opens.
+/// One of today's classes: when, whether it has started, and the action
+/// (R5-6: the same Join rule as Home, from [joinStateFor]). The live or next
+/// class ([main]) gets the black button once it can be joined; while the QC
+/// has not started it the button is disabled and says why; before Join
+/// opens a tonal button says when it opens.
 class _TodayClassCard extends ConsumerWidget {
-  const _TodayClassCard({required this.item, required this.actionLabel, this.onAction, this.secondaryLabel, this.onSecondary});
+  const _TodayClassCard({required this.item, required this.main, this.onAction, this.secondaryLabel, this.onSecondary});
   final ClassItem item;
-  final String actionLabel;
+  final bool main;
   final void Function(BuildContext context, ClassItem item)? onAction;
   final String? secondaryLabel;
   final void Function(BuildContext context, ClassItem item)? onSecondary;
@@ -149,19 +145,7 @@ class _TodayClassCard extends ConsumerWidget {
     }
     final over = !c.endsAt.isAfter(now);
     final link = over ? null : ref.watch(classLinkProvider(c.id)).value;
-    final ready = (link?.started ?? false) || (link != null && !link.isMeet && link.canJoin);
-    final mins = c.startsAt.difference(now).inMinutes;
-    final (status, color) = over
-        ? ('Finished', RattilColors.ink2)
-        : link?.started ?? false
-            ? ('Started · join now', RattilColors.good)
-            : ready
-                ? ('Class room open · join now', RattilColors.good)
-                : mins > 60
-                    ? ('Starts in ${mins ~/ 60} h ${mins % 60} min', RattilColors.ink2)
-                    : mins > 0
-                        ? ('Starts in $mins min', RattilColors.ink2)
-                        : ('Waiting for the QC to start', RattilColors.warn);
+    final join = joinStateFor(c, link, now);
     final action = onAction == null ? null : () => onAction!(context, c);
     return Card(
       child: Padding(
@@ -170,7 +154,7 @@ class _TodayClassCard extends ConsumerWidget {
           Text(c.studentName, style: text.titleMedium),
           Text('${courseLabel(c.course)} · ${time.format(c.startsAt.toLocal())} – ${time.format(c.endsAt.toLocal())}', style: text.bodySmall),
           const SizedBox(height: 2),
-          Text(status, style: text.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w500)),
+          JoinStatusText(key: ValueKey('today-status-${c.id}'), state: join),
           if (!over) ...[
             const SizedBox(height: 10),
             Row(children: [
@@ -181,9 +165,13 @@ class _TodayClassCard extends ConsumerWidget {
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: ready
-                    ? FilledButton.icon(onPressed: action, icon: const Icon(Icons.videocam), label: Text(actionLabel))
-                    : OutlinedButton.icon(onPressed: action, icon: const Icon(Icons.videocam_outlined), label: Text(actionLabel)),
+                child: JoinButton(
+                  state: join,
+                  main: main,
+                  onJoin: action,
+                  buttonKey: ValueKey('today-join-${c.id}'),
+                  hintKey: ValueKey('today-hint-${c.id}'),
+                ),
               ),
             ]),
           ],

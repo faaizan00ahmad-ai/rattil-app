@@ -33,6 +33,8 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
     return;
   }
   if (!context.mounted) return;
+  // The learner's own class reads in the second person.
+  final own = container.read(sessionProvider)?.role == AppRole.learner;
 
   // Record the join (the Teacher's and learner's side of attendance).
   Future<void> checkIn() async {
@@ -51,9 +53,9 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
         context: context,
         builder: (c) => AlertDialog(
           icon: const Icon(Icons.hourglass_top),
-          title: const Text('Please wait'),
+          title: const Text('Not open yet'),
           content: Text(
-            '${item.studentName}\'s class room opens 10 minutes before the start, '
+            '${own ? 'Your' : '${item.studentName}\'s'} class room opens 10 minutes before the start, '
             'or as soon as the QC starts the class.',
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
@@ -82,22 +84,20 @@ Future<void> joinClass(BuildContext context, ClassItem item) async {
     return;
   }
   if (url == null) {
-    final again = await showDialog<bool>(
+    // R5-6: Join is disabled until the QC starts the class, so this shows
+    // only if someone still reaches it (from the Timetable sheet, say).
+    await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.hourglass_top),
-        title: const Text('Please wait'),
-        content: Text(
-          '${item.studentName}\'s class will be started soon. '
-          'The Join class button opens it as soon as the QC starts the meeting.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('OK')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Check again')),
-        ],
+        title: const Text('Not started yet'),
+        content: Text(own
+            ? 'Your class starts soon. The Join class button works as soon as your QC opens the class.'
+            : '${item.studentName.split(' ').first}\'s class starts soon. '
+                'The Join class button works as soon as the QC opens the class.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
       ),
     );
-    if (again == true && context.mounted) await joinClass(context, item);
     return;
   }
   await checkIn();

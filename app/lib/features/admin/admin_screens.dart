@@ -834,6 +834,15 @@ String payrollStatusText(List<PayLine> items) {
   return l.approvedAt == null ? 'Approved' : 'Approved ${dayDate(l.approvedAt!)}';
 }
 
+/// B-167: the line above "Approve anyway" while a sheet is missing.
+String payrollApproveHint(int teamsWithClasses) => teamsWithClasses == 2
+    ? 'Approve after both QCs submit their sheets, or give a reason.'
+    : 'Approve after every QC submits their sheet, or give a reason.';
+
+/// The teams with classes in [sheets] whose attendance sheet is not in.
+List<String> missingSheets(List<AttendanceMonth> sheets) =>
+    [for (final s in sheets) if (!s.submitted && s.classes > 0) s.teamName];
+
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
@@ -848,6 +857,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   @override
   Widget build(BuildContext context) {
     final lines = ref.watch(payrollProvider(_month));
+    final sheets = ref.watch(attendanceMonthProvider(_month)).value ?? const <AttendanceMonth>[];
+    final missing = missingSheets(sheets);
     final text = Theme.of(context).textTheme;
     return Column(children: [
       Padding(
@@ -876,9 +887,16 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             return GutterList(top: 4, children: [
               if (status != 'approved') _SheetsReadiness(month: _month),
               _EvidenceFlags(month: _month),
-              // B-166: the status is text; Approve is the one black button.
+              // B-166: the status is text. B-290: one black button, the next step.
               Row(children: [
-                Expanded(child: Text(payrollStatusText(items), key: const Key('payroll-status'), style: text.bodyMedium)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(payrollStatusText(items), key: const Key('payroll-status'), style: text.bodyMedium),
+                    if (status == 'approved' && (items.first.approveReason ?? '').isNotEmpty)
+                      Text('Approved before every sheet was in: ${items.first.approveReason}',
+                          key: const Key('payroll-reason'), style: text.bodySmall?.copyWith(color: RattilColors.ink2)),
+                  ]),
+                ),
                 const InfoButton(
                   title: 'Payroll',
                   text: 'Pay is worked out from the attendance sheets each QC submits. Build the payroll, check each '
@@ -886,10 +904,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 ),
               ]),
               const SizedBox(height: 4),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                if (status == 'draft') FilledButton(onPressed: _busy ? null : _approve, child: const Text('Approve')),
-                if (status != 'approved')
-                  OutlinedButton(onPressed: _busy ? null : _build, child: Text(status == 'none' ? 'Build payroll' : 'Rebuild')),
+              if (status == 'draft' && missing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(payrollApproveHint(sheets.where((s) => s.classes > 0).length),
+                      key: const Key('payroll-approve-hint'), style: text.bodySmall?.copyWith(color: RattilColors.ink2)),
+                ),
+              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (status == 'none') FilledButton(onPressed: _busy ? null : _build, child: const Text('Build payroll')),
+                if (status == 'draft') ...[
+                  FilledButton(
+                      onPressed: _busy ? null : _approve, child: Text(missing.isEmpty ? 'Approve' : 'Approve anyway')),
+                  OutlinedButton(onPressed: _busy ? null : _build, child: const Text('Rebuild')),
+                ],
                 if (items.isNotEmpty)
                   TextButton.icon(onPressed: () => _copyCsv(items), icon: const Icon(Icons.copy, size: 18), label: const Text('Copy CSV')),
               ]),
@@ -949,26 +976,38 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     } catch (_) {
       sheets = const [];
     }
-    final missing = [for (final s in sheets) if (!s.submitted && s.classes > 0) s.teamName];
+    final missing = missingSheets(sheets);
     if (!mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Approve payroll?'),
-        content: Text(missing.isEmpty
-            ? 'Staff will see these amounts. An approved month cannot be rebuilt.'
-            : 'Attendance not submitted yet: ${missing.join(', ')}.\n\n'
-                'Pay is worked out from attendance, so it may change. Remind the QC, or approve anyway. '
-                'An approved month cannot be rebuilt.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(missing.isEmpty ? 'Approve' : 'Approve anyway')),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await _run(() => ref.read(adminRepositoryProvider).approvePayroll(_month, force: missing.isNotEmpty), 'Payroll approved.');
+    if (missing.isEmpty) {
+      final ok = await confirmAction(context,
+          title: 'Approve payroll?',
+          message: 'Staff will see these amounts. An approved month cannot be rebuilt.',
+          confirm: 'Approve');
+      if (ok) await _run(() => ref.read(adminRepositoryProvider).approvePayroll(_month), 'Payroll approved.');
+      return;
     }
+    // B-167 (Q-20): approving before every sheet is in needs a short reason,
+    // which is stored and shown on the month.
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showTextDialog<bool>(
+      context,
+      title: 'Approve without every sheet?',
+      message: 'Not submitted yet: ${missing.join(', ')}. Pay is worked out from attendance, so it may change. '
+          'An approved month cannot be rebuilt.',
+      label: 'Reason (staff do not see this)',
+      actions: const [('Approve anyway', true)],
+    );
+    if (result == null) return;
+    final reason = result.$2.trim();
+    if (reason.length < 3) {
+      showMessage(messenger, 'Give a reason to approve.');
+      return;
+    }
+    if (reason.length > 200) {
+      showMessage(messenger, 'Keep the reason under 200 characters.');
+      return;
+    }
+    await _run(() => ref.read(adminRepositoryProvider).approvePayroll(_month, reason: reason), 'Payroll approved.');
   }
 
   Future<void> _copyCsv(List<PayLine> items) async {

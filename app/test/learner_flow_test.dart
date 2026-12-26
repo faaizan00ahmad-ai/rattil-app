@@ -29,7 +29,8 @@ void main() {
   testWidgets('learner sees only their own classes, homework and chat, no billing', (tester) async {
     await start(tester, 'I am a Learner', 'Learner');
     await expectHomeGreets(tester, 'Aisha');
-    expect(find.text('Join class'), findsOneWidget); // Aisha's class only
+    // Aisha's class only; R5-6: it waits for the QC to start it.
+    expect(find.text('Waiting for the QC'), findsOneWidget);
     expect(find.text('Yusuf'), findsNothing);
     expect(find.text('Messages'), findsOneWidget);
     expect(find.text('Account'), findsNothing);

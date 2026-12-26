@@ -94,8 +94,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
-    // No Meet link yet: the parent is told to wait, from the page under the
-    // closed sheet.
-    expect(find.text('Please wait'), findsOneWidget, reason: 'Join class did nothing: the sheet context was unmounted');
+    // No Meet link yet: the parent is told it has not started (R5-6), from
+    // the page under the closed sheet.
+    expect(find.text('Not started yet'), findsOneWidget, reason: 'Join class did nothing: the sheet context was unmounted');
   });
 }

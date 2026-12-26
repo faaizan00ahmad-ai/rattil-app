@@ -430,6 +430,7 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] Join (black) shows only from 10 minutes before the start; earlier, tapping says "Maryam's class starts at 10:10 PM. Join opens 10 minutes before."
   - [ ] The list rebuilds every minute and on app resume (test with an injected clock).
   - [ ] Bold name, time on its own line, course as a small chip.
+- Live now / Starts at copy and the minute refresh done in R5-6; the layout (bold name, course chip) is left.
 
 ### B-130 · P1 · S · done (Dev A, Batch 1) — Joining a class accepts it
 - Source: R2 T1 (P1). Roles: Teacher. Decision: the accept deadline is Q-24 (not needed for this item).
@@ -695,11 +696,11 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [ ] The pay line shows "Salary $250 · 2 missed × $1.14 = −$2.27".
   - [ ] Bonus or deduction uses one sheet with amount and reason.
 
-### B-167 · P2 · S · todo (unblocked: Q-20 decided) — "Approve anyway" asks why
+### B-167 · P2 · S · done (by R5-5) — "Approve anyway" asks why
 - Source: R3 Payroll. Roles: Admin. Decision: Q-20.
 - Acceptance:
-  - [ ] Decision (2026-12-23, Q-20): yes. Approve anyway asks for a short reason (required, max 200 characters), stored with the month and shown on the month's page.
-  - [ ] Approving with missing sheets needs a reason, stored with the month (SQL).
+  - [x] Decision (2026-12-23, Q-20): yes. Approve anyway asks for a short reason (required, max 200 characters), stored with the month and shown on the month's page.
+  - [x] Approving with missing sheets needs a reason, stored with the month (SQL).
 
 ### B-168 · P2 · M · done (office dev) — Payslip detail
 - Source: R2 P3. Roles: Teacher, QC. Decision: none.
