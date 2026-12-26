@@ -576,15 +576,15 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [ ] Each month the Coordinator sees 5 random past classes per team to check, and can mark each "checked, fine" or "raise with QC".
 
 ### B-033 (R1-33) Account deletion keeps invoices and records the academy must keep
-- Source: G12 (part 1), R4. Priority P1 (law). Size M. Status: **todo**. Round: R3 (7). Scheduled in R5-9 (`dev_prompts/R5-9.md`).
+- Source: G12 (part 1), R4. Priority P1 (law). Size M. Status: **done** (R5-9, 2026-12-26). Round: R3 (7). Scheduled in R5-9 (`dev_prompts/R5-9.md`). Design #782 stays open until B-034 (R6).
 - Files: new migration (`erase_parent` anonymises instead of cascading: names, DOB, email, phone and chat text removed; families, payments, refunds, notices, consents and contract records kept under the family id with no personal data; attendance kept; safeguarding concerns kept), `delete-account` function, `audit_log` entry, Delete account screen. Related: B-088 (QA-R3-16) fixes the same loss when the Admin deletes a learner; do it in the same migration if there is time.
 - Acceptance:
-  - [ ] SQL: after erase, no text column in any public table holds the parent's or the learners' names, email, phone or date of birth, or any chat text (the check loops over every text column for the demo values).
-  - [ ] SQL: payments, refunds, notices (amounts and dates), consents and contract records (with personal fields removed), attendance and safeguarding concerns remain. Gifts follow the existing donations rule (donor set to null).
-  - [ ] The run is in `audit_log` with who and when, and the log row holds no personal data.
-  - [ ] The Stripe customer is not deleted (needed for refunds and disputes).
-  - [ ] Demo and database: the Delete account screen lists what is kept and why before the confirm, and fits 360 x 780.
-  - [ ] Readers' deletion (`erase_reader`) is unchanged: `account_deletion_check.sql` passes.
+  - [x] SQL: after erase, no text column in any public table holds the parent's or the learners' names, email, phone or date of birth, or any chat text (the check loops over every text column for the demo values).
+  - [x] SQL: payments, refunds, notices (amounts and dates), consents and contract records (with personal fields removed), attendance and safeguarding concerns remain. Gifts follow the existing donations rule (donor set to null).
+  - [x] The run is in `audit_log` with who and when, and the log row holds no personal data.
+  - [x] The Stripe customer is not deleted (needed for refunds and disputes).
+  - [x] Demo and database: the Delete account screen lists what is kept and why before the confirm, and fits 360 x 780.
+  - [x] Readers' deletion (`erase_reader`) is unchanged: `account_deletion_check.sql` passes.
 
 ### B-034 (R1-34) Deletion takes effect at the end of the paid period
 - Source: G12 (part 2). Priority P2. Size S. Depends on B-016 and B-033. Status: **todo**.
@@ -1793,6 +1793,7 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] Listen is "Choose what to hear" (reciter and surah, with a help line); Play stays there and shows the bar.
   - [x] `test/quran_player_bar_test.dart`: the bar appears after start, ⏯ toggles, ✕ stops and hides, tapping opens Read at that ayah (alone and in the Quran space), fits 320x640 at 1.3x, the notification's buttons drive the player.
   - [ ] On a phone (Android and iPhone): leave the app and lock the phone while it recites; use the notification's buttons and a headset button.
+  - Note: the phone-call pause is followed (B-408).
 
 ### Owner requests 2026-12-26 (Developer B)
 
@@ -1995,7 +1996,7 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] `reports_paging_test.dart` passes. It fits both sizes.
 
 ### R5-9 Deleting a parent account keeps the records the academy must keep
-- Source: B-033 (G12; design #782). Priority P1 (law). Size M. Round: R5, Batch 5, Developer A. Prompt: `dev_prompts/R5-9.md`. Status: **todo**.
+- Source: B-033 (G12; design #782). Priority P1 (law). Size M. Round: R5, Batch 5, Developer A. Prompt: `dev_prompts/R5-9.md`. Status: **done** (2026-12-26; #782 needs B-034 in R6). B-088 not done here (see the dev log).
 - Checklist: starts design #782 (it closes with B-034 in R6).
 - Files:
   - new `supabase/migrations/20261270000900_parent_erase_keeps_records.sql`;
@@ -2005,11 +2006,11 @@ The new items B-400 to B-411 are below the tasks.
   - `account_screen.dart`, `account_repository.dart`;
   - new `delete_account_copy_test.dart`.
 - Acceptance: the criteria of B-033 (see B-033 above), plus:
-  - [ ] `families.parent_id` is set to null on erase, with `erased_at` set. The check loops over every text column for the demo names, email, phone and dates of birth.
-  - [ ] The Delete account dialog says what is erased and what is kept, word for word as in the prompt. `parent_erase_check.sql` passes. `account_deletion_check.sql` still passes.
+  - [x] `families.parent_id` is set to null on erase, with `erased_at` set. The check loops over every text column for the demo names, email, phone and dates of birth.
+  - [x] The Delete account dialog says what is erased and what is kept, word for word as in the prompt. `parent_erase_check.sql` passes. `account_deletion_check.sql` still passes.
 
 ### R5-10 Homework: this week first; carried fixes
-- Source: B-199 (UI Learner › Homework; PM4-25), B-406, B-407, B-408. Priority P1 (B-199). Size M. Round: R5, Batch 5, Developer B. Prompt: `dev_prompts/R5-10.md`. Status: **todo**.
+- Source: B-199 (UI Learner › Homework; PM4-25), B-406, B-407, B-408. Priority P1 (B-199). Size M. Round: R5, Batch 5, Developer B. Prompt: `dev_prompts/R5-10.md`. Status: **done** (Developer B, 2026-12-26).
 - Checklist: closes design #142; design #19 together with R5-8.
 - Files:
   - `app/lib/features/learner/learner_tabs.dart`;
@@ -2019,9 +2020,9 @@ The new items B-400 to B-411 are below the tasks.
   - new `homework_this_week_test.dart`;
   - `teacher_card_actions_test.dart`, `quran_player_bar_test.dart`.
 - Acceptance:
-  - [ ] B-199: only this week's homework has "I've done it". Older items sit under a collapsed "Earlier homework (32)" with no buttons. The counter reads "This week: 1 of 5 done".
-  - [ ] B-406, B-407, B-408: see their items below.
-  - [ ] The named tests pass with no `TZ`, with `TZ=Asia/Karachi` and with `TZ=Europe/London`.
+  - [x] B-199: only this week's homework has "I've done it". Older items sit under a collapsed "Earlier homework (32)" with no buttons. The counter reads "This week: 1 of 5 done".
+  - [x] B-406, B-407, B-408: see their items below.
+  - [x] The named tests pass with no `TZ`, with `TZ=Asia/Karachi` and with `TZ=Europe/London`.
 
 ### R5-11 The server checks time zones, minutes taught and text lengths
 - Source: B-404 (QA-R4F-04), B-377 (R4-106; code F-23, F-24), B-402 (F-41). Priority P1. Size M. Round: R5, Batch 6, Developer A. Prompt: `dev_prompts/R5-11.md`. Status: **todo**.
@@ -2089,19 +2090,19 @@ The new items B-400 to B-411 are below the tasks.
   - [ ] SQL: a missed assessment, or one with an absent Teacher, gets no credit. The family gets "{Learner}'s assessment class on {day, time} did not run. We're sorry. A coordinator will book a new time with you." The Coordinators get "Book a new assessment time". Each is sent once. `cancel_by_academy` refuses an assessment (22023).
 
 ### B-406 The attendance sheets test passes in Pakistan time
-- Source: dev_log (lead, 26 Dec). Priority P3. Size S. Round: R5-10. Status: **todo**.
+- Source: dev_log (lead, 26 Dec). Priority P3. Size S. Round: R5-10. Status: **done** (Developer B, 2026-12-26).
 - Acceptance:
-  - [ ] `attendance_sheets_test.dart` "class rows name both marks" passes with no `TZ`, with `TZ=Asia/Karachi` and with `TZ=Europe/London`. The screen is unchanged.
+  - [x] `attendance_sheets_test.dart` "class rows name both marks" passes with no `TZ`, with `TZ=Asia/Karachi` and with `TZ=Europe/London`. The screen is unchanged.
 
 ### B-407 Teacher Today's Next card matches the class card
-- Source: dev_log R4-10 "Left". Priority P2. Size S. Round: R5-10. Status: **todo**.
+- Source: dev_log R4-10 "Left". Priority P2. Size S. Round: R5-10. Status: **done** (Developer B, 2026-12-26).
 - Acceptance:
-  - [ ] The Next card shows the same main action as the class card ("Accept", "Accept and join", a disabled "Waiting for Sana", "Join class"). It never shows an enabled Join before the QC starts (`teacher_card_actions_test.dart`).
+  - [x] The Next card shows the same main action as the class card ("Accept", "Accept and join", a disabled "Waiting for Sana", "Join class"). It never shows an enabled Join before the QC starts (`teacher_card_actions_test.dart`).
 
 ### B-408 The Quran player follows a phone call
-- Source: dev_log B-396 "Left"; the owner's report of 26 Dec. Priority P2. Size S. Round: R5-10. Status: **todo**.
+- Source: dev_log B-396 "Left"; the owner's report of 26 Dec. Priority P2. Size S. Round: R5-10. Status: **done** (Developer B, 2026-12-26; on a phone, on the owner's checklist).
 - Acceptance:
-  - [ ] When the phone takes the sound, the player bar and the notification show paused, and one tap on ⏯ resumes. When the sound comes back by itself, they show playing (`quran_player_bar_test.dart` with a fake player). On a phone, this is on the owner's checklist.
+  - [x] When the phone takes the sound, the player bar and the notification show paused, and one tap on ⏯ resumes. When the sound comes back by itself, they show playing (`quran_player_bar_test.dart` with a fake player). On a phone, this is on the owner's checklist.
 
 ### B-409 A pattern for race-condition tests
 - Source: checklist code #225 (had no backlog item). Priority P3. Size S. Status: **todo (R6 or later)**.

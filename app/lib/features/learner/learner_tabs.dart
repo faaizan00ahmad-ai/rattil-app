@@ -37,6 +37,33 @@ Course? courseOf(String value) {
 /// The learner's sent reports, newest first.
 List<ClassReport> _sent(List<ClassReport> all) => all.where((r) => r.isSent).toList()..sort((a, b) => b.startsAt.compareTo(a.startsAt));
 
+/// B-199: Monday 00:00 of [now]'s week in the phone's time. Built with
+/// calendar days, so a clock change inside the week does not move it.
+DateTime homeworkWeekStart(DateTime now) {
+  final l = now.toLocal();
+  final day = DateTime(l.year, l.month, l.day);
+  return calendarDays(day, 1 - day.weekday);
+}
+
+/// B-199: whether a class at [t] is in [now]'s week (Monday 00:00 to
+/// Sunday 24:00, phone's time).
+bool inHomeworkWeek(DateTime t, DateTime now) {
+  final start = homeworkWeekStart(now);
+  final end = calendarDays(start, 7);
+  final l = t.toLocal();
+  return !l.isBefore(start) && l.isBefore(end);
+}
+
+/// The learner's sent reports that have homework, newest first, split into
+/// this week's and the earlier ones (B-199).
+({List<ClassReport> week, List<ClassReport> earlier}) homeworkByWeek(List<ClassReport> all, DateTime now) {
+  final withHomework = _sent(all).where((r) => (r.homework ?? '').trim().isNotEmpty);
+  return (
+    week: withHomework.where((r) => inHomeworkWeek(r.startsAt, now)).toList(),
+    earlier: withHomework.where((r) => !inHomeworkWeek(r.startsAt, now)).toList(),
+  );
+}
+
 Future<void> _markHomework(BuildContext context, WidgetRef ref, ClassReport r, bool done) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
@@ -153,9 +180,10 @@ class LearnerHomeTab extends ConsumerWidget {
 
   List<Widget> _fromReports(BuildContext context, List<ClassReport> sent) {
     final text = Theme.of(context).textTheme;
-    final withHomework = sent.where((r) => (r.homework ?? '').trim().isNotEmpty).firstOrNull;
-    final last = sent.firstOrNull;
     final now = clock.now();
+    // B-199: the newest homework of this week; none means nothing is due.
+    final withHomework = homeworkByWeek(sent, now).week.firstOrNull;
+    final last = sent.firstOrNull;
     final month = sent.where((r) => r.startsAt.toLocal().year == now.year && r.startsAt.toLocal().month == now.month).toList();
     final attended = month.where((r) => r.studentMark == 'present' || r.studentMark == 'late').length;
     final onTime = month.where((r) => r.studentMark == 'present').length;
@@ -168,8 +196,18 @@ class LearnerHomeTab extends ConsumerWidget {
       }
     }
     return [
-      if (withHomework != null)
+      if (withHomework == null)
+        const Card(
+          key: ValueKey('learner-home-homework'),
+          child: ListTile(
+            leading: Icon(Icons.menu_book_outlined),
+            title: Text('My homework'),
+            subtitle: Text('No homework this week. Well done!'),
+          ),
+        )
+      else
         Card(
+          key: const ValueKey('learner-home-homework'),
           color: Theme.of(context).colorScheme.secondaryContainer,
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -317,7 +355,9 @@ class NextClassCard extends ConsumerWidget {
 
 // =================================================================== Homework
 
-/// Every homework from the lessons, newest first, each with done / not done.
+/// B-199: this week's homework first (Monday to Sunday, phone's time), each
+/// with done / not done; older homework folded under "Earlier homework (n)",
+/// read-only.
 class HomeworkList extends ConsumerWidget {
   const HomeworkList({super.key});
 
@@ -326,41 +366,79 @@ class HomeworkList extends ConsumerWidget {
         value: ref.watch(recentReportsProvider(true)),
         onRetry: () => ref.invalidate(recentReportsProvider(true)),
         builder: (reports) {
-          final withHomework = _sent(reports).where((r) => (r.homework ?? '').trim().isNotEmpty).toList();
+          final text = Theme.of(context).textTheme;
+          final split = homeworkByWeek(reports, clock.now());
+          final week = split.week;
+          final earlier = split.earlier;
           final checks = ref.watch(homeworkChecksProvider).value ?? const {};
-          final done = withHomework.where((r) => checks.containsKey(r.sessionId)).length;
+          final done = week.where((r) => checks.containsKey(r.sessionId)).length;
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(homeworkChecksProvider);
               final _ = await ref.refresh(recentReportsProvider(true).future);
             },
-            child: withHomework.isEmpty
+            child: week.isEmpty && earlier.isEmpty
                 ? ListView(children: const [
                     Padding(padding: EdgeInsets.all(24), child: Text('No homework yet. Your teacher writes it after each class.')),
                   ])
                 : ListView(padding: const EdgeInsets.all(16), children: [
-                    Text('$done of ${withHomework.length} done', style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      week.isEmpty ? 'No homework this week yet.' : 'This week: $done of ${week.length} done',
+                      key: const ValueKey('homework-week-count'),
+                      style: text.titleMedium,
+                    ),
                     const SizedBox(height: 8),
-                    for (final (i, r) in withHomework.indexed)
+                    for (final (i, r) in week.indexed)
                       Card(
+                        key: ValueKey('homework-week-${r.sessionId}'),
                         color: i == 0 ? Theme.of(context).colorScheme.secondaryContainer : null,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(r.homework!, style: Theme.of(context).textTheme.bodyLarge),
-                            Text([
-                              dayFormat.format(r.startsAt.toLocal()),
-                              if ((r.lesson ?? '').isNotEmpty) 'Lesson: ${r.lesson}',
-                            ].join(' · ')),
+                            Text(r.homework!, style: text.bodyLarge),
+                            Text(_homeworkLine(r)),
                             Align(alignment: Alignment.centerRight, child: HomeworkDoneButton(report: r)),
                           ]),
                         ),
                       ),
+                    if (earlier.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Card(
+                        // A fresh bucket: the list is collapsed each time the
+                        // tab opens (ExpansionTile otherwise remembers it).
+                        child: PageStorage(
+                          bucket: PageStorageBucket(),
+                          child: ExpansionTile(
+                          key: const ValueKey('homework-earlier'),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          title: Text('Earlier homework (${earlier.length})'),
+                          children: [
+                            for (final r in earlier)
+                              ListTile(
+                                key: ValueKey('homework-earlier-${r.sessionId}'),
+                                title: Text(r.homework!),
+                                subtitle: Text([
+                                  _homeworkLine(r),
+                                  checks.containsKey(r.sessionId) ? 'Done' : 'Not marked',
+                                ].join('\n')),
+                              ),
+                          ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ]),
           );
         },
       );
 }
+
+/// "Mon 14 Dec · Lesson: …" under a homework.
+String _homeworkLine(ClassReport r) => [
+      dayFormat.format(r.startsAt.toLocal()),
+      if ((r.lesson ?? '').isNotEmpty) 'Lesson: ${r.lesson}',
+    ].join(' · ');
 
 // =================================================================== Progress
 

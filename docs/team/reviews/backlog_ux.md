@@ -949,11 +949,11 @@ No new id is made for these. The reviews add acceptance criteria or raise the pr
   - [x] Free paths grouped under "Free for everyone" with one subtitle each. (One card: "Quran · Dhikr · Hadith · Qibla · Scholars", "Free · no account needed".)
   - [ ] Two trust rows: "Female teachers for girls and women", "For families in the UK, Ireland, US and Canada".
 
-### B-199 · P2 · S · todo — Learner homework: this week first
-- Source: R1 §17. Roles: Learner. Supersedes B-062's display. Decision: none.
+### B-199 · P2 · S · done — Learner homework: this week first
+- Source: R1 §17. Roles: Learner. Supersedes B-062's display. Decision: none. Done in R5-10 (Developer B, 2026-12-26).
 - Acceptance:
-  - [ ] Only this week's homework has "I've done it"; older items sit under a collapsed "Earlier" without buttons.
-  - [ ] Counter "This week: 1 of 5 done".
+  - [x] Only this week's homework has "I've done it"; older items sit under a collapsed "Earlier" without buttons.
+  - [x] Counter "This week: 1 of 5 done".
 
 ### B-200 · P2 · S · todo — Learner sees her own name in the header
 - Source: R1 §4. Roles: Learner. Decision: none.

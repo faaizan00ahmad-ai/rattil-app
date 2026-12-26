@@ -23,11 +23,27 @@ class _FakePlayer implements AyahAudioPlayer {
   final urls = <String>[];
   final calls = <String>[];
   final _done = StreamController<void>.broadcast();
+  final _playing = StreamController<bool>.broadcast(sync: true);
+
+  /// B-408: while loading an ayah, the real player goes quiet and plays again.
+  bool flickerOnPlay = false;
+
+  /// What the phone does to the sound: false for a call, true when it ends.
+  void soundChanged(bool playing) => _playing.add(playing);
 
   @override
   Stream<void> get completed => _done.stream;
   @override
-  Future<void> play(String url) async => urls.add(url);
+  Stream<bool> get playingChanged => _playing.stream;
+  @override
+  Future<void> play(String url) async {
+    urls.add(url);
+    if (flickerOnPlay) {
+      _playing.add(false);
+      await Future<void>.value();
+      _playing.add(true);
+    }
+  }
   @override
   Future<void> pause() async => calls.add('pause');
   @override
@@ -35,7 +51,10 @@ class _FakePlayer implements AyahAudioPlayer {
   @override
   Future<void> stop() async => calls.add('stop');
   @override
-  Future<void> dispose() async => _done.close();
+  Future<void> dispose() async {
+    await _done.close();
+    await _playing.close();
+  }
 }
 
 /// Stands in for the phone's notification: keeps what it was told to show,
@@ -109,6 +128,72 @@ void main() {
     expect(c.read(quranAudioProvider).playing, isTrue);
     expect(find.byTooltip('Pause'), findsOneWidget);
     expect(player.calls, ['pause', 'resume']);
+  });
+
+  testWidgets('a phone call pauses the bar', (tester) async {
+    final media = _FakeMediaSession();
+    final c = await pumpBar(tester, media: media);
+    await c.read(quranAudioProvider.notifier).start(1, 3);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+
+    // Mid-ayah the phone takes the sound (a call): Rattil shows paused.
+    player.soundChanged(false);
+    await tester.pumpAndSettle();
+    expect(c.read(quranAudioProvider).playing, isFalse);
+    expect(c.read(quranAudioProvider).active, isTrue);
+    expect(find.byTooltip('Play'), findsOneWidget);
+    expect(media.shown.last?.playing, isFalse);
+
+    // One tap on play resumes.
+    await tester.tap(find.byKey(const ValueKey('quran-player-toggle')));
+    await tester.pumpAndSettle();
+    expect(c.read(quranAudioProvider).playing, isTrue);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(player.calls, ['resume']);
+    expect(media.shown.last?.playing, isTrue);
+  });
+
+  testWidgets('the player resuming by itself shows playing', (tester) async {
+    final media = _FakeMediaSession();
+    final c = await pumpBar(tester, media: media);
+    await c.read(quranAudioProvider.notifier).start(1, 3);
+    await tester.pumpAndSettle();
+    player.soundChanged(false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Play'), findsOneWidget);
+
+    // The call ends and the phone gives the sound back.
+    player.soundChanged(true);
+    await tester.pumpAndSettle();
+    expect(c.read(quranAudioProvider).playing, isTrue);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(media.shown.last?.playing, isTrue);
+    expect(player.calls, isEmpty);
+  });
+
+  testWidgets('a new ayah loading is not a pause, and a pause by the user stays paused', (tester) async {
+    final c = await pumpBar(tester);
+    player.flickerOnPlay = true;
+    await c.read(quranAudioProvider.notifier).start(1, 3);
+    await tester.pumpAndSettle();
+    expect(c.read(quranAudioProvider).playing, isTrue);
+    final seen = <bool>[];
+    final sub = c.listen(quranAudioProvider, (_, s) => seen.add(s.playing));
+    await c.read(quranAudioProvider.notifier).next();
+    await tester.pumpAndSettle();
+    sub.close();
+    expect(seen, everyElement(isTrue), reason: 'never shown paused while the next ayah loads');
+    expect(c.read(quranAudioProvider).playing, isTrue);
+    expect(find.text('Al-Faatiha · Ayah 4'), findsOneWidget);
+
+    // Paused by the user: the player going quiet changes nothing.
+    await tester.tap(find.byKey(const ValueKey('quran-player-toggle')));
+    await tester.pumpAndSettle();
+    player.soundChanged(false);
+    await tester.pumpAndSettle();
+    expect(c.read(quranAudioProvider).playing, isFalse);
+    expect(find.byTooltip('Play'), findsOneWidget);
   });
 
   testWidgets('✕ stops the recitation and hides the bar', (tester) async {

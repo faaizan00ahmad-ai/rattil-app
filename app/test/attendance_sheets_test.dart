@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/demo_people.dart';
+import 'package:rattil/core/formats.dart';
 import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
 import 'package:rattil/core/theme.dart';
@@ -170,13 +171,23 @@ void main() {
   }
 
   testWidgets('class rows name both marks', (tester) async {
+    // B-406: noon on Tue 22 Dec in the phone's own time zone, so "today" is
+    // the same day in UTC, Pakistan and London (19:00 UTC is already
+    // midnight in Pakistan, where Aisha's class would not have started).
+    debugSetClock(package_clock.Clock.fixed(DateTime(2026, 12, 22, 12)));
     // Aisha's class today started 5 minutes ago; the QC marks the learner only.
     final repo = DemoReportsRepository();
     await repo.recordAttendance('today-Aisha', 'student', 'present');
+    final aisha = (await repo.month(DateTime.utc(2026, 12))).singleWhere((r) => r.sessionId == 'today-Aisha');
+    expect(aisha.startsAt.isBefore(clock.now().toUtc()), isTrue);
     await pump(tester, admin: false);
     final first = find.textContaining('Learner: Present · Teacher: not marked');
     await tester.scrollUntilVisible(first, 300, scrollable: find.byType(Scrollable).first);
     expect(first, findsWidgets);
+    // Its time and day heading come from the same clock and formatters as the screen.
+    final row = find.ancestor(of: first.first, matching: find.byType(ListTile));
+    expect(find.descendant(of: row, matching: find.text(timeFormat.format(aisha.startsAt.toLocal()))), findsOneWidget);
+    expect(find.text(dayFormat.format(aisha.startsAt.toLocal())), findsOneWidget);
     expect(find.textContaining(RegExp(r'Teacher: -|: -$')), findsNothing);
     // The list is built as it scrolls: fewer class rows than classes.
     final total = (await repo.month(DateTime.utc(2026, 12))).where((r) => r.startsAt.isBefore(clock.now().toUtc())).length;

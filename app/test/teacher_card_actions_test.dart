@@ -208,6 +208,53 @@ void main() {
     expect(find.text('Accepted 2 of 3. Aisha\'s class could not be accepted.'), findsOneWidget);
   });
 
+  // B-407: the Next card at the top shows the same main button as the card.
+  Finder hero(String key) => find.descendant(of: find.byKey(const ValueKey('next-hero')), matching: find.byKey(ValueKey(key)));
+  Finder heroJoin() => find.descendant(of: find.byKey(const ValueKey('next-hero')), matching: find.textContaining('Join'));
+
+  testWidgets('Next card matches the class card: Waiting for Sana before the QC starts', (tester) async {
+    at(start0.add(const Duration(minutes: 2)));
+    await start(tester, [cls('Aisha', start0)], accepted: {'today-Aisha'});
+    expect(inCard(find.byKey(const ValueKey('main-waiting'))), findsOneWidget);
+    expect(find.descendant(of: hero('hero-waiting'), matching: find.text('Waiting for Sana')), findsOneWidget);
+    expect(tester.widget<FilledButton>(hero('hero-waiting')).onPressed, isNull);
+    expect(heroJoin(), findsNothing);
+    expect(hero('hero-join'), findsNothing);
+    final para = tester.renderObject<RenderParagraph>(find.descendant(of: hero('hero-waiting'), matching: find.byType(RichText)));
+    expect(para.didExceedMaxLines, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Next card matches the class card: Join class after the start', (tester) async {
+    at(start0.add(const Duration(minutes: 2)));
+    await start(tester, [cls('Aisha', start0)], accepted: {'today-Aisha'}, started: {'today-Aisha'});
+    expect(inCard(find.byKey(const ValueKey('main-join'))), findsOneWidget);
+    expect(find.descendant(of: hero('hero-join'), matching: find.text('Join class')), findsOneWidget);
+    expect(tester.widget<FilledButton>(hero('hero-join')).onPressed, isNotNull);
+  });
+
+  testWidgets('Next card matches the class card: Accept and join when started, not accepted', (tester) async {
+    at(start0.add(const Duration(minutes: 2)));
+    await start(tester, [cls('Aisha', start0)], started: {'today-Aisha'});
+    expect(inCard(find.byKey(const ValueKey('main-accept-join'))), findsOneWidget);
+    expect(find.descendant(of: hero('hero-accept-join'), matching: find.text('Accept and join')), findsOneWidget);
+  });
+
+  testWidgets('Next card matches the class card: Accept when far away', (tester) async {
+    at(start0);
+    await start(tester, [cls('Yusuf', start0.add(const Duration(hours: 1)))]);
+    expect(inCard(find.byKey(const ValueKey('main-accept'))), findsOneWidget);
+    expect(find.descendant(of: hero('hero-accept'), matching: find.text('Accept')), findsOneWidget);
+    expect(heroJoin(), findsNothing);
+  });
+
+  testWidgets('Next card matches the class card: Waiting for the QC when the QC is not known', (tester) async {
+    at(start0.add(const Duration(minutes: 2)));
+    await start(tester, [cls('Aisha', start0)], accepted: {'today-Aisha'}, qcName: null);
+    expect(find.descendant(of: hero('hero-waiting'), matching: find.text('Waiting for the QC')), findsOneWidget);
+    expect(heroJoin(), findsNothing);
+  });
+
   test('Accept all says how many were accepted, and names each learner that failed', () {
     expect(acceptAllMessage(5, const []), 'Accepted 5 classes.');
     expect(acceptAllMessage(1, const []), 'Accepted 1 class.');
@@ -249,8 +296,12 @@ void main() {
           size: size,
           textScale: scale);
       expect(tester.takeException(), isNull);
+      // B-407: the Next card's button (Aisha: Waiting for Sana) is whole too.
+      final hero = find.descendant(of: find.byKey(const ValueKey('hero-waiting')), matching: find.byType(RichText));
+      expect(tester.renderObject<RenderParagraph>(hero).didExceedMaxLines, isFalse, reason: 'the Next card button is cut');
       for (final label in ['Waiting for Sana', 'Accept and join', 'Join class', 'Accept', 'Remarks']) {
-        final f = find.descendant(of: find.byType(FilledButton), matching: find.text(label));
+        final f = find.descendant(
+            of: find.byType(TeacherClassCard), matching: find.descendant(of: find.byType(FilledButton), matching: find.text(label)));
         await tester.scrollUntilVisible(f.first, 200, scrollable: find.byType(Scrollable).first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: label);

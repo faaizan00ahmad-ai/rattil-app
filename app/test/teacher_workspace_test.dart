@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +17,7 @@ import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
 import 'package:rattil/data/teacher_repository.dart';
 import 'package:rattil/features/qc/attendance_sheet.dart';
+import 'package:rattil/shared/join_class.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -87,16 +90,21 @@ void main() {
     expect(find.text('1 class to accept'), findsOneWidget);
     // B-283: the QC has not started the class, so the card's one main
     // button is Accept, and Remind names the QC.
-    expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+    expect(find.byKey(const ValueKey('main-accept')), findsOneWidget);
+    // B-407: the Next card offers the same Accept, never Join.
+    expect(find.byKey(const ValueKey('hero-accept')), findsOneWidget);
     expect(find.text('Join class'), findsNothing);
     expect(find.text('Remind Sana'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+    await tester.tap(find.byKey(const ValueKey('main-accept')));
     await tester.pumpAndSettle();
     expect(DemoClassCheckInRepository.acceptedFor('today-Aisha'), isNotNull);
 
-    // Before the QC starts the meeting: the hero's Join says please wait,
-    // and no join is recorded.
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('next-hero')), matching: find.text('Join')));
+    // Before the QC starts the meeting: the Next card shows a disabled
+    // "Waiting for Sana" (B-407). Joining from elsewhere (the Timetable
+    // sheet) says please wait, and no join is recorded.
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('hero-waiting'))).onPressed, isNull);
+    expect(find.descendant(of: find.byKey(const ValueKey('next-hero')), matching: find.textContaining('Join')), findsNothing);
+    unawaited(joinClass(tester.element(find.byKey(const ValueKey('next-hero'))), aisha()));
     await tester.pumpAndSettle();
     expect(find.text('Please wait'), findsOneWidget);
     expect(find.text('Sana hasn\'t started Aisha\'s class yet. We\'ll open it as soon as Sana does.'), findsOneWidget);
@@ -113,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNull);
     // B-283: the pill and the disabled main button both name the QC.
-    expect(find.text('Waiting for Sana'), findsNWidgets(2));
+    expect(find.text('Waiting for Sana'), findsNWidgets(3)); // pill, card and Next card
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('main-waiting'))).onPressed, isNull);
 
     // The QC starts it; the Teacher joins and the join is recorded.
@@ -123,7 +131,8 @@ void main() {
     // The screen reloads class links every 15 seconds (B-157).
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Join class'));
+    expect(find.byKey(const ValueKey('hero-join')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('main-join')));
     await tester.pumpAndSettle();
     expect(launcher.opened.last, 'https://meet.google.com/abc-defg-hij');
     expect(DemoClassCheckInRepository.joinedFor('today-Aisha', 'teacher'), isNotNull);

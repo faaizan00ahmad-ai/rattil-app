@@ -226,7 +226,10 @@ void main() {
       await start(tester, teacher, [aisha, yusuf, maryam]);
       expect(tester.takeException(), isNull);
       expect(find.text('Next: Yusuf in 8 min'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Join'), findsOneWidget);
+      // B-407: the hero shows the card's main button: Yusuf is not
+      // accepted and the QC has not started, so Accept, never Join.
+      expect(find.byKey(const ValueKey('hero-accept')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('next-hero')), matching: find.textContaining('Join')), findsNothing);
       // Stat tiles are gone.
       expect(find.text('Remarks done'), findsNothing);
       // Accept all: one-line title, the button the card's full width.

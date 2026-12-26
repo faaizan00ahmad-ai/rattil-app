@@ -218,7 +218,9 @@ class _TeacherTodayScreenState extends ConsumerState<TeacherTodayScreen> {
   }
 }
 
-/// B-141: "Next: Yusuf in 8 min" with Join, or the class running now.
+/// B-141: "Next: Yusuf in 8 min", or the class running now, with the same
+/// main button as its class card (B-407), so it never offers Join before the
+/// QC starts the class.
 class _NextHero extends ConsumerWidget {
   const _NextHero({required this.item, required this.now});
   final ClassItem item;
@@ -228,8 +230,17 @@ class _NextHero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final running = !now.isBefore(item.startsAt);
-    final accepted = ref.watch(acceptedAtProvider(item.id)).value != null;
+    final m = _mainFor(ref, item, now);
+    final card = TeacherClassCard(item: item, now: now);
     final title = running ? 'Now: ${item.studentName}' : 'Next: ${item.studentName} ${untilText(item.startsAt, now)}';
+    final Widget? button = switch (m.action) {
+      _Main.accept => _heroButton(const ValueKey('hero-accept'), 'Accept', () => card._accept(context, ref)),
+      _Main.acceptAndJoin =>
+        _heroButton(const ValueKey('hero-accept-join'), 'Accept and join', () => card.join(context, ref, accepted: false)),
+      _Main.waiting => _heroButton(const ValueKey('hero-waiting'), 'Waiting for ${m.qcName}', null),
+      _Main.join => _heroButton(const ValueKey('hero-join'), 'Join class', () => card.join(context, ref, accepted: m.acceptedAt)),
+      _Main.remarks => null,
+    };
     return Card(
       key: const ValueKey('next-hero'),
       child: Padding(
@@ -241,15 +252,47 @@ class _NextHero extends ConsumerWidget {
               Text('${courseLabel(item.course)} · ${_hm(item.startsAt)}', style: text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: () => TeacherClassCard(item: item, now: now).join(context, ref, accepted: accepted),
-            child: const Text('Join'),
-          ),
+          if (button != null) ...[
+            const SizedBox(width: 8),
+            // Compact: at most 45% of the row; the label shrinks, never cut.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.45),
+              child: button,
+            ),
+          ],
         ]),
       ),
     );
   }
+}
+
+/// The hero's compact filled button; a null [onPressed] shows it disabled.
+Widget _heroButton(Key key, String label, VoidCallback? onPressed) => FilledButton(
+      key: key,
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)),
+      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
+    );
+
+/// B-407: the main action of a class card from the providers, shared by the
+/// card and the Next hero. [acceptedAt] says whether an accept is on record.
+({_Main action, String qcName, bool acceptedAt}) _mainFor(WidgetRef ref, ClassItem item, DateTime now) {
+  final accepted = ref.watch(acceptedAtProvider(item.id)).value;
+  final started = ref.watch(classLinkProvider(item.id)).value?.started ?? false;
+  final (joined, _) = joinTimes(ref.watch(checkInsProvider(item.id)).value ?? const []);
+  final qcName = ref.watch(reportProvider(item.id)).value?.qcName ?? 'the QC';
+  // B-283: joining accepts (B-130), so a join on record counts as accepted.
+  final canAccept = ref.watch(moduleAccessProvider).on('teacher_accept');
+  return (
+    action: _teacherMainAction(
+      ended: !item.endsAt.isAfter(now),
+      accepted: accepted != null || joined != null || !canAccept,
+      started: started,
+      far: item.startsAt.difference(now) > TeacherClassCard.acceptAhead,
+    ),
+    qcName: qcName,
+    acceptedAt: accepted != null,
+  );
 }
 
 /// One class with its three steps: Accept, Join, Remarks.
@@ -322,14 +365,8 @@ class TeacherClassCard extends ConsumerWidget {
     final qcName = report?.qcName ?? 'the QC';
     // B-283: one main button that matches the status. Joining accepts
     // (B-130), so a join on record counts as accepted.
-    final canAccept = access.on('teacher_accept');
-    final isAccepted = accepted != null || joined != null || !canAccept;
-    final far = item.startsAt.difference(now) > acceptAhead;
-    final action = ended
-        ? _Main.remarks
-        : !isAccepted
-            ? (far || !started ? _Main.accept : _Main.acceptAndJoin)
-            : (started ? _Main.join : _Main.waiting);
+    // B-407: the same choice as the Next hero.
+    final action = _mainFor(ref, item, now).action;
     final assessment = item.status == 'assessment';
     final remarksOpen = access.on('teacher_remarks') && !now.isBefore(item.startsAt);
     // B-140: the class is on, 5 minutes in, and the learner has not joined.
@@ -477,6 +514,14 @@ class TeacherClassCard extends ConsumerWidget {
 }
 
 enum _Main { accept, acceptAndJoin, waiting, join, remarks }
+
+/// B-283, B-407: the one main button of a class, for the class card and the
+/// Next hero. Before the QC starts the class there is never a Join.
+_Main _teacherMainAction({required bool ended, required bool accepted, required bool started, required bool far}) => ended
+    ? _Main.remarks
+    : !accepted
+        ? (far || !started ? _Main.accept : _Main.acceptAndJoin)
+        : (started ? _Main.join : _Main.waiting);
 
 /// The card's filled main button; a null [onPressed] shows it disabled.
 /// The label stays on one line and shrinks to fit rather than being cut.

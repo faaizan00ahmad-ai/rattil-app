@@ -1,9 +1,12 @@
+import 'package:clock/clock.dart' as package_clock;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rattil/app.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/demo_people.dart';
+import 'package:rattil/data/classes_repository.dart';
 import 'package:rattil/data/homework_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
 import 'package:rattil/data/local/database_provider.dart';
@@ -16,6 +19,20 @@ import 'package:rattil/shared/reports_list.dart';
 import 'shell_helpers.dart';
 
 void main() {
+  // B-199: Home and Homework show this week's homework. The demo's QC has
+  // sent the reports up to two school days ago, so this week has homework
+  // from Saturday on: run these on the coming Saturday, at the time of day
+  // it is now (still ticking), whatever the day of the week.
+  package_clock.Clock? saved;
+  setUp(() {
+    saved = debugClockOverride;
+    final now = clock.now();
+    final saturday = calendarDays(now, (DateTime.saturday - now.weekday) % 7);
+    final started = DateTime.now();
+    debugSetClock(package_clock.Clock(() => saturday.add(DateTime.now().difference(started))));
+  });
+  tearDown(() => debugSetClock(saved));
+
   Future<void> open(WidgetTester tester, {Size size = const Size(1200, 3000)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -66,10 +83,10 @@ void main() {
     expect(find.textContaining('Done '), findsOneWidget);
     await tester.tap(tab('Homework'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 of '), findsOneWidget);
+    expect(find.textContaining('This week: 1 of '), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('0 of '), findsOneWidget);
+    expect(find.textContaining('This week: 0 of '), findsOneWidget);
 
     await tester.tap(tab('Progress'));
     await tester.pumpAndSettle();

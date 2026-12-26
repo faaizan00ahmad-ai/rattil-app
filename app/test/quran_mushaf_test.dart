@@ -41,6 +41,8 @@ class FakePlayer implements AyahAudioPlayer {
   @override
   Stream<void> get completed => _done.stream;
   @override
+  Stream<bool> get playingChanged => const Stream<bool>.empty();
+  @override
   Future<void> play(String url) async {}
   @override
   Future<void> pause() async {}

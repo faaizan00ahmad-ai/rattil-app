@@ -209,6 +209,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/payroll_reason_check.sql
       - name: Check office accounts need a code (R5-7)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/office_mfa_check.sql
+      - name: Check deleting a parent keeps the records (R5-9)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/parent_erase_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

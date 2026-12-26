@@ -1777,3 +1777,129 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 - The switch stays off until the owner answers Q5-5 and every office account has set up codes.
 - Live sign-in against a real Supabase project (enrol, verify, the 403 from `billing-portal` and `invite-staff`) was not run here; it belongs on the phone test list.
 - The Admin home is not re-read after the code. It opens after the step, so its first load is already `aal2`.
+
+## 2026-12-26 · Developer A: R5-9 deletion keeps the records
+
+Parent › Account › Delete account no longer deletes the whole family. `erase_parent` now erases the people (names, birth dates, logins, phone, chat text, free-text notes) and keeps the records the academy must keep, under the family id and with no personal data (B-033; starts design #782, which closes with B-034 in R6). How long the kept records stay is still the owner's question Q5-4: no purge job.
+
+**Files**
+- New `supabase/migrations/20261270000900_parent_erase_keeps_records.sql`.
+- New `supabase/tests/parent_erase_check.sql`; wired into `docs/team/db_checks.sh` (after `office_mfa_check`) and `.github/workflows/ci.yml` ("Check deleting a parent keeps the records (R5-9)"). `dist/rattil_database.sql` rebuilt.
+- `supabase/functions/delete-account/index.ts`.
+- `app/lib/features/parent/account_screen.dart` (row subtitle and dialog text); new `app/test/delete_account_copy_test.dart`.
+- `account_repository.dart` unchanged: the demo `deleteAccount` forgets the family as before.
+
+**Schema**
+- `families.parent_id` is nullable, its foreign key to `profiles` is now `on delete set null` (same constraint name, looked up in `pg_constraint`), and `families.erased_at timestamptz` is new.
+- `chat_messages.sender_id` is nullable and `on delete set null` (it had no `on delete`), so a kept message no longer blocks deleting the parent's or a learner's login.
+- `private.strip_names(text, text[], text)` replaces each name, and each word of it, as a whole word in any case. It is not callable by clients.
+- `private.guard_learner_login` lets `erase_parent` take a learner's login off. It sets `rattil.erasing` for its own transaction, in the same way as the safeguarding flag. Without this, the call failed whenever the service-role call carried a user id, which is what `account_deletion_check.sql` does.
+
+**What happens to each table**
+- `families`: kept. `parent_id` becomes null and `erased_at` is set to now. `stripe_customer_id` is kept for refunds and disputes, and `country`/`currency` are kept.
+- `students`: kept, with `full_name` set to 'Deleted learner'. `date_of_birth`, `gender`, `level`, `user_id` and `login_username` become null, and `status` becomes 'inactive', because `record_status` has no 'archived'.
+- `enrollments`: status 'ended', with `end_date` set if empty.
+- `class_sessions`: future scheduled classes are cancelled, so the Teacher's time is free again. Past classes are kept.
+- `subscriptions`: kept and marked 'cancelled'.
+- `profiles` (the parent and the learners' logins): `full_name` is blanked, the time zone becomes 'UTC' and the country becomes null. The rows go when the logins are deleted.
+- `private_contacts`: the phone rows are deleted.
+- `chat_messages` in the family's threads: the body becomes '(deleted)'. The rows and their times are kept, and `sender_id` becomes null when the login goes. There is no attachment column.
+- `requests`: `details` and `resolution` become '(deleted)' where they were set. Status, dates and level are kept.
+- `request_events`: `note` becomes null.
+- `lesson_logs`: `teacher_notes` becomes null. Names are replaced in `lesson`, `mistakes` and `homework`.
+- `daily_reports` and `daily_report_versions`: `qc_notes` becomes null. Minutes and marks are kept.
+- `homework_checks`: `note` becomes null.
+- Names are replaced with 'Deleted learner' in:
+  - `weekly_reports` (`summary`, `next_target`, `covered`);
+  - `monthly_reports.summary`;
+  - `assessments` (`notes`, `strengths`, `focus_areas`, `start_point`);
+  - `office_nudges.message` on the family's classes;
+  - `payments.lines` (the charged lines named the learners);
+  - `refunds.details` and `refunds.payments`.
+- `notices`: kept with amounts and dates. The learners' and parent's names in the title and body become "the family".
+- `notifications`: those of the parent and the learner logins are deleted. Staff notifications that point at the family's rows (any `data` value that is the id of the family, a learner, thread, request, enrollment, class, subscription, payment, refund, consent or notice) have the names replaced.
+- `device_tokens`: those of the parent and the learner logins are deleted.
+- `donations`: `private.anonymise_gifts` as before (the donor name and message are cleared; `donor_id` becomes null when the login goes).
+- Kept unchanged:
+  - `consents` (also the contract records; they have no typed-name fields);
+  - `attendance` (only `marked_by` is nulled if it pointed at one of the family's logins);
+  - `makeup_credits`, `checkout_attempts` and `duplicate_subscriptions`;
+  - `safeguarding_concerns`, including `learner_name` and `reporter_name`, which only the DSL sees.
+- Cascades when the logins are deleted, as before: `chat_reads`, `class_checkins`, `scholar_questions`/`scholar_bookings` the parent made, `companion_notes`, `meeting_rooms`, `module_settings`, `reader_*`.
+- `audit_log`:
+  - older rows about the family's rows have the names replaced;
+  - rows about the `profiles` and `students` rows also lose their personal keys (name, birth date, gender, level, login name, phone, email, time zone, country);
+  - one new row: `action = 'erase_parent'`, `table_name = 'families'`, `row_id` = the family id, `new_data = {"who": "self", "learners": 3}` (`who` is the caller's role when there is a signed-in caller). `created_at` gives when. It holds no name, email or phone.
+- Office screens:
+  - `consent_records()` and `refund_list()` show "Deleted family";
+  - the `overdue_families` view now uses a left join and shows "Deleted family" instead of dropping the row;
+  - `admin_dashboard()` needed no change.
+
+**Edge Function `delete-account`**
+- It reads only the family id; the Stripe customer is never deleted, and cancelling subscriptions is as before.
+- The order is unchanged: cancel, `erase_parent`, learners' logins, parent's login.
+- Each failure logs one line with `logFailure` (R5-3): a cancel that fails, an erase error, a learner login that cannot be deleted (logged, and the deletion carries on, because the rows are already anonymous), and the parent's login.
+
+**App**
+- Delete account row subtitle: "Cancels billing and erases your family's names and messages".
+- The confirm dialog's message is word for word from the prompt, and is still the red `DELETE` confirm from R5-4. Errors use `userMessage()`.
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: every check passes, including `ACCOUNT DELETION CHECKS PASSED` (unchanged: its `erase_parent` part asks only that no family has Fatima as parent, which still holds), then `PARENT ERASE CHECK PASSED`, `ONE-FILE INSTALL PASSED (69 tables)`, `DB CHECKS OK`.
+- `parent_erase_check.sql` gives the Khan family birth dates, a phone, a Stripe customer, two past classes with attendance, a lesson log, a daily report and homework note, a chat thread (parent, learner and Teacher messages), a complaint with a reply, a paid payment, a refund, two notices, a makeup credit, a safeguarding concern, notifications (one to the Teacher about the thread) and push tokens.
+  - Before the erase it checks that the scan finds the data in at least 10 places.
+  - Refusals: the Admin, the parent and a learner get 42501, and so do a Teacher and a learner as the target.
+  - It erases as the service role and deletes the learner and parent logins. It then scans every text, varchar, jsonb and array column of every public table (except `safeguarding_concerns`, kept on purpose) for the names, email, phone and birth dates. It also checks chat text, the learners' fields, profiles, phones, notifications, tokens, places and future classes.
+  - Kept records: the family row, payments, refunds, notices (counts, amounts, dates, "Dear the family,"), consents, attendance, makeup credits, the concern, chat rows, the lesson and minutes, and the Stripe customer id.
+  - The audit row and the office RPCs are checked as the Admin.
+- `deno check */index.ts`: passed. `deno test stop-monthly-gift/ pk-webhook/ payment-status/ _shared/ deactivate-staff/`: 39 passed.
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/delete_account_copy_test.dart test/r1_compliance_test.dart test/error_messages_test.dart test/requests_flow_test.dart test/learning_walk_test.dart`: all passed (49).
+- Full suite in groups of 10 (90 files, 9 groups): 7 groups passed. There were 2 failures, both in Developer B's lane while R5-10 is in progress:
+  - `quran_player_bar_test.dart` ("a new ayah loading is not a pause …") passed when run again alone;
+  - `teaching_fixes_test.dart` (the Teacher Today "Next" hero; `teacher_today_screen.dart` is being changed by Developer B) still fails.
+  No failing test touches the Account screen or the database.
+
+**See it in the demo**
+- Parent › Account › scroll to "Delete account". The subtitle and the dialog's text are new. The confirm stays off until DELETE is typed. In the demo the account is forgotten as before.
+
+**Left**
+- B-088 (an Admin deleting a learner loses the consents) was not done here, because it needs its own rule ("Stop classes first") and its test.
+- Gifts keep `receipt_email`, `in_name_of` and the Gift Aid fields under the existing donations rule. Gift Aid records must be kept for HMRC. Whether `receipt_email` should be cleared is a question for the owner (with Q5-4).
+- Names typed by staff that are not a learner's or the parent's name (for example a sibling's nickname) can stay in replaced texts. The texts most likely to hold them (Teacher notes, QC notes, chat, requests) are blanked fully.
+- When the kept records are finally deleted waits for Q5-4. B-034 (erase at the end of the paid period) is R6.
+
+## 2026-12-26 · Developer B: R5-10 homework this week; carried fixes
+
+**What changed**
+- B-199, Learner › Homework (`HomeworkList`, `learner_tabs.dart`): this week's homework first (Monday 00:00 to Sunday 24:00 on the phone, from `calendarDays`, new `homeworkWeekStart()`, `inHomeworkWeek()` and `homeworkByWeek()`), newest first, each with "I've done it" / Undo; the newest keeps the highlighted card. The top line reads "This week: 1 of 3 done", or "No homework this week yet." Older homework sits in a collapsed "Earlier homework (n)" (`ExpansionTile` in a card, in a fresh `PageStorage` bucket so it is collapsed each time the tab opens). Each earlier row shows the homework text as the Teacher wrote it, "Mon 14 Dec · Lesson: …" and "Done" or "Not marked", with no buttons.
+- Learner › Home "My homework" shows this week's newest homework with its button; with none this week, "No homework this week. Well done!" and no button (key `learner-home-homework`). A parent's Learner view uses the same widgets, so it behaves the same.
+- B-406, `attendance_sheets_test.dart` "class rows name both marks": the test now sets its own clock to noon on Tue 22 Dec in the phone's time (the file's 19:00 UTC is already midnight in Pakistan, where the demo clamps Aisha's class to 00:00, so it had not started). The row's time and day heading are checked with `timeFormat` / `dayFormat` from the class's own start. The screen is unchanged; it was not wrong in Pakistan time.
+- B-407, Teacher › Today (`teacher_today_screen.dart`): the main-button choice moved to `_teacherMainAction({ended, accepted, started, far})`, read through `_mainFor(ref, item, now)` by both `TeacherClassCard` and `_NextHero`. The Next card now shows the same action, compact (`FittedBox(scaleDown)`, `maxLines: 1`, at most 45% of the row): "Accept" (`hero-accept`), "Accept and join" (`hero-accept-join`), a disabled "Waiting for Sana" / "Waiting for the QC" (`hero-waiting`), "Join class" (`hero-join`), with the card's actions. After the class ends it shows no button. The "Please wait" dialog is now reached only from the Timetable sheet.
+- B-408, the Quran player (`quran_audio.dart`): `AyahAudioPlayer.playingChanged` (`Stream<bool>`); `JustAudioAyahPlayer` emits `playing` from `playerStateStream`, only when it changes. `QuranAudioController` listens: the player going quiet mid-ayah while the state says playing (a call, another app) sets `playing: false`; the player playing again by itself sets `playing: true`. Changes are ignored while an ayah loads (`_loading`, set around `_playCurrent` / `play(url)`) and right after an ayah completes. The media session and `QuranPlayerBar` follow the state, so one tap on ⏯ resumes.
+
+**Files**
+- `app/lib/features/learner/learner_tabs.dart`, `app/lib/features/teacher/teacher_today_screen.dart`, `app/lib/features/reader/quran_audio.dart`.
+- New `app/test/homework_this_week_test.dart` (11 tests, fixed local clock Wed 16 Dec 2026 15:00): this week first with buttons, earlier folded without buttons; "This week: 1 of 3 done" (and 2 of 3 after a tap; an earlier one reads "Done"); "Earlier homework (4)"; no homework this week; collapsed again when the tab opens again; the week's bounds; the October (and March) clock change, as a unit test and on screen; Home shows this week's newest or "No homework this week. Well done!"; fits 360 x 780 (1.0x) and 320 x 640 (1.3x), expanded too.
+- `teacher_card_actions_test.dart`: five "Next card matches the class card" tests (Waiting for Sana before the start with no Join, Join class after, Accept and join, Accept when far, Waiting for the QC); the fit test also checks the hero's label is whole, and finds the card labels inside the cards.
+- `quran_player_bar_test.dart`: "a phone call pauses the bar" (bar shows Play, `playing` false, the notification shows paused, one tap resumes), "the player resuming by itself shows playing", and "a new ayah loading is not a pause, and a pause by the user stays paused". The fakes in `companion_flow_test.dart`, `reader_flow_test.dart`, `quran_mushaf_test.dart`, `qa_verify_r5_test.dart` give `playingChanged`.
+- `attendance_sheets_test.dart` (B-406). `teacher_workspace_test.dart`: Accept by `main-accept`, the hero's disabled `hero-waiting`, the Please wait dialog opened with `joinClass` (as the Timetable sheet does), three "Waiting for Sana". `teaching_fixes_test.dart`: the hero shows Accept, not Join. `learner_app_test.dart`: "This week: n of" and a clock moved to the coming Saturday at the current time of day (see Left).
+
+**Checks**
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/homework_this_week_test.dart test/teacher_card_actions_test.dart test/teacher_workspace_test.dart test/quran_player_bar_test.dart test/companion_flow_test.dart test/learner_flow_test.dart test/learner_app_test.dart test/attendance_sheets_test.dart test/learning_walk_test.dart`: all passed (72).
+- `TZ=Asia/Karachi` and `TZ=Europe/London flutter test test/attendance_sheets_test.dart test/homework_this_week_test.dart`: all passed (17 each); with no `TZ` too.
+- `learner_app_test.dart` and `learner_flow_test.dart` with `RATTIL_TEST_CLOCK` on a Monday night, a Wednesday evening and a Sunday: passed (one run of `learner_flow_test` "learner sees only…" on the Wednesday failed once and passed on three reruns; it does not touch homework words).
+- Full suite in groups of 10 (9 groups): all passed after updating `teaching_fixes_test.dart` (its hero expected "Join").
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Learner (aisha) › Homework: "This week: …" or "No homework this week yet.", then "Earlier homework (n)" folded; open it for the older ones, read-only. Home › "My homework".
+- Teacher › Today: the Next card at the top shows Accept, then a disabled "Waiting for Sana" until the QC starts the class, then Join class.
+- Quran: play a surah, then take a call on a phone: the bar and the notification show paused; one tap resumes (phone check on the owner's list, B-396).
+
+**Left**
+- Demo data: the demo QC sends reports up to two school days back, so Aisha has this week's homework only from Friday or Saturday to Sunday; Monday to Thursday the demo shows "No homework this week yet." with the rest under Earlier. If the owner wants homework every day in the demo, the demo seed (`DemoReportsRepository._seed`) needs a this-week sent report.
+- The Homework tab still reads `recentReportsProvider` (30 days, 100 rows), so "Earlier" holds about the last month, not every homework since the start (R5-8 note).
+- Closing old homework on the server waits for the owner (Q4-11).
+- The phone-call pause on a real phone (Android and iPhone, audio focus on iOS) is on the owner's checklist.

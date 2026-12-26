@@ -435,7 +435,7 @@ class _PrivacyCard extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.delete_forever_outlined, color: RattilColors.bad),
             title: const Text('Delete account', style: TextStyle(color: RattilColors.bad)),
-            subtitle: const Text('Cancels billing and erases your family\'s data'),
+            subtitle: const Text('Cancels billing and erases your family\'s names and messages'),
             onTap: () => _delete(context, ref),
           ),
         ]),
@@ -457,8 +457,9 @@ class _PrivacyCard extends ConsumerWidget {
     final result = await showTextDialog<bool>(
       context,
       title: 'Delete account?',
-      message: 'Your subscription is cancelled and your learners, classes, reports and messages are erased. '
-          'This cannot be undone.',
+      message: 'Your subscription is cancelled. Your name, your learners\' names and details, and your messages '
+          'are erased. We keep payments, notices, consents, attendance and any safeguarding record without your '
+          'names, because the law and staff pay need them. This cannot be undone.',
       label: 'Type DELETE',
       actions: const [('Delete account', true)],
       destructive: true,

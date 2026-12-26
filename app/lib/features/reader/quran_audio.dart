@@ -19,22 +19,37 @@ abstract class AyahAudioPlayer {
 
   /// Fires when the ayah finished playing.
   Stream<void> get completed;
+
+  /// B-408: whether sound is really playing, each time it changes. It goes
+  /// false when the phone takes the sound (a call, another app), and true
+  /// when it gives it back.
+  Stream<bool> get playingChanged;
   Future<void> dispose();
 }
 
 class JustAudioAyahPlayer implements AyahAudioPlayer {
   final _player = AudioPlayer();
   final _done = StreamController<void>.broadcast();
+  final _playing = StreamController<bool>.broadcast();
   StreamSubscription<PlayerState>? _sub;
+  bool? _lastPlaying;
 
   JustAudioAyahPlayer() {
     _sub = _player.playerStateStream.listen((s) {
       if (s.processingState == ProcessingState.completed) _done.add(null);
+      // B-408: only real changes.
+      if (s.playing != _lastPlaying) {
+        _lastPlaying = s.playing;
+        _playing.add(s.playing);
+      }
     });
   }
 
   @override
   Stream<void> get completed => _done.stream;
+
+  @override
+  Stream<bool> get playingChanged => _playing.stream;
 
   @override
   Future<void> play(String url) async {
@@ -53,6 +68,7 @@ class JustAudioAyahPlayer implements AyahAudioPlayer {
   Future<void> dispose() async {
     await _sub?.cancel();
     await _done.close();
+    await _playing.close();
     await _player.dispose();
   }
 }
@@ -140,7 +156,13 @@ const _reciterKey = 'reader.reciter';
 class QuranAudioController extends Notifier<QuranAudioState> implements QuranMediaCommands {
   AyahAudioPlayer? _player;
   StreamSubscription<void>? _sub;
+  StreamSubscription<bool>? _playingSub;
   Timer? _sleep;
+
+  /// B-408: an ayah is loading (or has just finished), so the player's own
+  /// playing / not playing is not a pause by the phone.
+  int _loading = 0;
+  bool _completed = false;
 
   @override
   QuranAudioState build() {
@@ -154,6 +176,7 @@ class QuranAudioController extends Notifier<QuranAudioState> implements QuranMed
       media?.show(null);
       _sleep?.cancel();
       _sub?.cancel();
+      _playingSub?.cancel();
       _player?.dispose();
     });
     unawaited(_loadReciter());
@@ -185,7 +208,11 @@ class QuranAudioController extends Notifier<QuranAudioState> implements QuranMed
   AyahAudioPlayer get _p {
     if (_player == null) {
       _player = ref.read(ayahAudioPlayerFactoryProvider)();
-      _sub = _player!.completed.listen((_) => _finished());
+      _sub = _player!.completed.listen((_) {
+        _completed = true;
+        _finished();
+      });
+      _playingSub = _player!.playingChanged.listen(_soundChanged);
     }
     return _player!;
   }
@@ -250,10 +277,28 @@ class QuranAudioController extends Notifier<QuranAudioState> implements QuranMed
     final quran = await ref.read(quranProvider.future);
     final n = quran.surah(s).firstIndex + a;
     state = state.copyWith(playing: true, reciterId: reciter.id);
+    _loading++;
+    _completed = false;
     try {
       await _p.play(reciter.urlFor(s, a, n));
     } catch (_) {
       state = state.copyWith(playing: false, error: 'Could not play. Check your connection and try again.');
+    } finally {
+      _loading--;
+    }
+  }
+
+  /// B-408: the player stopped or started by itself. A phone call (or
+  /// another app) took the sound: show paused, so the bar and the
+  /// notification say so and one tap resumes. The phone gave it back
+  /// (Android does after a short call): show playing again. Ignored while an
+  /// ayah loads or has just finished, when the player is between ayahs.
+  void _soundChanged(bool playing) {
+    if (!ref.mounted || !state.active || _loading > 0 || _completed) return;
+    if (!playing && state.playing) {
+      state = state.copyWith(playing: false);
+    } else if (playing && !state.playing) {
+      state = state.copyWith(playing: true);
     }
   }
 
