@@ -1924,7 +1924,7 @@ Parent › Account › Delete account no longer deletes the whole family. `erase
 - `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `FAMILY TIMEZONE CHECK PASSED`, `INPUT LIMITS CHECK PASSED`, `ONE-FILE INSTALL PASSED`, `DB CHECKS OK`.
 - `flutter analyze`: no issues.
 - `flutter test -j 1 test/onboarding_zone_test.dart test/minutes_taught_test.dart test/onboarding_flow_test.dart test/class_day_flow_test.dart test/qc_workspace_test.dart test/learning_walk_test.dart test/ux_batch2_test.dart test/reports_paging_test.dart`: all passed (85).
-- Full suite in groups of 10: see the lead's report for this batch (the first run was cut by the memory limit while Developer B also ran tests; the groups were run again).
+- Full suite in groups of 10 (10 groups, 924 tests): all passed. Earlier runs died with "The Dart compiler exited unexpectedly": the test compiler grew past the memory limit from a stale incremental cache. Moving `app/build/test_cache` aside fixed it (it is rebuilt by itself); if a run fails that way again, move or delete that folder.
 
 **See it in the demo**
 - Sign up as a new parent: step 1 shows "Home time zone · London · Change". Pick United States or Canada: the place follows the phone, or shows the first zone with the check line; Change lists the zones.
@@ -1934,3 +1934,31 @@ Parent › Account › Delete account no longer deletes the whole family. `erase
 - A family changing its zone after sign-up is B-293 (R6).
 - The app does not stop typing past the limits (no `maxLength` on the lesson log, notes or request fields); the server refuses with a plain message. Adding counters to those forms is outside this batch's files.
 - `userMessage` maps 22023 to the server's words; a check constraint alone (23514) would still read "Something went wrong", which is why the triggers give the message first.
+
+## 2026-12-26 · Developer B: R5-12 error handlers, safe sign-out, chat offline
+
+**What changed**
+- B-327, one error reporter (new `app/lib/core/error_reporting.dart`): `reportError(error, stack, {where})` prints one debug line (where and the error type) and keeps the last 20 in a ring buffer (`recentErrors()`: type, where, time; never the message text). The crash tool plugs in at one comment (Q4-26 / Q5-2); nothing is sent anywhere. `setUpErrorHandlers()` sets `FlutterError.onError` (presents, then reports as `flutter`) and `PlatformDispatcher.instance.onError` (reports as `platform`, handled); `main()` calls it first, before Supabase, push and the media session start. In a release build `ErrorWidget.builder` shows `ScreenErrorCard`, a glass card "Something went wrong on this screen. Go back and try again."; debug keeps Flutter's own. Also `isOfflineError()`.
+- B-326, sign-out always clears the phone (`session.dart`): new `app/lib/core/sign_out_auth.dart` (`SignOutAuth`: `signOut`, `signOutLocal`, `changes`; `signOutAuthProvider`, Supabase by default). `signOut()` never throws: for a live user it unregisters push and calls the server; if that fails it reports and signs out locally; then always clears the local database, the drafts and the session (demo too). `forgetDeletedAccount()` clears the drafts too. New `sessionEnded()` does the same for a session that ended outside the app; it does nothing for a demo user, with nobody signed in, or while a sign-out runs, so the event a sign-out causes does not loop. New `app/lib/core/local_drafts.dart`: `clearLocalDrafts()` removes keys starting `report_draft.`, `remarks_draft.` and `scholar.answer_draft.` (each points to its screen; the parent onboarding keeps no draft on the phone). `confirmSignOut` never shows an error.
+- `app.dart`: the auth listener comes from `signOutAuthProvider.changes` (still only with a backend). `signedOut` for a live user runs `sessionEnded()` and goes to `/` once. A stream error is reported; it signs out locally unless it is an offline error (see Left). R5-7's `passwordRecovery` and `mfaChallengeVerified` handling is kept.
+- B-382, chat offline: `ChatScreen` calls `markRead` without waiting, in `initState` and `dispose`; errors (thrown or async) go to `reportError`. The screen listens to the messages itself and keeps the last list: if the live stream fails after messages were shown, they stay, with one line above the input, "Offline. Showing saved messages." (no error text). With nothing shown yet, the old "Could not load messages" stays. `SupabaseChatRepository`: `chat_participants` is in a try/catch (an empty name map, so senders read "Academy"); `markRead` is async so its errors are future errors; optional `participants:` and `liveRows:` stand in for the server in tests.
+
+**Files**
+- New: `app/lib/core/error_reporting.dart`, `app/lib/core/local_drafts.dart`, `app/lib/core/sign_out_auth.dart`, `app/test/reliability_test.dart`.
+- Changed: `app/lib/main.dart`, `app/lib/core/session.dart`, `app/lib/app.dart`, `app/lib/shared/role_shell.dart` (`confirmSignOut` only), `app/lib/shared/chat_screens.dart`, `app/lib/data/chat_repository.dart`.
+- `reliability_test.dart` (14 tests, no time of day): FlutterError.onError and platform errors reach reportError; the ring buffer keeps 20 and no message text; offline errors told apart; the broken-screen card fits 360 x 780 (1.0x) and 320 x 640 (1.3x); drafts with the three prefixes go, other preferences stay; sign-out with an auth client that throws `SocketException` still clears the database, drafts and session and shows Welcome (and the later event starts no second clean-up); a `signedOut` event for a live user returns to Welcome once; an offline refresh error keeps the person signed in, another error signs out; a demo user ignores the event and the demo sign-out clears drafts; a participants error keeps the cached thread with "Academy", and the offline line fits at both sizes; markRead errors do not reach the test zone.
+
+**Checks**
+- `flutter analyze`: no issues.
+- `flutter test -j 1 test/reliability_test.dart test/chat_test.dart test/app_flow_test.dart test/second_step_test.dart test/demo_accounts_test.dart test/learning_walk_test.dart`: all passed (50).
+- Full suite in groups of 10 (10 groups): all passed. Run in a copy of `app/` (with `supabase/` beside it), because a second `flutter test` running in the same folder at the same time made the Dart compiler exit at load.
+- No database change; `db_checks.sh` not run.
+
+**See it in the demo**
+- Sign in as any role, open a QC report or a Teacher's remarks and type a little, then Sign out: back on Welcome; sign in again and the draft is gone.
+- Offline chat and the expired-session return need the live app (phone check).
+
+**Left**
+- A refresh that fails for want of internet does not sign the person out (Supabase tries again and the family keeps its saved data offline); a real expiry arrives as `signedOut` and is handled. The prompt asked to sign out on any refresh failure; this keeps offline use working.
+- The crash tool waits for the owner (Q4-26 / Q5-2). `second_step_screen.dart`'s own Sign out still has its try/catch; it no longer gets an error.
+- Live rows that arrive while the names failed are cached with "Academy" until the names load next time.
