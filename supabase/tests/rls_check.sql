@@ -345,6 +345,10 @@ end $$;
 
 -- ---------------------------------------------------------------- class day (Team 1, Aisha's class a5)
 reset role;
+-- R4-5: attendance is marked only once a class starts, so the class day
+-- happens in the past (a5 and Team 2's b5 move back to January 2027 below).
+update public.class_sessions set starts_at = now() - interval '2 hours', ends_at = now() - interval '90 minutes'
+ where id in ('00000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-0000000000b5');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);  -- Teacher 1
 select public.save_lesson_log('00000000-0000-0000-0000-0000000000a5', 'Surah Al-Mulk', '1', '10', 'madd in ayah 3', 'Revise 1-10', null);
@@ -364,6 +368,8 @@ end $$;
 
 -- Reset the earlier report so this section starts from a draft.
 reset role;
+update public.class_sessions set starts_at = '2027-01-04 16:00Z', ends_at = '2027-01-04 16:30Z'
+ where id = '00000000-0000-0000-0000-0000000000b5';
 update public.daily_reports set sent_at = null, read_at = null where session_id = '00000000-0000-0000-0000-0000000000a5';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);  -- QC 1
@@ -1150,10 +1156,13 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- QC workspace (Aisha, Team 1, QC 1)
--- Last week: three classes and an assessment for Aisha.
+-- A week of last month: three classes and an assessment for Aisha. (R4-5:
+-- only a month that has ended can be submitted, so the week is the one that
+-- holds the day 10 days before this month starts: Monday to Thursday are
+-- always in last month.)
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
-create temp table wk as select date_trunc('week', now() - interval '7 days')::date as monday;
+create temp table wk as select date_trunc('week', date_trunc('month', now()) - interval '10 days')::date as monday;
 grant select on wk to authenticated;
 insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at, is_assessment)
 select x.id::uuid, '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000f1',

@@ -21,7 +21,8 @@ class RattilColors {
 
   /// Status colours, muted so they sit on glass.
   static const good = Color(0xFF2F7D57);
-  static const warn = Color(0xFFB0531F);
+  /// Needs-you marks are charcoal (Style A: no amber).
+  static const warn = ink2;
   static const bad = Color(0xFFC4413A);
 
   // Old brand names still used by a few screens; they now follow the ink.
@@ -81,7 +82,7 @@ class StatusPill extends StatelessWidget {
   /// Text colour of each style (at least 4.5:1 on its fill).
   static Color colorOf(PillTone tone) => switch (tone) {
         PillTone.neutral => RattilColors.ink,
-        PillTone.warn => RattilColors.warn,
+        PillTone.warn => RattilColors.ink,
         PillTone.bad => RattilColors.bad,
         PillTone.good => RattilColors.good,
       };
@@ -90,20 +91,40 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = colorOf(tone);
     final neutral = tone == PillTone.neutral;
+    // B-276: "needs you" is ink with a dot, never amber.
+    final attention = tone == PillTone.warn;
+    final fill = neutral
+        ? const Color(0xD9FFFFFF)
+        : attention
+            ? const Color(0x14000000)
+            : fg.withValues(alpha: 0.12);
+    final border = neutral
+        ? Border.all(color: RattilColors.glassEdge)
+        : attention
+            ? Border.all(color: const Color(0x8C000000), width: 1.2)
+            : Border.all(color: fg.withValues(alpha: 0.28));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: neutral ? const Color(0xD9FFFFFF) : fg.withValues(alpha: 0.12),
+        color: fill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: neutral ? RattilColors.glassEdge : fg.withValues(alpha: 0.28)),
+        border: border,
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+        if (icon != null)
+          ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)]
+        else if (attention)
+          ...[const Icon(Icons.circle, size: 7, color: RattilColors.ink), const SizedBox(width: 4)],
         Flexible(
           child: Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: rattilFont, color: fg, fontWeight: FontWeight.w600, fontSize: 12, height: 1.3)),
+              style: TextStyle(
+                  fontFamily: rattilFont,
+                  color: fg,
+                  fontWeight: attention ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: 12,
+                  height: 1.3)),
         ),
       ]),
     );

@@ -1069,3 +1069,96 @@ QA re-verify (2026-12-25) of the six items that decide UK payments. Details in `
 - **B-021: verified.** New P2 QA-R4-UK-02: a refund asked in time that Stripe fails cannot be asked again after day 14.
 - New files (tests only): `supabase/tests/qa_verify_r4_uk_probe.sql` (fails by design, holes 1 to 3, not in `db_checks.sh`), `app/test/qa_verify_r4_uk_test.dart` (2 passing).
 - Checks: `flutter analyze` clean; the 6 billing/Meet test files 31 passed; `RATTIL_CI_DB=ci_qa bash docs/team/db_checks.sh` ends `DB CHECKS OK`.
+
+## 2026-12-25 · R4-3 (B-276) No amber
+
+**What changed**
+- `RattilColors.warn` is now `ink2` (#5C5C61): "Needs-you marks are charcoal (Style A: no amber)". `0xFFB0531F` is gone from `app/lib`.
+- `StatusPill` with `PillTone.warn`: ink text, w700, 12 px, fill `0x14000000`, 1.2 px border `0x8C000000`, and a leading 7 px ink dot (`Icons.circle`) with 4 px after it. A pill given its own icon shows that icon in ink (13 px) instead of the dot. Neutral, bad and good pills are unchanged. The enum name `PillTone.warn` stays.
+- Every screen that used the warn colour (QC card stripe, office bars, Parent "Waiting for the QC to start", Teacher pills, Payroll) now follows the theme to charcoal; no screen file was edited.
+- The only warm colour left in `app/lib` is the room backdrop's lamp glow `0x55E7C08A`, kept on purpose (part of Style A). A scan of every `Color(0x...)` in `app/lib` found no other warm hue, and no `Colors.amber/orange/yellow`.
+
+**Files**
+- `app/lib/core/theme.dart`
+- `app/test/no_amber_test.dart` (new: warn is ink2; the warn pill is ink with a dot, own icon replaces the dot; neutral/bad/good have no dot and stay w600; no orange hue for neutral and warn; 4.5:1 on white)
+- `ux_batch2_test.dart` and `office_batch1_test.dart` needed no change.
+
+**Checks**
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/no_amber_test.dart test/ux_batch2_test.dart test/office_batch1_test.dart test/learning_walk_test.dart`: All tests passed (70).
+- `flutter test -j 1` (whole suite): All tests passed (638).
+- `SHOTS=1 RATTIL_SHOTS_DIR=/tmp/r4_3_shots flutter test -j 1 test/learning_walk_test.dart`: 12 passed, 64 shots. `Quran Teacher_1Today_b` ("Remarks due" pills with the dot), `QC_1Today_a`, `Admin_5Payroll_a` ("Not submitted" with the warning icon in ink) and `Parent_1Today_a` ("Waiting for the QC to start" in charcoal) show no orange. Note: the shots folder must exist before the run, or the walk fails with PathNotFoundException.
+- `grep -rn "0xFFB0531F" app/lib`: nothing.
+
+**See it in the demo**
+- Teacher: Today, "Still to do" ("Remarks due"), and "To accept" pills.
+- QC: Today, a class at "Start now" (pill and card stripe).
+- Admin: Payroll ("Not submitted").
+- Coordinator or Admin: oversight bars.
+- Parent: Today, the "Waiting for the QC to start" line.
+
+**Left**
+- Nothing for this item. Optional: `learning_walk_test.dart` could create the shots folder itself (not in scope).
+
+## 2026-12-26 · B-016 rework (QA-R4-UK-01..03)
+
+**What changed**
+- QA-R4-UK-01 (P1, B-016). Design choice: a separate time for subscription events. `subscriptions.stripe_subscription_event_at` (new column) is set only by `stripe_subscription_changed`, and its stale check compares only with it. Invoice events (`stripe_invoice_paid`, `stripe_invoice_failed`, unchanged) still compare with `stripe_event_at`, which every event keeps moving forward as before, so an old invoice event still cannot overwrite a newer subscription state. An end (`canceled`) is always applied, whatever its time, because Stripe never reopens a subscription (`customer.subscription.deleted` is not re-read). Why not "accept every re-read whatever its time": two deliveries can re-read Stripe at different moments and land in either order; comparing subscription events among themselves keeps the newest, and dropping an older one is safe because the newer event's own re-read carries at least its state. Existing rows start with no subscription time, so the next subscription event (a re-read) is applied. The webhook needed no code change (comment updated).
+- QA-R4-UK-02 (P2, B-021). `private.cooling_off_refund`: if the first request for this payment was made inside the 14 days and its refund failed, the family is eligible again (also after day 14) and the quote is that first request's amount, classes taken, charge, details and payments (`asked_again: true`); classes are not counted again. A first ask after day 14 is still refused. App: `RefundQuote.askedAgain`; the cancel screen's refund card then says "Your refund could not be paid ... Ask again and we will send £X, the amount we confirmed then" (no "until" date). The demo quote does the same after a failed demo refund.
+- QA-R4-UK-03 (P3, B-009). `private.guard_meet_room_family` also runs on INSERT (new trigger `meet_room_one_family_insert`, after insert, when `meet_url` is set, so the class's family is known).
+
+**Files**
+- `supabase/migrations/20261270000150_uk_billing_gate_r4.sql` (new; bodies copied from `20261254000100_qa_r3_fixes.sql`, changed only where marked)
+- `supabase/tests/uk_billing_r4_check.sql` (new, prints `UK BILLING R4 CHECK PASSED`; replaces `supabase/tests/qa_verify_r4_uk_probe.sql`, deleted). Covers: lost cancel, older subscription event still stale, lost Keep then renewal, older invoice.paid still ignored, an old end always applied; re-ask on day 15 after a failed timely refund for the same amount with a class held in between, first ask after day 14 refused, one open refund at a time; insert with another family's room refused (any spelling), own room and no room allowed.
+- `supabase/functions/stripe-webhook/index.ts` (comment only)
+- `app/lib/data/billing_repository.dart`, `app/lib/features/parent/billing_screens.dart`, `app/test/uk_billing_r4_test.dart` (new)
+
+**Checks**
+- `uk_billing_r4_check.sql` on `ci_dev_c` with the migration: PASSED. Without the migration it fails on all three holes (10 failures listed).
+- `RATTIL_CI_DB=ci_dev_c bash docs/team/db_checks.sh` (with Developer A's attendance files in place): DB CHECKS OK, ONE-FILE INSTALL PASSED (66 tables).
+- `deno check stripe-webhook/index.ts`: OK.
+- `flutter analyze`: No issues found. `flutter test` (whole suite): All tests passed (644).
+
+**See it in the demo**
+- Fatima Rahman: Account, Billing, Cancel subscription shows the 14-day refund card. The "could not be paid" card needs a failed refund, which the demo's fake Stripe never makes (covered by `uk_billing_r4_test.dart`).
+
+**Left**
+- For the lead: add `supabase/tests/uk_billing_r4_check.sql` to `docs/team/db_checks.sh` and `.github/workflows/ci.yml`; rebuild `dist/` if needed (the current `dist/rattil_database.sql` already includes this migration and passes the compare).
+- Not done: the QA-R4-UK-02 related P3 (one refund part succeeded and another failed: the refund stays pending, Try again is refused, the family cannot ask again; the Admin refunds the rest in Stripe by hand). QA-R4-UK-04 (Meet codes without dashes) waits for a phone check.
+
+## 2026-12-26 · R4-5 (B-278) Attendance month rules
+
+**What changed**
+- Server (`20261270000200_attendance_month_rules.sql`, bodies copied from their latest versions, only the new check added; grants unchanged):
+  - `record_attendance` and `mark_attendance` first refuse a class that starts more than 15 minutes from now: 22023 "Mark attendance once the class starts." From 15 minutes before, they work as before.
+  - `submit_attendance_month` refuses the current or a later month (UTC months, as the lock uses): 22023 "This month can be submitted from 1 January." (the next month's name). A past month with every class marked still submits.
+  - `private.team_people_follow`: when a team's QC changes, the team's past classes in months not yet submitted (`not private.attendance_locked`) with no learner mark also move to the new QC (`class_sessions.qc_id`). Classes with a learner mark stay with the old QC; Teacher ids of past classes do not change (B-015).
+- Demo parity: `DemoReportsRepository.recordAttendance` and `markAttendance` throw `StateError('Mark attendance once the class starts.')` more than 15 minutes before the class; `DemoQcRepository.submitMonth` throws `StateError('This month can be submitted from 1 {next month}.')` for the current or a later month.
+- The code review probe became a real check: `zz_review_code_learning.sql` renamed to `attendance_month_check.sql`, new header. Holes 1, 2/2b and 3 kept and tightened (they now expect the exact error, not any error); added: a class starting in 10 minutes still marks, a later month is refused too, last month with every class marked submits (2c), and a past class with a learner mark stays with the old QC. Ends with `ATTENDANCE MONTH CHECK PASSED`. Without the migration it lists 10 open holes.
+
+**Files**
+- `supabase/migrations/20261270000200_attendance_month_rules.sql` (new)
+- `supabase/tests/attendance_month_check.sql` (renamed from `zz_review_code_learning.sql`, rewritten)
+- `supabase/tests/rls_check.sql`, `supabase/tests/qa_round1_probe.sql` (adjusted, see Checks)
+- `docs/team/db_checks.sh`, `.github/workflows/ci.yml` (new step "Check the attendance month rules (R4-5)")
+- `dist/rattil_database.sql` (rebuilt; includes Developer C's `20261270000150` too)
+- `app/lib/data/reports_repository.dart`, `app/lib/data/qc_repository.dart` (demo rules)
+- `app/test/attendance_rules_test.dart` (new)
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: DB CHECKS OK (ATTENDANCE MONTH CHECK PASSED, ONE-FILE INSTALL PASSED (66 tables)).
+- Checks adjusted (classes moved into the past or into last month; no rule loosened):
+  - `rls_check.sql`, class day: a5 and Team 2's b5 (January 2027) move to two hours ago before the Teacher/QC marks; b5 goes back to January 2027 right after (payroll uses it); a5 already went back.
+  - `rls_check.sql`, QC workspace: the "last week" classes e1 to e4 are now a week of last month (the week holding the day 10 days before this month starts, so Monday to Thursday are always last month), so that month can be submitted.
+  - `qa_round1_probe.sql`: the attendance probes (holes 2, 2b, 2c, 2d, 2e and the QC's RPC marks) use a new Yusuf class that started three hours ago; the QC marks `yusuf_next` once it has been moved into the past, before sending its report.
+- `flutter analyze`: No issues found.
+- `flutter test -j 1 test/attendance_rules_test.dart test/qc_workspace_test.dart test/class_day_flow_test.dart test/office_batch1_test.dart test/admin_flow_test.dart test/ux_batch2_test.dart test/teacher_workspace_test.dart test/teaching_fixes_test.dart`: All tests passed (101). No app test marked a future demo class, so none needed changing.
+- `flutter test -j 2` (whole suite): All tests passed (644).
+
+**See it in the demo**
+- QC (Sana) › Team: Submit for December shows "This month can be submitted from 1 January." Pick November, mark the classes, and Submit works.
+- QC › Today: Aisha's and Yusuf's classes (now or in 5 minutes) mark as before. Maryam's (an hour away) cannot be marked yet: the app's Attendance button opens 15 minutes before, and the demo repository refuses an earlier mark with "Mark attendance once the class starts." (covered by `attendance_rules_test.dart`).
+
+**Left**
+- Hiding Submit for the current month on the Team screen is R4-6 (Batch 6); until then the screen shows the server's message.
+- Developer C's `supabase/tests/uk_billing_r4_check.sql` is not in `db_checks.sh` or `ci.yml` yet (their log asks the lead to add it); I did not add it, as it was not in this prompt.

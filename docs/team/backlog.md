@@ -273,6 +273,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 ### B-009 (R1-9) A Meet room belongs to one family
 - Source: G3, R2 (checklist part). Priority P1 (safeguarding). Size S. Status: **verified** (QA verify r4 UK gate). Round: R1.
 - QA verify r4 UK gate: verified; QA-R3-01 repro passes. P3 QA-R4-UK-03 (an INSERT with another family's room is not checked) and QA-R4-UK-04 (Meet codes without dashes, check on a phone) for the PM. See docs/team/qa_verify_r4.md.
+- Dev follow-up QA-R4-UK-03: **done** (2026-12-26, with the B-016 rework, waiting for QA re-verify): the room rule also runs after insert of a class with a room. QA-R4-UK-04 is not done (needs a phone check first).
 - QA verify r3: reopened (todo). The room check compares the link text, so `?pli=1` or capitals give the same Meet room to another family (QA-R3-01, probe HOLE 1; demo too). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): links are stored as the room (`https://meet.google.com/<code>`, lower case, no query) and the trigger compares meeting codes (`private.meet_room_code`); the app's `cleanMeetLink` does the same. Probe HOLE 1 and QA's app test pass.
 - Files: new migration (`last_class_link` only returns links used by the same family; `set_class_link` refuses a URL set on another family's class in the last 60 days), `app/lib/features/qc/start_class_sheet.dart`, `app/lib/features/qc/meeting_links_screen.dart`, `app/lib/data/class_link_repository.dart` (demo version applies the same rule), `test/meet_start_test.dart`, `test/meeting_links_test.dart`, a new SQL check in `rls_check.sql` (or a new `supabase/tests/meet_links_check.sql` added to `db_checks.sh`).
@@ -346,7 +347,8 @@ The current order (pay, then wait for a team) is what makes families pay for a c
   - [x] Existing payroll tests pass.
 
 ### B-016 (R1-16) Cancel subscription at the end of the paid month
-- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **todo** (reopened, QA verify r4 UK gate). Round: R2 candidate.
+- Source: G5 (part 1). Priority P1 (law, UK from 1 Jan 2027). Size M. Status: **done** (QA-R4-UK-01 fixed, waiting for QA re-verify). Round: R2 candidate.
+- Dev (B-016 rework, 2026-12-26): QA-R4-UK-01 fixed in `20261270000150_uk_billing_gate_r4.sql`: subscription events keep their own time (`subscriptions.stripe_subscription_event_at`) and are compared only with each other; invoice events still compare with `stripe_event_at`; an end (canceled) is always applied. Lost cancel and lost Keep repros pass in `supabase/tests/uk_billing_r4_check.sql` (replaces the probe). See dev_log.
 - QA verify r4 UK gate: reopened (todo). QA-R4-UK-01 (P1): a cancellation or Keep re-read from Stripe is answered `stale` when an invoice event with a later time was stored first, so cancel_at is lost or never cleared (probe HOLE 1, supabase/tests/qa_verify_r4_uk_probe.sql). QA-R3-07 is fixed. See docs/team/qa_verify_r4.md.
 - QA verify r3: reopened (todo), partial. A stale or retried Stripe event (invoice.paid, subscription.updated) restores a cancelled subscription or clears cancel_at (QA-R3-06, HOLE 12); Coordinator/Admin can update subscriptions directly (QA-R3-07, HOLE 5). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): events older than the stored one (Stripe `event.created`) are ignored, a cancelled subscription is never reopened, `subscription.updated` re-reads Stripe; nobody writes `subscriptions` or `payments` directly (policy dropped, grants revoked; no Admin RPC was needed, the app never wrote them).
@@ -398,6 +400,7 @@ The current order (pay, then wait for a team) is what makes families pay for a c
 ### B-021 (R1-21) Cooling-off refund amount and Admin Refunds screen
 - Source: G6 (part 2), G18 (refunds in payments). Priority P1. Size M. Depends on B-020. Status: **verified** (QA verify r4 UK gate).
 - QA verify r4 UK gate: verified; QA-R3-02, -03, -05, -17 repros pass. New P2 for the PM, QA-R4-UK-02: a refund asked in time that Stripe fails cannot be asked again after day 14 (probe HOLE 2). See docs/team/qa_verify_r4.md.
+- Dev follow-up QA-R4-UK-02: **done** (2026-12-26, with the B-016 rework, waiting for QA re-verify). A refund asked in the 14 days whose Stripe refund failed can be asked again after day 14, for the amount fixed at the first request (classes not counted again, also inside the 14 days); a first ask after day 14 is still refused. The app shows "Your refund could not be paid" for it. The related P3 (one part succeeded, another failed: stays pending, Try again refused) is NOT done.
 - QA verify r3: reopened (todo). P1: after the subscription ends the refund ignores classes taken and a second refund can be asked (QA-R3-02, HOLES 10-11); a refund can be issued twice when the Stripe cancel fails after the refund (QA-R3-03); the renewal on the 1st ends the 14 days early and only the first payment is refundable (QA-R3-05, HOLE 8). See docs/team/qa_verify_r3.md.
 - Dev (QA-R3 fixes): QA-R3-02, -03, -05, -17 fixed: 14 days from the first payment of the current Stripe subscription, covering every payment in them; classes held only (done or marked present/late), at the price paid, whatever the status; one refund per payment period (unique index; a failed one can be asked again); amount fixed at the request; refund split into parts with idempotency keys, steps stored, Try again never refunds twice.
 - Files: SQL function for the refund amount, new edge function to refund through Stripe, `stripe-webhook` (`charge.refunded`), Admin Refunds screen, payments list.
@@ -1002,14 +1005,14 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [x] `bash docs/team/db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
 
 ### B-276 (R4-3) No amber: the "needs you" pill and marks turn ink
-- Source: UI X-1 (design #76, #77, #84); owner rule (Style A: no yellow, amber or gold). Priority P1. Size S. Status: **todo**. Round: R4, Batch 2, Developer B. Prompt: `dev_prompts/R4-3.md`.
-- Files: `app/lib/core/theme.dart` (`RattilColors.warn`, `StatusPill`); `app/test/ux_batch2_test.dart` (the pill colour test); new `app/test/no_amber_test.dart`.
+- Source: UI X-1 (design #76, #77, #84); owner rule (Style A: no yellow, amber or gold). Priority P1. Size S. Status: **done**. Round: R4, Batch 2, Developer B. Prompt: `dev_prompts/R4-3.md`.
+- Files: `app/lib/core/theme.dart` (`RattilColors.warn`, `StatusPill`); `app/test/ux_batch2_test.dart` (the pill colour test, unchanged: it still passes); new `app/test/no_amber_test.dart`.
 - Acceptance:
-  - [ ] `RattilColors.warn` is `RattilColors.ink2` (#5C5C61); `0xFFB0531F` is nowhere in `app/lib`.
-  - [ ] A `PillTone.warn` pill has ink text (`RattilColors.ink`), fill `0x14000000`, a 1.2 px border `0x8C000000`, w700 text and a leading 7 px ink dot (`Icons.circle`); a pill given its own icon shows that icon in ink instead of the dot.
-  - [ ] Neutral, bad (red) and good (green) pills look as before.
-  - [ ] Demo: QC Today "Start now", Teacher "To accept" and "Remarks due", Admin Payroll "Not submitted", the QC card stripe, the office bars and the Parent "Waiting for the QC to start" line show in ink or charcoal, never orange (check with `SHOTS=1` on `learning_walk_test.dart`).
-  - [ ] `no_amber_test.dart` (warn equals ink2; every pill tone except bad and good has no orange hue; the warn pill's text is ink with 4.5:1 on white), `ux_batch2_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
+  - [x] `RattilColors.warn` is `RattilColors.ink2` (#5C5C61); `0xFFB0531F` is nowhere in `app/lib`.
+  - [x] A `PillTone.warn` pill has ink text (`RattilColors.ink`), fill `0x14000000`, a 1.2 px border `0x8C000000`, w700 text and a leading 7 px ink dot (`Icons.circle`); a pill given its own icon shows that icon in ink instead of the dot.
+  - [x] Neutral, bad (red) and good (green) pills look as before.
+  - [x] Demo: QC Today "Start now", Teacher "To accept" and "Remarks due", Admin Payroll "Not submitted", the QC card stripe, the office bars and the Parent "Waiting for the QC to start" line show in ink or charcoal, never orange (check with `SHOTS=1` on `learning_walk_test.dart`).
+  - [x] `no_amber_test.dart` (warn equals ink2; every pill tone except bad and good has no orange hue; the warn pill's text is ink with 4.5:1 on white), `ux_batch2_test.dart`, `office_batch1_test.dart` and `learning_walk_test.dart` pass.
 
 ### B-277 (R4-4) Timetable weeks move by calendar days across clock changes
 - Source: CODE F-03 (code #62, #793). Priority P1 (UK, IE, US and CA families meet it twice a year; next on 14 and 28 Mar 2027). Size S. Status: **todo**. Round: R4, Batch 3, Developer B. Prompt: `dev_prompts/R4-4.md`.
@@ -1022,15 +1025,15 @@ Ids: R4-1 to R4-10 are B-274 to B-283. R4-11 is B-037 and R4-12 is B-028 (earlie
   - [ ] `any_time_of_day_test.dart`, `ux_batch2_test.dart` and `learning_walk_test.dart` pass; `flutter analyze` is clean.
 
 ### B-278 (R4-5) Attendance month rules on the server
-- Source: CODE F-04, F-05, F-06 (code #36, #529, #541, #756; probe holes 1, 2, 2b, 3). Priority P1 (payroll; a QC can lock December before it ends). Size M. Status: **todo**. Round: R4, Batch 2, Developer A. Prompt: `dev_prompts/R4-5.md`.
+- Source: CODE F-04, F-05, F-06 (code #36, #529, #541, #756; probe holes 1, 2, 2b, 3). Priority P1 (payroll; a QC can lock December before it ends). Size M. Status: **done**. Round: R4, Batch 2, Developer A. Prompt: `dev_prompts/R4-5.md`.
 - Files: new migration `supabase/migrations/20261270000200_attendance_month_rules.sql`; `supabase/tests/zz_review_code_learning.sql` renamed to `supabase/tests/attendance_month_check.sql`; existing checks that mark future classes; `docs/team/db_checks.sh`; `.github/workflows/ci.yml`; `dist/rattil_database.sql`; the demo rules in `app/lib/data/reports_repository.dart` (demo `recordAttendance`) and `app/lib/data/qc_repository.dart` (demo `submitMonth`).
 - Acceptance:
-  - [ ] SQL: `record_attendance` and `mark_attendance` more than 15 minutes before the class starts raise 22023 "Mark attendance once the class starts."; from 15 minutes before they work as today.
-  - [ ] SQL: `submit_attendance_month` for the current or a later month raises 22023 "This month can be submitted from 1 January." (the first day of the next month, written as "1 {Month}"); a past month with every class marked still submits.
-  - [ ] SQL: after the Admin moves a team to a new QC mid-month, the team's past classes in months not yet submitted that have no learner mark move to the new QC (`class_sessions.qc_id`), so the new QC can mark them and submit the month once it ends; classes with a learner mark stay with the old QC.
-  - [ ] `supabase/tests/attendance_month_check.sql` (holes 1 to 3 of the code review probe) prints `ATTENDANCE MONTH CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `zz_review_code_learning.sql` no longer exists.
-  - [ ] Every existing check still passes; where one marked a future class, the class is moved into the past first (the rule is not loosened). `db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
-  - [ ] Demo: the demo repositories refuse the same two things with the same messages (test in `attendance_rules_test.dart`).
+  - [x] SQL: `record_attendance` and `mark_attendance` more than 15 minutes before the class starts raise 22023 "Mark attendance once the class starts."; from 15 minutes before they work as today.
+  - [x] SQL: `submit_attendance_month` for the current or a later month raises 22023 "This month can be submitted from 1 January." (the first day of the next month, written as "1 {Month}"); a past month with every class marked still submits.
+  - [x] SQL: after the Admin moves a team to a new QC mid-month, the team's past classes in months not yet submitted that have no learner mark move to the new QC (`class_sessions.qc_id`), so the new QC can mark them and submit the month once it ends; classes with a learner mark stay with the old QC.
+  - [x] `supabase/tests/attendance_month_check.sql` (holes 1 to 3 of the code review probe) prints `ATTENDANCE MONTH CHECK PASSED` and runs in `db_checks.sh` and `ci.yml`; `zz_review_code_learning.sql` no longer exists.
+  - [x] Every existing check still passes; where one marked a future class, the class is moved into the past first (the rule is not loosened). `db_checks.sh` ends with `DB CHECKS OK`; `dist/rattil_database.sql` is rebuilt.
+  - [x] Demo: the demo repositories refuse the same two things with the same messages (test in `attendance_rules_test.dart`).
 
 ### B-279 (R4-6) Attendance sheets: one per team for the Admin, no early Submit, a table that fits
 - Source: CODE F-19, F-04 (app part), code #342; UI Admin › Attendance sheets (design #134, #367), QC › Team (design #10, #367, P2 and P3 rows). Priority P1 (payroll figures). Size M. Status: **todo**. Round: R4, Batch 6, Developer A. Prompt: `dev_prompts/R4-6.md`.

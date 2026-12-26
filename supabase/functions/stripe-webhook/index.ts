@@ -6,7 +6,10 @@
 // order. Every subscription and invoice call passes the event's own time
 // (event.created); the database ignores one older than the state it has and
 // never reopens a cancelled subscription. subscription.updated re-reads the
-// subscription from Stripe, so its current state is stored.
+// subscription from Stripe, so its current state is stored. Subscription
+// events are compared only with earlier subscription events, not with
+// invoice events (QA-R4-UK-01), so a late cancel or Keep is never lost
+// behind an invoice retry.
 //
 // A second subscription for a family that already pays (QA-R3-04): the
 // database records it and answers "duplicate"; it is then cancelled and its

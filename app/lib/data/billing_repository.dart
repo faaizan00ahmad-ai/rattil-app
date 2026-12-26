@@ -180,6 +180,7 @@ class RefundQuote {
     this.classesTaken = 0,
     this.classesInMonth = 0,
     this.deadline,
+    this.askedAgain = false,
   });
   final bool eligible;
   final String currency;
@@ -189,6 +190,10 @@ class RefundQuote {
   final int classesTaken;
   final int classesInMonth;
   final DateTime? deadline;
+
+  /// QA-R4-UK-02: asked in time, but Stripe could not pay it. It can be asked
+  /// again after the 14 days, for the amount fixed the first time.
+  final bool askedAgain;
 
   factory RefundQuote.fromJson(Map<String, dynamic> j) => (j['eligible'] as bool? ?? false)
       ? RefundQuote(
@@ -200,6 +205,7 @@ class RefundQuote {
           classesTaken: (j['classes_taken'] as num).toInt(),
           classesInMonth: (j['classes_in_month'] as num).toInt(),
           deadline: DateTime.parse(j['deadline'] as String),
+          askedAgain: j['asked_again'] as bool? ?? false,
         )
       : const RefundQuote(eligible: false);
 }
@@ -631,14 +637,28 @@ class DemoBillingRepository implements BillingRepository {
   Future<RefundQuote> refundQuote() async {
     final family = _family;
     final paidAt = DemoBillingStore.paidAt(family);
-    if (family != 'rahman' || clock.now().difference(paidAt) > const Duration(days: 14)) {
-      return const RefundQuote(eligible: false);
-    }
+    if (family != 'rahman') return const RefundQuote(eligible: false);
     // One refund per payment (QA-R3-02): a refund asked for or made ends it;
     // only a failed one can be asked again.
     if (DemoBillingStore.refunds.any((r) => r.status != 'failed' && r.status != 'cancelled')) {
       return const RefundQuote(eligible: false);
     }
+    // QA-R4-UK-02: after a failed refund, the amount fixed the first time.
+    final failed = DemoBillingStore.refunds.where((r) => r.status == 'failed').lastOrNull;
+    if (failed != null) {
+      return RefundQuote(
+        eligible: true,
+        currency: failed.currency,
+        paidCents: failed.paidCents,
+        chargeCents: failed.chargeCents,
+        refundCents: failed.amountCents,
+        classesTaken: failed.classesTaken,
+        classesInMonth: weekdaysInMonth(paidAt),
+        deadline: paidAt.add(const Duration(days: 14)),
+        askedAgain: true,
+      );
+    }
+    if (clock.now().difference(paidAt) > const Duration(days: 14)) return const RefundQuote(eligible: false);
     var taken = 0;
     final today = clock.now();
     for (var d = DateTime(paidAt.year, paidAt.month, paidAt.day); !d.isAfter(today); d = DateTime(d.year, d.month, d.day + 1)) {

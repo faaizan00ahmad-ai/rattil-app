@@ -18,6 +18,12 @@ select (select cs.id from public.class_sessions cs join public.enrollments e on 
 do $$ begin
   assert (select aisha_next from qa) is not null and (select yusuf_next from qa) is not null, 'demo classes exist';
 end $$;
+-- R4-5: attendance is marked only once a class starts, so the attendance
+-- probes use a class of Yusuf's that started three hours ago.
+alter table qa add column yusuf_past uuid default gen_random_uuid();
+insert into public.class_sessions (id, enrollment_id, team_id, starts_at, ends_at, status)
+select (select yusuf_past from qa), cs.enrollment_id, cs.team_id, now() - interval '3 hours', now() - interval '150 minutes', 'scheduled'
+  from public.class_sessions cs where cs.id = (select yusuf_next from qa);
 update public.class_sessions set meet_url = 'https://meet.google.com/abc-defg-hij'
  where id = (select aisha_next from qa);
 -- A complaint about the QC (goes to the Coordinator, level 2), with a staff note.
@@ -70,16 +76,16 @@ do $$ begin
 
   -- B-003: attendance only through the QC.
   begin
-    insert into public.attendance (session_id, attendee, mark) values ((select yusuf_next from qa), 'teacher', 'present')
+    insert into public.attendance (session_id, attendee, mark) values ((select yusuf_past from qa), 'teacher', 'present')
     on conflict (session_id, attendee) do update set mark = 'present';
     raise exception 'HOLE 2: the Teacher wrote their own attendance mark (payroll uses it), bypassing record_attendance';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.mark_attendance((select yusuf_next from qa), 'teacher', 'present');
+    perform public.mark_attendance((select yusuf_past from qa), 'teacher', 'present');
     raise exception 'HOLE 2b: the Teacher marked attendance through mark_attendance';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.record_attendance((select yusuf_next from qa), 'teacher', 'present');
+    perform public.record_attendance((select yusuf_past from qa), 'teacher', 'present');
     raise exception 'HOLE 2c: the Teacher marked attendance through record_attendance';
   exception when insufficient_privilege then null; end;
 
@@ -123,15 +129,15 @@ select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000012
 do $$ begin
   -- B-003: no direct attendance writes, the RPCs work.
   begin
-    insert into public.attendance (session_id, attendee, mark) values ((select yusuf_next from qa), 'student', 'present');
+    insert into public.attendance (session_id, attendee, mark) values ((select yusuf_past from qa), 'student', 'present');
     raise exception 'HOLE 2d: the QC wrote attendance directly';
   exception when insufficient_privilege then null; end;
-  perform public.record_attendance((select yusuf_next from qa), 'teacher', 'present');
-  perform public.mark_attendance((select yusuf_next from qa), 'student', 'late');
-  assert (select mark from public.attendance where session_id = (select yusuf_next from qa) and attendee = 'student') = 'late',
+  perform public.record_attendance((select yusuf_past from qa), 'teacher', 'present');
+  perform public.mark_attendance((select yusuf_past from qa), 'student', 'late');
+  assert (select mark from public.attendance where session_id = (select yusuf_past from qa) and attendee = 'student') = 'late',
     'the QC marks attendance through the RPCs';
   begin
-    update public.attendance set mark = 'absent' where session_id = (select yusuf_next from qa);
+    update public.attendance set mark = 'absent' where session_id = (select yusuf_past from qa);
     if found then raise exception 'HOLE 2e: the QC changed attendance directly'; end if;
   exception when insufficient_privilege then null; end;
 
@@ -271,6 +277,9 @@ update public.class_sessions set starts_at = now() - interval '40 minutes', ends
  where id = (select yusuf_next from qa);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000012', true);
+-- R4-5: the QC marks it now that it has happened.
+select public.record_attendance((select yusuf_next from qa), 'teacher', 'present');
+select public.mark_attendance((select yusuf_next from qa), 'student', 'late');
 select public.send_class_report((select yusuf_next from qa), 'Good effort', 30, 4, 4, 5, 'done');
 select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-0000000000a0', true);
 do $$ begin

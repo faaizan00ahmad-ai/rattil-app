@@ -270,8 +270,12 @@ class _CancelSubscriptionScreenState extends ConsumerState<CancelSubscriptionScr
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Within 14 days of paying', style: text.titleMedium),
+                  Text(q.askedAgain ? 'Your refund could not be paid' : 'Within 14 days of paying', style: text.titleMedium),
                   const SizedBox(height: 6),
+                  if (q.askedAgain)
+                    Text('You asked in time, but your card could not take the refund. Ask again and we will send '
+                        '${money(q.refundCents, q.currency)}, the amount we confirmed then.')
+                  else
                   Text('You paid ${money(q.paidCents, q.currency)}. ${plural(q.classesTaken, 'class', 'classes')} taken cost '
                       '${money(q.chargeCents, q.currency)} (${plural(q.classesInMonth, 'class')} in the month). '
                       'Cancel now and get ${money(q.refundCents, q.currency)} back'

@@ -161,6 +161,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/qa_verify_r4_probe.sql
       - name: Check family time zones are always known (R4-2)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/family_timezone_check.sql
+      - name: Check the attendance month rules (R4-5)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/attendance_month_check.sql
+      - name: Check the UK billing gate (round 4)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/uk_billing_r4_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

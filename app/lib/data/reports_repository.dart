@@ -457,6 +457,14 @@ class DemoReportsRepository implements ReportsRepository {
     return Map.of(_reports);
   }
 
+  /// As the server (B-278): attendance opens 15 minutes before the class
+  /// starts, as the app's Attendance button does.
+  static void _requireStarted(ClassReport r) {
+    if (clock.now().toUtc().isBefore(r.startsAt.toUtc().subtract(const Duration(minutes: 15)))) {
+      throw StateError('Mark attendance once the class starts.');
+    }
+  }
+
   /// The class's team's sheet for its month was submitted (per team, B-161).
   static bool _locked(ClassReport r) =>
       DemoAttendanceMonths.isLocked(r.startsAt, teamId: DemoAttendanceMonths.teamOfLearner(r.studentName));
@@ -513,6 +521,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> markAttendance(String sessionId, String attendee, String mark) async {
+    _requireStarted(_ensure(sessionId));
     if (_locked(_ensure(sessionId))) {
       throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
     }
@@ -543,6 +552,7 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt}) async {
+    _requireStarted(_ensure(sessionId));
     if (_locked(_ensure(sessionId))) {
       throw StateError('This month\'s attendance was submitted. Ask the Admin to reopen it.');
     }

@@ -1,4 +1,5 @@
 import 'package:rattil/core/clock.dart';
+import 'package:rattil/core/formats.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -394,6 +395,13 @@ class DemoQcRepository implements QcRepository {
 
   @override
   Future<void> submitMonth(String teamId, DateTime month) async {
+    // As the server (B-278): only a month that has ended (UTC months, as
+    // the lock uses).
+    final now = clock.now().toUtc();
+    final first = DateTime.utc(month.year, month.month);
+    if (!first.isBefore(DateTime.utc(now.year, now.month))) {
+      throw StateError('This month can be submitted from 1 ${monthName(DateTime.utc(month.year, month.month + 1))}.');
+    }
     final status = DemoSheets.sheet(teamId, month);
     if (status.unmarked > 0) throw StateError('${status.unmarked} classes still need attendance');
     DemoAttendanceMonths.submit(DateTime.utc(month.year, month.month), teamId: teamId);
