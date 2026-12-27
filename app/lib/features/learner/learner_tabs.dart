@@ -20,6 +20,7 @@ import '../../shared/async_view.dart';
 import '../../shared/join_class.dart';
 import '../../shared/join_state.dart';
 import '../../shared/reports_list.dart';
+import '../reader/memorise_sheet.dart';
 import '../../shared/text_dialog.dart';
 import '../../core/formats.dart';
 import '../safeguarding/safeguarding_screens.dart';
@@ -220,6 +221,8 @@ class LearnerHomeTab extends ConsumerWidget {
               const SizedBox(height: 6),
               Text(withHomework.homework!, style: text.bodyLarge),
               Text('From ${dayFormat.format(withHomework.startsAt.toLocal())}', style: text.bodySmall),
+              // R6-3: listen to the homework's ayahs on repeat.
+              LessonRanges(homework: withHomework.homeworkRange, padding: const EdgeInsets.only(top: 6)),
               const SizedBox(height: 8),
               HomeworkDoneButton(report: withHomework),
             ]),
@@ -233,6 +236,13 @@ class LearnerHomeTab extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Last class · ${dayFormat.format(last.startsAt.toLocal())}', style: text.titleMedium),
               if ((last.lesson ?? '').isNotEmpty) Text('Lesson: ${last.lesson}'),
+              // R6-3: today's lesson ayahs, to listen and memorise.
+              LessonRanges(
+                key: const ValueKey('learner-home-lesson-ayahs'),
+                // The newest lesson's ayahs (the last class may have been missed).
+                lesson: sent.where((r) => (r.lesson ?? '').isNotEmpty).firstOrNull?.lessonRange,
+                padding: const EdgeInsets.only(top: 4),
+              ),
               if ((last.teacherNotes ?? '').isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text('From the Teacher', style: text.labelLarge),
@@ -397,6 +407,7 @@ class HomeworkList extends ConsumerWidget {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(r.homework!, style: text.bodyLarge),
                             Text(_homeworkLine(r)),
+                            LessonRanges(homework: r.homeworkRange, padding: const EdgeInsets.only(top: 6)),
                             Align(alignment: Alignment.centerRight, child: HomeworkDoneButton(report: r)),
                           ]),
                         ),
@@ -418,10 +429,13 @@ class HomeworkList extends ConsumerWidget {
                               ListTile(
                                 key: ValueKey('homework-earlier-${r.sessionId}'),
                                 title: Text(r.homework!),
-                                subtitle: Text([
-                                  _homeworkLine(r),
-                                  checks.containsKey(r.sessionId) ? 'Done' : 'Not marked',
-                                ].join('\n')),
+                                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text([
+                                    _homeworkLine(r),
+                                    checks.containsKey(r.sessionId) ? 'Done' : 'Not marked',
+                                  ].join('\n')),
+                                  LessonRanges(homework: r.homeworkRange, padding: const EdgeInsets.only(top: 4)),
+                                ]),
                               ),
                           ],
                           ),
@@ -508,6 +522,12 @@ class LearnerProgressTab extends ConsumerWidget {
               if (level != null) ...[const SizedBox(height: 8), Text('Level: $level')],
               if (latest != null)
                 Text('Up to: ${latest.lesson}${(latest.toRef ?? '').isEmpty ? '' : ', ${latest.toRef}'}'),
+              // R6-3: the current lesson's ayahs.
+              LessonRanges(
+                key: const ValueKey('progress-lesson-ayahs'),
+                lesson: latest?.lessonRange ?? progress?.lessonRange,
+                padding: const EdgeInsets.only(top: 6),
+              ),
             ]),
           ),
         ),

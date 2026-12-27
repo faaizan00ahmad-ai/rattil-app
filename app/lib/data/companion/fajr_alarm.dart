@@ -30,11 +30,25 @@ enum WakeStrictness {
   final int frames;
 }
 
+/// How the person stops a ringing alarm (R6-4). [tap] is the default: a
+/// Stop button on the ringing screen and on the alarm's notification, so it
+/// can always be stopped, even when the screen over the lock screen does not
+/// open. [photo] keeps the wake-up photo check (with its safety code).
+enum StopMode {
+  tap('Tap Stop'),
+  photo('Take a wake-up photo');
+
+  const StopMode(this.label);
+  final String label;
+}
+
 enum AlarmSound {
   chime('Soft chime', 'assets/sounds/fajr_chime.wav'),
 
-  /// The adhan inside the app (assets/adhan/SOURCE.md).
-  adhan('Adhan', 'assets/adhan/adhan_azeez.mp3'),
+  /// The adhan inside the app (assets/adhan/SOURCE.md): only its opening
+  /// takbir (27.6 s), never the full adhan on a loop. After
+  /// [adhanRingLimit] the alarm goes on with the soft chime.
+  adhan('Adhan', 'assets/adhan/adhan_azeez_short.mp3'),
   phone("Phone's alarm sound", null),
 
   /// A sound file the person chose on their phone (an adhan, say), copied
@@ -63,6 +77,10 @@ const allDays = {1, 2, 3, 4, 5, 6, 7};
 const maxOffsetMinutes = 60;
 const snoozeLength = Duration(minutes: 5);
 
+/// The short adhan plays this long at most; then the soft chime takes over
+/// until the alarm is stopped.
+const adhanRingLimit = Duration(minutes: 2);
+
 class FajrAlarmSettings {
   const FajrAlarmSettings({
     this.armed = false,
@@ -77,9 +95,16 @@ class FajrAlarmSettings {
     this.strictness = WakeStrictness.normal,
     this.customSound,
     this.customSoundName,
+    this.stopMode = StopMode.tap,
   });
 
   final bool armed;
+
+  /// Tap Stop (default) or the wake-up photo.
+  final StopMode stopMode;
+
+  /// The photo check is on: arming needs a tested photo.
+  bool get needsPhoto => stopMode == StopMode.photo;
   final AlarmTiming timing;
 
   /// Minutes after Fajr (negative: before), -60 to 60.
@@ -125,6 +150,7 @@ class FajrAlarmSettings {
     WakeStrictness? strictness,
     String? customSound,
     String? customSoundName,
+    StopMode? stopMode,
   }) =>
       FajrAlarmSettings(
         armed: armed ?? this.armed,
@@ -139,6 +165,7 @@ class FajrAlarmSettings {
         strictness: strictness ?? this.strictness,
         customSound: customSound ?? this.customSound,
         customSoundName: customSoundName ?? this.customSoundName,
+        stopMode: stopMode ?? this.stopMode,
       );
 
   Map<String, Object?> toJson() => {
@@ -152,6 +179,7 @@ class FajrAlarmSettings {
         'vibrate': vibrate,
         'snooze': snooze,
         'strict': strictness.name,
+        'stop': stopMode.name,
         if (customSound != null) 'customSound': customSound,
         if (customSoundName != null) 'customSoundName': customSoundName,
       };
@@ -172,6 +200,9 @@ class FajrAlarmSettings {
       strictness: pick(WakeStrictness.values, j['strict'], d.strictness),
       customSound: j['customSound'] as String?,
       customSoundName: j['customSoundName'] as String?,
+      // Saved before R6-4 (no 'stop'): Tap Stop, so the alarm can always
+      // be stopped; the photo stays and can be chosen again.
+      stopMode: pick(StopMode.values, j['stop'], d.stopMode),
     );
   }
 }

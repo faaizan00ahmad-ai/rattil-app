@@ -81,9 +81,11 @@ void main() {
     await explore(tester);
     expect(find.byKey(const ValueKey('today-hijri')), findsOneWidget);
     expect(find.byKey(const ValueKey('today-next-prayer')), findsOneWidget);
-    for (final s in ['Quran', 'Search', 'Pages', 'Listen', 'Prayer times', 'Qibla', 'Hijri calendar', 'Adhkar', 'Tasbeeh']) {
+    for (final s in ['Quran', 'Search', 'Pages', 'Prayer times', 'Qibla', 'Hijri calendar', 'Adhkar', 'Tasbeeh']) {
       expect(find.byKey(ValueKey('companion-$s')), findsOneWidget, reason: s);
     }
+    // R6-2: listening is on the Quran page; no Listen tile.
+    expect(find.byKey(const ValueKey('companion-Listen')), findsNothing);
 
     // Prayer times: next prayer, six rows, settings, change to Karachi by GPS.
     await section(tester, 'Prayer times');
@@ -220,15 +222,14 @@ void main() {
     expect(find.byKey(const ValueKey('page-ayah-1-1')), findsOneWidget);
   });
 
-  testWidgets('Listen plays here with the player bar; the bar opens the text to read along', (tester) async {
+  testWidgets('▶ on a surah plays it with the player bar; the bar opens the text to read along', (tester) async {
     await open(tester);
     await explore(tester);
-    await section(tester, 'Listen');
-    expect(find.text('Choose what to hear'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('listen-1')));
+    await section(tester, 'Quran');
+    await tester.tap(find.byKey(const ValueKey('surah-play-1')));
     await tester.pumpAndSettle();
-    // Still on Listen, with the player below.
-    expect(find.text('Choose what to hear'), findsOneWidget);
+    // Still on the surah list, with the player below.
+    expect(find.byKey(const ValueKey('surah-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('audio-bar')), findsNothing);
     expect(find.byKey(const ValueKey('quran-player-bar')), findsOneWidget);
     expect(find.textContaining('Ayah 1'), findsWidgets);
@@ -249,8 +250,8 @@ void main() {
   testWidgets('listen to a whole surah, repeat a range and set a sleep timer', (tester) async {
     await open(tester);
     await explore(tester);
-    await section(tester, 'Listen');
-    await tester.tap(find.byKey(const ValueKey('listen-1')));
+    await section(tester, 'Quran');
+    await tester.tap(find.byKey(const ValueKey('surah-play-1')));
     await tester.pumpAndSettle();
     expect(player.urls.single, endsWith('/001001.mp3'));
     player.finishAyah();

@@ -38,13 +38,14 @@ class FajrAlarmCard extends ConsumerWidget {
     final a = ref.watch(fajrAlarmProvider);
     final on = fajrAlarmOnLabel(a, clock.now());
     final text = Theme.of(context).textTheme;
+    final what = a.settings.needsPhoto ? 'Wakes you until you take your wake-up photo' : 'Rings for Fajr until you tap Stop';
     return Glass(
       key: const ValueKey('fajr-alarm-card'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       padding: EdgeInsets.zero,
       child: Semantics(
         button: true,
-        label: 'Fajr alarm. Wakes you until you take your wake-up photo. ${on ?? 'Off'}',
+        label: 'Fajr alarm. $what. ${on ?? 'Off'}',
         excludeSemantics: true,
         child: InkWell(
           onTap: () => openFajrAlarm(context),
@@ -67,7 +68,8 @@ class FajrAlarmCard extends ConsumerWidget {
                       Text('Fajr alarm', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       Text(
-                        'Wakes you until you take your wake-up photo',
+                        what,
+                        key: const ValueKey('fajr-card-what'),
                         style: text.bodySmall?.copyWith(color: RattilColors.ink2),
                       ),
                       const SizedBox(height: 8),
@@ -186,7 +188,7 @@ class FajrAlarmHint extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Wake for Fajr: an alarm that stops only with your photo',
+                        'Wake for Fajr: an alarm before Fajr, stopped with a tap or your photo',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: text.bodyMedium,

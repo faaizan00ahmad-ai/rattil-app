@@ -17,6 +17,7 @@ import '../../data/homework_repository.dart';
 import '../../data/reports_repository.dart';
 import '../../shared/chat_screens.dart';
 import '../../shared/reports_list.dart';
+import '../reader/memorise_sheet.dart';
 import '../../shared/async_view.dart';
 import '../../core/formats.dart';
 
@@ -99,7 +100,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             if (shown.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No learner matches.')),
             for (final s in shown)
               Card(
-                child: ListTile(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ListTile(
                   title: Text(s.name),
                   subtitle: Text([
                     if (next[s] case final c?) nextClassLine(c, zones[s.studentId] ?? c.homeZone) else 'No class booked',
@@ -111,6 +113,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StudentHistoryScreen(student: s))),
                 ),
+                // R6-3: the latest lesson's and homework's ayahs.
+                LessonRanges(lesson: s.lessonRange, homework: s.homeworkRange, padding: const EdgeInsets.fromLTRB(16, 0, 12, 8)),
+                ]),
               ),
           ]);
         },
@@ -179,6 +184,7 @@ class StudentHistoryScreen extends ConsumerWidget {
                   ],
                   const SizedBox(height: 4),
                   Text(student.homework == null ? 'No homework set' : 'Homework: ${student.homework}', style: text.bodyMedium),
+                  LessonRanges(lesson: student.lessonRange, homework: student.homeworkRange, padding: const EdgeInsets.only(top: 6)),
                 ]),
               ),
             ),

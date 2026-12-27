@@ -1,0 +1,166 @@
+{
+ "code": 200,
+ "status": "OK",
+ "data": [
+  {
+   "timings": {
+    "Fajr": "2027-01-11T05:59:00+05:00",
+    "Sunrise": "2027-01-11T07:19:00+05:00",
+    "Dhuhr": "2027-01-11T12:38:00+05:00",
+    "Asr": "2027-01-11T16:02:00+05:00",
+    "Maghrib": "2027-01-11T17:59:00+05:00",
+    "Isha": "2027-01-11T19:19:00+05:00",
+    "Sunset": "2027-01-11T17:59:00+05:00",
+    "Imsak": "2027-01-11T05:49:00+05:00",
+    "Midnight": "2027-01-12T00:39:00+05:00"
+   },
+   "date": {
+    "readable": "11 Jan 2027",
+    "timestamp": "0",
+    "gregorian": {
+     "date": "11-01-2027",
+     "format": "DD-MM-YYYY",
+     "day": "11",
+     "month": {
+      "number": 1,
+      "en": "January"
+     },
+     "year": "2027"
+    }
+   },
+   "meta": {
+    "latitude": 24.86,
+    "longitude": 67.0,
+    "timezone": "Asia/Karachi",
+    "method": {
+     "id": 1,
+     "name": "University of Islamic Sciences, Karachi"
+    },
+    "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT",
+    "midnightMode": "STANDARD",
+    "school": "HANAFI",
+    "offset": {}
+   }
+  },
+  {
+   "timings": {
+    "Fajr": "2027-01-12T05:59:00+05:00",
+    "Sunrise": "2027-01-12T07:19:00+05:00",
+    "Dhuhr": "2027-01-12T12:39:00+05:00",
+    "Asr": "2027-01-12T16:03:00+05:00",
+    "Maghrib": "2027-01-12T18:00:00+05:00",
+    "Isha": "2027-01-12T19:20:00+05:00",
+    "Sunset": "2027-01-12T18:00:00+05:00",
+    "Imsak": "2027-01-12T05:49:00+05:00",
+    "Midnight": "2027-01-13T00:39:00+05:00"
+   },
+   "date": {
+    "readable": "12 Jan 2027",
+    "timestamp": "0",
+    "gregorian": {
+     "date": "12-01-2027",
+     "format": "DD-MM-YYYY",
+     "day": "12",
+     "month": {
+      "number": 1,
+      "en": "January"
+     },
+     "year": "2027"
+    }
+   },
+   "meta": {
+    "latitude": 24.86,
+    "longitude": 67.0,
+    "timezone": "Asia/Karachi",
+    "method": {
+     "id": 1,
+     "name": "University of Islamic Sciences, Karachi"
+    },
+    "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT",
+    "midnightMode": "STANDARD",
+    "school": "HANAFI",
+    "offset": {}
+   }
+  },
+  {
+   "timings": {
+    "Fajr": "2027-01-13T06:00:00+05:00",
+    "Sunrise": "2027-01-13T07:20:00+05:00",
+    "Dhuhr": "2027-01-13T12:39:00+05:00",
+    "Asr": "2027-01-13T16:04:00+05:00",
+    "Maghrib": "2027-01-13T18:01:00+05:00",
+    "Isha": "2027-01-13T19:21:00+05:00",
+    "Sunset": "2027-01-13T18:01:00+05:00",
+    "Imsak": "2027-01-13T05:49:00+05:00",
+    "Midnight": "2027-01-14T00:39:00+05:00"
+   },
+   "date": {
+    "readable": "13 Jan 2027",
+    "timestamp": "0",
+    "gregorian": {
+     "date": "13-01-2027",
+     "format": "DD-MM-YYYY",
+     "day": "13",
+     "month": {
+      "number": 1,
+      "en": "January"
+     },
+     "year": "2027"
+    }
+   },
+   "meta": {
+    "latitude": 24.86,
+    "longitude": 67.0,
+    "timezone": "Asia/Karachi",
+    "method": {
+     "id": 1,
+     "name": "University of Islamic Sciences, Karachi"
+    },
+    "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT",
+    "midnightMode": "STANDARD",
+    "school": "HANAFI",
+    "offset": {}
+   }
+  },
+  {
+   "timings": {
+    "Fajr": "2027-01-11T05:59:00+05:00",
+    "Sunrise": "2027-01-11T07:19:00+05:00",
+    "Dhuhr": "2027-01-11T12:38:00+05:00",
+    "Asr": "2027-01-11T16:02:00+05:00",
+    "Maghrib": "2027-01-11T17:59:00+05:00",
+    "Isha": "19:21 (PKT)",
+    "Sunset": "2027-01-11T17:59:00+05:00",
+    "Imsak": "2027-01-11T05:49:00+05:00",
+    "Midnight": "2027-01-12T00:39:00+05:00"
+   },
+   "date": {
+    "readable": "11 Jan 2027",
+    "timestamp": "0",
+    "gregorian": {
+     "date": "14-01-2027",
+     "format": "DD-MM-YYYY",
+     "day": "11",
+     "month": {
+      "number": 1,
+      "en": "January"
+     },
+     "year": "2027"
+    }
+   },
+   "meta": {
+    "latitude": 24.86,
+    "longitude": 67.0,
+    "timezone": "Asia/Karachi",
+    "method": {
+     "id": 1,
+     "name": "University of Islamic Sciences, Karachi"
+    },
+    "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT",
+    "midnightMode": "STANDARD",
+    "school": "HANAFI",
+    "offset": {}
+   }
+  }
+ ]
+}

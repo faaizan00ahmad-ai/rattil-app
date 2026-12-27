@@ -18,8 +18,8 @@ import 'qibla_screen.dart';
 import 'quran_extras.dart';
 import 'zakat_screen.dart';
 
-/// The companion spaces a signed-in person can enter: Quran (read, listen,
-/// saved, search), Prayer (times with the Fajr alarm, qibla, alerts and adhan, Hijri) and Dhikr (tasbeeh,
+/// The companion spaces a signed-in person can enter: Quran (read and
+/// listen on the same page, saved, search), Prayer (times with the Fajr alarm, qibla, alerts and adhan, Hijri) and Dhikr (tasbeeh,
 /// adhkar, 99 Names, hadith, more).
 enum CompanionSpaceKind { quran, prayer, dhikr }
 
@@ -44,8 +44,9 @@ class CompanionOffer {
   List<SpaceTab> get quranTabs {
     final side = companion.readSide;
     return [
+      // R6-2: no Listen tab; listening is on the Quran page itself (an
+      // old link to Listen opens Read, the first tab).
       if (side.quran) const SpaceTab('Read', Icons.menu_book_outlined, _Bare(QuranTab(inSpace: true))),
-      if (side.audio) const SpaceTab('Listen', Icons.headphones_outlined, ListenScreen()),
       if (side.quran) const SpaceTab('Saved', Icons.bookmark_border, SavedScreen()),
       if (side.quran) const SpaceTab('Search', Icons.search, QuranSearchScreen()),
     ];
@@ -263,9 +264,11 @@ class CompanionSpaceState extends ConsumerState<CompanionSpace> {
           child: Column(children: [
             widget.header,
             Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
+              // R6-2: this Scaffold already keeps its body above the
+              // keyboard; the tab's own Scaffold must not do it again (it
+              // took the keyboard off twice and cut the Search field).
+              child: MediaQuery(
+                data: MediaQuery.of(context).removePadding(removeTop: true).removeViewInsets(removeBottom: true),
                 child: QuranPlayerHost(child: IndexedStack(
                   index: index,
                   children: [

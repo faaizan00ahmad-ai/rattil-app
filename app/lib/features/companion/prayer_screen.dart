@@ -11,6 +11,7 @@ import '../../data/companion/hijri.dart';
 import '../../data/companion/prayer.dart';
 import '../../data/companion/prayer_adhan.dart';
 import '../../data/companion/prayer_alerts.dart';
+import '../../data/companion/prayer_online.dart';
 import 'adhan_settings_screen.dart';
 import 'dial_ring.dart';
 import 'fajr_alarm/fajr_alarm_card.dart';
@@ -27,7 +28,8 @@ enum PrayerView { today, week, ramadan }
 /// Prayer times: the next prayer with a countdown ring and its alert, the
 /// day's prayers each with an alert switch, the place, the night rule for
 /// short summer nights, a week view and Ramadan (Suhoor and Iftar).
-/// Worked out on the phone; no network.
+/// From aladhan.com for the place (kept on the phone for offline use), or
+/// worked out on the phone (R6-4).
 class PrayerTimesScreen extends ConsumerStatefulWidget {
   const PrayerTimesScreen({super.key});
 
@@ -73,6 +75,7 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
     final today = DateTime(local.year, local.month, local.day);
     final next = nextPrayer(latitude: place.latitude, longitude: place.longitude, now: now, settings: settings);
     final text = Theme.of(context).textTheme;
+    final source = ref.watch(prayerTimesSyncProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Prayer times'),
@@ -93,6 +96,24 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
               '${weekdayDate(today)} · ${toHijri(today, adjustDays: adjust)}',
               key: const ValueKey('prayer-date'),
               style: text.bodyMedium?.copyWith(color: RattilColors.ink2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Row(
+              children: [
+                Icon(source is FromAladhan ? Icons.cloud_done_outlined : Icons.phone_android, size: 16, color: RattilColors.ink2),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    sourceLabel(source, settings),
+                    key: const ValueKey('prayer-source'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall,
+                  ),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -128,7 +149,8 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
           ListTile(
             leading: const Icon(Icons.tune),
             title: const Text('How times are worked out'),
-            subtitle: Text('${settings.method.label} · Asr: ${settings.asr.label} · ${settings.highLatitude.label}'),
+            subtitle: Text('${settings.method.label} · Asr: ${settings.asr.label} · ${settings.highLatitude.label}'
+                '${prefs.onlineTimes ? '' : ' · online timings off'}'),
             onTap: () => _openSettings(context),
           ),
           const AlertsCheck(),
@@ -147,8 +169,9 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Times are calculated, so they can differ by a few minutes from your local mosque. '
-              'Follow your mosque\'s timetable where you have one. Shown in this phone\'s time zone.'
+              '${source is FromAladhan ? 'Times come from aladhan.com for ${place.name} and are kept on this phone for offline use. ' : 'Times are worked out on this phone. '}'
+              'They can differ by a few minutes from your local mosque: '
+              'follow your mosque\'s timetable where you have one. Shown in this phone\'s time zone.'
               '${ref.watch(prayerAlertSchedulerProvider).worksWhenClosed ? '' : ' Alerts show inside the app while it is open.'}',
               style: text.bodySmall,
             ),
@@ -199,16 +222,20 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
               child: DialRing(
               progress: waitProgress(from: prev.at, to: next.at, now: now),
               size: 168,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('$nextName in', style: text.bodySmall),
-                  Text(
-                    clockCountdown(next.at.difference(now)),
-                    key: const ValueKey('next-countdown'),
-                    style: text.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
-                ],
+              // Large text (1.3x) on a small phone: shrinks to fit the ring.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('$nextName in', style: text.bodySmall),
+                    Text(
+                      clockCountdown(next.at.difference(now)),
+                      key: const ValueKey('next-countdown'),
+                      style: text.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ],
+                ),
               ),
             ),
             ),
@@ -595,6 +622,19 @@ class PrayerSettingsSheet extends ConsumerWidget {
             ),
             const Text(
               'Far north, summer nights can be too light for Fajr and Isha, so they are set from the night\'s length.',
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              key: const ValueKey('settings-online'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Use online timings'),
+              subtitle: Text(
+                'The month\'s times for your city from aladhan.com, kept on this phone. Only the city, or your position '
+                'rounded to about 1 km, is sent. Off, or offline: worked out on this phone.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              value: prefs.onlineTimes,
+              onChanged: (on) => ctrl.setOnlineTimes(on),
             ),
             const SizedBox(height: 8),
             Align(

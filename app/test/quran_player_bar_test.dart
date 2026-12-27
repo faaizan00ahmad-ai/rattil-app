@@ -270,7 +270,7 @@ void main() {
     expect(find.byKey(const ValueKey('quran-player-bar')), findsNothing);
   });
 
-  testWidgets('in the Quran space: Listen keeps you there with the bar, which opens Read at the ayah', (tester) async {
+  testWidgets('in the Quran space: ▶ on a surah keeps you on the list with the bar, which opens Read at the ayah', (tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -294,13 +294,11 @@ void main() {
     await enterSpace(tester, 'quran');
 
     Finder tab(String label) => find.descendant(of: find.byType(PillNavBar), matching: find.text(label));
-    await tester.tap(tab('Listen'));
+    // R6-2: no Listen tab; ▶ at the end of a surah in Read.
+    expect(tab('Listen'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('surah-play-1')));
     await tester.pumpAndSettle();
-    expect(find.text('Choose what to hear'), findsOneWidget);
-    expect(find.byKey(const ValueKey('listen-help')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('listen-1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose what to hear'), findsOneWidget, reason: 'Play stays on Listen');
+    expect(find.byKey(const ValueKey('surah-1')), findsOneWidget, reason: 'Play stays on the list');
     expect(find.byKey(const ValueKey('quran-player-bar')), findsOneWidget);
 
     // Read along: the Read tab, at Al-Faatiha 1:1.
@@ -310,8 +308,8 @@ void main() {
     expect(find.byKey(const ValueKey('audio-bar')), findsOneWidget);
     expect(find.byKey(const ValueKey('quran-player-bar')), findsNothing);
 
-    // Back on Listen the reader is hidden, so the bar shows again.
-    await tester.tap(tab('Listen'));
+    // On Saved the reader is hidden, so the bar shows again.
+    await tester.tap(tab('Saved'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('quran-player-bar')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('quran-player-stop')));

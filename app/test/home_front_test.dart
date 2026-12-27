@@ -158,7 +158,9 @@ void main() {
     expect(find.byKey(const ValueKey('home-name')), findsOneWidget);
 
     await enterSpace(tester, 'quran');
-    for (final t in ['Read', 'Listen', 'Saved', 'Search']) {
+    // R6-2: no Listen tab; listening is on the Quran page.
+    expect(bar('Listen'), findsNothing);
+    for (final t in ['Read', 'Saved', 'Search']) {
       expect(bar(t), findsOneWidget, reason: t);
     }
     await goHome(tester);

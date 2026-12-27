@@ -97,6 +97,13 @@ ProviderContainer container({FajrRinger? ringer, FakeVision? vision}) {
   return c;
 }
 
+/// The wake-up photo check (R6-4: Tap Stop is the default).
+Future<void> photoMode(ProviderContainer c) async {
+  final ctrl = c.read(fajrAlarmProvider.notifier);
+  await ctrl.ready();
+  await ctrl.update(c.read(fajrAlarmProvider).settings.copyWith(stopMode: StopMode.photo));
+}
+
 Future<void> verifiedPhoto(ProviderContainer c, String object) async {
   final ctrl = c.read(fajrAlarmProvider.notifier);
   await ctrl.ready();
@@ -225,6 +232,7 @@ void main() {
       final vision = FakeVision();
       final ringer = AlarmRinger();
       final c = container(ringer: ringer, vision: vision);
+      await photoMode(c);
       await verifiedPhoto(c, 'coffee');
       final key = GlobalKey<FajrRingFlowState>();
       var closed = false;
@@ -384,7 +392,7 @@ void main() {
       final ringer = AlarmRinger();
       final c = container(ringer: ringer);
       final ctrl = c.read(fajrAlarmProvider.notifier);
-      await ctrl.ready();
+      await photoMode(c);
       expect(await ctrl.setArmed(true), isFalse);
       expect(c.read(fajrAlarmProvider).settings.armed, isFalse);
       final refs = refsOf('chelsea');
@@ -408,7 +416,7 @@ void main() {
       final ringer = AlarmRinger();
       final c = container(ringer: ringer);
       final ctrl = c.read(fajrAlarmProvider.notifier);
-      await ctrl.ready();
+      await photoMode(c);
       expect(await ctrl.testRing(), isFalse);
       expect(ringer.snoozedTo, isNull);
       await verifiedPhoto(c, 'camera');
@@ -449,21 +457,37 @@ void main() {
       final c = container();
       await t.pumpWidget(app(c, const FajrAlarmScreen()));
       await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.byKey(const ValueKey('stop-photo')), 200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.byKey(const ValueKey('stop-photo')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('stop-photo')));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 1000));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('fajr-armed')));
       await t.pump();
-      expect(find.text('Set and test your wake-up photo first.'), findsOneWidget);
+      expect(find.text('Set and test your wake-up photo first, or choose Tap Stop.'), findsOneWidget);
       expect(c.read(fajrAlarmProvider).settings.armed, isFalse);
-      expect(find.text('Not set'), findsOneWidget);
+      // The message goes away (it would cover the options below).
+      ScaffoldMessenger.of(t.element(find.byType(FajrAlarmScreen))).removeCurrentSnackBar();
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.byKey(const ValueKey('days-label')), 200, scrollable: find.byType(Scrollable).first);
       await t.tap(find.byKey(const ValueKey('day-7')));
       await t.pump();
       expect(find.text('Mon, Tue, Wed, Thu, Fri, Sat'), findsOneWidget);
+      await t.ensureVisible(find.byKey(const ValueKey('offset-earlier')));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('offset-earlier')));
       await t.pump();
       expect(find.text('5 min before Fajr'), findsOneWidget);
-      await t.scrollUntilVisible(find.byKey(const ValueKey('fajr-more')), 200);
+      await t.scrollUntilVisible(find.text('Not set'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Not set'), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const ValueKey('fajr-more')), 200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.byKey(const ValueKey('fajr-more')));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('fajr-more')));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.byKey(const ValueKey('strict-strict')), 200);
+      await t.scrollUntilVisible(find.byKey(const ValueKey('strict-strict')), 200, scrollable: find.byType(Scrollable).first);
       await t.ensureVisible(find.byKey(const ValueKey('strict-strict')));
       await t.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await t.pumpAndSettle();
@@ -500,6 +524,7 @@ void main() {
       await phone(t);
       final vision = FakeVision();
       final c = container(vision: vision);
+      await photoMode(c);
       await t.pumpWidget(app(c, const WakePhotoScreen()));
       await t.pump();
       // Too dark: not taken.

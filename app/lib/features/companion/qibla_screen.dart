@@ -73,7 +73,13 @@ final compassHeadingProvider = StreamProvider.autoDispose.family<CompassReading?
   } catch (_) {
     out.add(null);
   }
+  // R6-4: a phone with no compass (or with sensors refused) sends nothing:
+  // after a few seconds say so, instead of waiting for ever.
+  final noReading = Timer(compassWait, () {
+    if (!out.isClosed && fields.isEmpty && !fused) out.add(null);
+  });
   ref.onDispose(() {
+    noReading.cancel();
     for (final s in subs) {
       s.cancel();
     }
@@ -81,6 +87,9 @@ final compassHeadingProvider = StreamProvider.autoDispose.family<CompassReading?
   });
   return out.stream;
 });
+
+/// How long the Qibla screen waits for a first compass reading.
+const compassWait = Duration(seconds: 5);
 
 class QiblaScreen extends ConsumerStatefulWidget {
   const QiblaScreen({super.key});
@@ -127,7 +136,10 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
     // A hidden tab (TickerMode off) or a sleeping app does not listen, so
     // the sensors are released.
     final listening = _awake && TickerMode.valuesOf(context).enabled;
-    final reading = listening ? ref.watch(compassHeadingProvider((lat: place.latitude, lng: place.longitude))).value : null;
+    final compass = listening ? ref.watch(compassHeadingProvider((lat: place.latitude, lng: place.longitude))) : null;
+    final reading = compass?.value;
+    // Waiting for the first reading (not yet "no compass").
+    final starting = compass != null && compass.isLoading && !compass.hasValue;
     final heading = reading?.heading;
     final text = Theme.of(context).textTheme;
     final turn = heading == null ? null : turnTo(heading, bearing);
@@ -153,7 +165,7 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
                 Row(
                   children: [
                     Expanded(child: Text('Qibla', style: text.titleMedium)),
-                    _Status(reading),
+                    _Status(reading, starting: starting),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -161,7 +173,9 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
                 const SizedBox(height: 14),
                 Text(
                   turn == null
-                      ? 'No compass on this phone. Face ${bearing.round()}° clockwise from north (use a map).'
+                      ? starting
+                          ? 'Starting the compass… hold the phone flat.'
+                          : 'No compass on this phone. Face ${bearing.round()}° clockwise from north (use a map).'
                       : _turn(turn),
                   key: const ValueKey('qibla-turn'),
                   textAlign: TextAlign.center,
@@ -222,7 +236,7 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
                         ],
                       ),
                     ),
-                  Text('Works offline. Your location stays on this phone.', style: text.bodySmall),
+                  Text('Worked out on this phone from the place above, so it works offline and for a chosen city too. Your location stays on this phone.', style: text.bodySmall),
                 ],
               ),
             ),
@@ -266,15 +280,16 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> with WidgetsBindingOb
 }
 
 class _Status extends StatelessWidget {
-  const _Status(this.reading);
+  const _Status(this.reading, {this.starting = false});
   final CompassReading? reading;
+  final bool starting;
 
   @override
   Widget build(BuildContext context) {
     final r = reading;
     final live = r != null;
     final label = r == null
-        ? 'No compass'
+        ? (starting ? 'Starting…' : 'No compass')
         : switch (r.accuracy) {
             CompassAccuracy.high => 'Compass on',
             CompassAccuracy.medium => 'Compass on · fair',

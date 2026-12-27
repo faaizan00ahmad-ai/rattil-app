@@ -23,6 +23,7 @@ class QuranNowPlaying {
     required this.lastAyah,
     required this.playing,
     this.reciter,
+    this.detail,
   });
   final int surah;
   final int ayah;
@@ -31,11 +32,15 @@ class QuranNowPlaying {
   final bool playing;
   final String? reciter;
 
+  /// R6-2, memorising: "play 2 of 3 · round 1 of 5 · 0.75×".
+  final String? detail;
+
   String get title => surahName;
   String get subtitle => 'Ayah $ayah';
 
-  /// The second line: "Ayah 5 · Mishary Alafasy".
-  String get line => reciter == null ? subtitle : '$subtitle · $reciter';
+  /// The second line: "Ayah 5 · Mishary Alafasy", or while memorising
+  /// "Ayah 5 · play 2 of 3 · round 1 of 5 · Mishary Alafasy".
+  String get line => [subtitle, ?detail, ?reciter].join(' · ');
 }
 
 /// The phone's media session for the Quran player. Null in tests, on the

@@ -155,11 +155,10 @@ void main() {
     await tester.pumpAndSettle();
     await shell.enterSpace(tester, 'quran');
     Finder spaceTab(String label) => find.descendant(of: find.byType(PillNavBar), matching: find.text(label));
-    await tester.tap(spaceTab('Listen'));
+    // R6-2: ▶ on a surah in Read (the Listen tab is gone).
+    await tester.tap(find.byKey(const ValueKey('surah-play-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('listen-1')));
-    await tester.pumpAndSettle();
-    for (final t in ['Saved', 'Search', 'Listen']) {
+    for (final t in ['Saved', 'Search', 'Read']) {
       await tester.tap(spaceTab(t));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('quran-player-bar')), findsOneWidget, reason: t);

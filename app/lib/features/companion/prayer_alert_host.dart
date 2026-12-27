@@ -10,6 +10,7 @@ import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/companion_repository.dart';
 import '../../data/companion/prayer_adhan.dart';
 import '../../data/companion/prayer_alerts.dart';
+import '../../data/companion/prayer_online.dart';
 
 /// Keeps the prayer alerts in step for the whole app: it schedules the next
 /// week of phone notifications when the app starts, when the place, method
@@ -47,6 +48,9 @@ class _PrayerAlertHostState extends ConsumerState<PrayerAlertHost> with WidgetsB
     ref.listenManual(myCompanionProvider, (before, now) {
       if (before?.value?.on(CompanionSection.prayer) != now.value?.on(CompanionSection.prayer)) unawaited(_reschedule());
     });
+    // The month's times from aladhan.com (R6-4): fetched app-wide, and the
+    // alerts set again when they arrive.
+    ref.listenManual(prayerTimesSyncProvider, (_, _) => unawaited(_reschedule()));
   }
 
   static bool _sameSchedule(CompanionPrefs a, CompanionPrefs b) =>
@@ -63,6 +67,7 @@ class _PrayerAlertHostState extends ConsumerState<PrayerAlertHost> with WidgetsB
     _front = state == AppLifecycleState.resumed;
     if (_front) {
       unawaited(ref.read(companionPrefsProvider.notifier).refreshDefaultPlace());
+      unawaited(ref.read(prayerTimesSyncProvider.notifier).sync());
       unawaited(_reschedule());
     }
   }
@@ -114,7 +119,10 @@ class _PrayerAlertHostState extends ConsumerState<PrayerAlertHost> with WidgetsB
     switch (a.mode) {
       case AdhanMode.full || AdhanMode.short:
         final sound = a.sound;
-        if (sound != null && !a.pre) unawaited(ref.read(adhanPlayerProvider).play(sound));
+        // On Android the notification already plays it: once is enough.
+        if (sound != null && !a.pre && !ref.read(prayerAlertSchedulerProvider).playsAdhanItself) {
+          unawaited(ref.read(adhanPlayerProvider).play(sound));
+        }
       case AdhanMode.vibrate:
         unawaited(HapticFeedback.heavyImpact());
       case AdhanMode.beep:
@@ -136,9 +144,11 @@ class _PrayerAlertHostState extends ConsumerState<PrayerAlertHost> with WidgetsB
 }
 
 /// The in-app alert: a banner at the top, "Maghrib · 4:02 PM — time to
-/// pray", with Stop (the adhan) and Close.
+/// pray", with Stop (the adhan: the app's player and the phone's
+/// notification sound) or Close.
 void showPrayerBanner(ScaffoldMessengerState? messenger, ScheduledAlert a) {
   if (messenger == null) return;
+  final sounding = a.mode.adhan && !a.pre;
   messenger
     ..hideCurrentMaterialBanner()
     ..showMaterialBanner(
@@ -150,11 +160,13 @@ void showPrayerBanner(ScaffoldMessengerState? messenger, ScheduledAlert a) {
         actions: [
           Consumer(
             builder: (context, ref, _) => TextButton(
+              key: const ValueKey('prayer-banner-stop'),
               onPressed: () {
                 unawaited(ref.read(adhanPlayerProvider).stop());
+                unawaited(ref.read(prayerAlertSchedulerProvider).silence(a.id));
                 messenger.hideCurrentMaterialBanner();
               },
-              child: const Text('Close'),
+              child: Text(sounding ? 'Stop' : 'Close'),
             ),
           ),
         ],

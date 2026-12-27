@@ -123,7 +123,8 @@ class AdhanSettingsScreen extends ConsumerWidget {
             child: Text(
               Theme.of(context).platform == TargetPlatform.iOS
                   ? 'iPhone alerts play up to 30 seconds; the full adhan plays while Rattil is open.'
-                  : 'The adhan plays whether Rattil is open or closed, with no internet needed.',
+                  : 'The adhan plays whether Rattil is open or closed, with no internet needed. '
+                      'Tap Stop on the alert to silence it at once. Short adhan: the opening only.',
               style: text.bodySmall,
             ),
           ),

@@ -1,7 +1,10 @@
 import 'package:adhan/adhan.dart' as adhan;
 
-/// Prayer times, worked out on the phone with the `adhan` package (MIT).
-/// No network and no location leaves the phone.
+import 'prayer_online.dart';
+
+/// Prayer times, worked out on the phone with the `adhan` package (MIT),
+/// or, where a month of them came from aladhan.com and is kept on the phone,
+/// those (prayer_online.dart, R6-4).
 
 enum PrayerMethod {
   karachi('University of Islamic Sciences, Karachi', 'Karachi', adhan.CalculationMethod.karachi),
@@ -94,6 +97,18 @@ class PrayerDay {
 
 /// Times for the calendar [date] (year, month, day) at [latitude], [longitude].
 PrayerDay prayerDay({
+  required double latitude,
+  required double longitude,
+  required DateTime date,
+  PrayerSettings settings = const PrayerSettings(),
+}) {
+  final online = OnlineTimings.instance.lookup(latitude, longitude, date, settings);
+  if (online != null) return online;
+  return prayerDayOnPhone(latitude: latitude, longitude: longitude, date: date, settings: settings);
+}
+
+/// The times worked out on the phone, whatever is kept from aladhan.com.
+PrayerDay prayerDayOnPhone({
   required double latitude,
   required double longitude,
   required DateTime date,

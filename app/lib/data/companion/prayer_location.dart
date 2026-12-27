@@ -37,7 +37,7 @@ class LocateResult {
   LocateFailure.servicesOff => (text: 'Location is off on this phone. Turn it on, or choose a city.', fix: LocateFix.locationSettings),
   LocateFailure.denied => (text: 'Rattil was not allowed to use your location. Try again, or choose a city.', fix: LocateFix.none),
   LocateFailure.deniedForever => (text: 'Location is blocked for Rattil. Allow it in the app settings, or choose a city.', fix: LocateFix.appSettings),
-  LocateFailure.timeout => (text: 'Location took too long. Try near a window, or choose a city.', fix: LocateFix.none),
+  LocateFailure.timeout => (text: 'Location took too long. Try near a window or outdoors, or choose a city.', fix: LocateFix.none),
   LocateFailure.unavailable => (text: 'Could not get your location on this device. Choose a city.', fix: LocateFix.none),
 };
 
@@ -79,9 +79,18 @@ class GeolocatorLocationService implements LocationService {
     // Low accuracy answers from Wi-Fi and cell towers in a second or two,
     // indoors too, without waiting for GPS; the city is all prayer times
     // and the Qibla need.
+    try {
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(accuracy: LocationAccuracy.low, timeLimit: timeLimit),
+      ).timeout(timeLimit + const Duration(seconds: 2));
+      return (latitude: p.latitude, longitude: p.longitude);
+    } on TimeoutException {
+      // R6-4: some phones give no network fix (Wi-Fi scanning or Google
+      // location accuracy off, or no Google services): try the GPS too.
+    }
     final p = await Geolocator.getCurrentPosition(
-      locationSettings: LocationSettings(accuracy: LocationAccuracy.low, timeLimit: timeLimit),
-    ).timeout(timeLimit + const Duration(seconds: 2));
+      locationSettings: LocationSettings(accuracy: LocationAccuracy.high, timeLimit: timeLimit * 2),
+    ).timeout(timeLimit * 2 + const Duration(seconds: 2));
     return (latitude: p.latitude, longitude: p.longitude);
   }
 

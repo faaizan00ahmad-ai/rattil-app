@@ -23,8 +23,13 @@ class CompanionPrefs {
     this.preAlerts = const {},
     this.muezzin = defaultMuezzinId,
     this.askedForAlerts = false,
+    this.onlineTimes = true,
   });
   final Place place;
+
+  /// "Use online timings": the month's times from aladhan.com (only the
+  /// place's rounded position is sent), else worked out on the phone.
+  final bool onlineTimes;
 
   /// False until the person picks a city or uses their location: [place] is
   /// then the default for the phone's time zone (else London), and screens
@@ -72,6 +77,7 @@ class CompanionPrefs {
     Map<Prayer, int>? preAlerts,
     String? muezzin,
     bool? askedForAlerts,
+    bool? onlineTimes,
   }) => CompanionPrefs(
     place: place ?? this.place,
     prayer: prayer ?? this.prayer,
@@ -83,6 +89,7 @@ class CompanionPrefs {
     preAlerts: preAlerts ?? this.preAlerts,
     muezzin: muezzin ?? this.muezzin,
     askedForAlerts: askedForAlerts ?? this.askedForAlerts,
+    onlineTimes: onlineTimes ?? this.onlineTimes,
   );
 }
 
@@ -105,6 +112,7 @@ const _modesKey = 'companion.adhanModes';
 const _preKey = 'companion.preAlerts';
 const _askedKey = 'companion.alertsAsked';
 const _muezzinKey = 'companion.muezzin';
+const _onlineKey = 'companion.onlineTimes';
 
 class CompanionPrefsController extends Notifier<CompanionPrefs> {
   @override
@@ -161,6 +169,7 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
       preAlerts: pres,
       muezzin: muezzinById(p.getString(_muezzinKey)).id,
       askedForAlerts: p.getBool(_askedKey) ?? false,
+      onlineTimes: p.getBool(_onlineKey) ?? true,
       loaded: true,
     );
     // Before a place is chosen: the usual city for the phone's time zone.
@@ -201,6 +210,7 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
       preAlerts: state.preAlerts,
       muezzin: state.muezzin,
       askedForAlerts: state.askedForAlerts,
+      onlineTimes: state.onlineTimes,
       loaded: true,
     );
     await (await SharedPreferences.getInstance()).remove(_prayerKey);
@@ -244,6 +254,11 @@ class CompanionPrefsController extends Notifier<CompanionPrefs> {
   Future<void> setMuezzin(String id) async {
     state = state.copyWith(muezzin: muezzinById(id).id);
     await (await SharedPreferences.getInstance()).setString(_muezzinKey, state.muezzin);
+  }
+
+  Future<void> setOnlineTimes(bool on) async {
+    state = state.copyWith(onlineTimes: on);
+    await (await SharedPreferences.getInstance()).setBool(_onlineKey, on);
   }
 
   Future<void> setAutoLocate(bool on) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/companion/companion_prefs.dart';
 import '../../data/companion/places.dart';
 import '../../data/companion/prayer_location.dart';
+import '../../data/companion/prayer_online.dart';
 import '../../shared/text_dialog.dart';
 
 /// The place card: "London, UK", how times are worked out there, Change,
@@ -119,7 +122,7 @@ Future<bool> useMyLocation(ScaffoldMessengerState messenger, WidgetRef ref) asyn
   final service = ref.read(locationServiceProvider);
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(key: ValueKey('locating'), content: Text('Finding your location…'), duration: Duration(seconds: 20)));
+    ..showSnackBar(const SnackBar(key: ValueKey('locating'), content: Text('Finding your location…'), duration: Duration(seconds: 40)));
   final result = await ctrl.followPhone(ref.read(locateProvider));
   final failure = result.failure;
   if (failure != null) {
@@ -170,55 +173,113 @@ Future<void> pickPlace(BuildContext context, WidgetRef ref) async {
   await ctrl.setPlace(choice);
 }
 
-class _CitySheet extends StatefulWidget {
+class _CitySheet extends ConsumerStatefulWidget {
   const _CitySheet();
 
   @override
-  State<_CitySheet> createState() => _CitySheetState();
+  ConsumerState<_CitySheet> createState() => _CitySheetState();
 }
 
-class _CitySheetState extends State<_CitySheet> {
+class _CitySheetState extends ConsumerState<_CitySheet> {
   String _query = '';
+  bool _searching = false;
+  String? _onlineNote;
+
+  /// Not in the list: asks aladhan.com where the typed city is (only the
+  /// name is sent).
+  Future<void> _findOnline(Future<Place?> Function(String) find) async {
+    final q = _query.trim();
+    setState(() {
+      _searching = true;
+      _onlineNote = null;
+    });
+    Place? found;
+    try {
+      found = await find(q);
+    } catch (_) {
+      found = null;
+    }
+    if (!mounted) return;
+    if (found != null) {
+      Navigator.pop(context, found);
+      return;
+    }
+    setState(() {
+      _searching = false;
+      _onlineNote = 'Could not find "$q" online. Check the spelling and your internet, or choose a nearby city.';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final found = searchCities(_query);
+    final find = ref.watch(findPlaceOnlineProvider);
+    final online = ref.watch(companionPrefsProvider).onlineTimes && find != null && _query.trim().length >= 2;
+    final mq = MediaQuery.of(context);
+    // Above the keyboard, the sheet never reaches past the top of the screen,
+    // so the search box is never cut off.
+    final room = mq.size.height - mq.viewInsets.bottom - mq.padding.top - 48;
+    final height = (mq.size.height * 0.75).clamp(160.0, room < 160 ? 160.0 : room);
+    final text = Theme.of(context).textTheme;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
         child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.75,
+          height: height,
           child: Column(
             children: [
-              ListTile(
-                key: const ValueKey('place-gps'),
-                leading: const Icon(Icons.my_location),
-                title: const Text('Use my location'),
-                subtitle: const Text('We use your location only on this phone to find the Qibla and prayer times.'),
-                onTap: () => Navigator.pop(context, 'gps'),
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: TextField(
                   key: const ValueKey('city-search'),
+                  textInputAction: TextInputAction.search,
                   decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search a city or country'),
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: (v) => setState(() {
+                    _query = v;
+                    _onlineNote = null;
+                  }),
+                  onSubmitted: (_) {
+                    if (found.isEmpty && online && !_searching) unawaited(_findOnline(find));
+                  },
                 ),
               ),
               Expanded(
-                child: found.isEmpty
-                    ? const Padding(padding: EdgeInsets.all(24), child: Text('No city found. Use your location, or try a nearby big city.'))
-                    : ListView(
-                        children: [
-                          for (final p in found)
-                            ListTile(
-                              key: ValueKey('city-${p.name}'),
-                              title: Text(p.name),
-                              subtitle: Text(countryName(p.country)),
-                              onTap: () => Navigator.pop(context, p),
-                            ),
-                        ],
+                child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    ListTile(
+                      key: const ValueKey('place-gps'),
+                      leading: const Icon(Icons.my_location),
+                      title: const Text('Use my location'),
+                      subtitle: const Text('Your location is used on this phone to find the Qibla and prayer times.'),
+                      onTap: () => Navigator.pop(context, 'gps'),
+                    ),
+                    for (final p in found)
+                      ListTile(
+                        key: ValueKey('city-${p.name}'),
+                        title: Text(p.name),
+                        subtitle: Text(countryName(p.country)),
+                        onTap: () => Navigator.pop(context, p),
                       ),
+                    if (online)
+                      ListTile(
+                        key: const ValueKey('city-online'),
+                        leading: _searching
+                            ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.travel_explore),
+                        title: Text('Find "${_query.trim()}" online', maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: const Text('Asks aladhan.com where it is. Only the name is sent.'),
+                        onTap: _searching ? null : () => _findOnline(find),
+                      ),
+                    if (found.isEmpty && !online)
+                      const Padding(padding: EdgeInsets.all(24), child: Text('No city found. Use your location, or try a nearby big city.')),
+                    if (_onlineNote != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        child: Text(_onlineNote!, key: const ValueKey('city-online-note'), style: text.bodySmall),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),

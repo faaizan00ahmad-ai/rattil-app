@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../core/domain.dart';
 import '../data/qc_repository.dart';
 import '../data/homework_repository.dart';
+import '../features/reader/memorise_sheet.dart';
 import '../data/modules_repository.dart';
 import '../data/reports_repository.dart';
 import '../data/account_repository.dart';
@@ -231,7 +232,8 @@ class _DailyListState extends ConsumerState<_DailyList> {
     Widget tile(ClassReport r) {
       final unread = r.readAt == null;
       return Card(
-        child: ListTile(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ListTile(
           leading: Icon(unread ? Icons.mark_email_unread_outlined : Icons.description_outlined),
           title: Text('${r.studentName} · ${dayFormat.format(r.startsAt.toLocal())}',
               style: unread ? const TextStyle(fontWeight: FontWeight.w600) : null),
@@ -254,6 +256,9 @@ class _DailyListState extends ConsumerState<_DailyList> {
             await ref.read(pager.notifier).reloadOne(r.sessionId);
           },
         ),
+          // R6-3: the lesson's and homework's ayahs, to listen and memorise.
+          LessonRanges(lesson: r.lessonRange, homework: r.homeworkRange, padding: const EdgeInsets.fromLTRB(16, 0, 12, 8)),
+        ]),
       );
     }
 
@@ -439,6 +444,13 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             section('What was covered', r.covered),
             section('To revise', r.mistakes),
             section('Homework', r.homework),
+            // R6-3: the ayahs, with "Listen and memorise".
+            LessonRanges(
+              key: const ValueKey('report-ayahs'),
+              lesson: r.lessonRange,
+              homework: r.homeworkRange,
+              padding: const EdgeInsets.only(bottom: 16),
+            ),
             if ((r.homework ?? '').isNotEmpty)
               Builder(builder: (context) {
                 final check = ref.watch(homeworkChecksForProvider(r.sessionId)).value?[r.sessionId];

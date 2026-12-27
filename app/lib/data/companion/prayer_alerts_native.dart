@@ -22,6 +22,10 @@ AdhanPlayer? createPlayer(AdhanSoundStore store) => Platform.isAndroid || Platfo
 /// zone change does not move them ("UTC" is understood on Android and iOS).
 final _utc = tz.Location('UTC', [tz.minTime], [0], [const tz.TimeZone(Duration.zero, isDst: false, abbreviation: 'UTC')]);
 
+/// Stop on an adhan notification (R6-4): removes the notification, which
+/// silences its sound at once, with the app closed and the phone locked.
+const stopAction = AndroidNotificationAction('stop', 'Stop', cancelNotification: true, showsUserInterface: false);
+
 /// Android channels. A channel's sound is fixed when it is first made, so
 /// each sound has its own channel.
 const _chimeChannel = AndroidNotificationDetails(
@@ -33,6 +37,7 @@ const _chimeChannel = AndroidNotificationDetails(
   sound: RawResourceAndroidNotificationSound(bundledSoundRaw),
   category: AndroidNotificationCategory.reminder,
   audioAttributesUsage: AudioAttributesUsage.alarm,
+  actions: [stopAction],
 );
 const _beepChannel = AndroidNotificationDetails(
   'prayer_beep',
@@ -74,6 +79,7 @@ AndroidNotificationDetails _adhanChannel(String raw) {
     sound: RawResourceAndroidNotificationSound(raw),
     category: AndroidNotificationCategory.reminder,
     audioAttributesUsage: AudioAttributesUsage.alarm,
+    actions: const [stopAction],
   );
 }
 
@@ -116,6 +122,21 @@ class LocalNotificationScheduler implements PrayerAlertScheduler {
 
   @override
   bool get worksWhenClosed => true;
+
+  /// Android plays the adhan with the notification (also with the app
+  /// open), so the app does not play it a second time. iPhone plays only
+  /// the default sound.
+  @override
+  bool get playsAdhanItself => Platform.isAndroid;
+
+  /// Removing the notification stops its sound.
+  @override
+  Future<void> silence(int id) async {
+    if (!await _init()) return;
+    try {
+      await _plugin.cancel(id: id);
+    } catch (_) {}
+  }
 
   @override
   Future<AlertAccess> access() async {

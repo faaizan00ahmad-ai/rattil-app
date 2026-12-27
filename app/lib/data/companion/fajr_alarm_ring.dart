@@ -31,6 +31,13 @@ abstract class FajrRinger {
   /// Stops the sound of a ringing alarm.
   Future<void> stop();
 
+  /// Whether a Fajr alarm is ringing now (Android).
+  Future<bool> isRinging();
+
+  /// The short adhan has played for [adhanRingLimit]: the ringing alarm
+  /// goes on with the soft chime (Android).
+  Future<void> soften(FajrAlarmSettings s);
+
   /// True while a Fajr alarm is ringing (Android).
   Stream<bool> get ringing;
 
@@ -45,15 +52,30 @@ const snoozeRingId = 7310;
 bool isFajrRingId(int id) => (id >= firstRingId && id < firstRingId + ringsAhead) || id == snoozeRingId;
 
 const _title = 'Fajr alarm';
-const _body = 'Open Rattil and show the camera your wake-up photo.';
+
+/// The notification's text for each way to stop.
+String ringBody(StopMode m) => switch (m) {
+      StopMode.tap => 'Tap Stop, or open Rattil.',
+      StopMode.photo => 'Tap here to open Rattil and show the camera your wake-up photo.',
+    };
 
 class SilentRinger implements FajrRinger {
   List<DateTime> scheduled = const [];
   DateTime? snoozedTo;
   int stops = 0;
+  int softened = 0;
+  bool ringingNow = false;
   final _ringing = StreamController<bool>.broadcast();
 
-  void ring(bool on) => _ringing.add(on);
+  void ring(bool on) {
+    ringingNow = on;
+    _ringing.add(on);
+  }
+
+  @override
+  Future<bool> isRinging() async => ringingNow;
+  @override
+  Future<void> soften(FajrAlarmSettings s) async => softened++;
 
   @override
   Future<void> schedule(List<DateTime> rings, FajrAlarmSettings s) async => scheduled = rings;
@@ -73,27 +95,34 @@ class AndroidRinger implements FajrRinger {
   Future<void>? _ready;
   Future<void> _init() => _ready ??= Alarm.init();
 
-  AlarmSettings _settings(int id, DateTime at, FajrAlarmSettings s) => AlarmSettings(
-        id: id,
-        dateTime: at.toLocal(),
-        assetAudioPath: s.soundPath,
-        loopAudio: true,
-        vibrate: s.vibrate,
-        warningNotificationOnKill: false,
-        androidFullScreenIntent: true,
-        // Swiping the app away or the notification must not silence it:
-        // only the photo (or the safety code) does.
-        androidStopAlarmOnTermination: false,
-        volumeSettings: s.rampSeconds > 0
-            ? VolumeSettings.fade(fadeDuration: Duration(seconds: s.rampSeconds), volume: 0.9, volumeEnforced: true)
-            : const VolumeSettings.fixed(volume: 0.9, volumeEnforced: true),
-        notificationSettings: const NotificationSettings(
-          title: _title,
-          body: _body,
-          iconColor: Color(0xFF1D1D1F),
-          androidStopAlarmOnDismiss: false,
-        ),
-      );
+  AlarmSettings _settings(int id, DateTime at, FajrAlarmSettings s, {String? sound}) {
+    final tap = s.stopMode == StopMode.tap;
+    return AlarmSettings(
+      id: id,
+      dateTime: at.toLocal(),
+      assetAudioPath: sound ?? s.soundPath,
+      loopAudio: true,
+      vibrate: s.vibrate,
+      warningNotificationOnKill: false,
+      androidFullScreenIntent: true,
+      // Swiping the app away must not silence it.
+      androidStopAlarmOnTermination: false,
+      volumeSettings: s.rampSeconds > 0 && sound == null
+          ? VolumeSettings.fade(fadeDuration: Duration(seconds: s.rampSeconds), volume: 0.9, volumeEnforced: true)
+          : const VolumeSettings.fixed(volume: 0.9, volumeEnforced: true),
+      notificationSettings: NotificationSettings(
+        title: _title,
+        body: ringBody(s.stopMode),
+        iconColor: const Color(0xFF1D1D1F),
+        // Tap Stop: a Stop button on the notification (it works on the lock
+        // screen, with the app closed), and a swipe stops it too. The photo
+        // check: no Stop; the swipe brings the notification back, and
+        // tapping it opens the wake-up check.
+        stopButton: tap ? 'Stop' : null,
+        androidStopAlarmOnDismiss: tap,
+      ),
+    );
+  }
 
   @override
   Future<void> schedule(List<DateTime> rings, FajrAlarmSettings s) async {
@@ -134,6 +163,22 @@ class AndroidRinger implements FajrRinger {
   }
 
   @override
+  Future<bool> isRinging() async {
+    await _init();
+    return Alarm.ringing.value.alarms.any((a) => isFajrRingId(a.id));
+  }
+
+  /// Rings the same alarm again in a second, with the soft chime.
+  @override
+  Future<void> soften(FajrAlarmSettings s) async {
+    await _init();
+    final at = DateTime.now().add(const Duration(seconds: 1));
+    for (final a in Alarm.ringing.value.alarms.toList()) {
+      if (isFajrRingId(a.id)) await Alarm.set(alarmSettings: _settings(a.id, at, s, sound: AlarmSound.chime.asset));
+    }
+  }
+
+  @override
   Stream<bool> get ringing async* {
     await _init();
     yield* Alarm.ringing.map((set) => set.alarms.any((a) => isFajrRingId(a.id)));
@@ -167,8 +212,10 @@ class IosRinger implements FajrRinger {
         notificationDetails: _details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         title: _title,
-        body: _body,
+        body: ringBody(_mode),
       );
+
+  StopMode _mode = StopMode.tap;
 
   /// iOS keeps at most 64 waiting notifications: 3 mornings of 10
   /// (one a minute for 10 minutes), plus 10 for a snooze or test ring.
@@ -191,6 +238,7 @@ class IosRinger implements FajrRinger {
   @override
   Future<void> schedule(List<DateTime> rings, FajrAlarmSettings s) async {
     await _init();
+    _mode = s.stopMode;
     for (var i = 0; i < _mornings; i++) {
       await _cancelRing(i);
       if (i < rings.length) await _ring(i, rings[i]);
@@ -220,6 +268,13 @@ class IosRinger implements FajrRinger {
 
   @override
   Stream<bool> get ringing => const Stream.empty();
+
+  @override
+  Future<bool> isRinging() async => false;
+
+  /// The app plays the sound itself on iPhone (the ringing screen).
+  @override
+  Future<void> soften(FajrAlarmSettings s) async {}
 
   @override
   bool get trueAlarm => false;

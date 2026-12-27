@@ -92,7 +92,9 @@ void main() {
     expect(find.text('Start reading'), findsOneWidget);
     expect(find.byTooltip('Notifications'), findsOneWidget); // scholar answers arrive here (B-071)
     await enterSpace(tester, 'quran');
-    for (final t in ['Read', 'Listen', 'Saved', 'Search']) {
+    // R6-2: no Listen tab; listening is on the Quran page.
+    expect(tab('Listen'), findsNothing);
+    for (final t in ['Read', 'Saved', 'Search']) {
       expect(tab(t), findsOneWidget);
     }
     expect(find.text('Al-Faatiha · The Opening'), findsOneWidget);

@@ -10,11 +10,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/clock.dart';
+import '../../data/ayah_range.dart';
 import '../../data/class_flow_repository.dart';
 import '../../data/class_item.dart';
 import '../../data/homework_repository.dart';
 import '../../data/qc_repository.dart';
 import '../../data/reports_repository.dart';
+import '../../data/surah_names.dart';
+import '../../shared/ayah_range_field.dart';
 import '../../shared/report_pdf.dart';
 import '../../shared/text_dialog.dart';
 import 'attendance_sheet.dart';
@@ -67,6 +70,14 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   int? _focus;
   String? _homework;
 
+  /// R6-1: the lesson and homework as ayahs, prefilled from the Teacher's
+  /// log; the QC can set or correct them (Quran courses only).
+  final _lessonRange = AyahRangeController();
+  final _homeworkRange = AyahRangeController();
+
+  /// Nazra, Tajweed and Hifz take ayahs; Noorani Qaida does not.
+  bool get _quran => isQuranCourse(widget.item.course);
+
   /// Minutes taught as typed: null when empty (R5-11, sent as null).
   int? get _minutesValue => int.tryParse(_minutes.text.trim());
 
@@ -95,6 +106,9 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
         'focus': _focus,
         'homework': _homework,
         'notRated': _notRated.toList(),
+        'lessonAyahs': _lessonRange.draft,
+        'homeworkAyahs': _homeworkRange.draft,
+        'ayahsChanged': _lessonRange.changed || _homeworkRange.changed,
       };
 
   /// Called on every change by the QC.
@@ -127,6 +141,8 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     _tick?.cancel();
     _notes.dispose();
     _minutes.dispose();
+    _lessonRange.dispose();
+    _homeworkRange.dispose();
     super.dispose();
   }
 
@@ -144,6 +160,17 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
       _focus = (d['focus'] as num?)?.toInt();
       _homework = d['homework'] as String?;
       _notRated.addAll(((d['notRated'] as List?) ?? const []).whereType<String>());
+      if (d['ayahsChanged'] == true) {
+        _lessonRange
+          ..restore(d['lessonAyahs'] as String?)
+          ..changed = true;
+        _homeworkRange
+          ..restore(d['homeworkAyahs'] as String?)
+          ..changed = true;
+      } else {
+        _lessonRange.set(r.lessonRange);
+        _homeworkRange.set(r.homeworkRange);
+      }
       return;
     }
     _notes.text = r.qcNotes ?? '';
@@ -152,7 +179,13 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     _tajweed = r.tajweed;
     _focus = r.focus;
     _homework = r.homeworkStatus;
+    _lessonRange.set(r.lessonRange);
+    _homeworkRange.set(r.homeworkRange);
   }
+
+  /// The QC changed the ranges (only then are they sent, so a Teacher's
+  /// later edit is not overwritten).
+  bool get _ayahsChanged => _quran && (_lessonRange.changed || _homeworkRange.changed);
 
   ClassReport _draft(ClassReport r) => r.copyWith(
         qcNotes: _notes.text.trim(),
@@ -181,6 +214,18 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     if (missing.isNotEmpty) {
       setState(() => _error = 'Give ${missing.join(', ')} a score, or choose Not rated.');
       return;
+    }
+    if (_ayahsChanged) {
+      final names = ref.read(surahNamesProvider).value;
+      String nameOf(int s) => surahLabel(names, s);
+      final problem = [
+        if (_lessonRange.problem(nameOf: nameOf) case final p?) 'Lesson ayahs: $p',
+        if (_homeworkRange.problem(nameOf: nameOf) case final p?) 'Homework ayahs: $p',
+      ];
+      if (problem.isNotEmpty) {
+        setState(() => _error = problem.join(' '));
+        return;
+      }
     }
     if ((r.lesson ?? '').trim().isEmpty && r.studentMark != 'absent') {
       final teacher = r.teacherName ?? 'The Teacher';
@@ -218,7 +263,13 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(reportsRepositoryProvider).sendReport(widget.item.id, _notes.text, _minutesValue,
-          recitation: _recitation, tajweed: _tajweed, focus: _focus, homeworkStatus: _homework);
+          recitation: _recitation,
+          tajweed: _tajweed,
+          focus: _focus,
+          homeworkStatus: _homework,
+          setRanges: _ayahsChanged,
+          lessonRange: _ayahsChanged ? _lessonRange.range : null,
+          homeworkRange: _ayahsChanged ? _homeworkRange.range : null);
       final resent = r.isSent;
       await ReportDrafts.clear(widget.item.id);
       ref.invalidate(reportProvider(widget.item.id));
@@ -242,9 +293,9 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
   Widget _rating(String key, String title, String hint, int? value, ValueChanged<int?> onChanged) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
+          // A Wrap, so a long score label goes under the title on a narrow phone.
+          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(title, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(width: 8),
             if (value != null) Text(scoreLabels[value]!, style: Theme.of(context).textTheme.bodySmall),
           ]),
           Text(hint, style: Theme.of(context).textTheme.bodySmall),
@@ -345,6 +396,38 @@ class _ClassReportScreenState extends ConsumerState<ClassReportScreen> {
                 ]),
               ),
             ),
+            if (_quran)
+              Card(
+                key: const ValueKey('report-ayahs'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Ayahs to listen to', style: text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text('From the Teacher\'s log. Set or correct them; the learner can listen to them on repeat.',
+                        style: text.bodySmall),
+                    const SizedBox(height: 10),
+                    AyahRangeField(
+                      id: 'lesson-ayahs',
+                      label: 'Lesson ayahs (optional)',
+                      controller: _lessonRange,
+                      onChanged: () {
+                        setState(() => _error = null);
+                        _changed();
+                      },
+                    ),
+                    AyahRangeField(
+                      id: 'homework-ayahs',
+                      label: 'Homework ayahs (optional)',
+                      controller: _homeworkRange,
+                      onChanged: () {
+                        setState(() => _error = null);
+                        _changed();
+                      },
+                    ),
+                  ]),
+                ),
+              ),
             const SizedBox(height: 6),
             _rating('recitation', 'Recitation', 'Reading accuracy and flow', _recitation, (v) => setState(() => _recitation = v)),
             _rating('tajweed', 'Tajweed', 'Pronunciation and rules', _tajweed, (v) => setState(() => _tajweed = v)),

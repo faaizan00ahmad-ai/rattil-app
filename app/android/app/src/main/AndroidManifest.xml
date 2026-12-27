@@ -62,6 +62,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Fajr alarm (R6-4): the alarm's full-screen intent opens this
+                 activity with the plugin's RING action, so it can show over
+                 the lock screen at once (MainActivity checks that the alarm's
+                 own notification is showing before it does). -->
+            <intent-filter>
+                <action android:name="com.gdelataillade.alarm.action.RING" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- Stripe returns parents to the app via rattil://app/parent -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -73,6 +81,9 @@
         <!-- Prayer alerts: show scheduled notifications, and reschedule
              them after a reboot or an app update. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <!-- Prayer alerts (R6-4): the Stop button on an adhan notification
+             removes the notification, which silences its sound at once. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

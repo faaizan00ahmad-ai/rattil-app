@@ -20,6 +20,48 @@ Inputs for round 1: `business_review.md` (gaps G1 to G22, risks R1 to R8, the do
 
 ---
 
+## Round 6
+
+The owner's requests of 27 Dec 2026 (listen to memorise); the plan is `reviews/round6/plan.md`.
+
+| Id | Title | Priority | Size | Batch | Developer | Status |
+|---|---|---|---|---|---|---|
+| R6-1 | The lesson and homework as ayah ranges (3:12 to 3:21): migration `20261270001100_lesson_ayah_ranges.sql`, repository fields, the range picker in the Teacher's lesson log and the QC's daily report, demo data, DB check | P1 | M | 1 | A | **done** (Developer A, 2026-12-27) |
+| R6-2 | The Memorise player (speed, repeat the range, repeat each ayah, pause), listening on the Quran page (`quran_listen_plan.md`), the Listen tab removed, and the Search screen cut-off fix | P1 | L | 1 | B | **done** (Developer B, 2026-12-27) |
+| R6-3 | "▶ Listen and memorise" wherever a lesson or homework range is shown: learner Home, Homework, Progress, the parent's reports and report detail (and the Learner view), the Teacher's Students, the staff report view | P1 | M | 2 | B | **done** (Developer B, 2026-12-27) |
+| R6-4 | The alarm can always be stopped (Tap Stop by default, Stop on the notification, over the lock screen), a short adhan with a 2-minute limit, Stop on adhan alerts; prayer times from aladhan.com kept on the phone with the phone's calculation as fallback, any city, Qibla from a chosen city | P1 | L | 1 | C | **done** (Developer C, 2026-12-27) |
+
+### R6-1 The lesson and homework as ayah ranges
+- `lesson_logs` gains the lesson range (`surah_from`, `ayah_from`, `surah_to`, `ayah_to`) and the homework range (`hw_…`), all four or none, checked against each surah's ayah count; plain messages for a bad range ("Lesson ayahs: Aal-i-Imraan has 200 ayahs."). An empty From / To becomes "3:12" / "3:21", an empty homework "Ayahs 3:12–3:21".
+- `save_lesson_log` and `send_class_report` take the ranges (optional, `p_set_ayahs` to change them); `class_reports`, `student_progress` and `export_my_data` return them. RLS unchanged.
+- App: `AyahRange` on `ClassReport` and `StudentProgress` (`lessonRange`, `homeworkRange`); `AyahRangeField` (surah picker with names from the bundled data, from / to ayah, ends in another surah, Clear) in the Teacher's lesson log and the QC's daily report, Quran courses only.
+- Proof: `supabase/tests/lesson_ayah_ranges_check.sql` (`LESSON AYAH RANGES CHECK PASSED`), `app/test/ayah_range_test.dart`.
+- Status: **done** (Developer A, 2026-12-27).
+
+### R6-2 The Memorise player, listening on the Quran page, the Search fix
+- Search cut off: in the Quran space the keyboard was taken off twice (the space's page and the Search tab's page both kept clear of it), so the field was squeezed into a sliver. The space now hands its tabs no keyboard inset; the field stays at the top while the results scroll under it.
+- Memorise player (`app/lib/features/reader/memorise_sheet.dart`, `showMemoriseSheet(context, AyahRange)`): reciter, repeat the range 1/3/5/10/until I stop, repeat each ayah 1/2/3/5, speed 0.5×/0.75×/1× (pitch kept), pause between repeats 0/2/5 s, ⏮ ⏯ ⏭ Stop, "Ayah 3:14 · play 2 of 3 · round 1 of 5". Choices remembered; the bar and the notification show the state.
+- Quran page: surah card (Listen to the surah / Continue from ayah N, reciter, repeat and sleep, Memorise); grey ▶ on each ayah (that ayah only); ayah menu: Play this ayah, Play from here to the end, Repeat 3/5/10, Memorise from here…; the playing ayah followed and highlighted (text and printed page); ▶ on each surah in the list. Listen tab and Listen tile removed (old links open Read). All hidden when listening is off.
+- Proof: `app/test/memorise_test.dart`, `app/test/quran_search_layout_test.dart`.
+- Status: **done** (Developer B, 2026-12-27).
+
+### R6-3 Listen and memorise wherever a range is shown
+- `LessonRanges(lesson:, homework:)` (in `memorise_sheet.dart`): "Lesson ayahs: Aal-i-Imraan 3:12–3:21" (one line "Lesson and homework ayahs" when both match; names from the bundled surah names) with "▶ Listen and memorise" under each, opening the Memorise player. The text always shows; the button hides when listening is off.
+- Where: learner Home (My homework card; the newest lesson in the Last class card), Homework (this week and Earlier), Progress (current lesson), the parent's Reports list and the report detail (also the staff's read-only report view and the parent's Learner view, which use the same screens), the Teacher's Students list and a learner's history.
+- Proof: `app/test/memorise_buttons_test.dart` (Yusuf at 360 x 780 and 320 x 640 1.3x, Aisha none, listening off, the parent, the Teacher).
+- Status: **done** (Developer B, 2026-12-27).
+
+### R6-4 Stop the alarm; a short adhan; exact prayer times for every city
+Owner, 27 Dec, on a real Android phone: "the alarm has no way to stop it", "the adhan in the alarm should not play so long", "Qibla and prayer timings are not fetching; find an API with each city's exact timings".
+- Causes found: the Fajr alarm could only be stopped with the wake-up photo, and its notification had no Stop (a swipe brought it back). When the screen did not open over the lock screen (Android 14+ "full-screen notifications" not allowed, or Xiaomi/Oppo/Vivo "Show on lock screen" off), nothing could stop it. Prayer adhan notifications had no Stop either, and the alarm's "Adhan" looped the 86 s full adhan. Prayer times were only worked out on the phone; the city sheet with the keyboard open was taller than the screen (search box cut off); the city list was short; the Qibla said "No compass" before the compass had started.
+- Alarm: "To stop the alarm: Tap Stop (default) / Take a wake-up photo". Tap Stop needs no photo; Stop on the ringing screen and on the notification (a swipe stops it too). The photo check keeps its safety code, and without a tested photo the ring screen shows Stop. Stopped from the notification: the ring screen closes and "Stopped from the notification" is recorded. Over the lock screen: the ring intent opens MainActivity, which shows over the lock screen while the alarm's own notification is up; Android 14+ "Allow" for full-screen notifications; help for OEM lock-screen settings.
+- Adhan: the alarm plays the short adhan (opening takbir, bundled `adhan_azeez_short.mp3`), then the soft chime after 2 minutes. Prayer alerts keep Full/Short; adhan notifications have Stop (removes the notification, silencing it); the in-app banner's Stop silences the notification too; Android no longer plays the adhan twice with the app open.
+- Prayer times: aladhan.com calendar per month (method by country as before, Hanafi/Standard Asr, night rule), only the position rounded to 2 decimals is sent; kept on the phone (this and next month) and used offline; phone calculation as fallback; "From aladhan.com · …" / "Worked out on this phone" under the date; "Use online timings" switch (on) with the privacy line in Prayer time settings. Cities: about 60 more; "Find '…' online" for a town not in the list (only the name is sent). Location: a GPS try after a slow network fix. Qibla: "Starting the compass…" first, "No compass" after 5 s; works from any chosen city.
+- Proof: `app/test/alarm_stop_test.dart`, `app/test/prayer_times_api_test.dart` (fake HTTP client, sample JSON in `test/fixtures/aladhan/`); real-phone steps R6.4 in `phone_test_checklist.md`.
+- Status: **done** (Developer C, 2026-12-27).
+
+---
+
 ## This round (R5)
 
 Updated by the project manager on 2026-12-26. The owner asked: "start the next round with the open checklist items." The inputs are:

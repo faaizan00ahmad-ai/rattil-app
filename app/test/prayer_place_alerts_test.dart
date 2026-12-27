@@ -493,9 +493,12 @@ void main() {
       await tester.pump();
       expect(find.text(alertTitle(Prayer.dhuhr, day[Prayer.dhuhr])), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Close'));
+      // R6-4: an adhan alert has Stop, which also silences the phone's
+      // notification sound.
+      await tester.tap(find.text('Stop'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('prayer-banner')), findsNothing);
+      expect(scheduler.silenced, [scheduler.last.first.id]);
       await tester.pumpWidget(const SizedBox());
     });
 

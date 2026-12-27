@@ -9,19 +9,38 @@ import '../../core/clock.dart';
 import 'companion_prefs.dart';
 import 'fajr_alarm.dart';
 import 'fajr_alarm_ring.dart';
+import 'prayer_online.dart';
 
 /// A ring stays "due" this long: opening the app inside it shows the
 /// wake-up check (how the iPhone notification leads to it).
 const ringWindow = Duration(minutes: 30);
 
+/// How a ringing alarm was stopped.
+enum StopHow {
+  photo('Stopped with photo'),
+  code('Stopped with code'),
+  tap('Stopped'),
+
+  /// With Stop on the phone's notification (Android), or a swipe.
+  notification('Stopped from the notification');
+
+  const StopHow(this.label);
+  final String label;
+}
+
 /// How the last alarm was stopped, for the history line.
 class AlarmStop {
-  const AlarmStop(this.at, {required this.byPhoto});
+  const AlarmStop(this.at, {required this.by});
   final DateTime at;
-  final bool byPhoto;
+  final StopHow by;
 
-  String get how => byPhoto ? 'Stopped with photo' : 'Stopped with code';
+  bool get byPhoto => by == StopHow.photo;
+  String get how => by.label;
 }
+
+/// Whether [s] can be armed: Tap Stop always; the photo check only with a
+/// tested photo.
+bool canArm(FajrAlarmSettings s, WakePhoto photo) => !s.needsPhoto || photo.verified;
 
 class FajrAlarmState {
   const FajrAlarmState({
@@ -104,6 +123,10 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
         unawaited(reschedule());
       }
     });
+    // New times from aladhan.com move Fajr too.
+    ref.listen(prayerTimesSyncProvider, (_, _) {
+      if (state.loaded) unawaited(reschedule());
+    });
     _loading = _load();
     return const FajrAlarmState();
   }
@@ -132,12 +155,13 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
         handled = DateTime.tryParse('${j['handled']}');
         snooze = DateTime.tryParse('${j['snooze']}');
         final stopAt = DateTime.tryParse('${j['stopAt']}');
-        if (stopAt != null) stop = AlarmStop(stopAt, byPhoto: j['stopPhoto'] == true);
+        final how = StopHow.values.where((h) => h.name == j['stopHow']).firstOrNull ?? (j['stopPhoto'] == true ? StopHow.photo : StopHow.code);
+        if (stopAt != null) stop = AlarmStop(stopAt, by: how);
       }
     } catch (_) {}
     if (!ref.mounted) return;
-    // Never armed without a checked photo.
-    if (s.armed && !photo.verified) s = s.copyWith(armed: false);
+    // The photo check is never armed without a checked photo.
+    if (s.armed && !canArm(s, photo)) s = s.copyWith(armed: false);
     state = FajrAlarmState(settings: s, photo: photo, scheduled: scheduled, handledUntil: handled, snoozeAt: snooze, lastStop: stop, loaded: true);
     await _reschedule();
   }
@@ -152,6 +176,7 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
       if (state.snoozeAt != null) 'snooze': state.snoozeAt!.toIso8601String(),
       if (state.lastStop != null) 'stopAt': state.lastStop!.at.toIso8601String(),
       if (state.lastStop != null) 'stopPhoto': state.lastStop!.byPhoto,
+      if (state.lastStop != null) 'stopHow': state.lastStop!.by.name,
     }));
   }
 
@@ -166,7 +191,7 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
     final now = clock.now().toUtc();
     final s = state.settings;
     final prefs = ref.read(companionPrefsProvider);
-    final rings = s.armed && state.photo.verified
+    final rings = s.armed && canArm(s, state.photo)
         ? nextRings(
             s,
             latitude: prefs.place.latitude,
@@ -187,10 +212,11 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
     await _save();
   }
 
-  /// Changes a setting. Arming is refused without a checked photo.
+  /// Changes a setting. With the photo check, arming is refused without a
+  /// checked photo.
   Future<bool> update(FajrAlarmSettings s) async {
     await ready();
-    final ok = !s.armed || state.photo.verified;
+    final ok = !s.armed || canArm(s, state.photo);
     state = state.copyWith(settings: ok ? s : s.copyWith(armed: false));
     await _reschedule();
     return ok;
@@ -198,10 +224,12 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
 
   Future<bool> setArmed(bool on) => update(state.settings.copyWith(armed: on));
 
-  /// A new reference photo: the test must pass again before arming.
+  /// A new reference photo: the test must pass again before arming with
+  /// the photo check (Tap Stop stays on).
   Future<void> saveReference(WakeReference r, {Uint8List? thumbnail}) async {
     await ready();
-    state = state.copyWith(photo: state.photo.withRef(r, thumbnail: thumbnail), settings: state.settings.copyWith(armed: false));
+    final s = state.settings;
+    state = state.copyWith(photo: state.photo.withRef(r, thumbnail: thumbnail), settings: s.needsPhoto ? s.copyWith(armed: false) : s);
     await _reschedule();
   }
 
@@ -211,27 +239,40 @@ class FajrAlarmController extends Notifier<FajrAlarmState> {
     await _save();
   }
 
+  /// Without a photo the photo check cannot be used: back to Tap Stop
+  /// (the alarm stays on, so it is never silently lost).
   Future<void> forgetPhoto() async {
     await ready();
-    state = state.copyWith(photo: WakePhoto.empty, settings: state.settings.copyWith(armed: false));
+    state = state.copyWith(photo: WakePhoto.empty, settings: state.settings.copyWith(stopMode: StopMode.tap));
     await _reschedule();
   }
 
-  /// The photo matched (or the code was typed): silence it and set the next.
-  Future<void> dismiss({bool byPhoto = true}) async {
+  /// Stopped on the ringing screen (Stop, the photo or the code): silence
+  /// it and set the next.
+  Future<void> dismiss({StopHow how = StopHow.photo}) async {
     await ready();
     try {
       await _ringer.stop();
     } catch (_) {}
     final now = clock.now().toUtc();
-    state = state.copyWith(handledUntil: now, snoozeAt: () => null, lastStop: AlarmStop(now, byPhoto: byPhoto));
+    state = state.copyWith(handledUntil: now, snoozeAt: () => null, lastStop: AlarmStop(now, by: how));
+    await _reschedule();
+  }
+
+  /// The ring stopped outside the app (Stop on the notification): records
+  /// it, so opening the app does not show the ringing screen again.
+  Future<void> stoppedOutside() async {
+    await ready();
+    final now = clock.now().toUtc();
+    if (state.dueRing(now) == null) return;
+    state = state.copyWith(handledUntil: now, snoozeAt: () => null, lastStop: AlarmStop(now, by: StopHow.notification));
     await _reschedule();
   }
 
   /// "Test alarm in 10 seconds": a real ring, stopped the same way.
   Future<bool> testRing() async {
     await ready();
-    if (!state.photo.verified) return false;
+    if (!canArm(state.settings, state.photo)) return false;
     final at = clock.now().toUtc().add(const Duration(seconds: 10));
     state = state.copyWith(snoozeAt: () => at);
     try {

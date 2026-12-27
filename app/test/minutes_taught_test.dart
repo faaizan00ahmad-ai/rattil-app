@@ -7,6 +7,7 @@ import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
 import 'package:rattil/core/theme.dart';
+import 'package:rattil/data/ayah_range.dart';
 import 'package:rattil/data/class_item.dart';
 import 'package:rattil/data/homework_repository.dart';
 import 'package:rattil/data/local/app_database.dart';
@@ -171,7 +172,13 @@ class _FakeReports implements ReportsRepository {
 
   @override
   Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
-      {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) async {
+      {int? recitation,
+      int? tajweed,
+      int? focus,
+      String? homeworkStatus,
+      bool setRanges = false,
+      AyahRange? lessonRange,
+      AyahRange? homeworkRange}) async {
     sent.add(minutesTaught);
   }
 

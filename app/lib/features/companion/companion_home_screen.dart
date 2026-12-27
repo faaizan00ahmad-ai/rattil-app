@@ -169,7 +169,6 @@ class CompanionHub extends ConsumerWidget {
           _Tile('Search', Icons.search, () => _push(context, const QuranSearchScreen())),
           _Tile('Pages', Icons.auto_stories_outlined, () => _push(context, const QuranPagesScreen())),
         ],
-        if (side.audio) _Tile('Listen', Icons.headphones_outlined, () => _push(context, const ListenScreen())),
         if (c.on(CompanionSection.prayer)) _Tile('Prayer times', Icons.access_time, () => _push(context, const PrayerTimesScreen())),
         if (c.on(CompanionSection.qibla)) _Tile('Qibla', Icons.explore_outlined, () => _push(context, const QiblaScreen())),
         if (c.on(CompanionSection.hijri))

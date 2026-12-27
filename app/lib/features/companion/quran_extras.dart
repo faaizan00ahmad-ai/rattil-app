@@ -15,7 +15,6 @@ import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import '../reader/quran_audio.dart';
 import '../reader/quran_data.dart';
-import '../reader/quran_player_bar.dart';
 import '../reader/quran_screens.dart';
 
 // ------------------------------------------------------------------ themes
@@ -263,39 +262,46 @@ class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
         builder: (quran) {
           final results = searchAyahs(quran, _query);
           final surahs = _query.isEmpty ? const <Surah>[] : quran.search(_query).take(5).toList();
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: TextField(
-                  key: const ValueKey('quran-search'),
-                  controller: _q,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    labelText: 'Arabic words, a surah, or 2:255',
-                    suffixIcon: _q.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear',
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              _q.clear();
-                              _typed('');
-                            },
-                          ),
-                  ),
-                  onSubmitted: (v) {
-                    _wait?.cancel();
-                    setState(() => _query = v);
-                  },
-                  onChanged: _typed,
+          // R6-2: the field stays at the top while the results scroll under
+          // it; the list has room at its end to clear the bars below.
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: TextField(
+                key: const ValueKey('quran-search'),
+                controller: _q,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  labelText: 'Arabic words, a surah, or 2:255',
+                  suffixIcon: _q.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _q.clear();
+                            _typed('');
+                          },
+                        ),
                 ),
+                onSubmitted: (v) {
+                  _wait?.cancel();
+                  setState(() => _query = v);
+                },
+                onChanged: _typed,
               ),
+            ),
+            Expanded(
+              child: ListView(
+                key: const ValueKey('quran-search-results'),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: bottomRoom(context),
+                children: [
               if (_query.isEmpty)
                 Padding(
                   key: const ValueKey('search-hint'),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                   child: Text(
                     'Try 2:255, Yaseen, or an Arabic word. Results show as you type.',
                     style: Theme.of(context).textTheme.bodySmall,
@@ -323,8 +329,10 @@ class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
                 ),
               if (results.length >= 50)
                 const Padding(padding: EdgeInsets.all(16), child: Text('Showing the first 50. Add more words to narrow it.')),
-            ],
-          );
+                ],
+              ),
+            ),
+          ]);
         },
       ),
     ),
@@ -531,88 +539,13 @@ class _ListenOptionsState extends ConsumerState<_ListenOptions> {
   }
 }
 
-/// Listen: the place to choose what to hear, a reciter and a surah. Play
-/// starts it here and the player bar appears below; the bar opens the text
-/// to read along, and the phone's notification keeps the controls when the
-/// app is left.
-class ListenScreen extends ConsumerWidget {
+/// The old Listen screen. R6-2 moved listening onto the Quran page (the
+/// surah card, ▶ on each surah and ayah), so an old link opens Read.
+class ListenScreen extends StatelessWidget {
   const ListenScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Choose what to hear')),
-    bottomNavigationBar: QuranPlayerHost.of(context) ? null : const SafeArea(top: false, child: QuranPlayerBar()),
-    body: AsyncView(
-      value: ref.watch(readSideProvider),
-      onRetry: () => ref.invalidate(readSideProvider),
-      builder: (side) => !side.audio
-          ? const ReadOffNotice('Listening')
-          : AsyncView(
-              value: ref.watch(quranProvider),
-              onRetry: () => ref.invalidate(quranProvider),
-              builder: (quran) => _ListenList(quran: quran, reciters: side.reciters),
-            ),
-    ),
-  );
-}
-
-class _ListenList extends ConsumerWidget {
-  const _ListenList({required this.quran, required this.reciters});
-  final QuranText quran;
-  final List<Reciter> reciters;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final audio = ref.watch(quranAudioProvider);
-    final ctrl = ref.read(quranAudioProvider.notifier);
-    final reciter = reciters.where((r) => r.id == audio.reciterId).firstOrNull ?? reciters.firstOrNull;
-    final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: bottomRoom(context),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(pageGutter, 4, pageGutter, 4),
-          child: Text(
-            'Pick a reciter and a surah. It keeps playing when you leave the app; '
-            'stop it from the bar below or the phone\'s notification. Tap the bar to read along.',
-            key: const ValueKey('listen-help'),
-            style: text.bodyMedium?.copyWith(color: RattilColors.ink2),
-          ),
-        ),
-        if (reciters.length > 1)
-          PopupMenuButton<String>(
-            key: const ValueKey('listen-reciter'),
-            tooltip: 'Choose the reciter',
-            onSelected: ctrl.chooseReciter,
-            itemBuilder: (_) => [
-              for (final r in reciters) CheckedPopupMenuItem(value: r.id, checked: r.id == reciter?.id, child: Text(r.name)),
-            ],
-            child: ListTile(
-              leading: const Icon(Icons.record_voice_over_outlined, color: RattilColors.ink),
-              title: const Text('Reciter'),
-              subtitle: Text(reciter?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: const Icon(Icons.expand_more),
-            ),
-          )
-        else if (reciter != null)
-          ListTile(
-            leading: const Icon(Icons.record_voice_over_outlined, color: RattilColors.ink),
-            title: const Text('Reciter'),
-            subtitle: Text(reciter.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        const Divider(height: 1),
-        for (final s in quran.surahs)
-          ListTile(
-            key: ValueKey('listen-${s.number}'),
-            leading: CircleAvatar(child: Text('${s.number}')),
-            title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${s.ayahCount} ayahs'),
-            trailing: Icon(audio.surah == s.number ? Icons.graphic_eq : Icons.play_circle_outline, color: RattilColors.ink),
-            onTap: () => unawaited(ctrl.start(s.number, 1)),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Quran')), body: const QuranTab());
 }
 
 /// A one-field dialog that owns its controller (so it stays valid while the

@@ -1,7 +1,12 @@
 package com.rattil.rattil
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -14,8 +19,63 @@ import io.flutter.plugin.common.MethodChannel
 // AudioServiceActivity (a FlutterActivity) shares its engine with the Quran
 // player's background service, so recitation goes on when the app is left.
 class MainActivity : AudioServiceActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        showOverLockScreenIfRinging(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showOverLockScreenIfRinging(intent)
+    }
+
+    // The Fajr alarm's full-screen intent (the alarm plugin's RING action):
+    // show over the lock screen and turn the screen on straight away, before
+    // Flutter starts. Only while that alarm's own notification is showing,
+    // so no other app can open Rattil over the lock screen. The plugin turns
+    // both off again when the alarm stops.
+    private fun showOverLockScreenIfRinging(intent: Intent?) {
+        if (intent?.action != "com.gdelataillade.alarm.action.RING") return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return
+        val id = intent.getIntExtra("alarmId", -1)
+        val fajr = (id in 7301..7307) || id == 7310
+        if (!fajr) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.activeNotifications.none { it.id == id }) return
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Fajr alarm (R6-4): Android 14+ asks the person to allow
+        // "full-screen notifications"; without it the alarm is only a
+        // notification and does not open over the lock screen.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rattil/alarm").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "canUseFullScreenIntent" -> {
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    result.success(if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true)
+                }
+                "openFullScreenIntentSettings" -> {
+                    try {
+                        val i = if (Build.VERSION.SDK_INT >= 34) {
+                            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // Opens an installed app by its package name (the Google Meet app):
         // some phones (Xiaomi) show an empty "Open with" list for a plain
         // meet.google.com address, so the app is started directly.

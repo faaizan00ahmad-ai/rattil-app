@@ -447,8 +447,11 @@ void main() {
     final c = ProviderScope.containerOf(tester.element(find.byType(SurahReaderScreen)));
     await c.read(quranAudioProvider.notifier).start(1, 3);
     await tester.pumpAndSettle();
+    // R6-2: the surah card sits above the ayahs, so 1:2 may be just off screen.
     Color? colour(int a) => tester
-        .widget<Material>(find.descendant(of: find.byKey(ValueKey('ayah-1-$a')), matching: find.byType(Material)).first)
+        .widget<Material>(find
+            .descendant(of: find.byKey(ValueKey('ayah-1-$a'), skipOffstage: false), matching: find.byType(Material), skipOffstage: false)
+            .first)
         .color;
     final scheme = Theme.of(tester.element(find.byType(SurahReaderScreen))).colorScheme;
     expect(colour(3), scheme.primaryContainer);

@@ -1,0 +1,18 @@
+{
+ "code": 200,
+ "status": "OK",
+ "data": {
+  "timings": {
+   "Fajr": "2027-01-12T05:44:00+05:00"
+  },
+  "meta": {
+   "latitude": 30.8138,
+   "longitude": 73.4534,
+   "timezone": "Asia/Karachi",
+   "method": {
+    "id": 3,
+    "name": "Muslim World League"
+   }
+  }
+ }
+}

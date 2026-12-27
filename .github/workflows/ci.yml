@@ -213,6 +213,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/parent_erase_check.sql
       - name: Check the server limits on input (R5-11)
         run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/input_limits_check.sql
+      - name: Check the lesson and homework ayah ranges (R6-1)
+        run: psql -v ON_ERROR_STOP=1 -q -f supabase/tests/lesson_ayah_ranges_check.sql
       - name: The one-file install is up to date
         run: |
           bash scripts/build_database_file.sh /tmp/rattil_database.sql

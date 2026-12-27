@@ -85,7 +85,9 @@ class QuranPlayerBar extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.titleSmall?.copyWith(color: RattilColors.ink)),
-                      Text(audio.error ?? 'Read along ›',
+                      // R6-2: while memorising, "play 2 of 3 · round 1 of 5".
+                      Text(audio.error ?? audio.detail ?? 'Read along ›',
+                          key: const ValueKey('quran-player-detail'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodySmall?.copyWith(color: audio.error == null ? RattilColors.ink2 : RattilColors.bad)),

@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/ayah_range.dart';
 import '../../data/class_item.dart';
 import '../../data/reports_repository.dart';
+import '../../data/surah_names.dart';
 import '../../shared/async_view.dart';
+import '../../shared/ayah_range_field.dart';
 
 /// B-135: the learner's last class with a lesson logged, before [before].
 final lastLessonProvider = FutureProvider.family<ClassReport?, (String, DateTime)>((ref, k) async {
@@ -77,6 +80,10 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
   final _mistakes = TextEditingController();
   final _homework = TextEditingController();
   final _notes = TextEditingController();
+
+  /// R6-1: the lesson and homework as ayahs (Quran courses only).
+  final _lessonRange = AyahRangeController();
+  final _homeworkRange = AyahRangeController();
   bool _loaded = false;
   bool _fromPrefilled = false;
   bool _busy = false;
@@ -108,11 +115,18 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
     });
   }
 
+  /// What the draft keeps: the text fields and the two ranges.
+  Map<String, String> get _draftNow => {
+        for (final e in _fields.entries) e.key: e.value.text,
+        'lesson_ayahs': _lessonRange.draft,
+        'homework_ayahs': _homeworkRange.draft,
+      };
+
   /// Called on every edit by the Teacher (not when the form is filled in).
   void _keepDraft() {
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(milliseconds: 400), () {
-      RemarksDrafts.save(widget.item.id, {for (final e in _fields.entries) e.key: e.value.text});
+      RemarksDrafts.save(widget.item.id, _draftNow);
     });
   }
 
@@ -121,11 +135,13 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
     // Keep what was typed (a quick back press loses nothing).
     if (_draftTimer?.isActive == true) {
       _draftTimer!.cancel();
-      RemarksDrafts.save(widget.item.id, {for (final e in _fields.entries) e.key: e.value.text});
+      RemarksDrafts.save(widget.item.id, _draftNow);
     }
     for (final c in _fields.values) {
       c.dispose();
     }
+    _lessonRange.dispose();
+    _homeworkRange.dispose();
     _lessonFocus.dispose();
     super.dispose();
   }
@@ -139,6 +155,8 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
       for (final e in _fields.entries) {
         e.value.text = d[e.key] ?? '';
       }
+      _lessonRange.restore(d['lesson_ayahs']);
+      _homeworkRange.restore(d['homework_ayahs']);
       return;
     }
     _lesson.text = r.lesson ?? '';
@@ -147,7 +165,12 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
     _mistakes.text = r.mistakes ?? '';
     _homework.text = r.homework ?? '';
     _notes.text = r.teacherNotes ?? '';
+    _lessonRange.set(r.lessonRange);
+    _homeworkRange.set(r.homeworkRange);
   }
+
+  /// Nazra, Tajweed and Hifz take ayahs; Noorani Qaida does not.
+  bool get _quran => isQuranCourse(widget.item.course);
 
   Future<void> _save() async {
     if (_lesson.text.trim().isEmpty) {
@@ -157,6 +180,18 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
       if (ctx != null) await Scrollable.ensureVisible(ctx, alignment: 0.2, duration: const Duration(milliseconds: 250));
       _lessonFocus.requestFocus();
       return;
+    }
+    if (_quran) {
+      final names = ref.read(surahNamesProvider).value;
+      String nameOf(int s) => surahLabel(names, s);
+      final problem = [
+        if (_lessonRange.problem(nameOf: nameOf) case final p?) 'Lesson ayahs: $p',
+        if (_homeworkRange.problem(nameOf: nameOf) case final p?) 'Homework ayahs: $p',
+      ];
+      if (problem.isNotEmpty) {
+        setState(() => _error = problem.join(' '));
+        return;
+      }
     }
     setState(() {
       _busy = true;
@@ -174,6 +209,9 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
             mistakes: _mistakes.text,
             homework: _homework.text,
             notes: _notes.text,
+            setRanges: _quran,
+            lessonRange: _quran ? _lessonRange.range : null,
+            homeworkRange: _quran ? _homeworkRange.range : null,
           );
       ref.invalidate(reportProvider(widget.item.id));
       ref.invalidate(studentProgressProvider);
@@ -258,6 +296,16 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
                       ])
                     : Column(children: [_field(_from, 'From (page or ayah)'), _field(_to, 'To (page or ayah)')]),
               ),
+              if (_quran)
+                AyahRangeField(
+                  id: 'lesson-ayahs',
+                  label: 'Lesson ayahs (optional)',
+                  controller: _lessonRange,
+                  onChanged: () {
+                    _keepDraft();
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
               _field(_mistakes, 'Mistakes to revise', lines: 2),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -272,6 +320,16 @@ class _LessonLogScreenState extends ConsumerState<LessonLogScreen> {
                 ]),
               ),
               _field(_homework, 'Homework', lines: 2),
+              if (_quran)
+                AyahRangeField(
+                  id: 'homework-ayahs',
+                  label: 'Homework ayahs (optional)',
+                  controller: _homeworkRange,
+                  onChanged: () {
+                    _keepDraft();
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
               _field(_notes, 'Your remarks on today\'s class', hint: 'How the learner did, what to work on', lines: 3),
               Text('The QC uses these for the daily report; the family sees them as "From the Teacher".',
                   style: Theme.of(context).textTheme.bodySmall),

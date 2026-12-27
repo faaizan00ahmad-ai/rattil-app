@@ -2012,3 +2012,117 @@ Parent › Account › Delete account no longer deletes the whole family. `erase
 - Partial push failures (some sent, some refused) still answer 200: each is logged, but no health alert. The claimed notices of a failed run stay marked pushed (not retried), as before.
 - `Muezzin(id: 'madinah')` (download voice, never offered) is still in `prayer_adhan.dart`; left for QA-R5-04 (Fajr adhan, owner).
 - The bundled zone data now has Vancouver on -7 all year, while the sheet still says "Vancouver (Pacific)".
+
+## 2026-12-27 · Developer A: R6-1 the lesson and homework as ayah ranges
+
+**What changed**
+- Database (`supabase/migrations/20261270001100_lesson_ayah_ranges.sql`): `lesson_logs` gains the lesson range `surah_from`, `ayah_from`, `surah_to`, `ayah_to` and the homework range `hw_surah_from`, `hw_ayah_from`, `hw_surah_to`, `hw_ayah_to` (smallint, null). Eight check constraints: all four or none, surah 1 to 114, ayah 1 to the surah's count, start not after end. Helpers `private.surah_ayah_count(int)` and `private.surah_name(int)` (numbers and transliterated names generated from the app's bundled `quran_uthmani_v1.json` / `surah_names_en.json`, nothing typed), `private.ayah_range_label(...)` ("3:12–3:21"), `private.ayah_range_problem(...)`. A before trigger `lesson_logs_ayah_ranges` gives plain messages (22023, e.g. "Lesson ayahs: Aal-i-Imraan has 200 ayahs.") for RPC and direct writes, and fills an empty `from_ref` / `to_ref` with "3:12" / "3:21" and an empty `homework` with "Ayahs 3:12–3:21", so old screens and the homework flow read well.
+- `save_lesson_log` and `send_class_report` take new optional parameters `p_set_ayahs boolean default false`, `p_surah_from`, `p_ayah_from`, `p_surah_to`, `p_ayah_to`, `p_hw_surah_from`, `p_hw_ayah_from`, `p_hw_surah_to`, `p_hw_ayah_to` (int, default null). Without `p_set_ayahs` (old callers) the saved ranges are kept; with it they are set exactly (null clears). The QC's ranges go on the class's lesson log (made if the Teacher wrote none; the Teacher's text is kept); a bad range stops the report before anything is sent. The old signatures are dropped; revoked from public/anon, granted to authenticated and service_role.
+- Reads: `class_reports` and `student_progress` return the eight columns (at the end); `export_my_data` ("Copy my data") adds `lesson_ayahs` and `homework_ayahs` labels to each lesson log. RLS unchanged.
+- App: `AyahRange` helpers (`fromRef`, `toRef`, `problem()`, `surahAyahCounts`, `ayahCountOf`, `ayahRangeProblem`, `isQuranCourse`); `ClassReport.lessonRange` / `homeworkRange` and `StudentProgress.lessonRange` / `homeworkRange` (JSON prefixes `''` and `'hw_'`); `saveLessonLog` and `sendReport` take `setRanges`, `lessonRange`, `homeworkRange` (Supabase and Demo; `ayahRangeParams` builds the RPC params). New `AyahRangeController` and `AyahRangeField` (surah picker sheet with search by number or name, From ayah, To ayah (empty = one ayah), "Ends in another surah", Clear, the surah's ayah count and the problem under it). Names come from the small `assets/quran/surah_names_en.json` (`surahNamesProvider`), not the whole Quran text.
+- Teacher's lesson log: "Lesson ayahs (optional)" under From / To and "Homework ayahs (optional)" under Homework, Nazra / Tajweed / Hifz only; prefilled from the log, kept in the phone draft, a bad range stops Save with the reason.
+- QC's daily report: card "Ayahs to listen to" with both fields, prefilled from the Teacher's log, kept in the draft; only ranges the QC changed are sent (a Teacher's later edit is not overwritten). The ratings' title row is now a Wrap (a long score label overflowed at 320 x 640, 1.3x).
+- Demo: Yusuf's and Ibrahim's (Nazra) taught classes have ranges in their lesson's surah (An-Naba..Abasa, Al-Mulk..Al-Haqqah); Yusuf's newest sent report is Aal-i-Imraan 3:12–3:21 for lesson and homework; the Teacher's Students list has Yusuf 3:12–3:21 and Ibrahim 67:1–67:15. Aisha reads Noorani Qaida in the demo, so she has none (the plan's "Aisha Nazra" example is Yusuf here).
+
+**Files**
+- `supabase/migrations/20261270001100_lesson_ayah_ranges.sql`, `supabase/tests/lesson_ayah_ranges_check.sql`, `docs/team/db_checks.sh`, `.github/workflows/ci.yml`, `dist/rattil_database.sql`.
+- `app/lib/data/ayah_range.dart` (helpers added, API kept), `app/lib/data/surah_names.dart` (new), `app/lib/data/reports_repository.dart`, `app/lib/shared/ayah_range_field.dart` (new), `app/lib/features/teacher/lesson_log_screen.dart`, `app/lib/features/qc/class_report_screen.dart`.
+- Tests: `app/test/ayah_range_test.dart` (new, 22 tests), `app/test/minutes_taught_test.dart` (fake's `sendReport` signature).
+
+**Checks**
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `LESSON AYAH RANGES CHECK PASSED`, `DB CHECKS OK`, one-file install passed.
+- `flutter analyze`: no issues in my files (2 infos in `test/zz_search_probe_test.dart`, not mine). `flutter test -j 1 test/ayah_range_test.dart`: 22 passed. Whole suite in 4 groups (98 files, without Developer B's `zz_search_probe_test.dart`): 958 passed, 1 skipped, 4 failed in files other lanes are editing at the same time: `companion_flow_test.dart` (3, the Listen tab, R6-2) and `fajr_alarm_test.dart` (1; passes when run again on its own).
+
+**See it in the demo**
+- Teacher (Ustadha Amina) › Today › Yusuf's class › Remarks: "Lesson ayahs (optional)" and "Homework ayahs (optional)"; Aisha's (Qaida) has none.
+- QC (Sana) › Reports › Yusuf's newest report: "Ayahs to listen to" with 3:12–3:21; change To ayah and Edit and resend.
+
+**Left**
+- R6-3 (Developer B): the "Listen and memorise" buttons read `ClassReport.lessonRange` / `homeworkRange` and `StudentProgress.lessonRange` / `homeworkRange`.
+- `supabase/demo_people.sql` has no lesson logs, so the live demo database has no ranges until a Teacher or QC saves some.
+- The weekly report's "covered" list and the monthly report still use the text columns (which now read "3:12 to 3:21").
+
+## 2026-12-27 · Developer C: R6-4 Stop the alarm, a short adhan, exact city timings
+
+**What caused each problem**
+- No way to stop the alarm: the Fajr alarm stopped only with the wake-up photo (or the safety code), on the ringing screen inside the app. Its notification had no Stop, and a swipe brought it back (`androidStopAlarmOnDismiss: false`, no `stopButton`; the plugin even logs a warning for this). When the ringing screen did not open over the lock screen (Android 14+ "full-screen notifications" not allowed; Xiaomi/Oppo/Vivo "Show on lock screen" off; app killed by a battery saver), nothing on the phone could stop it. Prayer adhan notifications had no Stop button either.
+- The adhan too long: the alarm's "Adhan" sound looped the full 86 s adhan with no limit; with the app open, Android played an adhan alert twice (notification and in-app player), and the banner's "Close" stopped only the app's copy.
+- Times and Qibla "not fetching": nothing was fetched; times and Qibla were worked out on the phone for the chosen place (London until a place is set). Reasons it looked broken: the city sheet was 75% of the screen plus the keyboard, so with the keyboard open the search box went off the top; only 57 cities; the location used a low-accuracy fix only (no answer on phones with Wi-Fi scanning off or no Google services) before the last known one; the Qibla said "No compass" until the compass sent its first reading.
+
+**What changed**
+- Alarm: `StopMode { tap, photo }` ("To stop the alarm: Tap Stop / Take a wake-up photo"), **default Tap Stop** (safer: always stoppable, also on the lock screen and with the app closed; alarms saved before also become Tap Stop, the photo is kept). Tap Stop arms without a photo; Stop on the ringing screen and on the notification, and a swipe stops it. The photo check keeps the camera and the safety code; without a tested photo the ringing screen shows Stop. A stop from the notification closes the ringing screen and is recorded ("Stopped from the notification"), and opening the app later does not ring again (only for a ring due over a minute ago, so a ring still starting is not mistaken for stopped). Android: the plugin's RING intent opens MainActivity, which turns on `showWhenLocked`/`turnScreenOn` at once, only while that Fajr alarm's own notification is showing; a `rattil/alarm` channel reads and opens the Android 14+ full-screen notification setting ("The alarm cannot open over the lock screen · Allow"); a help note for OEM lock-screen settings with "App settings".
+- Adhan: the alarm's "Adhan" is `adhan_azeez_short.mp3` (the bundled opening takbir, 27.6 s; no new audio), and after `adhanRingLimit` (2 minutes) the ringing alarm is set again with the soft chime (Android, from the ring screen's gate; iPhone, the in-app player). Prayer alerts: Full/Short as before; each adhan notification has Stop (`AndroidNotificationAction`, removes the notification, which silences it; `ActionBroadcastReceiver` declared); the banner says Stop and silences the notification too; on Android the app no longer plays the adhan a second time.
+- Prayer times: `prayer_online.dart`: aladhan.com `/v1/calendar/{year}/{month}` with the method (Karachi 1, ISNA 2, MWL 3, Umm al-Qura 4, Egyptian 5, Moonsighting 15; the per-country default as before), school (Hanafi 1 / Standard 0) and night rule, `iso8601=true`; only latitude/longitude rounded to 2 decimals are sent. This month and next are kept in shared preferences (`prayer_online.v1`) and `prayerDay` uses them first, so every screen, the alerts and the Fajr alarm follow them; anything missing or offline is worked out on the phone (`prayerDayOnPhone`). A failed month is retried after 10 minutes or on app resume. "From aladhan.com · <method>" / "Worked out on this phone" under the date; "Use online timings" (on) with the privacy line in Prayer time settings. Tests never touch the network (no client under `flutter test` unless a test gives one).
+- Cities: about 60 more (UK towns, Pakistani cities including Sialkot, Gujranwala, Hyderabad (Sindh), Mirpur (AJK); Ireland, US, Canada, Gulf, others); the sheet fits above the keyboard with the search box first; "Find "…" online" (aladhan.com `timingsByAddress`, only the typed name is sent; the country comes from the time zone). Location: a GPS try after a slow network fix (snackbar up to 40 s).
+- Qibla: "Starting…" / "Starting the compass… hold the phone flat." until the first reading, then "No compass" after 5 s with none. It was and is worked out on the phone from the place, so a chosen city works offline.
+- Also: the countdown in the next-prayer ring scales down at 1.3x on a 320 x 640 phone (it overflowed by 17 px); the Fajr alarm card and hint say "Rings for Fajr until you tap Stop" with Tap Stop.
+
+**Files**
+- `app/lib/data/companion/fajr_alarm.dart`, `fajr_alarm_controller.dart`, `fajr_alarm_ring.dart`, `companion_prefs.dart`, `places.dart`, `prayer.dart`, `prayer_alerts.dart`, `prayer_alerts_native.dart`, `prayer_location.dart`, new `prayer_online.dart`.
+- `app/lib/features/companion/fajr_alarm/fajr_alarm_screen.dart`, `fajr_ring_screen.dart`, `fajr_alarm_card.dart`; `prayer_screen.dart`, `place_picker.dart`, `qibla_screen.dart`, `prayer_alert_host.dart`, `adhan_settings_screen.dart`.
+- `app/android/app/src/main/AndroidManifest.xml` (RING intent filter, `ActionBroadcastReceiver`), `MainActivity.kt` (lock screen on ring, `rattil/alarm` channel). No pubspec change (`http` was already there).
+- Tests: new `app/test/alarm_stop_test.dart`, `app/test/prayer_times_api_test.dart`, fixtures `app/test/fixtures/aladhan/*.json` (sample numbers written for the tests); updated `fajr_alarm_test.dart` (photo check chosen where it is tested), `fajr_highlight_test.dart` (card text), `prayer_place_alerts_test.dart` (banner Stop).
+
+**See it in the demo**
+- Prayer › Fajr alarm: "2. To stop the alarm"; turn it on without a photo; "Test the alarm" → Stop.
+- Prayer › Times: the source line under the date (on a phone with internet: aladhan.com); tune icon › "Use online timings".
+- Change › type "Okara" (online) or "Sialkot" (in the list).
+
+**Left**
+- Real phone only: the screen over the lock screen, the notification Stop with the app closed, the 2-minute switch to the chime, the adhan notification Stop, aladhan.com against a local mosque (R6.4 in `phone_test_checklist.md`). The Kotlin and manifest changes are not run by the test suite, and `flutter build apk --debug` could not run here (Maven Central answered 429 Too Many Requests while Gradle fetched the Kotlin plugin), so build the APK once before the phone test.
+- The photo check's notification has no Stop by design (tapping it opens the check); the `alarm` plugin offers no "Open" action button.
+- If Android does not let the app run when the alarm rings (no full-screen permission and the app not open), the 2-minute switch to the chime cannot happen; the short adhan then repeats until Stop.
+- iPhone alerts still use the default sound (as before).
+
+**Checks**: `flutter analyze` no issues; `flutter test -j 1` on all 100 test files in 9 batches: all passed (1016, 1 skipped as before). No database change, so `db_checks.sh` not needed.
+
+## 2026-12-27 · Developer B: R6-2 the Memorise player, listening on the Quran page, the Search fix
+
+**What changed**
+- Search cut off (owner: "the Quran search place is not fixed properly, it gets cut"). Cause: inside a space (Quran, Prayer, Dhikr) the space's own Scaffold already keeps its body above the keyboard, and the tab's Scaffold did it again, so with the keyboard open the Search field was squeezed into a sliver about 10 px high and cut. `CompanionSpace` now gives its tabs a MediaQuery without the bottom keyboard inset (sheets opened inside a tab are still above the keyboard, as the whole tab area is). `QuranSearchScreen` keeps the field fixed at the top and scrolls only the results (with room at the end, dismiss the keyboard on drag).
+- `QuranAudioController` (no break to B-396, B-408, `setRange`, sleep): `playRange(AyahRange, {loops, each})` (loops 0 = until I stop; ranges can cross surahs), `playAyah(s, a)` (one ayah, then stop), `repeatAyah(s, a, n)`, `setSpeed` (0.5 to 1, through the new optional `AyahSpeedControl` that `JustAudioAyahPlayer` implements with just_audio `setSpeed`, pitch kept), `setGap` (pause before an ayah or the range plays again; `quranGapWaitProvider` for tests), `setLoops`. Speed and gap are remembered (`reader.speed`, `reader.gap`); next / previous cross surahs inside a range and stop at its ends; a pause during the gap replays on Play; Stop clears the range and gives the bar's own "repeat each" back. `QuranAudioState.span`, `speed`, `gap`, `detail` ("play 2 of 3 · round 1 of 5 · 0.75×"), `label` ("Ayah 3:14 · play 2 of 3 · round 1 of 5"). `listenPlaceProvider` keeps the last ayah heard.
+- The player bar's second line and the notification's line show `detail` while memorising (`QuranNowPlaying.detail`). The reader's audio bar shows the label, and its seven buttons go compact on a narrow phone (they overflowed at 320 x 640, 1.3x).
+- New `app/lib/features/reader/memorise_sheet.dart`: `showMemoriseSheet(context, range, {adjustable})`, `MemoriseButton(range:)` (hidden when listening is off), `listeningOn(ref)`, `memoriseChoicesProvider` (last "repeat the range" and "repeat each ayah", `memorise.loops`, `memorise.each`). The sheet: range with surah names, status and ⏮ ⏯ ⏭ Stop at the top, then reciter, Repeat the range 1×/3×/5×/10×/Until I stop, Repeat each ayah 1×/2×/3×/5×, Speed 0.5×/0.75×/1×, Pause between repeats 0/2/5 s; changes apply while it plays. With `adjustable` (from the Quran page) the last ayah can be moved. Listening off: the sheet says so and shows no controls.
+- Quran page (`quran_listen_plan.md`, recommended answers): `SurahListenCard` under each surah's header (Listen to the surah / Continue from ayah N with From the start, reciter, Repeat and sleep timer, Memorise); it scrolls away and the player bar keeps the controls. A small grey ▶ on each ayah plays that ayah only. Ayah tap or long press (text and printed page): Play this ayah, Play from here to the end, Repeat this ayah 3 / 5 / 10 times, Memorise from here… (sheet from that ayah, five ayahs, adjustable), then bookmark, place, note. The playing ayah is highlighted in soft grey and followed, now also when it is far down the list (the list pages until it is built). ▶ (pause while playing) at the end of each surah in the surah list.
+- Listen tab removed from the Quran space and the Listen tile from Explore Islam; `ListenScreen` now opens the Quran (Read) list, and an old "Listen" tab link falls back to Read. Everything listening is hidden when the person's Read side audio (switch or `quran_audio` module) is off.
+
+**Files**
+- `app/lib/features/reader/quran_audio.dart`, `quran_media_session.dart`, `quran_player_bar.dart`, `quran_screens.dart`, `memorise_sheet.dart` (new).
+- `app/lib/features/companion/companion_spaces.dart`, `companion_home_screen.dart`, `quran_extras.dart`.
+- Tests: `app/test/memorise_test.dart` (new, 17), `app/test/quran_search_layout_test.dart` (new, 4; fails on the old space code), and updated for the removed Listen tab: `companion_flow_test.dart`, `home_front_test.dart`, `reader_flow_test.dart`, `qa_verify_r5_test.dart`, `quran_player_bar_test.dart`, `quran_mushaf_test.dart`.
+
+**Checks**
+- `flutter analyze`: no issues. `flutter test -j 1` in four batches: 196 + 342 + 194 (1 skipped) + 267 passed, none failed.
+- `db_checks.sh`: not run by me; R6-2 has no database change.
+
+**See it in the demo**
+- Reader (or Parent, Learner) › Quran › Search: type with the keyboard open; the field stays whole at the top.
+- Quran › Read: ▶ at the end of a surah. Open Al-Baqara: the card "Listen to the surah", ▶ on each ayah, tap an ayah for Play this ayah / Repeat / Memorise from here…; in the sheet choose Until I stop, 2×, 0.75×, 2 s and press Play; the bar reads "play 1 of 2 · round 1 · 0.75×". Mushaf: tap a word for the same menu.
+
+**Left**
+- R6-3: call `MemoriseButton(range: …)` or `showMemoriseSheet(context, range)` from learner Home, Homework, Progress, the parent's report detail and the QC/Teacher views.
+- The card does not literally shrink into the bar: it scrolls away with the header and the bar holds the controls; the app bar's headphones button stays.
+- No setting yet to hide the ayah ▶ for a clean page (the plan's "can be hidden in Settings").
+- Speed applies to all listening once chosen (shown as "0.75×" in the bars), not only to memorising.
+
+## 2026-12-27 · Developer B: R6-3 Listen and memorise wherever a range is shown
+
+**What changed**
+- New `LessonRanges(lesson:, homework:, padding:)` and `ayahRangeTitle(range, names)` in `app/lib/features/reader/memorise_sheet.dart`: each range as "Lesson ayahs: Aal-i-Imraan 3:12–3:21" / "Homework ayahs: …" (one line "Lesson and homework ayahs: …" when they match; across surahs "Al-Baqara 2:285 – Aal-i-Imraan 3:2"; names from the bundled `surahNamesProvider`, nothing typed), each with `MemoriseButton` ("▶ Listen and memorise", opens the Memorise player). Nothing when neither range is set (Qaida, page lessons). The text always shows; the button hides when listening is off for the person.
+- Learner (and the parent's Learner view, same screens): Home's My homework card (its homework ayahs) and Last class card (the newest lesson's ayahs, even if the last class was missed); Homework tab, this week's cards and the Earlier rows; Progress, the current lesson (newest report's, else the Students data).
+- Parent: each report in Reports (under the row) and the report detail ("Daily report", after Homework). Staff open the same detail read-only from QC Today, QC reports, the Teacher's learner history and oversight.
+- Teacher: the Students list (under each learner) and a learner's history card.
+
+**Files**
+- `app/lib/features/reader/memorise_sheet.dart`, `app/lib/features/learner/learner_tabs.dart`, `app/lib/shared/reports_list.dart`, `app/lib/features/teacher/students_screen.dart`.
+- Tests: `app/test/memorise_buttons_test.dart` (new, 7: Yusuf's Home, Progress and Homework at 360 x 780 1.0x and 320 x 640 1.3x with no layout errors; Aisha none; listening off keeps the text, hides the button; the parent's list and detail; the Teacher's Students; the widget's one / two lines and names).
+
+**Checks**
+- `flutter analyze`: no issues. `flutter test -j 1` in four batches: 196 + 349 + 173 (1 skipped) + 305 passed, none failed.
+
+**See it in the demo**
+- Learner Yusuf (PIN 123456): Today › the Last class card, "Lesson ayahs: Aal-i-Imraan 3:12–3:21" › Listen and memorise. Also Homework and Progress.
+- Parent Ahmed: Reports › Yusuf's newest report; tap it for the detail. Teacher Amina: Students › Yusuf; Ibrahim (Ustadh Bilal) shows Al-Mulk 67:1–67:15.
+
+**Left**
+- The QC's own report form (Developer A) has the range fields, not a listen button. Weekly and monthly reports still show the text lines only.

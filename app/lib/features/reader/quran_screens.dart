@@ -14,7 +14,9 @@ import '../../data/reader_repository.dart';
 import '../../shared/async_view.dart';
 import '../../shared/text_dialog.dart';
 import '../companion/dial_ring.dart';
+import '../../data/ayah_range.dart';
 import '../companion/quran_extras.dart';
+import 'memorise_sheet.dart';
 import 'quran_audio.dart';
 import 'quran_data.dart';
 import 'quran_mushaf_view.dart';
@@ -183,6 +185,8 @@ class _QuranTabState extends ConsumerState<QuranTab> {
 
   Widget _list(QuranText quran) {
     final place = ref.watch(readingPlaceProvider).value;
+    // R6-2: ▶ on each surah (what the Listen tab did).
+    final listen = listeningOn(ref);
     final surahs = quran.search(_search.text);
     return ListView(
       key: const PageStorageKey('quran-list'),
@@ -251,7 +255,12 @@ class _QuranTabState extends ConsumerState<QuranTab> {
               leading: _NumberBadge(s.number),
               title: Text('${s.name} · ${s.meaning}', maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle),
               subtitle: Text('${s.ayahCount} ayahs · ${s.place}'),
-              trailing: Text(s.arabicName, style: arabicNameStyle),
+              trailing: listen
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(s.arabicName, style: arabicNameStyle),
+                      _SurahPlay(surah: s),
+                    ])
+                  : Text(s.arabicName, style: arabicNameStyle),
               onTap: () => openSurah(context, s.number),
             ),
           // B-207: surahs first, then the ayahs.
@@ -403,13 +412,33 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   }
 
   void _follow(QuranAudioState? before, QuranAudioState now) {
-    if (now.surah != widget.surah || now.ayah == null || now.ayah == before?.ayah) return;
-    final c = _built[now.ayah];
+    if (now.surah != widget.surah || now.ayah == null || (now.ayah == before?.ayah && now.surah == before?.surah)) return;
+    final ayah = now.ayah!;
+    if (ayah < _start) {
+      setState(() => _start = 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _seek(ayah, 0));
+    } else {
+      _seek(ayah, 0);
+    }
+  }
+
+  /// R6-2: brings the playing ayah into view, paging through the list
+  /// when it is not built yet (far below or above).
+  void _seek(int ayah, int tries) {
+    if (!mounted) return;
+    final c = _built[ayah];
     if (c != null && c.mounted) {
       unawaited(Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 300), alignment: 0.1));
-    } else if (now.ayah! < _start) {
-      setState(() => _start = 1);
+      return;
     }
+    if (tries > 60 || !_scroll.hasClients) return;
+    final shown = [for (final e in _built.entries) if (e.value.mounted) e.key];
+    final below = shown.isEmpty || ayah > shown.reduce((a, b) => a > b ? a : b);
+    final pos = _scroll.position;
+    final to = (pos.pixels + (below ? 1 : -1) * pos.viewportDimension).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if (to == pos.pixels) return;
+    _scroll.jumpTo(to);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _seek(ayah, tries + 1));
   }
 
   @override
@@ -508,6 +537,9 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                 if (i == 0) {
                   return Column(children: [
                     _header(s, quran.ayah(s.number, 1).juz, split?.basmala),
+                    // R6-2, section 1: listen to the surah (scrolls away
+                    // with the header; the player bar keeps the controls).
+                    if (side.audio) SurahListenCard(surah: s),
                     if (soon != null)
                       Padding(
                         key: const ValueKey('translation-soon'),
@@ -535,6 +567,8 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
                   },
                   onBookmark: () => _toggleBookmark(a, marks),
                   onTap: () => _ayahMenu(a),
+                  // R6-2: a small grey ▶ plays this ayah only.
+                  onPlay: side.audio ? () => ref.read(quranAudioProvider.notifier).playAyah(a.surah, a.number) : null,
                 );
               },
             ),
@@ -627,8 +661,42 @@ Future<String?> showAyahActions(BuildContext context, WidgetRef ref, AyahRef key
                 ? null
                 : Text(meaning, textDirection: translation!.rtl ? TextDirection.rtl : TextDirection.ltr, style: translationStyle(translation.language)),
           ),
-          if (side.audio)
-            ListTile(leading: const Icon(Icons.play_arrow), title: const Text('Listen from here'), onTap: () => Navigator.pop(c, 'play')),
+          // R6-2, section 2: listen to this ayah.
+          if (side.audio) ...[
+            ListTile(
+              key: const ValueKey('ayah-play-once'),
+              leading: const Icon(Icons.play_arrow),
+              title: const Text('Play this ayah'),
+              onTap: () => Navigator.pop(c, 'once'),
+            ),
+            ListTile(
+              key: const ValueKey('ayah-play-on'),
+              leading: const Icon(Icons.playlist_play),
+              title: const Text('Play from here to the end'),
+              onTap: () => Navigator.pop(c, 'play'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.repeat_one),
+              title: const Text('Repeat this ayah'),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final n in const [3, 5, 10])
+                    ActionChip(
+                      key: ValueKey('ayah-repeat-$n'),
+                      label: Text('$n times'),
+                      onPressed: () => Navigator.pop(c, 'repeat$n'),
+                    ),
+                ]),
+              ),
+            ),
+            ListTile(
+              key: const ValueKey('ayah-memorise'),
+              leading: const Icon(Icons.psychology_outlined),
+              title: const Text('Memorise from here…'),
+              onTap: () => Navigator.pop(c, 'memorise'),
+            ),
+          ],
           ListTile(
             leading: Icon(marks.contains(key) ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined),
             title: Text(marks.contains(key) ? 'Remove bookmark' : 'Bookmark this ayah'),
@@ -641,9 +709,18 @@ Future<String?> showAyahActions(BuildContext context, WidgetRef ref, AyahRef key
     ),
   );
   if (!context.mounted) return choice;
+  final audio = ref.read(quranAudioProvider.notifier);
   switch (choice) {
+    case 'once':
+      await audio.playAyah(key.surah, key.ayah);
     case 'play':
-      await ref.read(quranAudioProvider.notifier).start(key.surah, key.ayah);
+      await audio.start(key.surah, key.ayah);
+    case 'repeat3' || 'repeat5' || 'repeat10':
+      await audio.repeatAyah(key.surah, key.ayah, int.parse(choice!.substring(6)));
+    case 'memorise':
+      final count = quran?.surah(key.surah).ayahCount ?? key.ayah;
+      final end = (key.ayah + 4).clamp(key.ayah, count);
+      await showMemoriseSheet(context, AyahRange.inSurah(key.surah, key.ayah, end), adjustable: true);
     case 'bookmark':
       await toggleBookmark(context, ref, key, on: !marks.contains(key));
     case 'note':
@@ -732,6 +809,7 @@ class _AyahTile extends StatefulWidget {
     required this.onGone,
     required this.onBookmark,
     required this.onTap,
+    this.onPlay,
   });
   final Ayah ayah;
 
@@ -751,6 +829,9 @@ class _AyahTile extends StatefulWidget {
   final void Function(BuildContext) onGone;
   final VoidCallback onBookmark;
   final VoidCallback onTap;
+
+  /// Plays this ayah only; null when listening is off.
+  final VoidCallback? onPlay;
 
   @override
   State<_AyahTile> createState() => _AyahTileState();
@@ -772,6 +853,7 @@ class _AyahTileState extends State<_AyahTile> {
       color: widget.playing ? scheme.primaryContainer : Colors.transparent,
       child: InkWell(
         onTap: widget.onTap,
+        onLongPress: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -784,6 +866,16 @@ class _AyahTileState extends State<_AyahTile> {
                 ),
                 child: Text('${a.surah}:${a.number}', style: Theme.of(context).textTheme.labelMedium),
               ),
+              if (widget.onPlay != null)
+                IconButton(
+                  key: ValueKey('ayah-play-${a.surah}-${a.number}'),
+                  tooltip: 'Play this ayah',
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 20,
+                  color: RattilColors.ink2,
+                  icon: const Icon(Icons.play_arrow),
+                  onPressed: widget.onPlay,
+                ),
               if (widget.newPage) ...[
                 const SizedBox(width: 8),
                 Text('Page ${a.page}', style: Theme.of(context).textTheme.labelSmall),
@@ -869,11 +961,15 @@ class AudioBar extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  [
-                    'Ayah ${audio.surah}:${audio.ayah}',
-                    if (audio.repeat > 1) 'play ${audio.played + 1} of ${audio.repeat}',
-                    if (audio.range case (final f, final t)?) 'range $f-$t, ${audio.rangeDone + 1} of ${audio.rangeLoops}',
-                  ].join(' · '),
+                  audio.span != null
+                      ? audio.label
+                      : [
+                          'Ayah ${audio.surah}:${audio.ayah}',
+                          if (audio.repeat > 1) 'play ${audio.played + 1} of ${audio.repeat}',
+                          if (audio.range case (final f, final t)?) 'range $f-$t, ${audio.rangeDone + 1} of ${audio.rangeLoops}',
+                          if (audio.speed != 1) speedLabel(audio.speed),
+                        ].join(' · '),
+                  key: const ValueKey('audio-bar-status'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.titleSmall,
@@ -904,7 +1000,13 @@ class AudioBar extends ConsumerWidget {
                   ),
                 ]),
               ),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            // Seven buttons: a narrow phone with large text gets the
+            // compact ones, so none is cut.
+            LayoutBuilder(builder: (context, box) => IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(visualDensity: box.maxWidth < 7 * 48 ? VisualDensity.compact : null),
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               IconButton(tooltip: 'Previous ayah', icon: const Icon(Icons.skip_previous), onPressed: ctrl.previous),
               IconButton.filled(
                 tooltip: audio.playing ? 'Pause' : 'Play',
@@ -943,7 +1045,124 @@ class AudioBar extends ConsumerWidget {
               ),
               IconButton(tooltip: 'Stop', icon: const Icon(Icons.stop), onPressed: ctrl.stop),
             ]),
+            )),
           ]),
+      ),
+    );
+  }
+}
+
+/// R6-2: ▶ at the end of a surah in the list: listen without opening it.
+/// While that surah plays, it pauses and resumes.
+class _SurahPlay extends ConsumerWidget {
+  const _SurahPlay({required this.surah});
+  final Surah surah;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final audio = ref.watch(quranAudioProvider);
+    final ctrl = ref.read(quranAudioProvider.notifier);
+    final here = audio.active && audio.surah == surah.number;
+    return IconButton(
+      key: ValueKey('surah-play-${surah.number}'),
+      tooltip: here && audio.playing ? 'Pause' : 'Listen to ${surah.name}',
+      color: RattilColors.ink,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(here && audio.playing ? Icons.pause_circle_outline : Icons.play_circle_outline),
+      onPressed: () => here ? ctrl.togglePause() : ctrl.start(surah.number, 1),
+    );
+  }
+}
+
+/// R6-2, section 1: the card at the top of a surah. "Listen to the surah"
+/// (or "Continue from ayah N" where the person stopped), the reciter, and
+/// the repeat and sleep options. Shown only while listening is on.
+class SurahListenCard extends ConsumerWidget {
+  const SurahListenCard({super.key, required this.surah});
+  final Surah surah;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final audio = ref.watch(quranAudioProvider);
+    final ctrl = ref.read(quranAudioProvider.notifier);
+    final place = ref.watch(listenPlaceProvider);
+    final reciters = ref.watch(readSideProvider).value?.reciters ?? const <Reciter>[];
+    final reciter = reciters.where((r) => r.id == audio.reciterId).firstOrNull ?? reciters.firstOrNull;
+    final here = audio.active && audio.surah == surah.number;
+    final resume = !here && place != null && place.$1 == surah.number && place.$2 > 1 && place.$2 < surah.ayahCount
+        ? place.$2
+        : null;
+    final String label;
+    final IconData icon;
+    final VoidCallback onPressed;
+    if (here) {
+      label = audio.playing ? 'Pause' : 'Resume';
+      icon = audio.playing ? Icons.pause : Icons.play_arrow;
+      onPressed = ctrl.togglePause;
+    } else if (resume != null) {
+      label = 'Continue from ayah $resume';
+      icon = Icons.play_arrow;
+      onPressed = () => ctrl.start(surah.number, resume);
+    } else {
+      label = 'Listen to the surah';
+      icon = Icons.play_arrow;
+      onPressed = () => ctrl.start(surah.number, 1);
+    }
+    return Glass(
+      key: const ValueKey('surah-listen-card'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      radius: 22,
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        FilledButton.icon(
+          key: const ValueKey('surah-listen'),
+          onPressed: onPressed,
+          icon: Icon(icon),
+          label: Text(label),
+        ),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          if (reciters.length > 1)
+            PopupMenuButton<String>(
+              key: const ValueKey('surah-reciter'),
+              tooltip: 'Reciter: ${reciter?.name ?? ''}',
+              icon: const Icon(Icons.record_voice_over_outlined, color: RattilColors.ink),
+              onSelected: ctrl.chooseReciter,
+              itemBuilder: (_) => [
+                for (final r in reciters) CheckedPopupMenuItem(value: r.id, checked: r.id == reciter?.id, child: Text(r.name)),
+              ],
+            ),
+          IconButton(
+            key: const ValueKey('surah-listen-options'),
+            tooltip: 'Repeat and sleep timer',
+            color: RattilColors.ink,
+            icon: const Icon(Icons.timer_outlined),
+            onPressed: () async {
+              if (!here) await ctrl.start(surah.number, resume ?? 1);
+              if (context.mounted) await showListenOptions(context);
+            },
+          ),
+          IconButton(
+            key: const ValueKey('surah-memorise'),
+            tooltip: 'Memorise',
+            color: RattilColors.ink,
+            icon: const Icon(Icons.psychology_outlined),
+            onPressed: () => showMemoriseSheet(
+              context,
+              AyahRange.inSurah(surah.number, 1, surah.ayahCount.clamp(1, 5)),
+              adjustable: true,
+            ),
+          ),
+        ]),
+        if (resume != null)
+          TextButton(
+            key: const ValueKey('surah-listen-start'),
+            style: TextButton.styleFrom(foregroundColor: RattilColors.ink, visualDensity: VisualDensity.compact),
+            onPressed: () => ctrl.start(surah.number, 1),
+            child: const Text('From the start'),
+          ),
+      ]),
       ),
     );
   }

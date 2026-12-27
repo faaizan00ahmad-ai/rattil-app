@@ -78,7 +78,7 @@ void main() {
       final card = find.byKey(const ValueKey('fajr-alarm-card'));
       expect(card, findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('Fajr alarm')), findsOneWidget);
-      expect(find.text('Wakes you until you take your wake-up photo'), findsOneWidget);
+      expect(find.text('Rings for Fajr until you tap Stop'), findsOneWidget);
       expect(find.byKey(const ValueKey('fajr-card-setup')), findsOneWidget);
       expect(find.byKey(const ValueKey('fajr-card-status')), findsNothing);
       // Right under the next prayer, on the first screen.
@@ -105,7 +105,7 @@ void main() {
       expect(find.byType(FajrAlarmScreen), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Wakes you until you take your wake-up photo'));
+      await tester.tap(find.text('Rings for Fajr until you tap Stop'));
       await tester.pumpAndSettle();
       expect(find.byType(FajrAlarmScreen), findsOneWidget);
     });

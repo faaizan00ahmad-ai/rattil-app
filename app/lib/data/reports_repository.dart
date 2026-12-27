@@ -6,6 +6,7 @@ import '../core/learner_focus.dart';
 import '../core/domain.dart' show lateAfterMinutes;
 import '../core/session.dart';
 import 'demo_attendance.dart';
+import 'ayah_range.dart';
 import 'sample_data.dart';
 import 'modules_repository.dart';
 
@@ -40,6 +41,8 @@ class ClassReport {
     this.teacherName,
     this.qcName,
     this.teamId = '',
+    this.lessonRange,
+    this.homeworkRange,
   });
 
   final String sessionId;
@@ -78,6 +81,11 @@ class ClassReport {
   /// The class's team (`team_id`; empty when not known). B-279: the Admin's
   /// attendance sheets open one team at a time.
   final String teamId;
+
+  /// R6-1: the lesson and the homework as ayahs (3:12 to 3:21), set by the
+  /// Teacher or the QC for Quran courses; null when not given.
+  final AyahRange? lessonRange;
+  final AyahRange? homeworkRange;
 
   bool get isSent => sentAt != null;
 
@@ -124,6 +132,8 @@ class ClassReport {
       teacherName: j['teacher_name'] as String?,
       qcName: j['qc_name'] as String?,
       teamId: j['team_id'] as String? ?? '',
+      lessonRange: AyahRange.fromJson(j),
+      homeworkRange: AyahRange.fromJson(j, prefix: 'hw_'),
     );
   }
 
@@ -148,6 +158,9 @@ class ClassReport {
     int? tajweed,
     int? focus,
     String? homeworkStatus,
+    bool setRanges = false,
+    AyahRange? lessonRange,
+    AyahRange? homeworkRange,
   }) =>
       ClassReport(
         sessionId: sessionId,
@@ -177,11 +190,24 @@ class ClassReport {
         teacherName: teacherName,
         qcName: qcName,
         teamId: teamId,
+        // With [setRanges] the ranges are exactly those given (null clears).
+        lessonRange: setRanges ? lessonRange : this.lessonRange,
+        homeworkRange: setRanges ? homeworkRange : this.homeworkRange,
       );
 }
 
 class StudentProgress {
-  const StudentProgress({this.studentId = '', required this.name, required this.course, this.level, this.lesson, this.toRef, this.homework, this.lastClassAt});
+  const StudentProgress(
+      {this.studentId = '',
+      required this.name,
+      required this.course,
+      this.level,
+      this.lesson,
+      this.toRef,
+      this.homework,
+      this.lastClassAt,
+      this.lessonRange,
+      this.homeworkRange});
   final String studentId;
   final String name;
   final String course;
@@ -190,6 +216,10 @@ class StudentProgress {
   final String? toRef;
   final String? homework;
   final DateTime? lastClassAt;
+
+  /// R6-1: the latest lesson's ayahs and homework ayahs, when given.
+  final AyahRange? lessonRange;
+  final AyahRange? homeworkRange;
 
   factory StudentProgress.fromJson(Map<String, dynamic> j) => StudentProgress(
         studentId: j['student_id'] as String? ?? '',
@@ -200,8 +230,18 @@ class StudentProgress {
         toRef: j['to_ref'] as String?,
         homework: j['homework'] as String?,
         lastClassAt: j['last_class_at'] == null ? null : DateTime.parse(j['last_class_at'] as String),
+        lessonRange: AyahRange.fromJson(j),
+        homeworkRange: AyahRange.fromJson(j, prefix: 'hw_'),
       );
 }
+
+/// R6-1: the save calls' range parameters: `p_set_ayahs` and, for each
+/// range given, `p_surah_from`... and `p_hw_surah_from`... (left out = null).
+Map<String, dynamic> ayahRangeParams(bool setRanges, AyahRange? lesson, AyahRange? homework) => {
+      'p_set_ayahs': setRanges,
+      if (setRanges && lesson != null) ...lesson.toJson(prefix: 'p_'),
+      if (setRanges && homework != null) ...homework.toJson(prefix: 'p_hw_'),
+    };
 
 /// Minutes taught a QC may send (R5-11): 1 to 180, or none.
 bool minutesTaughtOk(int? minutes) => minutes == null || (minutes >= 1 && minutes <= 180);
@@ -222,10 +262,30 @@ abstract class ReportsRepository {
   /// QC's "last homework"), or null. One small query.
   Future<ClassReport?> lastHomework(String studentName, DateTime before);
   Future<ClassReport> get(String sessionId);
-  Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes});
+  /// The Teacher's lesson log. R6-1: with [setRanges] the lesson and
+  /// homework ayahs are saved as given (null clears); without, kept.
+  Future<void> saveLessonLog(String sessionId,
+      {String? lesson,
+      String? fromRef,
+      String? toRef,
+      String? mistakes,
+      String? homework,
+      String? notes,
+      bool setRanges = false,
+      AyahRange? lessonRange,
+      AyahRange? homeworkRange});
   Future<void> markAttendance(String sessionId, String attendee, String mark);
+
+  /// The QC's daily report. R6-1: with [setRanges] the QC sets or corrects
+  /// the lesson and homework ayahs on the class's log (null clears).
   Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
-      {int? recitation, int? tajweed, int? focus, String? homeworkStatus});
+      {int? recitation,
+      int? tajweed,
+      int? focus,
+      String? homeworkStatus,
+      bool setRanges = false,
+      AyahRange? lessonRange,
+      AyahRange? homeworkRange});
 
   /// QC's attendance sheet: the mark, and for the learner when they joined and left.
   Future<void> recordAttendance(String sessionId, String attendee, String mark, {DateTime? joinedAt, DateTime? leftAt});
@@ -314,7 +374,16 @@ class SupabaseReportsRepository implements ReportsRepository {
   }
 
   @override
-  Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes}) =>
+  Future<void> saveLessonLog(String sessionId,
+          {String? lesson,
+          String? fromRef,
+          String? toRef,
+          String? mistakes,
+          String? homework,
+          String? notes,
+          bool setRanges = false,
+          AyahRange? lessonRange,
+          AyahRange? homeworkRange}) =>
       _db.rpc('save_lesson_log', params: {
         'p_session_id': sessionId,
         'p_lesson': lesson,
@@ -323,6 +392,7 @@ class SupabaseReportsRepository implements ReportsRepository {
         'p_mistakes': mistakes,
         'p_homework': homework,
         'p_teacher_notes': notes,
+        ...ayahRangeParams(setRanges, lessonRange, homeworkRange),
       });
 
   @override
@@ -331,7 +401,13 @@ class SupabaseReportsRepository implements ReportsRepository {
 
   @override
   Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
-          {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) =>
+          {int? recitation,
+          int? tajweed,
+          int? focus,
+          String? homeworkStatus,
+          bool setRanges = false,
+          AyahRange? lessonRange,
+          AyahRange? homeworkRange}) =>
       _db.rpc('send_class_report', params: {
         'p_session_id': sessionId,
         'p_qc_notes': qcNotes,
@@ -340,6 +416,7 @@ class SupabaseReportsRepository implements ReportsRepository {
         'p_tajweed': tajweed,
         'p_focus': focus,
         'p_homework_status': homeworkStatus,
+        ...ayahRangeParams(setRanges, lessonRange, homeworkRange),
       });
 
   @override
@@ -416,6 +493,12 @@ class DemoReportsRepository implements ReportsRepository {
       'Yusuf': ['Surah An-Naba', 'Surah An-Naziat', 'Surah Abasa'],
       'Ibrahim': ['Surah Al-Mulk', 'Surah Al-Qalam', 'Surah Al-Haqqah'],
     };
+    // R6-1: the Nazra learners' lessons as ayahs (the surah numbers of the
+    // lessons above); Aisha reads Noorani Qaida, so pages.
+    const surahsOf = {
+      'Yusuf': [78, 79, 80],
+      'Ibrahim': [67, 68, 69],
+    };
     var i = 0;
     // Ustadh Bilal was absent for Ibrahim's first class of each month (a
     // cover Teacher taught it): payroll deducts it (B-162).
@@ -427,6 +510,10 @@ class DemoReportsRepository implements ReportsRepository {
       final mark = !done ? null : i % 11 == 0 ? 'absent' : i % 5 == 0 ? 'late' : 'present';
       final late = mark == 'late' ? 6 + i % 7 : i % 3;
       final list = lessons[c.studentName]!;
+      final taught = done && mark != 'absent';
+      final k = (i ~/ 3) % list.length;
+      final first = 1 + 5 * ((i ~/ 2) % 4);
+      final range = taught && surahsOf[c.studentName] != null ? AyahRange.inSurah(surahsOf[c.studentName]![k], first, first + 9) : null;
       _reports[c.id] = ClassReport(
         sessionId: c.id,
         startsAt: c.startsAt,
@@ -435,10 +522,12 @@ class DemoReportsRepository implements ReportsRepository {
         course: c.course,
         studentMark: mark,
         teacherMark: done ? (teacherAbsent ? 'absent' : i % 17 == 0 ? 'late' : 'present') : null,
-        lesson: done && mark != 'absent' ? list[(i ~/ 3) % list.length] : null,
-        fromRef: done && mark != 'absent' ? 'page ${10 + i ~/ 2}' : null,
-        toRef: done && mark != 'absent' ? 'page ${11 + i ~/ 2}' : null,
-        homework: done && mark != 'absent' ? 'Read the page twice' : null,
+        lesson: taught ? list[k] : null,
+        fromRef: range?.fromRef ?? (taught ? 'page ${10 + i ~/ 2}' : null),
+        toRef: range?.toRef ?? (taught ? 'page ${11 + i ~/ 2}' : null),
+        homework: range != null ? 'Listen to ayahs ${range.fromAyah} to ${range.toAyah} and read them three times' : taught ? 'Read the page twice' : null,
+        lessonRange: range,
+        homeworkRange: range,
         qcNotes: done ? (mark == 'absent' ? '${c.studentName} did not join today.' : '${c.studentName} read well and stayed focused.') : null,
         minutesTaught: done && mark != 'absent' ? 30 - late : null,
         sentAt: done ? c.endsAt.add(const Duration(minutes: 20)) : null,
@@ -484,6 +573,23 @@ class DemoReportsRepository implements ReportsRepository {
         teacherName: r.teacherName,
         qcName: r.qcName,
         teamId: r.teamId,
+      );
+    }
+    // R6-1: Yusuf's newest sent report: Aal-i-Imraan 3:12 to 3:21, to
+    // listen to and memorise.
+    final yusuf = _reports.values.where((r) => r.studentName == 'Yusuf' && r.isSent && r.studentMark != 'absent').toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    if (yusuf.isNotEmpty) {
+      const range = AyahRange.inSurah(3, 12, 21);
+      _reports[yusuf.first.sessionId] = yusuf.first.copyWith(
+        lesson: 'Surah Aal-i-Imraan',
+        fromRef: range.fromRef,
+        toRef: range.toRef,
+        mistakes: 'Stretch the madd in ayah 14',
+        homework: 'Listen to ayahs 12 to 21 five times, then read them',
+        setRanges: true,
+        lessonRange: range,
+        homeworkRange: range,
       );
     }
   }
@@ -610,10 +716,42 @@ class DemoReportsRepository implements ReportsRepository {
   Future<ClassReport> get(String sessionId) async => _ensure(sessionId);
 
   @override
-  Future<void> saveLessonLog(String sessionId, {String? lesson, String? fromRef, String? toRef, String? mistakes, String? homework, String? notes}) async {
+  Future<void> saveLessonLog(String sessionId,
+      {String? lesson,
+      String? fromRef,
+      String? toRef,
+      String? mistakes,
+      String? homework,
+      String? notes,
+      bool setRanges = false,
+      AyahRange? lessonRange,
+      AyahRange? homeworkRange}) async {
     DemoModuleStore.requireCurrent('teacher_remarks');
-    _reports[sessionId] = _ensure(sessionId).copyWith(
+    if (setRanges) _checkRanges(lessonRange, homeworkRange);
+    final saved = _ensure(sessionId).copyWith(
         lesson: lesson, fromRef: fromRef, toRef: toRef, mistakes: mistakes, homework: homework, teacherNotes: notes);
+    _reports[sessionId] = withAyahRanges(saved.copyWith(setRanges: setRanges, lessonRange: lessonRange, homeworkRange: homeworkRange));
+  }
+
+  /// As the server: a bad range is refused with a plain message.
+  static void _checkRanges(AyahRange? lesson, AyahRange? homework) {
+    final l = lesson?.problem();
+    if (l != null) throw StateError('Lesson ayahs: $l');
+    final h = homework?.problem();
+    if (h != null) throw StateError('Homework ayahs: $h');
+  }
+
+  /// As the server's trigger: an empty From / To reads "3:12" / "3:21" and
+  /// an empty homework "Ayahs 3:12–3:21", so screens that show only the
+  /// text still read well.
+  static ClassReport withAyahRanges(ClassReport r) {
+    bool empty(String? s) => (s ?? '').trim().isEmpty;
+    final l = r.lessonRange, h = r.homeworkRange;
+    return r.copyWith(
+      fromRef: l != null && empty(r.fromRef) ? l.fromRef : null,
+      toRef: l != null && empty(r.toRef) ? l.toRef : null,
+      homework: h != null && empty(r.homework) ? 'Ayahs ${h.label}' : null,
+    );
   }
 
   @override
@@ -628,7 +766,14 @@ class DemoReportsRepository implements ReportsRepository {
 
   @override
   Future<void> sendReport(String sessionId, String qcNotes, int? minutesTaught,
-      {int? recitation, int? tajweed, int? focus, String? homeworkStatus}) async {
+      {int? recitation,
+      int? tajweed,
+      int? focus,
+      String? homeworkStatus,
+      bool setRanges = false,
+      AyahRange? lessonRange,
+      AyahRange? homeworkRange}) async {
+    if (setRanges) _checkRanges(lessonRange, homeworkRange);
     final r = _ensure(sessionId);
     // B-134: as the server, only after the class.
     if (r.endsAt != null && clock.now().toUtc().isBefore(r.endsAt!)) {
@@ -647,6 +792,10 @@ class DemoReportsRepository implements ReportsRepository {
         tajweed: tajweed,
         focus: focus,
         homeworkStatus: homeworkStatus);
+    if (setRanges) {
+      _reports[sessionId] = withAyahRanges(
+          _reports[sessionId]!.copyWith(setRanges: true, lessonRange: lessonRange, homeworkRange: homeworkRange));
+    }
   }
 
   @override
@@ -717,12 +866,30 @@ class DemoReportsRepository implements ReportsRepository {
   @override
   Future<List<StudentProgress>> students() async => SampleData.learnerNames.contains('Ibrahim')
       ? const [
-          StudentProgress(studentId: 'demo-Ibrahim', name: 'Ibrahim', course: 'nazra', level: 'Reads with some help', lesson: 'Surah Al-Mulk', toRef: 'ayah 15', homework: 'Revise ayahs 1 to 15'),
+          StudentProgress(
+              studentId: 'demo-Ibrahim',
+              name: 'Ibrahim',
+              course: 'nazra',
+              level: 'Reads with some help',
+              lesson: 'Surah Al-Mulk',
+              toRef: 'ayah 15',
+              homework: 'Revise ayahs 1 to 15',
+              lessonRange: AyahRange.inSurah(67, 1, 15),
+              homeworkRange: AyahRange.inSurah(67, 1, 15)),
         ]
       : const [
         StudentProgress(studentId: 'demo-Aisha', name: 'Aisha', course: 'noorani_qaida', level: 'Knows some letters', lesson: 'Lesson 7: joined letters', toRef: 'page 15', homework: 'Read page 15 twice'),
         StudentProgress(studentId: 'demo-Maryam', name: 'Maryam', course: 'tajweed', level: 'Reads fluently', lesson: 'Rules of noon sakinah', toRef: 'Ikhfa'),
-        StudentProgress(studentId: 'demo-Yusuf', name: 'Yusuf', course: 'nazra', level: 'Reads slowly'),
+        StudentProgress(
+            studentId: 'demo-Yusuf',
+            name: 'Yusuf',
+            course: 'nazra',
+            level: 'Reads slowly',
+            lesson: 'Surah Aal-i-Imraan',
+            toRef: '3:21',
+            homework: 'Listen to ayahs 12 to 21 five times, then read them',
+            lessonRange: AyahRange.inSurah(3, 12, 21),
+            homeworkRange: AyahRange.inSurah(3, 12, 21)),
       ];
 }
 

@@ -138,6 +138,13 @@ abstract class PrayerAlertScheduler {
 
   /// Shows [alert] now.
   Future<void> showNow(ScheduledAlert alert);
+
+  /// The phone's notification plays the adhan itself (Android), so the app
+  /// must not play it again while open.
+  bool get playsAdhanItself;
+
+  /// Stops the sound of alert [id] now (removes its notification).
+  Future<void> silence(int id);
 }
 
 /// Alerts inside the app only (web, tests): nothing is scheduled outside.
@@ -159,6 +166,14 @@ class InAppOnlyAlertScheduler implements PrayerAlertScheduler {
 
   @override
   Future<void> showNow(ScheduledAlert alert) async => shown.add(alert);
+
+  final silenced = <int>[];
+
+  @override
+  bool get playsAdhanItself => false;
+
+  @override
+  Future<void> silence(int id) async => silenced.add(id);
 }
 
 /// Phone notifications on Android and iOS; in-app only elsewhere.

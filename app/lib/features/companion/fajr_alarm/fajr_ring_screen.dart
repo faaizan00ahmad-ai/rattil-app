@@ -76,16 +76,54 @@ class _FajrAlarmGateState extends ConsumerState<FajrAlarmGate> with WidgetsBindi
   bool _showing = false;
   bool _on = false;
 
+  /// The short adhan gives way to the soft chime after [adhanRingLimit].
+  Timer? _soften;
+
+  /// Checks a moment after the ringing stops: a brief stop while the sound
+  /// changes is not a stop.
+  Timer? _settle;
+
   @override
   void initState() {
     super.initState();
     _on = ref.read(fajrAlarmSupportedProvider);
     if (!_on) return;
     WidgetsBinding.instance.addObserver(this);
-    _ring = ref.read(fajrRingerProvider).ringing.listen((r) {
-      if (r) _show();
-    }, onError: (_) {});
+    _ring = ref.read(fajrRingerProvider).ringing.listen(_onRinging, onError: (_) {});
     unawaited(_checkDue());
+  }
+
+  void _onRinging(bool r) {
+    _settle?.cancel();
+    if (r) {
+      _show();
+      _soften ??= ref.read(fajrAlarmProvider).settings.sound == AlarmSound.adhan
+          ? Timer(adhanRingLimit, () => unawaited(_softenNow()))
+          : null;
+      return;
+    }
+    _settle = Timer(const Duration(seconds: 4), () => unawaited(_stoppedOutside()));
+  }
+
+  Future<void> _softenNow() async {
+    try {
+      await ref.read(fajrRingerProvider).soften(ref.read(fajrAlarmProvider).settings);
+    } catch (_) {}
+  }
+
+  /// Stop on the notification (or a swipe) silenced it while the app was
+  /// open or asleep: close the ringing screen and record it.
+  Future<void> _stoppedOutside() async {
+    if (!mounted) return;
+    final ringer = ref.read(fajrRingerProvider);
+    if (await ringer.isRinging()) return;
+    _soften?.cancel();
+    _soften = null;
+    if (!mounted) return;
+    final c = ref.read(fajrAlarmProvider.notifier);
+    if (ref.read(fajrAlarmProvider).dueRing(clock.now().toUtc()) == null) return; // stopped in the app
+    await c.stoppedOutside();
+    if (mounted && _showing) setState(() => _showing = false);
   }
 
   @override
@@ -97,7 +135,29 @@ class _FajrAlarmGateState extends ConsumerState<FajrAlarmGate> with WidgetsBindi
     final c = ref.read(fajrAlarmProvider.notifier);
     await c.ready();
     if (!mounted) return;
-    if (ref.read(fajrAlarmProvider).dueRing(clock.now().toUtc()) != null) _show();
+    final ringer = ref.read(fajrRingerProvider);
+    final a = ref.read(fajrAlarmProvider);
+    final now = clock.now().toUtc();
+    final dueAt = a.dueRing(now);
+    final due = dueAt != null;
+    // A ring takes a few seconds to become audible: only a ring that came
+    // due a while ago and is silent was stopped.
+    if (ringer.trueAlarm && due && !a.settings.needsPhoto && now.difference(dueAt) > const Duration(minutes: 1)) {
+      // Android, Tap Stop: the phone rings the alarm itself. Not ringing
+      // any more means it was stopped from the notification.
+      bool ringing;
+      try {
+        ringing = await ringer.isRinging();
+      } catch (_) {
+        ringing = true;
+      }
+      if (!mounted) return;
+      if (!ringing) {
+        await c.stoppedOutside();
+        return;
+      }
+    }
+    if (due) _show();
   }
 
   void _show() {
@@ -108,6 +168,8 @@ class _FajrAlarmGateState extends ConsumerState<FajrAlarmGate> with WidgetsBindi
   @override
   void dispose() {
     if (_on) WidgetsBinding.instance.removeObserver(this);
+    _soften?.cancel();
+    _settle?.cancel();
     unawaited(_ring?.cancel());
     super.dispose();
   }
@@ -121,7 +183,11 @@ class _FajrAlarmGateState extends ConsumerState<FajrAlarmGate> with WidgetsBindi
         child: HeroControllerScope.none(
           child: Navigator(
             onGenerateRoute: (_) => PageRouteBuilder<void>(
-              pageBuilder: (_, _, _) => FajrRingFlow(onClosed: () => setState(() => _showing = false)),
+              pageBuilder: (_, _, _) => FajrRingFlow(onClosed: () {
+                _soften?.cancel();
+                _soften = null;
+                setState(() => _showing = false);
+              }),
             ),
           ),
         ),
@@ -154,6 +220,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
   SafetyExit? _exit;
   DateTime? _tryStarted;
   Timer? _tick;
+  Timer? _soften;
   String? _cameraError;
   final _code = TextEditingController();
   late final InAppAlarmSound _sound;
@@ -165,13 +232,23 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
   void initState() {
     super.initState();
     _sound = ref.read(inAppAlarmSoundProvider);
-    if (!ref.read(fajrRingerProvider).trueAlarm) unawaited(_sound.start(ref.read(fajrAlarmProvider).settings.sound == AlarmSound.mine ? AlarmSound.chime.asset : ref.read(fajrAlarmProvider).settings.sound.asset));
+    if (!ref.read(fajrRingerProvider).trueAlarm) {
+      final sound = ref.read(fajrAlarmProvider).settings.sound;
+      unawaited(_sound.start(sound == AlarmSound.mine ? AlarmSound.chime.asset : sound.asset));
+      // The short adhan gives way to the soft chime.
+      if (sound == AlarmSound.adhan) {
+        _soften = Timer(adhanRingLimit, () {
+          if (mounted && _step != RingStep.done) unawaited(_sound.start(AlarmSound.chime.asset));
+        });
+      }
+    }
     if (_step == RingStep.camera) unawaited(_openCamera());
   }
 
   @override
   void dispose() {
     _tick?.cancel();
+    _soften?.cancel();
     unawaited(_sub?.cancel());
     unawaited(_vision?.dispose());
     unawaited(_sound.stop());
@@ -216,18 +293,19 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
     if (m == null || _step != RingStep.camera || !mounted) return;
     final hit = m.feed(f.vector);
     setState(() {});
-    if (hit) unawaited(_finish(byPhoto: true));
+    if (hit) unawaited(_finish(StopHow.photo));
   }
 
-  Future<void> _finish({required bool byPhoto}) async {
+  Future<void> _finish(StopHow how) async {
     _tick?.cancel();
+    _soften?.cancel();
     // Called from inside a frame: let the camera close in the background.
     unawaited(_sub?.cancel());
     _sub = null;
     unawaited(_vision?.dispose());
     _vision = null;
     unawaited(_sound.stop());
-    await ref.read(fajrAlarmProvider.notifier).dismiss(byPhoto: byPhoto);
+    await ref.read(fajrAlarmProvider.notifier).dismiss(how: how);
     if (mounted) setState(() => _step = RingStep.done);
   }
 
@@ -275,7 +353,10 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
   Widget _ringing(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final now = clock.now();
-    final canSnooze = ref.watch(fajrAlarmProvider).canSnooze(now.toUtc());
+    final a = ref.watch(fajrAlarmProvider);
+    final canSnooze = a.canSnooze(now.toUtc());
+    // The photo check needs a tested photo; without one it stops with Stop.
+    final photo = a.settings.needsPhoto && a.photo.verified;
     const white = TextStyle(color: Colors.white);
     return _dark(children: [
       const Spacer(),
@@ -286,15 +367,23 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
       Text('Fajr alarm', textAlign: TextAlign.center, style: text.titleLarge?.merge(white)),
       Text('Fajr at ${localTime(_fajr)}', textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: Colors.white70)),
       const Spacer(),
-      Text('To stop it, show the camera your wake-up photo.', textAlign: TextAlign.center,
+      Text(photo ? 'To stop it, show the camera your wake-up photo.' : 'Tap Stop to turn the alarm off.', textAlign: TextAlign.center,
           style: text.bodySmall?.copyWith(color: Colors.white70)),
       const SizedBox(height: 12),
-      FilledButton(
-        key: const ValueKey('ring-up'),
-        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: RattilColors.ink, minimumSize: const Size.fromHeight(56)),
-        onPressed: _openCamera,
-        child: const Text("I'm up"),
-      ),
+      if (photo)
+        FilledButton(
+          key: const ValueKey('ring-up'),
+          style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: RattilColors.ink, minimumSize: const Size.fromHeight(56)),
+          onPressed: _openCamera,
+          child: const Text("I'm up"),
+        )
+      else
+        FilledButton(
+          key: const ValueKey('ring-stop'),
+          style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: RattilColors.ink, minimumSize: const Size.fromHeight(56)),
+          onPressed: () => _finish(StopHow.tap),
+          child: const Text('Stop'),
+        ),
       if (canSnooze) ...[
         const SizedBox(height: 8),
         TextButton(
@@ -396,7 +485,7 @@ class FajrRingFlowState extends ConsumerState<FajrRingFlow> {
           const SizedBox(height: 12),
           FilledButton(
             key: const ValueKey('safety-stop'),
-            onPressed: ok ? () => _finish(byPhoto: false) : null,
+            onPressed: ok ? () => _finish(StopHow.code) : null,
             child: const Text('Stop the alarm'),
           ),
         ]),

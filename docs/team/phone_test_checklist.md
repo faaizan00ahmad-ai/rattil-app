@@ -263,3 +263,24 @@ Steps marked **live** need the live server (a test project with your accounts), 
 - [ ] R5.15.4 QC › Reports › Daily: every row reads "{Name} · Thu 24 Dec, 4:00 PM"; no row says "Today" or "Yesterday". "Write" is a small black pill with white text, no orange.
 - [ ] R5.15.5 QC › Reports › Weekly at the largest text size: "Week of 21 Dec – 27 Dec" on its own line(s), never ending with one word alone; "Last week / This week" under it; "Write" is the same black pill and opens the report.
 - [ ] R5.15.6 Admin (admin@rattil.demo) › Home: the tiles are whole on one line at the largest text size. (The "Late or missed" tile name is QA-R5-14.)
+
+## Round 6: R6-4 alarm stop, short adhan, prayer times (Developer C, 27 Dec)
+
+Needs a real Android phone (Android 14 or later if you have one; also a Xiaomi/Redmi, Oppo, Vivo, Infinix or Tecno if you can) and the demo APK. Write down the phone model and Android version.
+
+### R6.4 Stop the alarm; the short adhan; exact city timings; Qibla
+
+- [ ] R6.4.1 Prayer › Fajr alarm: "2. To stop the alarm" shows "Tap Stop" selected. Turn the alarm on without any photo: it turns on. If a line "The alarm cannot open over the lock screen" shows, tap Allow, switch on Rattil, come back: the line is gone.
+- [ ] R6.4.2 Tap "Test the alarm (rings in 10 seconds)", lock the phone and wait. Expected: the screen turns on and the dark ringing screen shows over the lock screen with a white "Stop". Tap Stop: silence at once, then "Fajr at … · Pray now". Write down if the phone only showed a notification instead.
+- [ ] R6.4.3 Test again, lock the phone, and this time pull down the notification (or look at the lock screen): "Fajr alarm · Tap Stop, or open Rattil." with a Stop button. Tap Stop: silence at once. Open Rattil: no ringing screen; the alarm page says "Last: Stopped from the notification".
+- [ ] R6.4.4 Test again with Rattil swiped away from recent apps: it still rings, and Stop on the notification still stops it.
+- [ ] R6.4.5 More options › Sound › Adhan ("The opening of the adhan, then a soft chime after 2 minutes"). Test the alarm and leave it ringing: only the opening of the adhan repeats, and after about 2 minutes the soft chime takes over. Stop works at any moment.
+- [ ] R6.4.6 Choose "Take a wake-up photo": the alarm turns off until the photo is set and tested; set it, turn the alarm on, test: "I'm up" opens the camera; the photo stops it; after 3 tries or 2 minutes "Type this code instead" works. The notification has no Stop here; tapping it opens the ringing screen.
+- [ ] R6.4.7 If the screen did not open over the lock screen (R6.4.2): tap "App settings" under "Alarm not showing on the lock screen?" and allow "Show on lock screen", "Display pop-up windows", "Autostart" and battery "No restrictions" (names differ by phone). Test again and note what changed.
+- [ ] R6.4.8 Prayer › Adhan and reminders: set Maghrib to "Full adhan", tap "Send a test alert" (or wait for a prayer) with Rattil closed and the phone locked: the notification has a Stop button; tap it: the adhan stops at once. With Rattil open: the adhan plays once (not twice) and the banner's "Stop" silences it.
+- [ ] R6.4.9 Prayer › Times with internet on: under the date, "From aladhan.com · …" (for Karachi "University of Islamic Sciences, Karachi"). Compare Fajr, Dhuhr, Asr, Maghrib and Isha with your local mosque's timetable for today and write the differences in minutes. Try Settings (the tune icon) › Calculation method and Asr Hanafi/Standard: the times change and the line still says aladhan.com.
+- [ ] R6.4.10 Airplane mode on, close and reopen Rattil: the same times, still "From aladhan.com" (kept on the phone). Change to a city never opened before while offline: "Worked out on this phone", and the times are within a few minutes.
+- [ ] R6.4.11 Prayer time settings: switch off "Use online timings": the line says "Worked out on this phone". Switch it on again with internet: "From aladhan.com" comes back.
+- [ ] R6.4.12 Change › type a town not in the list (e.g. "Okara", "Chakwal", "Bury"): with the keyboard open, the search box is fully visible at the top of the sheet. Tap "Find "…" online": the town is chosen and its times show.
+- [ ] R6.4.13 Change › "Use my location" indoors with Wi-Fi off: either the place is found (up to about 30 seconds) or a clear message says why, with "choose a city".
+- [ ] R6.4.14 Qibla: "Starting…" shows for a moment, then the compass works. On a phone with no compass: after 5 seconds "No compass on this phone. Face …° clockwise from north". Choose another city: the bearing and distance change at once.
