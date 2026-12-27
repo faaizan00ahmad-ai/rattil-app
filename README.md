@@ -4,6 +4,8 @@ Live 1-on-1 Quran classes for families in the UK, Ireland, the USA and Canada. E
 
 "Rattil" is a placeholder name.
 
+> **New here? Read `HANDOVER.md` first** (status, how the work is done, open questions), then `docs/handover/`.
+
 ## What is in this repo
 
 | Folder | What it is |
