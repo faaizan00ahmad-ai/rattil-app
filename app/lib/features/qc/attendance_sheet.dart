@@ -59,7 +59,7 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
   }
 
   Future<void> _pickTime(bool joined, {DateTime? initial}) async {
-    final base = initial ?? (joined ? _joined : _left) ?? _start ?? clock.now();
+    final base = initial ?? (joined ? _joined : _left) ?? _start ?? clock.now().toLocal();
     final picked = await showTimePicker(
         context: context,
         initialTime: TimeOfDay.fromDateTime(base),
@@ -90,7 +90,7 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
       }
     });
     // B-139: a late learner: ask when they joined (their own Join, else now).
-    if (mark == 'late') await _pickTime(true, initial: _selfJoined?.toLocal() ?? clock.now());
+    if (mark == 'late') await _pickTime(true, initial: _selfJoined?.toLocal() ?? clock.now().toLocal());
   }
 
   Future<void> _save() async {
@@ -194,8 +194,8 @@ class _AttendanceSheetState extends ConsumerState<AttendanceSheet> {
                 ]),
                 // A wrap: the minutes go under the buttons on a narrow phone.
                 Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  TextButton(onPressed: () => setState(() => _joined = clock.now()), child: const Text('Joined now')),
-                  TextButton(onPressed: () => setState(() => _left = clock.now()), child: const Text('Left now')),
+                  TextButton(onPressed: () => setState(() => _joined = clock.now().toLocal()), child: const Text('Joined now')),
+                  TextButton(onPressed: () => setState(() => _left = clock.now().toLocal()), child: const Text('Left now')),
                   if (late != null && late > 0)
                     Text(late >= lateAfter || _learner == 'late' ? '$late min late' : '$late min after start',
                         key: const ValueKey('learner-late'),

@@ -141,7 +141,7 @@ Use the newest APK. For the Quran and dhikr steps sign in as the reader (reader@
 - [ ] R5.1.6 Lock the phone while it recites. It keeps reciting for at least 2 minutes. The lock screen shows the same controls; they work.
 - [ ] R5.1.7 With wired or Bluetooth earphones: one press of the earphone button pauses, another press plays. (If the earphones have next/previous, they change the ayah.)
 - [ ] R5.1.8 Tap ✕ in the notification: the sound stops and the notification goes away. Open Rattil: the bar is gone.
-- [ ] R5.1.9 Start a surah again, then have someone call you. The recitation goes quiet during the call. After the call: the bar shows paused (⏯ shows Play) and ⏯ resumes it. (Until R5-10 is in, the bar may still show "playing" after the call; write down what you see.)
+- [ ] R5.1.9 Start a surah again, then have someone call you. The recitation goes quiet during the call, and the bar and the notification show paused (⏯ shows Play). After the call: one tap on ⏯ resumes it. If the phone resumes the sound by itself after a short call, the bar shows playing again (R5-10, B-408).
 - [ ] R5.1.10 Start a surah, pause it, then swipe Rattil away from the recent apps: the notification goes away. Start one and swipe Rattil away while it recites: it keeps reciting until ✕.
 
 ### R5.2 Fast dhikr counting (B-398)
@@ -150,8 +150,8 @@ Dhikr → Tasbeeh → choose the phrase → turn on counting by voice (allow the
 
 - [ ] R5.2.1 Choose "SubhanAllah". Say "SubhanAllah" 33 times, fast (two or three a second), without stopping. Expected: **33** (32 to 34 is acceptable; write the number).
 - [ ] R5.2.2 Choose "Allahu Akbar". Say it 34 times, fast. Expected: **34**.
-- [ ] R5.2.3 Choose "SubhanAllah". Say it once, slowly, with a clear gap in the middle: "Subhaan … Allah". Expected: **1**. (QA found this gives 2 today, QA-R5-02; write what you see.)
-- [ ] R5.2.4 Say "SubhanAllah" 3 times, then at once say "OK, done". Expected: **3**. (QA found the talk can add to it today; write what you see.)
+- [ ] R5.2.3 Choose "SubhanAllah". Say it once, slowly, with a clear gap in the middle: "Subhaan … Allah". Expected: **1**. (Fixed after QA-R5-02; write what you see.)
+- [ ] R5.2.4 Say "SubhanAllah" 3 times, then at once say "OK, done". Expected: **3**. (Fixed after QA-R5-02; write what you see.)
 - [ ] R5.2.5 Turn the counting on, do not speak, and leave a TV or a video with talking on in the room for 1 minute. Expected: **0**.
 - [ ] R5.2.6 In a quiet room, say "SubhanAllah" 33 times at a normal pace. Expected: **33**.
 
@@ -166,10 +166,100 @@ Dhikr → Tasbeeh → choose the phrase → turn on counting by voice (allow the
 
 ### R5.4 The adhan inside the app (B-400)
 
-- [ ] R5.4.1 Prayer → **Alerts** (Alerts and adhan) → Adhan voice: only "Gentle chime" and "Aaqib Azeez" are listed, and Aaqib Azeez is chosen. There is no download button.
-- [ ] R5.4.2 Tap ▶ beside Aaqib Azeez with the phone offline (airplane mode): the opening takbir plays. Tap ▶ beside Gentle chime: a short chime plays.
+- [ ] R5.4.1 Prayer → **Alerts** (Alerts and adhan) → Adhan voice: only "Gentle chime", "Madinah · Masjid an-Nabawi", "Calm adhan" and "Aaqib Azeez" are listed, and Madinah is chosen (commit f1eddfb). There is no download button. Under Madinah: "In the app · CC BY 3.0, recorded by ejaz215".
+- [ ] R5.4.2 With the phone offline (airplane mode), tap ▶ beside each voice: Madinah plays its opening takbir (about 35 s), Calm adhan (about 16 s), Aaqib Azeez (about 28 s); Gentle chime plays a short chime. Listen to each once in full (SOURCE.md asks the owner to).
 - [ ] R5.4.3 Set one prayer (say Asr) to **Full adhan**. Tap **Send a test alert**. Then close Rattil fully (swipe it away from the recent apps).
-- [ ] R5.4.4 At that prayer's time, with Rattil closed and the phone locked, the notification arrives and the phone plays the Aaqib Azeez adhan (about 1½ minutes for Full, about 30 seconds for Short). Write down whether it played in full and whether swiping the notification away stops it.
+- [ ] R5.4.4 At that prayer's time, with Rattil closed and the phone locked, the notification arrives and the phone plays the chosen adhan (Madinah: about 3 minutes for Full, about 35 seconds for Short; Aaqib Azeez: about 1½ minutes and 30 seconds). Try Madinah and one other voice. Write down whether it played in full and whether swiping the notification away stops it.
 - [ ] R5.4.5 With the phone on silent or vibrate: write down whether the adhan still sounds (it uses the alarm volume).
 - [ ] R5.4.6 Fajr alarm → Sound → **Adhan**. Tap "Test the alarm (rings in 10 seconds)" and lock the phone: the adhan plays until you take the wake-up photo. (The adhan at Fajr is the normal adhan; it does not have "As-salatu khayrun min an-nawm". Tell us if you want a Fajr recording.)
 - [ ] R5.4.7 On iPhone (if you have one): the prayer alert uses the phone's notification sound, not the adhan, with the app closed; the adhan plays while Rattil is open.
+
+## Round 5: batches 2 to 6 (QA verify, 26 Dec)
+
+Steps marked **live** need the live server (a test project with your accounts), not the demo APK. The others work in the demo APK.
+
+### R5.5 Join class shows the real state (R5-6, B-302)
+
+- [ ] R5.5.1 **live** Parent: a class that starts in about 20 minutes. Home's "Next class" card and Classes › Today both say "Starts in 20 min" with a grey (tonal) "Join class". Tap it: a message says "{Name}'s class starts at {time}. Join opens 10 minutes before." Nothing else opens.
+- [ ] R5.5.2 **live** Wait until 10 minutes before (do not touch the phone): both cards change by themselves to a grey, disabled "Waiting for the QC" with "Opens when the QC starts the class." under it, and a small black dot before "Waiting for the QC to start". No orange anywhere.
+- [ ] R5.5.3 **live** The QC starts the class on another phone. Within a minute, without touching the parent's phone, both cards show a black "Join class" and "Live now". Tap it: the class opens.
+- [ ] R5.5.4 **live** Repeat R5.5.2 with Rattil in the background; bring it back after the QC starts: the black "Join class" shows at once.
+- [ ] R5.5.5 **live** As the learner (own login), the same class: Home says "Waiting for your QC to start the class." before the start.
+
+### R5.6 Teacher Today's Next card (R5-10, B-407)
+
+- [ ] R5.6.1 **live** Teacher, a class you accepted that starts in 5 minutes, not started by the QC: the "Next: …" card at the top shows a grey, disabled "Waiting for Sana" (the QC's name), the same as the class card under it. There is no black "Join".
+- [ ] R5.6.2 **live** The QC starts the class: both the top card and the class card show "Join class".
+
+### R5.7 Office sign-in codes (R5-7, B-299 part 1)
+
+Use a test project, not the families' server, until every office account has codes.
+
+- [ ] R5.7.1 **live** Sign in as the Admin. Rattil shows only "Set up sign-in codes", with Sign out. Press Back and try the Android back gesture: you stay on that page.
+- [ ] R5.7.2 **live** Tap "Open authenticator app": Google or Microsoft Authenticator opens and offers to add "Rattil". (If no app is installed, use "Copy key" and paste the key into the authenticator by hand.) "Key copied." shows.
+- [ ] R5.7.3 **live** Type a wrong 6-digit code: "That code did not work. Check the time on your phone and try the newest code." Type the right code and tap "Turn on": the Admin home opens.
+- [ ] R5.7.4 **live** Sign out and sign in again: "Enter your sign-in code" with "Lost your phone? Ask the academy owner to reset your sign-in codes." The code opens the Admin home.
+- [ ] R5.7.5 **live** Close Rattil fully and open it again (still signed in): it does not ask again while the session lasts. Write down if it does.
+- [ ] R5.7.6 **live** Repeat R5.7.1 to R5.7.4 for a Coordinator. Sign in as a Parent, a Teacher and a QC: none is asked for a code.
+- [ ] R5.7.7 **live** Admin › Settings › "Office sign-in needs a code from an authenticator app": turn it on; it asks "Turn on sign-in codes?" first. Then delete a Coordinator's factor in Supabase (Authentication › Users › the user) and have them sign in: they must set up again before any office page shows.
+
+### R5.8 Reports in pages (R5-8, B-304)
+
+- [ ] R5.8.1 Demo, Parent Ahmed › Reports: chips "All · Aisha · Yusuf · Maryam" at the top, black when chosen. Tap Yusuf: only Yusuf's reports. Scroll the chips sideways at a large text size: none is cut off.
+- [ ] R5.8.2 Scroll to the end: "Show older reports". Tap it until "That's every report." Month headings ("December 2026", "November 2026" …) are in order.
+- [ ] R5.8.3 **live** A QC with more than 30 reports: "To send (n)" stays on top; "Show older reports" reaches the oldest. If two learners had classes at the same time, check both of their reports are in the list (QA-R5-09: one can be skipped at a page boundary).
+
+### R5.9 Deleting a parent account (R5-9, B-033)
+
+- [ ] R5.9.1 Demo, Parent › Account › Delete account: the row says "Cancels billing and erases your family's names and messages". The dialog lists what is kept and why, and "Delete" stays grey until you type DELETE in capitals; then it is red.
+- [ ] R5.9.2 **live** With a test family that paid once: delete the account. Then, as the Admin, the payment, the notices, the consents and the attendance are still there, with no names ("Deleted family", "Deleted learner"). The family's chat messages read "(deleted)". In Stripe, the customer still exists and the subscription is cancelled.
+
+### R5.10 Learner homework this week (R5-10, B-199)
+
+- [ ] R5.10.1 Demo, learner Aisha › Homework: "This week: n of m done" at the top, this week's homework with "I've done it", and a closed "Earlier homework (n)". Open it: each row says "Done" or "Not marked", with no buttons. Leave the tab and come back: it is closed again.
+- [ ] R5.10.2 Learner Home: "My homework" shows this week's newest homework with its button, or "No homework this week. Well done!".
+
+### R5.11 Time zones and minutes (R5-11, B-404, B-377)
+
+- [ ] R5.11.1 Set the phone's time zone to Los Angeles (Settings › Date and time; turn off automatic time zone). Sign up as a new parent (**live**, or in the demo up to the summary), pick United States: "Home time zone · Los Angeles · Change". Tap Change: the seven US zones.
+- [ ] R5.11.2 Same with Toronto and Canada: "Toronto"; with London and United Kingdom: "London"; with Dublin and Ireland: "Dublin".
+- [ ] R5.11.3 Set the phone to a zone not in the list, for example Moncton (New Brunswick) or Boise (Idaho), and pick Canada or the United States: write down which zone is chosen. Expected (after the QA fix): the listed zone with the same time all year (Halifax for Moncton, Denver for Boise).
+- [ ] R5.11.4 QC › a class report: clear the minutes field: Send works and the family's report shows no "minutes taught" line. Type 400: "Use 1 to 180 minutes." and Send is grey. Only digits can be typed, 3 at most.
+- [ ] R5.11.5 **live** QC in Pakistan, before the class ends: Send says "Send after {time}" in Pakistan time, with no "UTC".
+
+### R5.12 Sign-out offline, chat offline, errors (R5-12, B-326, B-382, B-327)
+
+- [ ] R5.12.1 **live** As a QC, open a class report and type a note (do not send). Turn on airplane mode. Sign out: no error shows, and the Welcome page opens. Turn airplane mode off and sign in again: the note draft is gone.
+- [ ] R5.12.2 **live** As a Parent, open Messages and a chat with messages. Turn on airplane mode, close Rattil fully and open it again, open the same chat: the saved messages show (senders may read "Academy"), with "Offline. Showing saved messages." above the box, and no error text.
+- [ ] R5.12.3 **live** As a Parent, in Supabase sign the user out of all sessions (or wait until the session ends): when Rattil next refreshes, it returns to Welcome once, and the family's classes are not shown.
+
+### R5.13 Failure alerts and the office (R5-3, R5-4, R5-5; live server)
+
+- [ ] R5.13.1 **live** After deploy, in the SQL editor: `select public.run_health_check();` returns 0 on a clean project. On the test project with the demo people loaded, the Admin gets one notice "Demo accounts are on this server"; a second run sends nothing.
+- [ ] R5.13.2 **live** Edge Functions › Logs: search `"level":"error"`; each line has fn, event_id, status and error, with no email or card number.
+- [ ] R5.13.3 Demo, Admin › Payroll on a month with a sheet missing: "Build payroll" is black; after building, "Approve anyway" is black with "Approve after both QCs submit their sheets, or give a reason." Approve with an empty reason: "Give a reason to approve." and nothing is approved. With a reason: the month shows "Approved before every sheet was in: {reason}".
+- [ ] R5.13.4 Demo, QC › Inbox › a new complaint: one black "Acknowledge" across the width, then text buttons "Note", "Escalate", "Resolve" in one row on the left. As the Parent, the same complaint escalated reads "With a senior team member" with no "Due in" pill.
+- [ ] R5.13.5 **live** Admin › Settings with airplane mode on (pull to refresh): write down the words on the Islamic companion and Read side cards. Expected: a plain sentence. (QA-R5-05: today they show the technical error text.)
+
+## Round 5: Batch 1 (QA verify, 27 Dec)
+
+Steps marked **live** need the live server (a test project with your accounts), not the demo APK. The others work in the demo APK.
+
+### R5.14 The QC's attendance sheet (R5-1, B-288, B-378, B-405)
+
+- [ ] R5.14.1 QC (sana@rattil.demo) › Today › a class that has started › Attendance. Before you tap anything, the learner line says "Has not tapped Join class in the app" (or "Tapped Join class at …" if the learner joined).
+- [ ] R5.14.2 Tap Present: the line changes to "Joined {class start}", and the two buttons read "In {time}" and "Out", each on one line. Tap "Left now": "Out {now}". Save, then open Attendance again: "Joined … · left …", and "Has not tapped" is gone.
+- [ ] R5.14.3 The Teacher line reads "Suggested: Absent (not joined 20 min after start)" (or Late / Present with the minutes). Tap any Teacher chip: the line shows only the facts ("Joined 4:52 PM · 7 min after start" or "Has not tapped Join class yet"); no arrow, no "→ Absent".
+- [ ] R5.14.4 Phone set to the largest text size: the sheet scrolls to "Save attendance", "In …" and "Out …" stay on one line, nothing is cut.
+- [ ] R5.14.5 Tap Save attendance and pull the sheet down at once: the screen under it stays where it was, and the mark is saved when you open the class again.
+- [ ] R5.14.6 **live** As the QC, mark the learner Present and the Teacher Absent on a class whose month the Admin has already submitted: the sheet stays open with a message, and after closing it neither mark has changed.
+- [ ] R5.14.7 **live** An assessment class (the first class of a new learner) that the Teacher never starts: after the class time, the parent and the learner get "Assessment class did not run" ("… A coordinator will book a new time with you."), the Coordinator gets "Book a new assessment time", once each. The parent's Account shows no new free makeup. As the Coordinator, the class card has no "Cancel by academy".
+
+### R5.15 Dates and times in office and QC lists (R5-2, B-289, B-312, B-315, B-317)
+
+- [ ] R5.15.1 Coordinator (nadia@rattil.demo) › QCs: each score circle has a small "score" under the number. Open Usman: each class row starts with the day ("Wed 23 Dec · 3:15 PM"), the learner's name is on the next line, no row has "Remind QC", and the top bar has "Remind Usman".
+- [ ] R5.15.2 Coordinator › Classes at the largest text size: the four tiles read "Classes", "Live", "Late", "Done", each whole on one line (no "Classe/s").
+- [ ] R5.15.3 Tap the clock icon: the menu says "Show first", then "Automatic", "Pakistan time first", "Family's time first". Choose "Pakistan time first": every card starts with "… PKT"; choose "Family's time first": cards start with the family's place ("UK", "Toronto"). Close and reopen the app: your choice is kept.
+- [ ] R5.15.4 QC › Reports › Daily: every row reads "{Name} · Thu 24 Dec, 4:00 PM"; no row says "Today" or "Yesterday". "Write" is a small black pill with white text, no orange.
+- [ ] R5.15.5 QC › Reports › Weekly at the largest text size: "Week of 21 Dec – 27 Dec" on its own line(s), never ending with one word alone; "Last week / This week" under it; "Write" is the same black pill and opens the report.
+- [ ] R5.15.6 Admin (admin@rattil.demo) › Home: the tiles are whole on one line at the largest text size. (The "Late or missed" tile name is QA-R5-14.)

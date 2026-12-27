@@ -41,7 +41,7 @@ class ReadSideSettingsCard extends ConsumerWidget {
     final side = ref.watch(readSideSettingsProvider);
     return side.when(
       loading: () => const LinearProgressIndicator(),
-      error: (e, _) => ListTile(title: Text('Could not load the Read side: $e')),
+      error: (e, _) => ListTile(title: Text('Could not load the Read side. ${userMessage(e)}')),
       data: (side) {
         final values = {
           'read_quran_enabled': side.quranSwitch,

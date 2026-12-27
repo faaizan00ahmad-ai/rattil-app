@@ -6,6 +6,7 @@
 // account JSON from Firebase console → Project settings → Service accounts).
 import { admin, env, json } from "../_shared/clients.ts";
 import { logFailure } from "../_shared/log.ts";
+import { dispatchStatus } from "./reply.ts";
 
 const FN = "push-dispatch";
 
@@ -116,5 +117,7 @@ Deno.serve(async (req) => {
     return json({ error: (e as Error).message }, 500);
   }
 
-  return json({ sent, dropped, failed });
+  // QA-R5-06: 502 when FCM refused every message, so the health check's
+  // push_http_errors sees it (the notices are already marked pushed).
+  return json({ sent, dropped, failed }, dispatchStatus({ sent, dropped, failed }));
 });

@@ -1,7 +1,9 @@
+import 'package:clock/clock.dart' as package_clock;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rattil/core/clock.dart';
 import 'package:rattil/core/domain.dart';
 import 'package:rattil/core/roles.dart';
 import 'package:rattil/core/session.dart';
@@ -14,6 +16,15 @@ import 'package:rattil/features/parent/onboarding/onboarding_screen.dart';
 /// R5-11 (B-404): the parent confirms their home time zone at sign-up. The
 /// phone's zone is given through the controller, not the platform.
 void main() {
+  // Zones are compared on a fixed date (time rules change: British Columbia
+  // keeps -7 all year from November 2026).
+  package_clock.Clock? saved;
+  setUp(() {
+    saved = debugClockOverride;
+    debugSetClock(package_clock.Clock.fixed(DateTime.utc(2027, 1, 15, 12)));
+  });
+  tearDown(() => debugSetClock(saved));
+
   const parent = AppUser(id: 'demo-parent-new', name: 'Fatima Khan', role: AppRole.parent, demo: true);
   const check = 'Check this is where you live. Class times use it.';
 
@@ -109,6 +120,42 @@ void main() {
     expect(c.read(onboardingProvider).timezone, 'Europe/Dublin');
   });
 
+  testWidgets('QA-R5-08 a zone of the country with its own time is kept and shown first in Change', (tester) async {
+    // Adak (Aleutian Islands) has no listed zone with its time all year, so
+    // the phone's zone is kept.
+    final c = await host(tester, phoneZone: 'America/Adak', country: Country.us);
+    await showZoneRow(tester);
+    expect(place(tester), 'Adak');
+    expect(find.text(check), findsNothing);
+    expect(c.read(onboardingProvider).timezone, 'America/Adak');
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adak (this phone)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.dragUntilVisible(find.text('Honolulu (Hawaii)'), find.byType(Scrollable).last, const Offset(0, -150));
+    await tester.tap(find.text('Honolulu (Hawaii)'));
+    await tester.pumpAndSettle();
+    expect(place(tester), 'Honolulu');
+    expect(c.read(onboardingProvider).timezone, 'Pacific/Honolulu');
+  });
+
+  test('QA-R5-08 zones of the country with the time of a listed zone take that zone', () {
+    expect(zoneFor(Country.ca, 'America/Moncton'), 'America/Halifax');
+    expect(zoneFor(Country.ca, 'America/Glace_Bay'), 'America/Halifax');
+    expect(zoneFor(Country.ca, 'America/Swift_Current'), 'America/Regina');
+    expect(zoneFor(Country.ca, 'America/Whitehorse'), 'America/Vancouver', reason: 'both keep -7 all year');
+    expect(zoneFor(Country.ca, 'America/Montreal'), 'America/Toronto');
+    expect(zoneFor(Country.us, 'America/Boise'), 'America/Denver');
+    expect(zoneFor(Country.us, 'America/Detroit'), 'America/New_York');
+    expect(zoneFor(Country.us, 'America/Indiana/Knox'), 'America/Chicago');
+    expect(zoneFor(Country.us, 'America/Indianapolis'), 'America/New_York');
+    expect(zoneFor(Country.us, 'America/Adak'), 'America/Adak', reason: 'Aleutian time is its own');
+    expect(zoneFor(Country.gb, 'Europe/Belfast'), 'Europe/London');
+    expect(zoneChoices(Country.us, 'America/Adak').first.id, 'America/Adak');
+    expect(zoneChoices(Country.us, 'America/Boise').first.id, 'America/New_York');
+    expect(zoneChoices(Country.ca, 'Asia/Karachi'), countryZones[Country.ca]);
+  });
+
   testWidgets('a UK phone in London shows London with no check line', (tester) async {
     await host(tester, phoneZone: 'Europe/London');
     await showZoneRow(tester);
@@ -126,7 +173,12 @@ void main() {
     expect(canonicalZone('Europe/Kiev'), 'Europe/Kyiv');
     expect(canonicalZone(' America/Chicago '), 'America/Chicago');
     expect(zoneFor(Country.us, canonicalZone('US/Pacific')), 'America/Los_Angeles');
+    // QA-R5-08: a zone of another country takes the listed zone with the
+    // same time now, else the first (on the fixed date British Columbia
+    // keeps -7 all year, Los Angeles is at -8).
     expect(zoneFor(Country.ca, canonicalZone('US/Pacific')), 'America/St_Johns');
+    expect(zoneFor(Country.us, 'America/Tijuana'), 'America/Los_Angeles');
+    expect(zoneFor(Country.ca, 'Asia/Karachi'), 'America/St_Johns');
     expect(zonePlace('America/Vancouver'), 'Vancouver');
   });
 

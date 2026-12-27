@@ -240,4 +240,4 @@ jobs:
         run: deno check */index.ts
       - name: Unit tests
         working-directory: supabase/functions
-        run: deno test stop-monthly-gift/ pk-webhook/ payment-status/ _shared/ deactivate-staff/
+        run: deno test --allow-read stop-monthly-gift/ pk-webhook/ payment-status/ push-dispatch/ _shared/ deactivate-staff/

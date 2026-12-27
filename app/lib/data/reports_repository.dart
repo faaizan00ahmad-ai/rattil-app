@@ -768,10 +768,10 @@ class ReportsPager extends AsyncNotifier<ReportsPage> {
   bool get _sentOnly => key.$1;
   String? get _studentId => key.$2;
 
-  Future<List<ClassReport>> _fetch(DateTime? before) async {
+  Future<List<ClassReport>> _fetch(DateTime? before, [int limit = reportsPageSize]) async {
     final items = await ref
         .read(reportsRepositoryProvider)
-        .page(before: before, limit: reportsPageSize, studentId: _studentId, sentOnly: _sentOnly);
+        .page(before: before, limit: limit, studentId: _studentId, sentOnly: _sentOnly);
     return items;
   }
 
@@ -783,27 +783,64 @@ class ReportsPager extends AsyncNotifier<ReportsPage> {
   /// The oldest start time fetched, the cursor for the next page.
   DateTime? _oldest;
 
+  /// Every row fetched so far, by session, before the learner focus, and
+  /// how many of them start at [_oldest]: the next page starts AT
+  /// [_oldest] and drops these (QA-R5-09).
+  final _fetched = <String>{};
+  var _atOldest = 0;
+
+  void _took(List<ClassReport> rows) {
+    if (rows.isEmpty) return;
+    final last = rows.last.startsAt;
+    if (last != _oldest) _atOldest = 0;
+    _oldest = last;
+    for (final r in rows) {
+      if (_fetched.add(r.sessionId) && r.startsAt == last) _atOldest++;
+    }
+  }
+
   @override
   Future<ReportsPage> build() async {
     ref.watch(reportsRepositoryProvider);
     ref.watch(focusedLearnerProvider);
+    _fetched.clear();
+    _oldest = null;
+    _atOldest = 0;
     final first = await _fetch(null);
-    _oldest = first.isEmpty ? null : first.last.startsAt;
+    _took(first);
     return ReportsPage(items: _focus(first), hasMore: first.length >= reportsPageSize);
   }
 
   /// The next, older page.
+  ///
+  /// QA-R5-09: the page asks for rows that start at or before the oldest
+  /// row loaded (the repository's `before` is "strictly before", so the
+  /// cursor is that time plus one microsecond, the database's precision),
+  /// one more row for each loaded row at that moment, and drops the rows
+  /// already loaded. So a report that starts at the same moment as the last
+  /// row of a page is not skipped, and a page still brings up to 30 new
+  /// rows. If a page brings nothing new (more classes at one moment than
+  /// one ask may hold), the next ask steps strictly before that moment.
   Future<void> loadMore() async {
     final now = state.value;
     if (now == null || !now.hasMore || now.loadingMore || _oldest == null) return;
     state = AsyncData(now.copyWith(loadingMore: true));
     try {
-      final more = await _fetch(_oldest);
-      if (more.isNotEmpty) _oldest = more.last.startsAt;
+      final oldest = _oldest!;
+      final limit = (reportsPageSize + _atOldest).clamp(1, reportsPageMax);
+      var more = await _fetch(oldest.add(const Duration(microseconds: 1)), limit);
+      var full = more.length >= limit;
+      var fresh = more.where((r) => !_fetched.contains(r.sessionId)).toList();
+      if (fresh.isEmpty && full) {
+        more = await _fetch(oldest);
+        full = more.length >= reportsPageSize;
+        fresh = more.where((r) => !_fetched.contains(r.sessionId)).toList();
+      }
+      _took(fresh);
       final seen = {for (final r in now.items) r.sessionId};
       state = AsyncData(ReportsPage(
-        items: [...now.items, ..._focus(more).where((r) => !seen.contains(r.sessionId))],
-        hasMore: more.length >= reportsPageSize,
+        items: [...now.items, ..._focus(fresh).where((r) => !seen.contains(r.sessionId))],
+        hasMore: full && fresh.isNotEmpty,
       ));
     } catch (e) {
       state = AsyncData(now.copyWith(loadingMore: false, moreError: e));

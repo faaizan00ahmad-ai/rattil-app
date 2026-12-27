@@ -105,7 +105,9 @@ void main() {
     await tester.tap(find.text('Show older reports'));
     await tester.pumpAndSettle();
     expect(repo.limits, everyElement(lessThanOrEqualTo(reportsPageMax)));
-    expect(repo.limits, [30, 30]);
+    // QA-R5-09: the next page starts at the oldest row's moment, so it asks
+    // one more for that row (dropped as already loaded).
+    expect(repo.limits, [30, 31]);
   });
 
   testWidgets("child chips filter by learner (Parent Ahmed's family)", (tester) async {

@@ -10,7 +10,7 @@
 // their values.
 import { AccessToken } from "npm:livekit-server-sdk@2.13.3";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { env, json } from "../_shared/clients.ts";
+import { admin, env, json, officeCodeRefusal } from "../_shared/clients.ts";
 
 type JoinInfo = {
   session_id: string;
@@ -49,6 +49,10 @@ Deno.serve(async (req) => {
     if (!profile || !["admin", "coordinator"].includes(profile.role as string)) {
       return json({ error: "Only the office can check the in-app video set-up" }, 403);
     }
+    // QA-R5-07: once office sign-in codes are on, only a session with the code
+    // (the setting is read with the service role, as the other office functions).
+    const noCode = await officeCodeRefusal(req, admin());
+    if (noCode) return noCode;
     return json({ configured: liveKitConfigured() });
   }
 

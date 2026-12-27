@@ -43,9 +43,19 @@ export function callerAal(req: Request): string {
 /** R5-7: true when the Admin has turned on office sign-in codes and this
  * session has not passed the code. For service-role office actions, which
  * private.is_admin() does not see. */
-export async function officeCodeMissing(req: Request, db: SupabaseClient): Promise<boolean> {
+export async function officeCodeMissing(req: Request, db: SettingsReader): Promise<boolean> {
   const { data } = await db.from("app_settings").select("value").eq("key", "office_mfa_required").maybeSingle();
   return data?.value === true && callerAal(req) !== "aal2";
+}
+
+/** The settings read [officeCodeMissing] needs (a Supabase client, or a fake
+ * in tests). */
+export type SettingsReader = Pick<SupabaseClient, "from">;
+
+/** R5-7, QA-R5-07: the 403 every office Edge Function gives a session
+ * without the sign-in code once codes are on; null when it may go on. */
+export async function officeCodeRefusal(req: Request, db: SettingsReader): Promise<Response | null> {
+  return (await officeCodeMissing(req, db)) ? json({ error: "Enter your sign-in code first" }, 403) : null;
 }
 
 export const json = (body: unknown, status = 200) =>

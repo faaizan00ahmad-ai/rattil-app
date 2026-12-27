@@ -1962,3 +1962,53 @@ Parent › Account › Delete account no longer deletes the whole family. `erase
 - A refresh that fails for want of internet does not sign the person out (Supabase tries again and the family keeps its saved data offline); a real expiry arrives as `signedOut` and is handled. The prompt asked to sign out on any refresh failure; this keeps offline use working.
 - The crash tool waits for the owner (Q4-26 / Q5-2). `second_step_screen.dart`'s own Sign out still has its try/catch; it no longer gets an error.
 - Live rows that arrive while the names failed are cached with "Academy" until the names load next time.
+
+## 2026-12-26 · QA: R5 verify (R5-3 to R5-12)
+
+**What was checked**
+- Every acceptance criterion of R5-3 to R5-12 and their backlog items (B-301, B-313, B-311, B-290, B-306, B-302, B-299 part 1, B-304, B-033, B-199, B-406, B-407, B-408, B-404, B-377, B-402, B-327, B-326, B-382), the B-398 fix (QA-R5-02), QA-R5-01 to -04 again, and the adhan files of f1eddfb against `SOURCE.md` (SHA-256 all equal).
+- Verified: all of them except R5-8 / B-304, **reopened** (QA-R5-09, P2: a report that starts at the same time as the last row of a page is skipped).
+- New findings: QA-R5-08 (P2, onboarding replaces a valid US/Canadian phone zone outside the list by the first zone; a design change to decide), QA-R5-05, -06, -07, -10 (P3). Details in `qa_verify_r5.md`.
+
+**Files (tests and docs only)**
+- New `app/test/qa_verify_r5_batches_test.dart` (11 tests; 4 fail on purpose: QA-R5-09, QA-R5-08, QA-R5-05 x2). `app/test/qa_verify_r5_adhan_test.dart`: one title updated (Madinah is the default).
+- `docs/team/qa_verify_r5.md` (section "Verification: R5-3 to R5-12"), `backlog.md` and `reviews/backlog_ux.md` (statuses), `phone_test_checklist.md` (R5.1.9, R5.2.3-4, R5.4.1-2, R5.4.4 updated; new section "Round 5: batches 2 to 6", R5.5 to R5.13).
+
+**Checks**
+- `flutter analyze`: no issues. Whole suite in groups of 10: 924 passed, 1 skipped. Time-sensitive tests in Asia/Karachi, Europe/London, Europe/Dublin, America/Los_Angeles, America/Toronto: all passed.
+- `RATTIL_CI_DB=ci_qa bash docs/team/db_checks.sh`: `DB CHECKS OK`. `dist/rattil_database.sql` rebuilds identical. `deno check */index.ts` clean; `deno test _shared/` 22 passed.
+
+**Left**
+- R5-1 and R5-2 (Batch 1) are still "done", not verified.
+
+## 2026-12-27 · Developer: QA R5 findings (QA-R5-05 to -10)
+
+**What changed**
+- QA-R5-09 (P2, R5-8 / B-304): "Show older reports" now asks from the oldest loaded row's moment inclusive (the repository's `before` stays "strictly before"; the pager passes that time plus one microsecond, the database's precision), one extra row per loaded row at that moment, and drops rows already loaded. A page still brings up to 30 new rows; if a page brings nothing new (more classes at one moment than one ask holds) it steps strictly past that moment. `recordClassAttendance` and the minutes rule untouched.
+- QA-R5-08 (P2, R5-11): `zoneFor` in onboarding: (1) a listed zone stays; (2) a zone with the same time all year as a listed zone takes that zone (Moncton → Halifax, Boise → Denver, Detroit → New York); (3) any other real zone of the country (full IANA lists in `countryAllZones`, with link names) is kept and shown first in Change as "<place> (this phone)" (Adak); (4) a zone of another country takes the listed zone with the same UTC offset now; (5) else the first. The order puts (2) before "keep" because QA's test asks for Halifax and Denver; the stored zone keeps the same clock either way. Offsets come from the `timezone` package's `latest_10y` data, loaded on first use (adds that data to the app). Old names are still mapped by `canonicalZone` as the server's `private.canonical_tz`.
+- QA-R5-05 (P3): the Admin Islamic companion and Read side cards say "Could not load …. <plain sentence>" / "Could not save. <plain sentence>" through `userMessage`.
+- QA-R5-07 (P3): `payment-status` and `livekit-token` (`check: true`) answer 403 "Enter your sign-in code first" like `billing-portal` and `invite-staff` (new `officeCodeRefusal` in `_shared/clients.ts`; livekit reads the setting with the service role).
+- QA-R5-06 (P3): `push-dispatch` answers 502 when messages failed and none went out (dropped stale tokens are not failures), so `run_health_check`'s `push_http_errors` raises "Push messages are failing". No SQL change.
+- QA-R5-10 (P3): `SOURCE.md` no longer lists a downloadable Madinah. The Commons SHA-1 of the Madinah and Calm originals could not be fetched (Commons API 429, three times); a note says how to fill them in.
+
+**Files**
+- `app/lib/data/reports_repository.dart` (ReportsPager), `app/lib/features/parent/onboarding/onboarding_controller.dart`, `onboarding_screen.dart` (sheet uses `zoneChoices`), `app/lib/features/companion/admin_companion_card.dart`, `app/lib/features/reader/admin_read_side_card.dart`, `app/assets/adhan/SOURCE.md`.
+- `supabase/functions/_shared/clients.ts`, `_shared/office_code_test.ts` (4 new tests), `payment-status/index.ts`, `livekit-token/index.ts`, `push-dispatch/index.ts`, new `push-dispatch/reply.ts` and `reply_test.ts`; `.github/workflows/ci.yml` (Deno tests now `--allow-read` and include `push-dispatch/`).
+- Tests: `app/test/onboarding_zone_test.dart` (clock fixed to 15 Jan 2027, since zone rules change: British Columbia keeps -7 all year from November 2026 in the bundled data; new Adak and same-time tests; US/Tijuana and Karachi cases), `app/test/reports_paging_test.dart` (second ask is 31 rows, not 30).
+
+**Checks**
+- `flutter analyze`: no issues. Whole suite in groups of 10 (95 files): 940 passed, 1 skipped; QA's 4 failing tests in `qa_verify_r5_batches_test.dart` now pass.
+- `deno check */index.ts` clean; `deno test --allow-read stop-monthly-gift/ pk-webhook/ payment-status/ push-dispatch/ _shared/ deactivate-staff/`: 45 passed.
+- `RATTIL_CI_DB=ci_dev_a bash docs/team/db_checks.sh`: `DB CHECKS OK` (no migration, so `dist/` not rebuilt).
+
+**See it in the demo**
+- Parent or QC › Reports › "Show older reports" to the end: every report, including two at the same time.
+- Sign-up as a new parent on a phone set to Moncton or Boise: Halifax or Denver is chosen; on Adak, "Adak" with "Adak (this phone)" first under Change.
+- Admin › Settings offline (live): plain sentences on the companion and Read side cards.
+
+**Left**
+- Commons SHA-1 for the Madinah and Calm originals (QA-R5-10) when Commons answers.
+- `phone_test_checklist.md` R5.11.3 still says the first zone is expected (QA's line; now Halifax / Denver).
+- Partial push failures (some sent, some refused) still answer 200: each is logged, but no health alert. The claimed notices of a failed run stay marked pushed (not retried), as before.
+- `Muezzin(id: 'madinah')` (download voice, never offered) is still in `prayer_adhan.dart`; left for QA-R5-04 (Fajr adhan, owner).
+- The bundled zone data now has Vancouver on -7 all year, while the sheet still says "Vancouver (Pacific)".

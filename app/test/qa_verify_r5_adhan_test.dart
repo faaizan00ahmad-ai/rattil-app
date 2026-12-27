@@ -17,7 +17,7 @@ import 'package:rattil/features/companion/adhan_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('B-400 only the voices inside the app are offered; Aaqib Azeez is the default', () {
+  test('B-400 only the voices inside the app are offered; Madinah is the default (f1eddfb)', () {
     for (final live in [true, false]) {
       expect([for (final m in offeredMuezzins(live: live)) m.id], ['chime', 'madinah_nabawi', 'hadi', 'azeez'], reason: 'live: $live');
     }

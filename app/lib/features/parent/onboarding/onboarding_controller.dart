@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:timezone/data/latest_10y.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/clock.dart';
 import '../../../core/config.dart';
 import '../../../core/domain.dart';
 import '../../../core/session.dart';
@@ -74,11 +77,120 @@ String zonePlace(String id) {
   return id.split('/').last.replaceAll('_', ' ');
 }
 
-/// The zone used for [country]: the phone's zone when it is one of the
-/// country's, else the country's first.
+/// Every zone of each country (the IANA zone table, with the older link
+/// names phones still send), so a phone in a real zone of the country that
+/// is not in [countryZones] is kept (QA-R5-08).
+const Map<Country, Set<String>> countryAllZones = {
+  Country.gb: {'Europe/London', 'Europe/Belfast'},
+  Country.ie: {'Europe/Dublin'},
+  Country.us: {
+    'America/New_York', 'America/Detroit', 'America/Kentucky/Louisville', 'America/Kentucky/Monticello',
+    'America/Indiana/Indianapolis', 'America/Indiana/Vincennes', 'America/Indiana/Winamac',
+    'America/Indiana/Marengo', 'America/Indiana/Petersburg', 'America/Indiana/Vevay', 'America/Chicago',
+    'America/Indiana/Tell_City', 'America/Indiana/Knox', 'America/Menominee', 'America/North_Dakota/Center',
+    'America/North_Dakota/New_Salem', 'America/North_Dakota/Beulah', 'America/Denver', 'America/Boise',
+    'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'America/Juneau', 'America/Sitka',
+    'America/Metlakatla', 'America/Yakutat', 'America/Nome', 'America/Adak', 'Pacific/Honolulu',
+    // older link names
+    'America/Indianapolis', 'America/Fort_Wayne', 'America/Louisville', 'America/Knox_IN', 'America/Atka',
+    'America/Shiprock', 'Navajo', 'US/East-Indiana', 'US/Michigan', 'US/Aleutian', 'US/Indiana-Starke',
+  },
+  Country.ca: {
+    'America/St_Johns', 'America/Halifax', 'America/Glace_Bay', 'America/Moncton', 'America/Goose_Bay',
+    'America/Toronto', 'America/Iqaluit', 'America/Winnipeg', 'America/Rankin_Inlet', 'America/Resolute',
+    'America/Regina', 'America/Swift_Current', 'America/Edmonton', 'America/Cambridge_Bay', 'America/Inuvik',
+    'America/Dawson_Creek', 'America/Fort_Nelson', 'America/Whitehorse', 'America/Dawson', 'America/Vancouver',
+    // link names (the zone they follow is in [_zoneLinks])
+    'America/Atikokan', 'America/Blanc-Sablon', 'America/Creston', 'America/Nipigon', 'America/Thunder_Bay',
+    'America/Rainy_River', 'America/Pangnirtung', 'America/Yellowknife', 'America/Montreal',
+    'America/Coral_Harbour',
+  },
+};
+
+/// Link names the bundled zone data does not hold, and the zone whose
+/// clock they follow (used only to compare times; the name is kept).
+const _zoneLinks = {
+  'America/Indianapolis': 'America/Indiana/Indianapolis',
+  'America/Fort_Wayne': 'America/Indiana/Indianapolis',
+  'US/East-Indiana': 'America/Indiana/Indianapolis',
+  'America/Louisville': 'America/Kentucky/Louisville',
+  'America/Knox_IN': 'America/Indiana/Knox',
+  'US/Indiana-Starke': 'America/Indiana/Knox',
+  'America/Atka': 'America/Adak',
+  'US/Aleutian': 'America/Adak',
+  'US/Michigan': 'America/Detroit',
+  'America/Shiprock': 'America/Denver',
+  'Navajo': 'America/Denver',
+  'Europe/Belfast': 'Europe/London',
+  'America/Atikokan': 'America/Panama',
+  'America/Coral_Harbour': 'America/Panama',
+  'America/Blanc-Sablon': 'America/Puerto_Rico',
+  'America/Creston': 'America/Phoenix',
+  'America/Nipigon': 'America/Toronto',
+  'America/Thunder_Bay': 'America/Toronto',
+  'America/Montreal': 'America/Toronto',
+  'America/Rainy_River': 'America/Winnipeg',
+  'America/Pangnirtung': 'America/Iqaluit',
+  'America/Yellowknife': 'America/Edmonton',
+};
+
+var _tzReady = false;
+
+/// The zone's clock rules, or null when the zone is not known.
+tz.Location? _location(String id) {
+  if (!_tzReady) {
+    tzdata.initializeTimeZones();
+    _tzReady = true;
+  }
+  final db = tz.timeZoneDatabase.locations;
+  return db[id] ?? db[_zoneLinks[id]];
+}
+
+/// Minutes from UTC in [loc] at [at].
+int _offset(tz.Location loc, DateTime at) => loc.timeZone(at.millisecondsSinceEpoch).offset.inMinutes;
+
+/// The zone used for [country] (QA-R5-08), from the phone's zone (already
+/// mapped by [canonicalZone]):
+/// 1. a zone of the list: itself;
+/// 2. a zone that keeps the same time as a listed zone all year (Moncton and
+///    Halifax, Boise and Denver): that listed zone, the name families know;
+/// 3. any other real zone of the country (Creston, Adak): the phone's own
+///    zone, kept and shown in the Change sheet;
+/// 4. a zone of another country: the listed zone with the same time now;
+/// 5. else the country's first.
 String zoneFor(Country country, String? phoneZone) {
   final list = countryZones[country]!;
-  return list.any((z) => z.id == phoneZone) ? phoneZone! : list.first.id;
+  if (phoneZone == null) return list.first.id;
+  if (list.any((z) => z.id == phoneZone)) return phoneZone;
+  final phone = _location(phoneZone);
+  if (phone == null) return list.first.id;
+  final now = clock.now().toUtc();
+  // Four points through the year catch any summer time.
+  final year = [for (var m = 0; m < 12; m += 3) now.add(Duration(days: 30 * m))];
+  for (final z in list) {
+    final loc = _location(z.id);
+    if (loc != null && year.every((t) => _offset(loc, t) == _offset(phone, t))) return z.id;
+  }
+  if (countryAllZones[country]!.contains(phoneZone)) return phoneZone;
+  for (final z in list) {
+    final loc = _location(z.id);
+    if (loc != null && _offset(loc, now) == _offset(phone, now)) return z.id;
+  }
+  return list.first.id;
+}
+
+/// The zones the Change sheet offers: the phone's own zone first when it
+/// is a real zone of the country outside the list (QA-R5-08), then the list.
+List<HomeZone> zoneChoices(Country country, String? phoneZone) {
+  final list = countryZones[country]!;
+  final own = phoneZone != null &&
+      !list.any((z) => z.id == phoneZone) &&
+      countryAllZones[country]!.contains(phoneZone) &&
+      zoneFor(country, phoneZone) == phoneZone;
+  return [
+    if (own) (place: zonePlace(phoneZone), region: 'this phone', id: phoneZone),
+    ...list,
+  ];
 }
 
 class OnboardingState {

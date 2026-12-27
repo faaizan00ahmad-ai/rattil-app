@@ -17,7 +17,7 @@ class CompanionSettingsCard extends ConsumerWidget {
       await f();
       ref.invalidate(companionProvider);
     } catch (e) {
-      showMessage(messenger, 'Could not save: $e');
+      showMessage(messenger, 'Could not save. ${userMessage(e)}');
     }
   }
 
@@ -29,7 +29,7 @@ class CompanionSettingsCard extends ConsumerWidget {
         .watch(companionProvider)
         .when(
           loading: () => const LinearProgressIndicator(),
-          error: (e, _) => ListTile(title: Text('Could not load the companion settings: $e')),
+          error: (e, _) => ListTile(title: Text('Could not load the companion settings. ${userMessage(e)}')),
           data: (c) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

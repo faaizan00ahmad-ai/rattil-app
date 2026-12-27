@@ -147,7 +147,7 @@ class _HomeZoneRow extends ConsumerWidget {
   final OnboardingState state;
 
   Future<void> _change(BuildContext context, WidgetRef ref) async {
-    final zones = countryZones[state.country]!;
+    final zones = zoneChoices(state.country, state.phoneZone);
     final picked = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,

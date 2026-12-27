@@ -1,7 +1,7 @@
 // Admin -> Payment settings (donations v2): for each gateway, which secrets
 // are set (never their values), Stripe's key mode, the webhook URL to
 // register, and, with { "test": "stripe" | "pk" }, a "Test connection".
-import { admin, callingUser, env, json, stripe } from "../_shared/clients.ts";
+import { admin, callingUser, env, json, officeCodeRefusal, stripe } from "../_shared/clients.ts";
 import { gatewayConfig, gatewaySecrets, safepay } from "../_shared/gateways/index.ts";
 import type { GatewayId } from "../_shared/payment_gateway.ts";
 import { secretStatus, stripeKeyMode, webhookPath } from "./status.ts";
@@ -13,6 +13,9 @@ Deno.serve(async (req) => {
   const db = admin();
   const { data: me } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (me?.role !== "admin") return json({ error: "Only the Admin sees payment settings" }, 403);
+  // QA-R5-07: once office sign-in codes are on, only a session with the code.
+  const noCode = await officeCodeRefusal(req, db);
+  if (noCode) return noCode;
 
   const body = await req.json().catch(() => ({}));
   const test = body?.test === "stripe" || body?.test === "pk" ? (body.test as GatewayId) : null;
