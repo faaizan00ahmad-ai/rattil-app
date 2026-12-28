@@ -11,6 +11,8 @@ Read this file first. It says what Rattil is, where everything stands on 27 Dec 
 | `docs/handover/04-team-workflow-and-rules.md` | How the AI team works in rounds, and the owner's rules that must never be broken |
 | `docs/handover/05-open-questions-and-next-steps.md` | Owner decisions still needed, known issues, and the next round |
 
+The whole chat that built the app is in `docs/chat-history/` (readable copy, zipped).
+
 Older context files are still correct and are linked from these: `docs/00-start-here.md` (business idea and decisions), `README.md` (setup steps), `docs/team/backlog.md` (every item with its status).
 
 ## In one paragraph
